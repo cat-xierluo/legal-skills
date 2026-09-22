@@ -25,6 +25,17 @@ Hermes 专项和 ZCode 专项不插入上述顺序；只有卡片状态转为 `R
 
 独立维护池另有 `HERMES-BASH-VERSION-GATE` 可领取；它只增加入口版本诊断，不得顺带处理首次 trust/MCP 交互或 GitHub merge 恢复。
 
+## TASK-2026-09-22-EXACT-SHELL-POLICY — 逐命令精确 Shell 执行策略
+
+- 状态：`IN_PROGRESS`；优先级：`P0`；类型：`security-policy`；Owner：Codex `/root`。
+- 候选合同：分支 `codex/mao-exact-shell-policy`；Worktree 由 Codex 以名称 `mao-exact-shell` 隔离管理（不持久化本机绝对路径）；integration base `main`；immutable start `0d942e97d456b861ed7e7ced2d57a6bd076cd070`。
+- 触发证据：`course-generator` Round 36 r4 的弱模型 Worker 在长账本读取截断后自行运行未经授权的 `python3 -c`。现有 hook 虽会拒绝未授权 Python，但仍把 `cat`、`rg`、管道和常规 Git 生命周期命令归入通用安全类，无法为 Eval Harness 的高控制实验提供“除冻结逐字命令外全部拒绝”的可证明执行面。
+- 目标：为 hook-enabled Worker 增加显式、默认关闭的精确 Shell 策略。启用后，普通 Shell 只接受 spawn authorization snapshot 中完整字符串精确匹配的命令；Orca 原生完成协议与 receipt 绑定的独立高风险能力继续走各自专门门禁，不得被普通 allowlist 绕过。
+- 兼容边界：默认策略保持现有 safe-lifecycle + exact allowlist 行为；只有 PM 显式选择精确策略时才收紧。策略值必须写入 authorization snapshot、PM receipt 与 METADATA，并受快照哈希约束；未知值在资源创建前失败关闭。
+- 验收：默认模式仍放行现有安全读取/交付命令；精确模式放行逐字授权命令，拒绝未列入的 `cat`、`python3 -c`、pipe、redirect、参数改写和相似前缀；spawn 产出的 snapshot/receipt/METADATA 三处策略一致；两套 Bash 的依赖门禁与 metadata 定向回归通过。
+- 允许范围：`scripts/dependency-install-guard.py`、`scripts/spawn-worker.sh`、`scripts/spawn-worker-flags.sh`、`scripts/spawn-worker-metadata.sh`、对应定向测试、`SKILL.md`、`references/02-runtime-dependencies.md`、本 Skill 的 `TASKS.md`、`DECISIONS.md`、`CHANGELOG.md`，以及公开版本索引所需的根 `README.md`。
+- 非目标：不把验证命令变成安装授权，不为 prompt-only backend 宣称机械保护，不替 Eval Harness 定义业务 Dataset 或评分规则。
+
 ## TASK-2026-09-14-GIT-RM-AUTHORITY — 明确 tracked 文件删除权限
 
 - 状态：`COMPLETE`；优先级：`P1`；类型：`security-policy`；Owner：Codex `/root`。
