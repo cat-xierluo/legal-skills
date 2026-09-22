@@ -1,5 +1,14 @@
 # 决策记录
 
+## DEC-2026-09-22-EXACT-SHELL-POLICY — 高控制任务显式关闭通用安全 Shell 类
+
+- 日期：2026-09-22
+- 状态：已采纳
+- 背景：默认 Worker 需要读取、验证与 Git 交付，v2.22.0 因此允许经过分段校验的安全命令。但 Eval Harness 的弱模型回归需要证明 Worker 只能执行冻结胶囊命令；仅在提示词写“不要运行其他 Shell”无法阻止模型在大文件截断后自行调用 `python3 -c`，而默认安全类也会允许 `cat`、读取管道和常规 Git 生命周期命令。
+- 决策：保留默认 `safe_lifecycle_plus_exact` 兼容既有任务，新增 PM 显式选择的 `exact_only`。精确模式关闭普通安全类，只放行 authorization snapshot 中逐字匹配的普通 Shell；策略随 snapshot 进入 PM receipt 与 METADATA 并受摘要绑定。Orca 完成协议和 receipt 绑定的 tracked 删除继续是独立能力通道。无法安装 PreToolUse hook 的 prompt-only backend 不得启用精确模式。
+- 理由：生产型 Worker 与可重复实验的权限需求不同；用显式策略收紧而不是全局撤销安全类，既避免破坏现有交付，又让实验的命令边界可由执行器证明。把 Git 收尾命令逐条列入实验授权，也比依赖隐含“生命周期安全”更便于审计。
+- 重新评估条件：若宿主提供原生、签名绑定且可导出拒绝日志的 per-tool capability，可把 hook 实现替换为原生能力；迁移前必须保留默认兼容、精确字符串语义和 receipt/metadata 证据链。
+
 ## DEC-2026-09-20-TRACK-MAINTAINER-CONTEXT — 任务与决策上下文随 Skill 源码维护
 
 - 日期：2026-09-20

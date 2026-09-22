@@ -175,9 +175,9 @@ Options:
                    the --allow-install-command + --install-authorization-source channel).
   --allow-shell-command CMD
                    Allow this exact non-install Shell command (repeatable). Verification commands
-                   passed via --verify-cmd are included automatically. All other Shell commands
-                   are denied by the PreToolUse hook; install-like commands must use the separate
-                   --allow-install-command + authorization-source path.
+                   passed via --verify-cmd are included automatically. Commands outside exact
+                   grants are evaluated under --shell-policy; install-like commands must use the
+                   separate --allow-install-command + authorization-source path.
   --shell-policy MODE
                    Shell execution policy. Default: safe-lifecycle-plus-exact (keeps the built-in
                    segmented read/delivery command classes plus exact grants). exact-only disables

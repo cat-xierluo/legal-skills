@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.27.7] - 2026-09-22
+
+### 新增
+
+- `spawn-worker.sh` 新增 `--shell-policy exact-only`：关闭普通 safe-lifecycle Shell 分类，仅允许 authorization snapshot 中完整字符串精确匹配的命令；默认 `safe-lifecycle-plus-exact` 保持既有行为。
+- Shell 策略写入不可变授权快照、Git common-dir PM authority receipt 与 METADATA；未知策略失败关闭，prompt-only backend 不得声称精确模式的机械保护。
+
+### 修复
+
+- 为 Eval Harness 等高控制任务补齐执行器侧逐命令边界：未经授权的 `cat`、`python3 -c`、pipe、redirect、参数改写和相似前缀在进程启动前由 PreToolUse hook 拒绝，不再依赖 Worker 遵守提示词。
+
+### 验证
+
+- Homebrew Bash 与 macOS `/bin/bash` 的 `test-dependency-install-guard.sh` 均为 `179 pass / 0 fail`，覆盖默认兼容、精确命令正例、未授权 Python/读取/管道/重定向/参数改写反例、未知策略及 prompt-only 拒绝；两套 Bash 的参数解析均为 `44/44`，metadata 均为 `32/32`。
+- Skill quick validate 与 Harness Failure Audit 通过；Security Scan 为 `0 critical / 0 high`，其余命中为既有受控能力和测试攻击样例。全 Skill instruction stability 因缺机器可读约束合同和 evaluator-signed 多轮证据仍为 `NOT_VERIFIED`；真实 provider 全生命周期也仍为 `NOT_VERIFIED`。
+
 ## [2.27.6] - 2026-09-21
 
 ### 新增
