@@ -95,7 +95,7 @@ bash scripts/check-dependencies.sh --backend claude-code --backend codex --check
 
 ### 精确 Shell 策略
 
-默认 `--shell-policy safe-lifecycle-plus-exact` 保留分段校验后的安全读取与交付命令，同时放行完整字符串命中的验证命令和 `--allow-shell-command`。高控制评测可改用 `--shell-policy exact-only`：普通 Shell 不再消费通用安全类，只有 authorization snapshot 的 `allowed_shell_commands` 完整字符串精确匹配才放行。spawn 仍会自动加入 `pwd`、`git branch --show-current`、`git status --short`，验证命令、显式辅助命令和 identity-bound safe-push 也逐项写入；需要 `git add`、`git commit` 或其他交付命令时必须逐条授权，不得依赖默认生命周期分类。
+默认 `--shell-policy safe-lifecycle-plus-exact` 保留分段校验后的安全读取与交付命令，同时放行完整字符串命中的验证命令和 `--allow-shell-command`。高控制评测可改用 `--shell-policy exact-only`：普通 Shell 不再消费通用安全类，只有 authorization snapshot 的 `allowed_shell_commands` 完整字符串精确匹配才放行。spawn 仍会自动加入 `pwd`、`git branch --show-current`、`git status --short`；监督式或绑定预建 Task 的 Worker 还会加入监督协议本身强制的单行 Session Context 核验命令，该命令与 Task 前缀由同一函数生成，必须逐字整行执行，不能简写、拆分或添加 `env`。验证命令、显式辅助命令和 identity-bound safe-push 也逐项写入；需要 `git add`、`git commit` 或其他交付命令时必须逐条授权，不得依赖默认生命周期分类。非监督式 `exact-only` 不会自动取得 Session Context 核验命令。
 
 策略字段同时进入 authorization snapshot、Git common-dir PM receipt 和 METADATA，并受快照摘要约束。未知策略失败关闭；`exact-only` 只允许 hook-enabled backend，Codex/ZCode 或 Claude `--bare` 一类 `prompt_only_degraded` 路径不能声称逐命令机械保护。Orca 原生完成协议和 receipt 绑定的 tracked 文件删除是独立能力通道，继续由各自身份/路径门禁决定，普通 Shell allowlist 不能绕过。
 

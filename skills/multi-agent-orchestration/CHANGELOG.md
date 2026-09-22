@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.27.8] - 2026-09-22
+
+### 修复
+
+- 修复监督式 Task 协议与 `exact_only` authorization snapshot 的自相矛盾：Task 强制要求的 Session Context 核验命令现在由单一函数生成，并自动加入监督式或绑定预建 Task 的精确 Shell 授权；非监督式精确模式不扩权。
+- 把核验命令改为单行、逐字复制合同，明确禁止 Worker 简写、拆分、追加 `env` 或与其他命令组合；未经授权的 `python3 -c`、pipe、redirect 和相似变体继续失败关闭。
+- 重写监督协议文本的组装方式，消除 heredoc 位于 command substitution 时在 macOS Bash 3.2 下的解析失败；协议输出语义保持不变，仅核验命令改为等价单行。
+
+### 验证
+
+- Homebrew Bash 5.3 与 macOS `/bin/bash` 3.2 的 `test-dependency-install-guard.sh` 均为 `181 pass / 0 fail`，覆盖规范核验命令放行及 `env` 改写拒绝；metadata 均为 `32/32`，launch 均为 `42/42`，Wave 生命周期均为 `12/12`。
+- 规范命令在一致的三项 Session Context 绑定下真实执行，输出唯一绝对路径并通过目录存在性检查。真实 MiniMax/provider 全生命周期尚未重跑，仍为 `NOT_VERIFIED`。
+- Skill quick validate 与 Harness Failure Audit 通过；Security Scan 为 `0 critical / 0 high`，其余均为既有受控能力或测试攻击样例。
+
 ## [2.27.7] - 2026-09-22
 
 ### 新增

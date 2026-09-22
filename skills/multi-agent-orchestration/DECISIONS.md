@@ -1,5 +1,14 @@
 # 决策记录
 
+## DEC-2026-09-22-SUPERVISED-PROTOCOL-COMMAND-AUTHORITY — 协议强制命令必须与执行授权同源
+
+- 日期：2026-09-22
+- 状态：已采纳
+- 背景：Round 36 r5 的 `exact_only` 实测中，监督协议要求 Worker 核验 Session Context，但 authorization snapshot 没有同一条命令。门禁正确拒绝了 Worker 的简写和复合改写，却也使协议要求在当前权限下不可完成；继续派发只会产生无效样本。
+- 决策：把 Session Context 核验收敛为一条单行规范命令，由 `orca-supervised-protocol.sh` 的同一函数同时生成 Task 前缀文本和监督式精确 Shell 授权。自动授权只覆盖监督式或绑定预建 Task 的 `exact_only` Worker；默认策略与普通非监督式精确模式不扩张。任何简写、拆分、前缀包装或参数改写仍按未授权命令拒绝。
+- 理由：协议义务必须在冻结权限内可执行，但修复不能退化为放宽通用 compound Shell。单一来源同时消除文档/授权漂移，并降低弱模型复制多行命令时的变形概率。
+- 重新评估条件：若宿主提供不经普通 Shell 的可信 Session Context 查询能力，可用专门 capability 替代该命令；替换前必须保留任务文本与执行授权的同源性及可审计拒绝证据。
+
 ## DEC-2026-09-22-EXACT-SHELL-POLICY — 高控制任务显式关闭通用安全 Shell 类
 
 - 日期：2026-09-22

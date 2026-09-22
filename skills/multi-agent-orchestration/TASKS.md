@@ -39,13 +39,14 @@ Hermes 专项和 ZCode 专项不插入上述顺序；只有卡片状态转为 `R
 
 ## TASK-2026-09-22-SUPERVISED-SESSION-PROBE-AUTHORITY — 对齐监督协议核验命令与精确 Shell 授权
 
-- 状态：`IN_PROGRESS`；优先级：`P0`；类型：`integration-fix`；Owner：Codex `/root`。
+- 状态：`COMPLETE`；优先级：`P0`；类型：`integration-fix`；Owner：Codex `/root`。
 - 候选合同：沿用分支 `codex/mao-exact-shell-policy` 的后续小版本修复；integration base `main`；起点为 exact Shell 文档提交 `f91a8ad3546f55fa2548db6dcc5e8e2a88ae4ab6`。
 - 触发证据：`course-generator` Round 36 r5 的 MiniMax Worker 在 `exact_only` 下被连续拒绝。原始结构化 transcript 证明其中前两次并非越权执行，而是 Worker 尝试满足监督协议的 Session Context 核验/启动定位：Task 前缀强制要求运行一条 `jq + ls` 核验命令，但 spawn 写入的 authorization snapshot 没有该命令，协议与机械权限自相矛盾。第三次未经授权的 `python3 -c` 仍应继续拒绝。
 - 目标：为监督式 Worker 建立单一来源、单行、可逐字复制的 Session Context 核验命令；Task 前缀和 `exact_only` authorization snapshot 必须消费同一字符串。只自动加入这一条协议必需命令，不开放任意 compound Shell、`python3 -c`、pipe、redirect 或相似变体。
 - 允许范围：`scripts/orca-supervised-protocol.sh`、`scripts/spawn-worker.sh`、对应定向测试、`SKILL.md`、`references/02-runtime-dependencies.md`、本 Skill 的 `TASKS.md`、`DECISIONS.md`、`CHANGELOG.md`，以及公开版本索引所需的根 `README.md`。
 - 验收：协议中的代码块与 authority helper 逐字一致且单行；监督式 `exact_only` 快照自动包含该命令；非监督式及默认 Shell 策略行为不扩张；未经授权 Python 和改写后的复合命令继续拒绝；Homebrew Bash 与 macOS Bash 3.2 的定向回归通过。
 - 非目标：本任务不实现拒绝后的 Dispatch 自动 fencing，不改变失败终态 completion authority，也不把一次协议对齐扩大为真实 provider 全生命周期通过。
+- 交付证据：任务登记 commit `f28085cb`；实现与回归 commit `91535f34`。Homebrew Bash 5.3 与 macOS Bash 3.2 的依赖门禁均为 `181/181`，metadata 均为 `32/32`，launch 均为 `42/42`，Wave 生命周期均为 `12/12`；规范命令真实执行返回一致的 Session Context 与存在目录。Skill quick validate 与 Harness Failure Audit 通过，Security Scan 为 `0 critical / 0 high`。真实 MiniMax/provider canary 尚未重跑，保留为 `NOT_VERIFIED`。
 
 ## TASK-2026-09-14-GIT-RM-AUTHORITY — 明确 tracked 文件删除权限
 
