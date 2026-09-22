@@ -59,6 +59,8 @@ source "$SCRIPT_DIR/harness-backend-policy.sh"
 source "$SCRIPT_DIR/provider-lease-root.sh"
 # shellcheck source=spawn-worker-deps.sh
 source "$SCRIPT_DIR/spawn-worker-deps.sh"
+# shellcheck source=orca-supervised-protocol.sh
+source "$SCRIPT_DIR/orca-supervised-protocol.sh"
 
 PROJECT_DIR=""
 BRANCH=""
@@ -852,6 +854,11 @@ write_install_authorization() {
     "git branch --show-current"
     "git status --short"
   )
+  while IFS= read -r protocol_command; do
+    [ -n "$protocol_command" ] || continue
+    EFFECTIVE_ALLOWED_SHELL_COMMANDS+=("$protocol_command")
+  done < <(orca_supervised_protocol_exact_shell_commands \
+    "$SHELL_POLICY" "$ORCA_SUPERVISED" "$ORCA_TASK_ID")
   [ -z "$SAFE_PUSH_COMMAND" ] || EFFECTIVE_ALLOWED_SHELL_COMMANDS+=("$SAFE_PUSH_COMMAND")
   EFFECTIVE_ALLOWED_SHELL_COMMANDS+=("${VERIFY_COMMANDS[@]}" "${ALLOWED_SHELL_COMMANDS[@]}")
   shell_commands_json=$(array_to_json "${EFFECTIVE_ALLOWED_SHELL_COMMANDS[@]}" | jq 'unique')

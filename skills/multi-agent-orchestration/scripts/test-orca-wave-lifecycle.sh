@@ -122,6 +122,27 @@ if [[ "$prefixed_spec" == SUPERVISED\ COMPLETION\ PROTOCOL* ]] \
 else
   bad "Task-spec completion reminder missing or misplaced"
 fi
+probe_command=$(bash -c 'source "$1"; orca_supervised_session_context_probe_command' _ "$SCRIPT_DIR/orca-supervised-protocol.sh")
+probe_line_count=$(printf '%s\n' "$probe_command" | awk 'END {print NR}')
+if [ "$probe_line_count" -eq 1 ] \
+  && [[ "$prefixed_spec" == *$'```bash\n'"$probe_command"$'\n```'* ]]; then
+  ok "Session Context probe is one canonical single-line Task command"
+else
+  bad "Session Context probe drifted from the Task command"
+fi
+exact_protocol_commands=$(bash -c 'source "$1"; orca_supervised_protocol_exact_shell_commands exact_only 1 ""' _ "$SCRIPT_DIR/orca-supervised-protocol.sh")
+precreated_protocol_commands=$(bash -c 'source "$1"; orca_supervised_protocol_exact_shell_commands exact_only 0 task-precreated' _ "$SCRIPT_DIR/orca-supervised-protocol.sh")
+default_protocol_commands=$(bash -c 'source "$1"; orca_supervised_protocol_exact_shell_commands safe_lifecycle_plus_exact 1 task-precreated' _ "$SCRIPT_DIR/orca-supervised-protocol.sh")
+plain_exact_protocol_commands=$(bash -c 'source "$1"; orca_supervised_protocol_exact_shell_commands exact_only 0 ""' _ "$SCRIPT_DIR/orca-supervised-protocol.sh")
+if [ "$exact_protocol_commands" = "$probe_command" ] \
+  && [ "$precreated_protocol_commands" = "$probe_command" ] \
+  && [ -z "$default_protocol_commands" ] \
+  && [ -z "$plain_exact_protocol_commands" ] \
+  && grep -Fq 'orca_supervised_protocol_exact_shell_commands' "$SCRIPT_DIR/spawn-worker.sh"; then
+  ok "only supervised exact-only authority automatically receives the canonical probe"
+else
+  bad "supervised exact-only authority does not match the canonical probe boundary"
+fi
 
 echo "Case 2: pre-created Tasks are reused without task-create races"
 mkdir -p "$TMP_ROOT/agent-authority"

@@ -3,6 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 GUARD="$SCRIPT_DIR/dependency-install-guard.py"
+# shellcheck source=orca-supervised-protocol.sh
+source "$SCRIPT_DIR/orca-supervised-protocol.sh"
 
 pass=0
 fail=0
@@ -273,7 +275,8 @@ expect_allow "normal git lifecycle command remains available" \
 # the full command string must be present in the immutable snapshot.
 exact_auth="$tmp_root/exact-shell-auth.json"
 invalid_shell_policy_auth="$tmp_root/invalid-shell-policy-auth.json"
-python3 - "$deny_auth" "$exact_auth" "$invalid_shell_policy_auth" <<'PY'
+session_context_probe=$(orca_supervised_session_context_probe_command)
+python3 - "$deny_auth" "$exact_auth" "$invalid_shell_policy_auth" "$session_context_probe" <<'PY'
 import json
 import sys
 
@@ -284,6 +287,7 @@ exact["shell_policy"] = "exact_only"
 exact["allowed_shell_commands"] = [
     "python3 capsule.py --step advance",
     "git status --short",
+    sys.argv[4],
 ]
 with open(sys.argv[2], "w", encoding="utf-8") as stream:
     json.dump(exact, stream, ensure_ascii=False)
@@ -296,6 +300,10 @@ expect_allow "exact Shell policy allows a complete frozen command" \
   hook "$exact_auth" "python3 capsule.py --step advance"
 expect_allow "exact Shell policy allows an explicitly listed Git lifecycle command" \
   hook "$exact_auth" "git status --short"
+expect_allow "exact Shell policy allows the canonical supervised Session Context probe" \
+  hook "$exact_auth" "$session_context_probe"
+expect_block "exact Shell policy rejects a rewritten Session Context probe" "SHELL_COMMAND_NOT_ALLOWLISTED" \
+  hook "$exact_auth" "env $session_context_probe"
 expect_block "exact Shell policy denies generic read commands" "SHELL_COMMAND_NOT_ALLOWLISTED" \
   hook "$exact_auth" "cat capsule.py"
 expect_block "exact Shell policy denies unauthorized inline Python" "SHELL_COMMAND_NOT_ALLOWLISTED" \
@@ -884,19 +892,21 @@ if bash "$SCRIPT_DIR/spawn-worker.sh" \
   else
     not_ok "spawn writes real session context at asserted worktree paths"
   fi
-  if jq -e --arg verify "cd 律师IP/motion-composer && python3 -m unittest discover -s tests -v" '
+  if jq -e --arg verify "cd 律师IP/motion-composer && python3 -m unittest discover -s tests -v" \
+      --arg probe "$session_context_probe" '
       .policy == "deny_by_default"
       and .shell_policy == "exact_only"
       and .authorization_source != ""
       and (.authorized_commands == ["npm ci"])
       and (.allowed_shell_commands | index("pwd") != null)
       and (.allowed_shell_commands | index($verify) != null)
+      and (.allowed_shell_commands | index($probe) == null)
       and .allowed_write_paths == ["base.txt"]
       and .verification == {required:true,source:"cli:--verify-cmd",commands:[$verify]}
     ' "$auth_file" >/dev/null; then
-    ok "spawn writes exact verification command into authorization snapshot"
+    ok "plain exact-only spawn keeps the supervised probe out of its authorization snapshot"
   else
-    not_ok "spawn writes exact verification command into authorization snapshot"
+    not_ok "plain exact-only spawn keeps the supervised probe out of its authorization snapshot"
   fi
   if jq -e '.execution_authority.install_guard_mode == "hook" and .execution_authority.environment_mutation_policy == "deny_by_default" and .execution_authority.shell_policy == "exact_only" and .execution_authority.enforcement_source == "pretool_hook_settings_wired_process_snapshot_runtime_unproven" and .execution_authority.worker_mirror_authoritative == false' "$metadata_file" >/dev/null; then
     ok "spawn records install guard mode in metadata"

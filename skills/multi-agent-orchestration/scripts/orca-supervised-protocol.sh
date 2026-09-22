@@ -1,47 +1,52 @@
 #!/usr/bin/env bash
 # Shared, deterministic Task-spec prefix for Orca supervised workers.
 
+# Keep the supervised Session Context probe in one source of truth.  Exact-shell
+# workers must receive this byte-identical string in both the Task spec and the
+# authorization snapshot; otherwise the protocol itself asks for a denied
+# command.  Keep it on one line so weaker workers can copy it without silently
+# changing whitespace or splitting one authorized command into two commands.
+orca_supervised_session_context_probe_command() {
+  cat <<'COMMAND'
+jq -ner '(env.WORKER_SESSION_CONTEXT // "") as $context | (env.SCOPE_GUARD_SESSION_ROOT // "") as $scope | (env.WORKER_INSTALL_AUTH_FILE // "") as $auth | [$context, $scope, $auth] | map(select(length > 0)) as $bindings | if ($bindings | length) == 0 or any($bindings[]; startswith("/") | not) then error("BLOCKED: missing/relative Session Context binding; report to PM") else ([$context, $scope | select(length > 0)] + [$auth | select(length > 0) | sub("/[^/]*$"; "")]) | map(sub("/+$"; "")) | unique | if length != 1 or .[0] == "" then error("BLOCKED: conflicting Session Context binding; report to PM") else .[0] end end' && ls -d -- "${WORKER_SESSION_CONTEXT:-${SCOPE_GUARD_SESSION_ROOT:-${WORKER_INSTALL_AUTH_FILE%/*}}}/."
+COMMAND
+}
+
+# Print protocol-mandated commands that need explicit ordinary-Shell authority.
+# Default policy keeps its existing safe-lifecycle behavior; only supervised
+# exact-only attempts need this narrow automatic entry.
+orca_supervised_protocol_exact_shell_commands() {
+  local shell_policy="$1" supervised="${2:-0}" task_id="${3:-}"
+  if [ "$shell_policy" = "exact_only" ] \
+     && { [ "$supervised" = "1" ] || [ -n "$task_id" ]; }; then
+    orca_supervised_session_context_probe_command
+  fi
+}
+
 orca_supervised_task_spec() {
   local task_spec="$1"
-  local completion_protocol messaging_protocol delivery_protocol protocol
+  local completion_protocol messaging_protocol delivery_protocol protocol session_context_probe
+  local delivery_protocol_head delivery_protocol_tail
+  session_context_probe=$(orca_supervised_session_context_probe_command)
   completion_protocol='SUPERVISED COMPLETION PROTOCOL (MANDATORY): After the business work and verification finish, drain and acknowledge the Worker inbox final follow-up Delivery, then execute the exact worker_done command from the live Orca preamble for this attempt using its real task/dispatch IDs and stop new work. A commit, green tests, STATUS=done, heartbeat, an idle TUI, or merely visible/enqueued guidance does not complete the Dispatch; do not invent or reuse IDs.'
-  messaging_protocol=$(cat <<'MESSAGING'
-WORKER MESSAGING PROTOCOL (MANDATORY):
-- Copy the exact Orca executable, worker handle and Dispatch capability from this attempt's live preamble. Messages never broaden file, Shell, install, Git, release or lifecycle authority.
-- When the coordinator must answer a blocking question, use `orchestration ask --question ... --timeout-ms ...`. A timeout, cancellation or connection loss leaves that one question pending. Resume the original returned message ID with `orchestration ask --resume <message_id> --timeout-ms ...`; never create a duplicate question. `ask` is not a decision gate.
-- At each natural checkpoint — before starting another file, after each scoped test run, and immediately before `worker_done` — call `orchestration check --terminal <worker_handle> --json`. Process every row in the returned Worker Delivery, then advance only that same Worker inbox with `orchestration check --terminal <worker_handle> --ack <delivery_id> --json`; process the next returned batch and repeat until count is zero. Do not use the coordinator handle and do not substitute `--peek`, `--all` or `--unread`: durable enqueue or read-only visibility does not prove this worker processed the guidance.
-- If a consuming check returns `consumer_fenced` or `dispatch_inactive`, this process no longer has an active authoritative Dispatch: stop immediately, do not send `worker_done`, and do not retry that check. Otherwise act only on in-scope guidance and preserve the original task/permission boundary. Stop checking after `worker_done`.
-MESSAGING
-)
+  printf -v messaging_protocol '%s\n%s\n%s\n%s' \
+    'WORKER MESSAGING PROTOCOL (MANDATORY):' \
+    '- Copy the exact Orca executable, worker handle and Dispatch capability from this attempt'"'"'s live preamble. Messages never broaden file, Shell, install, Git, release or lifecycle authority.' \
+    '- When the coordinator must answer a blocking question, use `orchestration ask --question ... --timeout-ms ...`. A timeout, cancellation or connection loss leaves that one question pending. Resume the original returned message ID with `orchestration ask --resume <message_id> --timeout-ms ...`; never create a duplicate question. `ask` is not a decision gate.' \
+    '- At each natural checkpoint — before starting another file, after each scoped test run, and immediately before `worker_done` — call `orchestration check --terminal <worker_handle> --json`. Process every row in the returned Worker Delivery, then advance only that same Worker inbox with `orchestration check --terminal <worker_handle> --ack <delivery_id> --json`; process the next returned batch and repeat until count is zero. Do not use the coordinator handle and do not substitute `--peek`, `--all` or `--unread`: durable enqueue or read-only visibility does not prove this worker processed the guidance.' \
+    '- If a consuming check returns `consumer_fenced` or `dispatch_inactive`, this process no longer has an active authoritative Dispatch: stop immediately, do not send `worker_done`, and do not retry that check. Otherwise act only on in-scope guidance and preserve the original task/permission boundary. Stop checking after `worker_done`.'
   # Keep this literal: Wave Tasks can be created before the worker/worktree exists.
   # Resolve the existing launch binding inside the worker, never in the PM shell.
-  delivery_protocol=$(cat <<'DELIVERY'
-WORKER DELIVERY PROTOCOL (MANDATORY):
-- Start with the smallest in-scope implementation, then run the contract's scoped verification commands, one suite at a time. Do not substitute a full matrix or dependency installation without PM authorization.
-- Execute each frozen verification command byte-for-byte as delivered. Do not prepend export/env/cd, add flags, wrap command substitutions, pipe/redirect it or turn it into a multiline body; ask the PM for corrected authority when the stored command is not applicable.
-- `git rm` is never granted by a generic exact Shell allowlist. A hook-enabled worker may delete only one tracked regular file or symlink with `git rm -- <canonical repo-relative path>` when that exact path was frozen at spawn; scope globs, flags, multiple paths, directories/gitlinks, pathspecs and compound Shell remain denied. Prompt-only degraded backends cannot claim mechanical deletion enforcement and must defer high-risk deletion to a hook-enabled worker or PM.
-- Before writing checkpoints, run this read-only command in the worker process to check its already-bound absolute Session Context. WORKER_SESSION_CONTEXT is a location-only launch binding, including when guards are explicitly degraded; it grants no installation, Shell or scope authority and does not prove a hook is active. Every present guard binding must agree with it. Use the first printed path only if BOTH checks succeed; the second checks that it is an existing directory. Missing, relative, unavailable or differently spelled/conflicting bindings are BLOCKED: report to PM; do not guess from cwd, repo root, task title or session name, and do not create another task-state directory.
-```bash
-jq -ner '
-  (env.WORKER_SESSION_CONTEXT // "") as $context |
-  (env.SCOPE_GUARD_SESSION_ROOT // "") as $scope |
-  (env.WORKER_INSTALL_AUTH_FILE // "") as $auth |
-  [$context, $scope, $auth] | map(select(length > 0)) as $bindings |
-  if ($bindings | length) == 0 or any($bindings[]; startswith("/") | not)
-  then error("BLOCKED: missing/relative Session Context binding; report to PM")
-  else ([$context, $scope | select(length > 0)] +
-        [$auth | select(length > 0) | sub("/[^/]*$"; "")]) |
-    map(sub("/+$"; "")) | unique |
-    if length != 1 or .[0] == ""
-    then error("BLOCKED: conflicting Session Context binding; report to PM")
-    else .[0] end
-  end
-' && ls -d -- "${WORKER_SESSION_CONTEXT:-${SCOPE_GUARD_SESSION_ROOT:-${WORKER_INSTALL_AUTH_FILE%/*}}}/."
-```
-- Write RESULT.md and PATCH_SUMMARY.md only under that resolved Session Context, never repository-root RESULT.md; keep these and STATUS.json out of Git. Record exact verification commands/exits, changed files, limitations and the real 40-character git rev-parse HEAD. These files are evidence, not new completion authority.
-- For implementation changes, git add only the task-authorized files and commit the verified deliverable before reporting success, even when PM owns push/PR. Do not stage other workers' changes or checkpoint/runtime files. Review-only or genuinely no-change work must report no changes and the real HEAD, not manufacture an empty commit. Push, PR and history changes follow the PM task contract; this protocol grants none of them.
-DELIVERY
-)
+  printf -v delivery_protocol_head '%s\n%s\n%s\n%s\n%s' \
+    'WORKER DELIVERY PROTOCOL (MANDATORY):' \
+    '- Start with the smallest in-scope implementation, then run the contract'"'"'s scoped verification commands, one suite at a time. Do not substitute a full matrix or dependency installation without PM authorization.' \
+    '- Execute each frozen verification command byte-for-byte as delivered. Do not prepend export/env/cd, add flags, wrap command substitutions, pipe/redirect it or turn it into a multiline body; ask the PM for corrected authority when the stored command is not applicable.' \
+    '- `git rm` is never granted by a generic exact Shell allowlist. A hook-enabled worker may delete only one tracked regular file or symlink with `git rm -- <canonical repo-relative path>` when that exact path was frozen at spawn; scope globs, flags, multiple paths, directories/gitlinks, pathspecs and compound Shell remain denied. Prompt-only degraded backends cannot claim mechanical deletion enforcement and must defer high-risk deletion to a hook-enabled worker or PM.' \
+    '- Before writing checkpoints, run the exact single-line read-only command below byte-for-byte in the worker process; do not simplify, split or combine it. It checks the already-bound absolute Session Context. WORKER_SESSION_CONTEXT is a location-only launch binding, including when guards are explicitly degraded; it grants no installation, Shell or scope authority and does not prove a hook is active. Every present guard binding must agree with it. Use the first printed path only if BOTH checks succeed; the second checks that it is an existing directory. Missing, relative, unavailable or differently spelled/conflicting bindings are BLOCKED: report to PM; do not guess from cwd, repo root, task title or session name, and do not create another task-state directory.'
+  printf -v delivery_protocol_tail '%s\n%s' \
+    '- Write RESULT.md and PATCH_SUMMARY.md only under that resolved Session Context, never repository-root RESULT.md; keep these and STATUS.json out of Git. Record exact verification commands/exits, changed files, limitations and the real 40-character git rev-parse HEAD. These files are evidence, not new completion authority.' \
+    '- For implementation changes, git add only the task-authorized files and commit the verified deliverable before reporting success, even when PM owns push/PR. Do not stage other workers'"'"' changes or checkpoint/runtime files. Review-only or genuinely no-change work must report no changes and the real HEAD, not manufacture an empty commit. Push, PR and history changes follow the PM task contract; this protocol grants none of them.'
+  delivery_protocol="$delivery_protocol_head"$'\n```bash\n'"$session_context_probe"$'\n```\n'"$delivery_protocol_tail"
   protocol="$completion_protocol"$'\n\n'"$messaging_protocol"$'\n\n'"$delivery_protocol"
   # Exact-prefix idempotence also covers callers reusing an already prepared spec.
   case "$task_spec" in
