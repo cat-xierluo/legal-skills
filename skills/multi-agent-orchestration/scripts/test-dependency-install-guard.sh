@@ -960,7 +960,9 @@ if bash "$SCRIPT_DIR/spawn-worker.sh" \
     ' "$settings_file" >/dev/null; then
     ok "spawn merges exact Claude Bash permissions and hook without overwriting existing settings"
   else
-    jq . "$settings_file" >&2 || true
+    if ! jq . "$settings_file" >&2; then
+      printf 'settings diagnostic is not valid JSON: %s\n' "$settings_file" >&2
+    fi
     not_ok "spawn merges exact Claude Bash permissions and hook without overwriting existing settings"
   fi
   if ! receipt_file=$(jq -er '.execution_authority.authority_receipt_file | select(type == "string" and length > 0)' "$metadata_file"); then
