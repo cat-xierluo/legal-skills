@@ -48,6 +48,17 @@ Hermes 专项和 ZCode 专项不插入上述顺序；只有卡片状态转为 `R
 - 非目标：本任务不实现拒绝后的 Dispatch 自动 fencing，不改变失败终态 completion authority，也不把一次协议对齐扩大为真实 provider 全生命周期通过。
 - 交付证据：任务登记 commit `f28085cb`；实现与回归 commit `91535f34`。Homebrew Bash 5.3 与 macOS Bash 3.2 的依赖门禁均为 `181/181`，metadata 均为 `32/32`，launch 均为 `42/42`，Wave 生命周期均为 `12/12`；规范命令真实执行返回一致的 Session Context 与存在目录。Skill quick validate 与 Harness Failure Audit 通过，Security Scan 为 `0 critical / 0 high`。真实 MiniMax/provider canary 尚未重跑，保留为 `NOT_VERIFIED`。
 
+## TASK-2026-09-23-CLAUDE-EXACT-SHELL-PERMISSION-BRIDGE — 对齐 Claude 上游权限与精确 Shell 授权
+
+- 状态：`IN_PROGRESS`；优先级：`P0`；类型：`integration-fix`；Owner：Codex `/root`。
+- 候选合同：沿用分支 `codex/mao-exact-shell-policy` 的后续小版本修复；integration base `main`；immutable start `a9063d04ca03ffe2539b8ec413bd2aa727904817`。
+- 触发证据：`course-generator` Round 36 r6 的 MiniMax Worker 已成功执行 v2.27.8 的规范 Session Context 核验命令，但随后 Claude Code `--permission-mode auto` 在 PreToolUse hook 之前拒绝了 authorization snapshot 已逐字允许的 Python 胶囊，提示应添加 Bash permission rule。该命令没有进入现有 hook，因此 r6 只能记为 protocol invalid run；这不是课程产出质量样本。
+- 目标：仅对 hook-enabled Claude Code + `exact_only` Worker，把同一份冻结 `allowed_shell_commands` 编译为项目本地 Claude `permissions.allow` 的逐字 Bash rule，使宿主上游权限不会先于 hook 拒绝合法精确命令；PreToolUse hook 与 PM receipt 继续作为最终权限来源，不得切换 `bypassPermissions`，不得生成通配前缀或扩大非 Shell 工具权限。
+- 兼容与失败边界：保留 settings 中既有 permission rules 与 hooks；重复启动不得重复写入；无法安全编码为 Claude rule 的命令必须明确失败关闭或留在 hook 可证明但上游未放行的状态，不能静默改写命令。默认 Shell 策略、其他 backend、prompt-only 降级与非监督式行为不扩张。
+- 允许范围：`scripts/spawn-worker.sh`、对应定向测试、`SKILL.md`、`references/02-runtime-dependencies.md`、本 Skill 的 `TASKS.md`、`DECISIONS.md`、`CHANGELOG.md`，以及公开版本索引所需的根 `README.md`。
+- 验收：冻结快照与 Claude allow rules 逐项可追溯且只含 exact rules；保留既有 `Read` 等规则与 hook；相似前缀、参数改写、复合包装仍不获得 permission rule，最终 hook 仍拒绝；Homebrew Bash 与 macOS Bash 3.2 定向回归通过；至少一次真实 MiniMax/provider canary 证明合法业务胶囊可到达 hook，才能把 provider 生命周期从 `NOT_VERIFIED` 提升。
+- 非目标：不在本任务实现 Eval Harness 的失败终态 receipt（EHCG-P010）或首次拒绝后的自动 fencing（EHCG-P011）；不把弱模型自行拼接未授权命令误归因于权限桥。
+
 ## TASK-2026-09-14-GIT-RM-AUTHORITY — 明确 tracked 文件删除权限
 
 - 状态：`COMPLETE`；优先级：`P1`；类型：`security-policy`；Owner：Codex `/root`。
