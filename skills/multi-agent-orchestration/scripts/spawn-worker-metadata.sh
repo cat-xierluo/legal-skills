@@ -108,6 +108,7 @@ write_metadata() {
     --arg install_guard_mode "$INSTALL_GUARD_MODE" \
     --arg install_authorization_file "$INSTALL_AUTH_FILE" \
     --arg install_authorization_source "$INSTALL_AUTHORIZATION_SOURCE" \
+    --arg shell_policy "$SHELL_POLICY" \
     --arg install_guard_degradation_source "$INSTALL_GUARD_DEGRADATION_SOURCE" \
     --arg git_expected_name "$GIT_EXPECTED_NAME" \
     --arg git_expected_email "$GIT_EXPECTED_EMAIL" \
@@ -204,6 +205,7 @@ write_metadata() {
       },
       execution_authority: {
         environment_mutation_policy: "deny_by_default",
+        shell_policy: $shell_policy,
         install_guard_mode: $install_guard_mode,
         install_authorization_file: $install_authorization_file,
         install_authorization_source: $install_authorization_source,

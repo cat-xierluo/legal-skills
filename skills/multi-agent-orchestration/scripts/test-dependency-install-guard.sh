@@ -268,6 +268,47 @@ expect_block "force push is denied even under widened default" "SHELL_COMMAND_NO
 expect_allow "normal git lifecycle command remains available" \
   hook "$deny_auth" "git diff --check"
 
+# P0 exact Shell policy: keep legacy safe lifecycle behavior as the default,
+# but let controlled evaluations opt out of that generic class.  In exact mode
+# the full command string must be present in the immutable snapshot.
+exact_auth="$tmp_root/exact-shell-auth.json"
+invalid_shell_policy_auth="$tmp_root/invalid-shell-policy-auth.json"
+python3 - "$deny_auth" "$exact_auth" "$invalid_shell_policy_auth" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    base = json.load(stream)
+exact = dict(base)
+exact["shell_policy"] = "exact_only"
+exact["allowed_shell_commands"] = [
+    "python3 capsule.py --step advance",
+    "git status --short",
+]
+with open(sys.argv[2], "w", encoding="utf-8") as stream:
+    json.dump(exact, stream, ensure_ascii=False)
+invalid = dict(exact)
+invalid["shell_policy"] = "almost_exact"
+with open(sys.argv[3], "w", encoding="utf-8") as stream:
+    json.dump(invalid, stream, ensure_ascii=False)
+PY
+expect_allow "exact Shell policy allows a complete frozen command" \
+  hook "$exact_auth" "python3 capsule.py --step advance"
+expect_allow "exact Shell policy allows an explicitly listed Git lifecycle command" \
+  hook "$exact_auth" "git status --short"
+expect_block "exact Shell policy denies generic read commands" "SHELL_COMMAND_NOT_ALLOWLISTED" \
+  hook "$exact_auth" "cat capsule.py"
+expect_block "exact Shell policy denies unauthorized inline Python" "SHELL_COMMAND_NOT_ALLOWLISTED" \
+  hook "$exact_auth" 'python3 -c "print(1)"'
+expect_block "exact Shell policy denies an argv rewrite" "SHELL_COMMAND_NOT_ALLOWLISTED" \
+  hook "$exact_auth" "python3 capsule.py --step plan"
+expect_block "exact Shell policy denies a pipeline of otherwise safe commands" "SHELL_COMMAND_NOT_ALLOWLISTED" \
+  hook "$exact_auth" "git status --short | cat"
+expect_block "exact Shell policy denies output redirect without an exact grant" "SHELL_COMMAND_NOT_ALLOWLISTED" \
+  hook "$exact_auth" "git status --short > /tmp/status.txt"
+expect_block "unknown Shell policy fails closed" "INSTALL_AUTHORIZATION_INVALID" \
+  hook "$invalid_shell_policy_auth" "git status --short"
+
 # v2.22.0 worker 默认权限放大（用户决策 2026-09-06）：worker 被隔离在专属分支
 # worktree 内，push+PR 是必要交付路径。safe 类从「裸命令白名单」升级为「分段校验」：
 # 每段必须是安全读或安全交付命令；force/主干/远端删除仍 fail-closed。
@@ -815,6 +856,7 @@ if bash "$SCRIPT_DIR/spawn-worker.sh" \
   --require-verification \
   --allow-install-command "npm ci" \
   --install-authorization-source "项目锁文件验证流程明确授权" \
+  --shell-policy exact-only \
   --allow-paths "base.txt" \
   --git-expected-name "Test" \
   --git-expected-email "test@example.invalid" \
@@ -844,6 +886,7 @@ if bash "$SCRIPT_DIR/spawn-worker.sh" \
   fi
   if jq -e --arg verify "cd 律师IP/motion-composer && python3 -m unittest discover -s tests -v" '
       .policy == "deny_by_default"
+      and .shell_policy == "exact_only"
       and .authorization_source != ""
       and (.authorized_commands == ["npm ci"])
       and (.allowed_shell_commands | index("pwd") != null)
@@ -855,7 +898,7 @@ if bash "$SCRIPT_DIR/spawn-worker.sh" \
   else
     not_ok "spawn writes exact verification command into authorization snapshot"
   fi
-  if jq -e '.execution_authority.install_guard_mode == "hook" and .execution_authority.environment_mutation_policy == "deny_by_default" and .execution_authority.enforcement_source == "pretool_hook_settings_wired_process_snapshot_runtime_unproven" and .execution_authority.worker_mirror_authoritative == false' "$metadata_file" >/dev/null; then
+  if jq -e '.execution_authority.install_guard_mode == "hook" and .execution_authority.environment_mutation_policy == "deny_by_default" and .execution_authority.shell_policy == "exact_only" and .execution_authority.enforcement_source == "pretool_hook_settings_wired_process_snapshot_runtime_unproven" and .execution_authority.worker_mirror_authoritative == false' "$metadata_file" >/dev/null; then
     ok "spawn records install guard mode in metadata"
   else
     not_ok "spawn records install guard mode in metadata"
@@ -913,6 +956,7 @@ if bash "$SCRIPT_DIR/spawn-worker.sh" \
        '.authorization_sha256 == $authorization_digest
         and $receipt_digest == $actual_receipt_digest
         and .install_guard_mode == "hook"
+        and .authorization_snapshot.shell_policy == "exact_only"
         and .verification == {required:true,source:"cli:--verify-cmd",commands:[$verify]}
         and (.authorization_snapshot.allowed_shell_commands | index($verify) != null)
         and .authorization_snapshot.allowed_write_paths == ["base.txt"]' "$receipt_file" >/dev/null; then
@@ -965,6 +1009,23 @@ else
   fi
 fi
 rm -f /tmp/dependency-install-unsupported.out
+
+if bash "$SCRIPT_DIR/spawn-worker.sh" \
+  --project "$spawn_repo" --branch feat/exact-prompt-only --session "$session-exact-prompt-only" \
+  --worker-backend codex --command "sleep 1" --shell-policy exact-only \
+  --allow-prompt-only-install-guard "test fixture accepts only ordinary prompt degradation" \
+  --dry-run --no-orca-mode \
+  >/tmp/dependency-install-exact-prompt-only.out 2>&1; then
+  not_ok "exact Shell policy rejects prompt-only backends"
+else
+  if grep -qF "exact-only requires a hook-enabled worker backend" /tmp/dependency-install-exact-prompt-only.out; then
+    ok "exact Shell policy rejects prompt-only backends"
+  else
+    cat /tmp/dependency-install-exact-prompt-only.out >&2 || true
+    not_ok "exact Shell policy rejects prompt-only backends"
+  fi
+fi
+rm -f /tmp/dependency-install-exact-prompt-only.out
 
 # v2.11.0：--bare 隐式自动降级已撤销，改为两条显式契约——
 # ① 未带 --allow-prompt-only-install-guard 时 fail-closed；

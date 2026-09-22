@@ -169,6 +169,7 @@ ORCA_SUPERVISED_DISPATCH_ID=""  # helper 输出（ctx_xxx）
 INSTALL_AUTHORIZATION_SOURCE=""
 AUTHORIZED_INSTALL_COMMANDS=()
 ALLOWED_SHELL_COMMANDS=()
+SHELL_POLICY="safe_lifecycle_plus_exact"
 PYTHON_RUNTIME_SYMLINK=""
 # --deps-mode（FaroPDF 2026-08-30 连环坑）：node_modules 依赖补偿模式。
 # 默认 auto=现行为完全不变（无 --allow-install-command 时软链）；auto 推断 local、
@@ -335,6 +336,11 @@ case "$WORKER_BACKEND" in
     exit 64
     ;;
 esac
+
+if [ "$SHELL_POLICY" = "exact_only" ] && [ "$INSTALL_GUARD_MODE" != "hook" ]; then
+  echo "ERROR: --shell-policy exact-only requires a hook-enabled worker backend; prompt-only enforcement cannot prove per-command denial (fail-closed)" >&2
+  exit 64
+fi
 
 PROJECT_DIR=$(cd "$PROJECT_DIR" && pwd -P)
 
@@ -854,6 +860,7 @@ write_install_authorization() {
     --arg schema "multi-agent-orchestration.install-authorization.v1" \
     --arg policy "deny_by_default" \
     --arg source "$INSTALL_AUTHORIZATION_SOURCE" \
+    --arg shell_policy "$SHELL_POLICY" \
     --arg verification_source "$VERIFY_COMMAND_SOURCE" \
     --argjson verification_required "$REQUIRE_VERIFICATION" \
     --argjson verification_commands "$(array_to_json "${VERIFY_COMMANDS[@]}")" \
@@ -863,6 +870,7 @@ write_install_authorization() {
     '{
       schema: $schema,
       policy: $policy,
+      shell_policy: $shell_policy,
       authorization_source: $source,
       authorized_commands: $commands,
       allowed_shell_commands: $shell_commands,

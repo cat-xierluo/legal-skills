@@ -85,6 +85,7 @@ reset_metadata_case() {
   INSTALL_GUARD_MODE="hook"
   INSTALL_AUTH_FILE="$SESSION_CONTEXT/INSTALL_AUTHORIZATION.json"
   INSTALL_AUTHORIZATION_SOURCE="user approval"
+  SHELL_POLICY="exact_only"
   INSTALL_GUARD_DEGRADATION_SOURCE=""
   GIT_EXPECTED_NAME="Expected User"
   GIT_EXPECTED_EMAIL="expected@example.com"
@@ -131,6 +132,8 @@ assert_jq "$METADATA_FILE" '.verification.required == true and .verification.sou
   "verification authority source and requirement are auditable"
 assert_jq "$METADATA_FILE" '.execution_authority.allowed_shell_commands | length == 2' \
   "allowed Shell commands remain unique"
+assert_jq "$METADATA_FILE" '.execution_authority.shell_policy == "exact_only"' \
+  "exact Shell policy remains auditable"
 assert_jq "$METADATA_FILE" '.execution_authority.allowed_write_paths == ["skills/a/file.md","skills/b/other.py"]' \
   "tracked-file deletion scope is published from the frozen authority snapshot"
 assert_jq "$METADATA_FILE" '.execution_authority.authority_receipt_sha256 == "receipt-content-sha" and .execution_authority.authorization_snapshot_sha256 == "authorization-snapshot-sha"' \

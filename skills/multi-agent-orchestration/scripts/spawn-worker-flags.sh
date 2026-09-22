@@ -178,6 +178,12 @@ Options:
                    passed via --verify-cmd are included automatically. All other Shell commands
                    are denied by the PreToolUse hook; install-like commands must use the separate
                    --allow-install-command + authorization-source path.
+  --shell-policy MODE
+                   Shell execution policy. Default: safe-lifecycle-plus-exact (keeps the built-in
+                   segmented read/delivery command classes plus exact grants). exact-only disables
+                   the generic safe class, so ordinary Shell must match one complete
+                   allowed_shell_commands string. Requires a hook-enabled backend for mechanical
+                   enforcement; protocol and receipt-bound high-risk capabilities keep their own gates.
   --git-expected-name NAME
   --git-expected-email EMAIL
   --git-integration-base REF
@@ -440,6 +446,21 @@ parse_spawn_worker_args() {
         ;;
       --allow-shell-command)
         ALLOWED_SHELL_COMMANDS+=("$2")
+        shift 2
+        ;;
+      --shell-policy)
+        case "$2" in
+          safe-lifecycle-plus-exact)
+            SHELL_POLICY="safe_lifecycle_plus_exact"
+            ;;
+          exact-only)
+            SHELL_POLICY="exact_only"
+            ;;
+          *)
+            echo "ERROR: --shell-policy only accepts safe-lifecycle-plus-exact|exact-only (got: $2)" >&2
+            exit 64
+            ;;
+        esac
         shift 2
         ;;
       --python-runtime-symlink)

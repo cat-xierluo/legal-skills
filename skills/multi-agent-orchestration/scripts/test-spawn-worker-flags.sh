@@ -81,6 +81,7 @@ reset_defaults() {
   INSTALL_AUTHORIZATION_SOURCE=""
   AUTHORIZED_INSTALL_COMMANDS=()
   ALLOWED_SHELL_COMMANDS=()
+  SHELL_POLICY="safe_lifecycle_plus_exact"
   GIT_EXPECTED_NAME=""
   GIT_EXPECTED_EMAIL=""
   GIT_INTEGRATION_BASE=""
@@ -116,6 +117,7 @@ parse_spawn_worker_args \
   --allow-install-command "pip install demo" \
   --install-authorization-source "user approval" \
   --allow-shell-command "git status" \
+  --shell-policy exact-only \
   --deps-mode local \
   --git-expected-name "Expected User" --git-expected-email expected@example.com \
   --git-integration-base origin/main --git-push-remote upstream \
@@ -155,6 +157,7 @@ assert_eq "${#AUTHORIZED_INSTALL_COMMANDS[@]}:${AUTHORIZED_INSTALL_COMMANDS[0]}"
   "1:pip install demo" "install authorization command parsed"
 assert_eq "${#ALLOWED_SHELL_COMMANDS[@]}:${ALLOWED_SHELL_COMMANDS[0]}" \
   "1:git status" "allowed shell command parsed"
+assert_eq "$SHELL_POLICY" "exact_only" "exact Shell policy parsed"
 assert_eq "$DEPS_MODE" "local" "deps-mode parsed"
 
 set +e
@@ -192,6 +195,8 @@ invalid_deps_output=$( (parse_spawn_worker_args --deps-mode nonsense) 2>&1 )
 invalid_deps_rc=$?
 invalid_setup_output=$( (parse_spawn_worker_args --orca-setup-mode unsafe) 2>&1 )
 invalid_setup_rc=$?
+invalid_shell_policy_output=$( (parse_spawn_worker_args --shell-policy almost-exact) 2>&1 )
+invalid_shell_policy_rc=$?
 set -e
 assert_eq "$invalid_deps_rc" "64" "invalid --deps-mode keeps exit 64"
 if printf '%s' "$invalid_deps_output" | grep -Fq 'only accepts auto|symlink|local'; then
@@ -204,6 +209,12 @@ if printf '%s' "$invalid_setup_output" | grep -Fq 'only accepts skip|inherit|run
   ok "invalid --orca-setup-mode keeps diagnostic"
 else
   bad "invalid --orca-setup-mode keeps diagnostic"
+fi
+assert_eq "$invalid_shell_policy_rc" "64" "invalid --shell-policy keeps exit 64"
+if printf '%s' "$invalid_shell_policy_output" | grep -Fq 'only accepts safe-lifecycle-plus-exact|exact-only'; then
+  ok "invalid --shell-policy keeps diagnostic"
+else
+  bad "invalid --shell-policy keeps diagnostic"
 fi
 
 if grep -Fq 'source "$SCRIPT_DIR/spawn-worker-flags.sh"' "$SPAWN_WORKER" \

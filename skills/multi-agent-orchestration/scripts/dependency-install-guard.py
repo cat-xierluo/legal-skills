@@ -72,7 +72,7 @@ def deny(code: str, reason: str) -> None:
 
 def load_authorization(
     path_text: str, encoded_text: str
-) -> tuple[str, set[str], set[str], tuple[str, ...]]:
+) -> tuple[str, set[str], set[str], tuple[str, ...], str]:
     try:
         if encoded_text:
             raw = base64.b64decode(encoded_text, validate=True).decode("utf-8")
@@ -96,15 +96,17 @@ def load_authorization(
     commands = data.get("authorized_commands", [])
     allowed_shell = data.get("allowed_shell_commands", [])
     allowed_write_paths = data.get("allowed_write_paths", [])
+    shell_policy = data.get("shell_policy", "safe_lifecycle_plus_exact")
     if (
         not isinstance(source, str)
         or not isinstance(commands, list)
         or not isinstance(allowed_shell, list)
         or not isinstance(allowed_write_paths, list)
+        or not isinstance(shell_policy, str)
     ):
         raise ValueError(
             "authorization_source/authorized_commands/allowed_shell_commands/"
-            "allowed_write_paths 类型错误"
+            "allowed_write_paths/shell_policy 类型错误"
         )
     if any(not isinstance(item, str) or not item.strip() for item in commands):
         raise ValueError("authorized_commands 只能包含非空字符串")
@@ -116,7 +118,17 @@ def load_authorization(
     normalized_shell = {item.strip() for item in allowed_shell}
     if normalized and not source.strip():
         raise ValueError("存在授权命令但缺少可审计 authorization_source")
-    return source.strip(), normalized, normalized_shell, tuple(allowed_write_paths)
+    if shell_policy not in {"safe_lifecycle_plus_exact", "exact_only"}:
+        raise ValueError(
+            "shell_policy 只能是 safe_lifecycle_plus_exact 或 exact_only"
+        )
+    return (
+        source.strip(),
+        normalized,
+        normalized_shell,
+        tuple(allowed_write_paths),
+        shell_policy,
+    )
 
 
 def strip_heredoc_bodies(command: str) -> str:
@@ -1006,7 +1018,13 @@ def main() -> int:
     command = command.strip()
 
     try:
-        source, authorized, allowed_shell, _mirror_allowed_write_paths = load_authorization(
+        (
+            source,
+            authorized,
+            allowed_shell,
+            _mirror_allowed_write_paths,
+            shell_policy,
+        ) = load_authorization(
             auth_file,
             os.environ.get("WORKER_INSTALL_AUTH_B64", "").strip(),
         )
@@ -1037,7 +1055,9 @@ def main() -> int:
         deny("GIT_RM_AUTHORITY_BLOCKED", git_rm_reason)
         return 0
     if not is_install_command(command):
-        if command in allowed_shell or is_safe_lifecycle_command(command):
+        if command in allowed_shell:
+            return 0
+        if shell_policy == "safe_lifecycle_plus_exact" and is_safe_lifecycle_command(command):
             return 0
         deny(
             "SHELL_COMMAND_NOT_ALLOWLISTED",
