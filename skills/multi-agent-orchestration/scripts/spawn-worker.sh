@@ -1208,6 +1208,71 @@ merge_pretool_hook() {
   echo "SPAWN_WORKER_HOOK_SETTINGS: $settings_file matcher=$matcher"
 }
 
+# Claude Code evaluates its own permissions before running PreToolUse hooks.
+# In exact_only mode, mirror the same frozen, exact command authority into
+# local settings so an allowed command can reach the hook.  The hook and PM
+# receipt remain authoritative: this bridge never creates prefix/wildcard
+# rules, never enables another tool, and never replaces an existing rule.
+merge_claude_exact_shell_permissions() {
+  local settings_file="$1"
+  local rules_json rule_count input_file empty_file tmp_file
+
+  case "$WORKER_BACKEND" in
+    claude-code|claude_code) ;;
+    *) return 0 ;;
+  esac
+  [ "$SHELL_POLICY" = "exact_only" ] || return 0
+
+  if ! rules_json=$(printf '%s\n' "$INSTALL_AUTH_JSON" | jq -ce '
+      [((.allowed_shell_commands // []) + (.authorized_commands // []))[] as $command
+       | if ($command | contains("*")) then
+           error("exact Claude Bash permission rules cannot contain wildcard *")
+         else
+           "Bash(" +
+           ($command
+             | gsub("\\\\"; "\\\\")
+             | gsub("\\("; "\\(")
+             | gsub("\\)"; "\\)")) +
+           ")"
+         end]
+      | unique'); then
+    echo "ERROR: exact Shell authority cannot be encoded as non-wildcard Claude permission rules (fail-closed)" >&2
+    return 1
+  fi
+  rule_count=$(printf '%s\n' "$rules_json" | jq 'length') || return 1
+
+  if [ "$DRY_RUN" -eq 1 ]; then
+    echo "SPAWN_WORKER_CLAUDE_PERMISSION_BRIDGE_DRY_RUN: file=$settings_file exact_rules=$rule_count"
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$settings_file")"
+  input_file="$settings_file"
+  empty_file=""
+  if [ ! -f "$input_file" ]; then
+    empty_file=$(mktemp "${TMPDIR:-/tmp}/worker-settings.XXXXXX")
+    printf '{}\n' > "$empty_file"
+    input_file="$empty_file"
+  fi
+
+  tmp_file="${settings_file}.tmp.$$"
+  if ! jq --argjson exact_rules "$rules_json" '
+      .permissions = (.permissions // {})
+      | .permissions.allow = (
+          reduce $exact_rules[] as $rule
+            ((.permissions.allow // []);
+             if index($rule) == null then . + [$rule] else . end)
+        )' "$input_file" > "$tmp_file"; then
+    rm -f "$tmp_file"
+    [ -z "$empty_file" ] || rm -f "$empty_file"
+    echo "ERROR: invalid settings JSON; refusing to install Claude exact Shell permission bridge: $settings_file" >&2
+    return 1
+  fi
+  mv "$tmp_file" "$settings_file"
+  [ -z "$empty_file" ] || rm -f "$empty_file"
+  echo "SPAWN_WORKER_CLAUDE_PERMISSION_BRIDGE: $settings_file exact_rules=$rule_count source=frozen_authorization_snapshot"
+}
+
 # 默认安装依赖安装/环境写入硬门禁。精确命令只有同时带可审计授权来源才放行。
 dependency_install_guard_setup() {
   if [ "$INSTALL_GUARD_MODE" = "prompt_only_degraded" ]; then
@@ -1263,6 +1328,7 @@ dependency_install_guard_setup() {
   case "$WORKER_BACKEND" in
     claude-code|claude_code)
       merge_pretool_hook "$INSTALL_GUARD_SETTINGS_FILE" "Bash|Shell|Terminal|Edit|Write|NotebookEdit|Update" "$hook_command"
+      merge_claude_exact_shell_permissions "$INSTALL_GUARD_SETTINGS_FILE"
       ;;
     codebuddy)
       merge_pretool_hook "$INSTALL_GUARD_SETTINGS_FILE" "Bash|Shell|Terminal|Edit|Write|NotebookEdit|Update" "$hook_command"

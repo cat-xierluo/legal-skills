@@ -865,6 +865,7 @@ if bash "$SCRIPT_DIR/spawn-worker.sh" \
   --allow-install-command "npm ci" \
   --install-authorization-source "项目锁文件验证流程明确授权" \
   --shell-policy exact-only \
+  --allow-shell-command "python3 -c 'print(1)'" \
   --allow-paths "base.txt" \
   --git-expected-name "Test" \
   --git-expected-email "test@example.invalid" \
@@ -944,15 +945,23 @@ if bash "$SCRIPT_DIR/spawn-worker.sh" \
   else
     not_ok "spawn binds author and committer identity into worker process"
   fi
-  if jq -e --arg guard "$guard_hook_command" '
-      .permissions.allow == ["Read"]
+  if jq -e --arg guard "$guard_hook_command" \
+      --arg verify_rule "Bash(cd 律师IP/motion-composer && python3 -m unittest discover -s tests -v)" \
+      --arg python_rule "Bash(python3 -c 'print\\(1\\)')" '
+      (.permissions.allow | index("Read") != null)
+      and (.permissions.allow | index("Bash(pwd)") != null)
+      and (.permissions.allow | index("Bash(npm ci)") != null)
+      and (.permissions.allow | index($verify_rule) != null)
+      and (.permissions.allow | index($python_rule) != null)
+      and ([.permissions.allow[] | select(startswith("Bash(python3 -c"))] | length == 1)
       and ([.hooks.PreToolUse[].matcher] | index("Bash|Shell|Terminal|Edit|Write|NotebookEdit|Update") != null)
       and ([.hooks.PreToolUse[].hooks[].command] | map(select(. == $guard)) | length == 1)
       and ([.hooks.PreToolUse[].hooks[].command] | index("echo audit-hook-preserved") != null)
     ' "$settings_file" >/dev/null; then
-    ok "spawn merges hook without overwriting existing settings"
+    ok "spawn merges exact Claude Bash permissions and hook without overwriting existing settings"
   else
-    not_ok "spawn merges hook without overwriting existing settings"
+    jq . "$settings_file" >&2 || true
+    not_ok "spawn merges exact Claude Bash permissions and hook without overwriting existing settings"
   fi
   if ! receipt_file=$(jq -er '.execution_authority.authority_receipt_file | select(type == "string" and length > 0)' "$metadata_file"); then
     receipt_file=""
@@ -1003,6 +1012,24 @@ fi
 tmux kill-session -t "$session" 2>/dev/null || true
 git -C "$spawn_repo" worktree remove --force "$spawn_repo/.claude/worktrees/tmux-feat-install-guard-test" 2>/dev/null || true
 rm -f /tmp/dependency-install-spawn.out /tmp/dependency-install-spawn.err
+
+if bash "$SCRIPT_DIR/spawn-worker.sh" \
+  --project "$spawn_repo" --branch feat/permission-wildcard --session "$session-permission-wildcard" \
+  --worker-backend claude-code --command "$tmp_root/claude 30" \
+  --shell-policy exact-only --allow-shell-command "python3 *.py" \
+  --dry-run --no-orca-mode \
+  >/tmp/dependency-install-permission-wildcard.out 2>&1; then
+  not_ok "exact Claude permission bridge refuses wildcard authority instead of broadening it"
+else
+  if grep -qF "cannot be encoded as non-wildcard Claude permission rules" \
+      /tmp/dependency-install-permission-wildcard.out; then
+    ok "exact Claude permission bridge refuses wildcard authority instead of broadening it"
+  else
+    cat /tmp/dependency-install-permission-wildcard.out >&2 || true
+    not_ok "exact Claude permission bridge refuses wildcard authority instead of broadening it"
+  fi
+fi
+rm -f /tmp/dependency-install-permission-wildcard.out
 
 if bash "$SCRIPT_DIR/spawn-worker.sh" \
   --project "$spawn_repo" --branch feat/unsupported --session "$session-unsupported" \
