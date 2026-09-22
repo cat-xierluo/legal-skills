@@ -34,7 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-09-22 | 更新   | [multi-agent-orchestration](skills/multi-agent-orchestration/)         | v2.27.8 | **监督协议与精确 Shell 权限对齐**：Session Context 核验改为单一来源的单行命令，并同步进入 Task 前缀与监督式授权快照；非监督式不扩权，未经授权 Python 与命令改写继续拒绝，同时修复 macOS Bash 3.2 的协议解析问题。 |
+| 2026-09-23 | 更新   | [multi-agent-orchestration](skills/multi-agent-orchestration/)         | v2.27.9 | **Claude 精确 Shell 权限桥**：从冻结授权快照生成逐字 Bash allow rules，让合法胶囊先通过宿主权限分类器、再由 hook 最终裁决；既有规则与 hooks 保留，通配候选失败关闭，并明确独立状态权限不得被弱模型自行拼接。 |
 | 2026-09-21 | 更新   | [elements-complaint-generator](skills/elements-complaint-generator/)   | v0.15.2 | **含空格路径 Harness 恢复修复**：伪产物路径改用数组保留边界，避免仓库或文件名含空格时备份恢复命令错误分词、遗留伪 DOCX；新增显式空格文件名回归，Harness 28/28。 |
 | 2026-09-21 | 更新   | [multi-agent-orchestration](skills/multi-agent-orchestration/)         | v2.27.6 | **tracked 文件删除权限**：`git rm` 改为 receipt 绑定的高风险分类，仅允许冻结范围内单一 tracked 文件/符号链接；flags、多路径、目录/gitlink、pathspec、Shell 包装与普通 allowlist 绕过全部失败关闭，并明确 prompt-only backend 不具机械保护。 |
 | 2026-09-20 | 更新 | [moot-court](skills/moot-court/) | v1.2.1 | **Runtime 分级验证门禁**：按命令入口、模型、子任务、落盘、四发言短闭环和完整民事流程逐级验收；Claude Code短闭环实测通过但有语义发现，完整候选仍待验证；WorkBuddy、千问办公等办公类Agent列入后续实测。 |
@@ -655,7 +655,7 @@
 <td>工具·Agent协作</td>
 <td style="word-break:break-word">Orca-first 多 Agent 本地编排，支持 Wave receipt、worktree/terminal UI、Run/Task/Dispatch、worker transcript、Orca 429 idle 巡检与错峰唤醒、严格 lifecycle 结算、五后端总控、Harness 层级门禁、Wave Autopilot live-session 快路径与 L2 跨会话持久 controller core</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.27.8</td>
+<td style="text-align:center">v2.27.9</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.21/multi-agent-orchestration-2.27.4.zip">下载 v2.27.4</a></td>
 <td></td>
 </tr>

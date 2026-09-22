@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.27.9] - 2026-09-23
+
+### 修复
+
+- 修复 hook-enabled Claude Code 在 `exact_only` 下的双层权限断点：从同一冻结 authorization snapshot 生成项目本地逐字 `Bash(...)` allow rules，使已授权 Python/验证/安装胶囊可以先通过 `--permission-mode auto` 的宿主分类器，再由 PreToolUse hook 最终裁决。
+- 权限桥保留既有 `permissions.allow` 与全部 hooks、重复执行不重复写入，并正确转义命令中的括号和反斜杠；含 `*` 的命令会形成 Claude pattern 权限，因此明确失败关闭，不静默扩大为 wildcard 或前缀授权。
+- 明确 spawn 自动加入的状态命令只是可用权限，不是启动检查清单；弱模型不得把 `pwd`、branch、status 等独立条目自行拼接为未经授权的复合命令。
+
+### 验证
+
+- Homebrew Bash 5.3 与 macOS `/bin/bash` 3.2 的 `test-dependency-install-guard.sh` 均为 `182 pass / 0 fail`，覆盖既有 rule/hook 保留、Python 括号转义、精确安装/验证命令镜像及 wildcard 失败关闭。
+- 真实 MiniMax/provider canary 尚未重跑；权限桥是否让完整业务胶囊到达 hook 仍为 `NOT_VERIFIED`，不得据静态回归宣称弱模型课程产出已通过。
+
 ## [2.27.8] - 2026-09-22
 
 ### 修复

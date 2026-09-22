@@ -1,5 +1,14 @@
 # 决策记录
 
+## DEC-2026-09-23-CLAUDE-EXACT-SHELL-PERMISSION-BRIDGE — 上游权限只镜像冻结的逐字命令
+
+- 日期：2026-09-23
+- 状态：已采纳
+- 背景：Round 36 r6 已证明 PreToolUse hook 与监督协议核验命令对齐，但 Claude Code `--permission-mode auto` 会先于 hook 审批 Bash；它把已在 authorization snapshot 中逐字允许的 Python 胶囊判为“外部不可验证代码”并拒绝，导致合法命令根本无法到达最终门禁。切换 `bypassPermissions` 会同时绕开不相关工具权限，不能接受。
+- 决策：仅在 hook-enabled Claude Code + `exact_only` 下，从同一冻结 snapshot 的 `allowed_shell_commands` 和精确安装授权生成项目本地 `Bash(<exact command>)` allow rules。括号与反斜杠按 Claude rule 语法转义，既有 settings/rules/hooks 原样保留并去重；含 `*` 的候选因会变成 pattern 权限而失败关闭。PreToolUse hook、PM receipt 与进程内 snapshot 继续是最终裁决，权限桥不生成前缀通配、不授予其他工具、不改变其他 backend 或默认策略。
+- 理由：宿主上游许可与本 Skill 的最终权限需要一致，但一致不等于移除第二道门禁。由同一快照派生 exact rule 可以消除双源漂移，同时保留 hook 对相似前缀、参数改写、复合包装和高风险能力的独立拒绝。
+- 重新评估条件：若 Claude Code 提供可直接导入签名快照、且能证明逐字 Bash 与 hook 顺序的原生 capability，可替换 settings bridge；替换前必须保留 wildcard 失败关闭、既有 settings 合并和双层裁决证据。
+
 ## DEC-2026-09-22-SUPERVISED-PROTOCOL-COMMAND-AUTHORITY — 协议强制命令必须与执行授权同源
 
 - 日期：2026-09-22
