@@ -8,7 +8,7 @@
 # changing whitespace or splitting one authorized command into two commands.
 orca_supervised_session_context_probe_command() {
   cat <<'COMMAND'
-jq -ner '(env.WORKER_SESSION_CONTEXT // "") as $context | (env.SCOPE_GUARD_SESSION_ROOT // "") as $scope | (env.WORKER_INSTALL_AUTH_FILE // "") as $auth | [$context, $scope, $auth] | map(select(length > 0)) as $bindings | if ($bindings | length) == 0 or any($bindings[]; startswith("/") | not) then error("BLOCKED: missing/relative Session Context binding; report to PM") else ([$context, $scope | select(length > 0)] + [$auth | select(length > 0) | sub("/[^/]*$"; "")]) | map(sub("/+$"; "")) | unique | if length != 1 or .[0] == "" then error("BLOCKED: conflicting Session Context binding; report to PM") else .[0] end end' && ls -d -- "${WORKER_SESSION_CONTEXT:-${SCOPE_GUARD_SESSION_ROOT:-${WORKER_INSTALL_AUTH_FILE%/*}}}/."
+session_context="$(jq -ner '(env.WORKER_SESSION_CONTEXT // "") as $context | (env.SCOPE_GUARD_SESSION_ROOT // "") as $scope | (env.WORKER_INSTALL_AUTH_FILE // "") as $auth | [$context, $scope, $auth] | map(select(length > 0)) as $bindings | if ($bindings | length) == 0 or any($bindings[]; startswith("/") | not) then error("BLOCKED: missing/relative Session Context binding; report to PM") else ([$context, $scope | select(length > 0)] + [$auth | select(length > 0) | split("/") | .[0:-1] | join("/")]) | map(sub("/+$"; "")) | unique | if length != 1 or .[0] == "" then error("BLOCKED: conflicting Session Context binding; report to PM") else .[0] end end')" && printf '%s\n' "$session_context" && ls -d -- "${session_context}/."
 COMMAND
 }
 

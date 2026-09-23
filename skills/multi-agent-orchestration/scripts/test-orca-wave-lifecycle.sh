@@ -130,6 +130,24 @@ if [ "$probe_line_count" -eq 1 ] \
 else
   bad "Session Context probe drifted from the Task command"
 fi
+if [[ "$probe_command" != *'*'* ]]; then
+  ok "Session Context probe is wildcard-free for exact Claude permissions"
+else
+  bad "Session Context probe contains a wildcard that broadens or blocks Claude permissions"
+fi
+probe_context="$TMP_ROOT/probe-context"
+mkdir -p "$probe_context"
+if probe_output=$(WORKER_SESSION_CONTEXT="$probe_context" \
+    SCOPE_GUARD_SESSION_ROOT="$probe_context" \
+    WORKER_INSTALL_AUTH_FILE="$probe_context/INSTALL_AUTHORIZATION.json" \
+    bash -c "$probe_command") \
+  && [ "$(printf '%s\n' "$probe_output" | sed -n '1p')" = "$probe_context" ] \
+  && [ "$(printf '%s\n' "$probe_output" | sed -n '2p')" = "$probe_context/." ]; then
+  ok "wildcard-free Session Context probe validates matching absolute bindings"
+else
+  printf 'probe output:\n%s\n' "$probe_output" >&2
+  bad "wildcard-free Session Context probe failed matching absolute bindings"
+fi
 exact_protocol_commands=$(bash -c 'source "$1"; orca_supervised_protocol_exact_shell_commands exact_only 1 ""' _ "$SCRIPT_DIR/orca-supervised-protocol.sh")
 precreated_protocol_commands=$(bash -c 'source "$1"; orca_supervised_protocol_exact_shell_commands exact_only 0 task-precreated' _ "$SCRIPT_DIR/orca-supervised-protocol.sh")
 default_protocol_commands=$(bash -c 'source "$1"; orca_supervised_protocol_exact_shell_commands safe_lifecycle_plus_exact 1 task-precreated' _ "$SCRIPT_DIR/orca-supervised-protocol.sh")

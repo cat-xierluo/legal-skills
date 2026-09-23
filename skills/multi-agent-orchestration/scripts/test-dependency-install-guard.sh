@@ -1016,6 +1016,25 @@ git -C "$spawn_repo" worktree remove --force "$spawn_repo/.claude/worktrees/tmux
 rm -f /tmp/dependency-install-spawn.out /tmp/dependency-install-spawn.err
 
 if bash "$SCRIPT_DIR/spawn-worker.sh" \
+  --project "$spawn_repo" --branch feat/permission-probe --session "$session-permission-probe" \
+  --worker-backend claude-code --command "$tmp_root/claude 30" \
+  --shell-policy exact-only --allow-shell-command "$session_context_probe" \
+  --dry-run --no-orca-mode \
+  >"$tmp_root/dependency-install-permission-probe.out" 2>&1; then
+  if grep -qF "SPAWN_WORKER_CLAUDE_PERMISSION_BRIDGE_DRY_RUN" \
+      "$tmp_root/dependency-install-permission-probe.out"; then
+    ok "canonical Session Context probe compiles to an exact Claude Bash permission"
+  else
+    cat "$tmp_root/dependency-install-permission-probe.out" >&2 || true
+    not_ok "canonical Session Context probe compiles to an exact Claude Bash permission"
+  fi
+else
+  cat "$tmp_root/dependency-install-permission-probe.out" >&2 || true
+  not_ok "canonical Session Context probe compiles to an exact Claude Bash permission"
+fi
+rm -f "$tmp_root/dependency-install-permission-probe.out"
+
+if bash "$SCRIPT_DIR/spawn-worker.sh" \
   --project "$spawn_repo" --branch feat/permission-wildcard --session "$session-permission-wildcard" \
   --worker-backend claude-code --command "$tmp_root/claude 30" \
   --shell-policy exact-only --allow-shell-command "python3 *.py" \
