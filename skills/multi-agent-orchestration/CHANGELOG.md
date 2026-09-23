@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.27.11] - 2026-09-23
+
+### 验证
+
+- 真实 MiniMax canary 已通过 MAO → Orca Run/Task/Dispatch 派发：Claude 项目权限从冻结授权成功编译 10 条 exact Bash rule，runtime hook attestation 落盘，合法 bootstrap、plan 与 advance 胶囊均实际执行。
+- Worker 在权限桥之后推进到 243 块来源索引、8 章加总览计划和 4 个账本批次；最终失败来自目标 Skill 的 coverage term 修复预算耗尽，不再归因于 Claude 上游权限或 Session Context 探针。
+- 失败终态原生进入 `failed/settled`，Delivery 已处理；外部终端按 release 合同以 retained 结算。该证据关闭权限桥任务，但不证明课程质量、首次 Shell 拒绝后的自动围栏、其他 backend 或全 Skill 稳定性。
+
 ## [2.27.10] - 2026-09-23
 
 ### 修复
