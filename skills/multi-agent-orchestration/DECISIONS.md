@@ -1,5 +1,14 @@
 # 决策记录
 
+## DEC-2026-09-23-WILDCARD-FREE-SUPERVISED-PROBE — 协议自带精确命令必须可无通配编码
+
+- 日期：2026-09-23
+- 状态：已采纳
+- 背景：Round 36 r7 的 MAO dry-run 在创建 Worker/Dispatch 前失败。v2.27.9 按设计拒绝把含 `*` 的命令编译为 Claude `Bash(...)` rule，但监督协议自身的 Session Context 探针含 jq 正则 `[^/]*` 与 Bash `%/*`，使协议必需命令与权限桥安全约束再次冲突。
+- 决策：保持所有 PM/任务提供的含 `*` 命令失败关闭，不引入转义猜测或 wildcard rule；仅将 MAO 自己生成的规范探针改写为无 `*` 的等价单行命令。用 jq 的 `split` 计算授权文件父目录，把已校验的唯一 Session Context 保存为局部 shell 值后检查目录。Task 前缀、authorization snapshot 与 Claude exact rule 继续消费同一字符串。
+- 理由：任务命令中的 `*` 可能真的是 glob，也可能只是字面语法，权限桥无法仅凭字符串安全区分；协议自有命令则由 MAO 控制，可以从源头消除 pattern 字符而不扩权。
+- 重新评估条件：只有 Claude 提供可证明的字面 glob 转义与版本化匹配语义时，才评估让任务命令携带字面 `*`；此前保持失败关闭。
+
 ## DEC-2026-09-23-CLAUDE-EXACT-SHELL-PERMISSION-BRIDGE — 上游权限只镜像冻结的逐字命令
 
 - 日期：2026-09-23

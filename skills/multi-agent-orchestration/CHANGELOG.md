@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.27.10] - 2026-09-23
+
+### 修复
+
+- 修复监督式 `exact_only` 的 Session Context 探针无法通过 v2.27.9 Claude 权限桥的问题：移除协议自带命令中的 jq/Bash `*` 表达，改用 `split` 与已校验局部路径完成同等绑定一致性和目录存在性检查。
+- 保持安全边界不变：PM 或任务提供的含 `*` Shell 命令仍在资源创建前失败关闭，不会被转义猜测、prefix 或 wildcard rule 放行。
+
+### 验证
+
+- 新增规范探针无通配符、三项绝对绑定一致、真实 Claude permission bridge dry-run 可编译的回归；既有 `python3 *.py` wildcard 反例继续拒绝。
+- r7 的失败发生在 dry-run、Worker/Dispatch 创建之前，因此不计质量样本；真实 MiniMax/provider 生命周期仍为 `NOT_VERIFIED`，由新 attempt 继续验证。
+
 ## [2.27.9] - 2026-09-23
 
 ### 修复

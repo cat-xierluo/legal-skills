@@ -58,6 +58,7 @@ Hermes 专项和 ZCode 专项不插入上述顺序；只有卡片状态转为 `R
 - 允许范围：`scripts/spawn-worker.sh`、对应定向测试、`SKILL.md`、`references/02-runtime-dependencies.md`、本 Skill 的 `TASKS.md`、`DECISIONS.md`、`CHANGELOG.md`，以及公开版本索引所需的根 `README.md`。
 - 验收：冻结快照与 Claude allow rules 逐项可追溯且只含 exact rules；保留既有 `Read` 等规则与 hook；相似前缀、参数改写、复合包装仍不获得 permission rule，最终 hook 仍拒绝；Homebrew Bash 与 macOS Bash 3.2 定向回归通过；至少一次真实 MiniMax/provider canary 证明合法业务胶囊可到达 hook，才能把 provider 生命周期从 `NOT_VERIFIED` 提升。
 - 非目标：不在本任务实现 Eval Harness 的失败终态 receipt（EHCG-P010）或首次拒绝后的自动 fencing（EHCG-P011）；不把弱模型自行拼接未授权命令误归因于权限桥。
+- r7 派发前证据（2026-09-23）：真实 MAO dry-run 在任何 worker/Dispatch 创建前以 `exact Claude Bash permission rules cannot contain wildcard *` 失败。根因不是任务命令越权，而是监督协议自身的规范 Session Context 探针同时包含 jq 正则 `*` 与 Bash `%/*`；v2.27.9 的正确 wildcard 失败关闭因此也拒绝了协议必需命令。修复边界：保持 PM 任务命令含 `*` 时失败关闭，只把协议自带探针改写为无 `*` 的等价单行命令，并补“真实 bridge dry-run 可编译 + 泛化 wildcard 仍拒绝”的成对回归。r7 保留为 pre-dispatch infrastructure invalid 证据；真实 provider canary 改由绑定新候选的新 attempt 承担。
 
 ## TASK-2026-09-14-GIT-RM-AUTHORITY — 明确 tracked 文件删除权限
 
