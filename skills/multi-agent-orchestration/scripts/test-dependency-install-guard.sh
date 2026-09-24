@@ -954,7 +954,7 @@ if bash "$SCRIPT_DIR/spawn-worker.sh" \
       and (.permissions.allow | index($verify_rule) != null)
       and (.permissions.allow | index($python_rule) != null)
       and ([.permissions.allow[] | select(startswith("Bash(python3 -c"))] | length == 1)
-      and ([.hooks.PreToolUse[].matcher] | index("Bash|Shell|Terminal|Edit|Write|NotebookEdit|Update") != null)
+      and ([.hooks.PreToolUse[].matcher] | index("*") != null)
       and ([.hooks.PreToolUse[].hooks[].command] | map(select(. == $guard)) | length == 1)
       and ([.hooks.PreToolUse[].hooks[].command] | index("echo audit-hook-preserved") != null)
     ' "$settings_file" >/dev/null; then

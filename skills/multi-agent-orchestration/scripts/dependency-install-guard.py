@@ -4,17 +4,20 @@
 from __future__ import annotations
 
 import base64
+import datetime
+import fcntl
 import hashlib
 import json
 import os
 import re
 import shlex
+import stat
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
-from completion_authority import load_authority, load_completion, live_dispatch_matches
+from completion_authority import load_authority, load_completion, live_dispatch_matches, receipt_bytes
 
 
 SEGMENT = (
@@ -59,7 +62,63 @@ INSTALL_PATTERNS = [
 ]
 
 
-def deny(code: str, reason: str) -> None:
+def validate_shell_denial_receipt(path: str, completion: dict[str, Any], authority_sha: str, completion_sha: str) -> dict[str, Any]:
+    value = json.loads(receipt_bytes(path))
+    if not isinstance(value, dict) or value.get("schema") != "multi-agent-orchestration.shell-denial.v1":
+        raise ValueError("invalid Shell denial receipt")
+    if value.get("authority_receipt_sha256") != authority_sha or value.get("completion_receipt_sha256") != completion_sha:
+        raise ValueError("Shell denial receipt has different PM authority")
+    if any(value.get(key) != completion.get(key) for key in ("runtime_id", "run_id", "task_id", "dispatch_id", "terminal_handle")):
+        raise ValueError("Shell denial receipt belongs to another Dispatch")
+    if not isinstance(value.get("code"), str) or not isinstance(value.get("command_sha256"), str):
+        raise ValueError("Shell denial receipt has incomplete evidence")
+    return value
+
+
+def record_exact_shell_denial(code: str, payload: dict[str, Any], command: str) -> str:
+    """Publish the first denial beside the PM receipts, never in worker output."""
+    authority_path = os.environ.get("WORKER_AUTHORITY_RECEIPT_FILE", "").strip()
+    authority_sha = os.environ.get("WORKER_AUTHORITY_RECEIPT_CONTENT_SHA256", "").strip()
+    completion_path = os.environ.get("WORKER_COMPLETION_AUTHORITY_FILE", "").strip()
+    completion = load_completion(completion_path, authority_path, authority_sha)
+    target = Path(authority_path).with_suffix(".shell-denial.json")
+    identity = {
+        key: completion[key]
+        for key in ("runtime_id", "run_id", "task_id", "dispatch_id", "terminal_handle")
+    }
+    evidence = {
+        "schema": "multi-agent-orchestration.shell-denial.v1",
+        "observed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "authority_receipt_sha256": authority_sha,
+        "completion_receipt_sha256": hashlib.sha256(receipt_bytes(completion_path)).hexdigest(),
+        "code": code,
+        "tool_name": payload.get("tool_name"),
+        "tool_use_id": payload.get("tool_use_id"),
+        "command_sha256": hashlib.sha256(command.encode("utf-8")).hexdigest(),
+        **identity,
+    }
+    encoded = (json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    parent_fd = os.open(target.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        try:
+            fd = os.open(target.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=parent_fd)
+        except FileExistsError:
+            validate_shell_denial_receipt(str(target), completion, authority_sha, evidence["completion_receipt_sha256"])
+            return str(target)
+        try:
+            with os.fdopen(fd, "wb", closefd=False) as stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.fsync(parent_fd)
+    finally:
+        os.close(parent_fd)
+    return str(target)
+
+
+def deny(code: str, reason: str, *, fail_stop: bool = False, payload: dict[str, Any] | None = None, command: str = "") -> None:
     backend = os.environ.get("WORKER_GUARD_BACKEND", "").strip().lower()
     hook_output: dict[str, Any] = {
         "permissionDecision": "deny",
@@ -67,7 +126,16 @@ def deny(code: str, reason: str) -> None:
     }
     if backend in {"claude-code", "claude_code", "claude"}:
         hook_output["hookEventName"] = "PreToolUse"
-    print(json.dumps({"hookSpecificOutput": hook_output}, ensure_ascii=False))
+    result: dict[str, Any] = {"hookSpecificOutput": hook_output}
+    if fail_stop and backend in {"claude-code", "claude_code", "claude"}:
+        try:
+            record_exact_shell_denial(code, payload or {}, command)
+            stop_reason = f"{code}: exact-only Shell 拒绝已记录；本次 Worker 必须停止，由 PM 结算 INVALID_RUN"
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+            stop_reason = f"{code}: 拒绝回执不可验证；本次 Worker 必须停止，由 PM 按协议失败调查"
+        result["continue"] = False
+        result["stopReason"] = stop_reason
+    print(json.dumps(result, ensure_ascii=False))
 
 
 def load_authorization(
@@ -961,7 +1029,7 @@ def is_safe_orca_worker_protocol_command(command: str, completion_authority_file
     return orca_worker_protocol_decision(command, completion_authority_file)[1]
 
 
-def main() -> int:
+def _main_unlocked(*, exact_only: bool = False) -> int:
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw)
@@ -975,7 +1043,24 @@ def main() -> int:
     tool_name = payload.get("tool_name")
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
-        deny("INSTALL_GUARD_INPUT_INVALID", "tool_input 缺失或类型错误")
+        deny("INSTALL_GUARD_INPUT_INVALID", "tool_input 缺失或类型错误", fail_stop=exact_only and tool_name in {"Bash", "Shell", "Terminal"}, payload=payload)
+        return 0
+
+    authority_path = os.environ.get("WORKER_AUTHORITY_RECEIPT_FILE", "").strip()
+    if authority_path and os.path.lexists(Path(authority_path).with_suffix(".shell-denial.json")):
+        target = str(Path(authority_path).with_suffix(".shell-denial.json"))
+        try:
+            completion = load_completion(
+                os.environ.get("WORKER_COMPLETION_AUTHORITY_FILE", "").strip(),
+                authority_path,
+                os.environ.get("WORKER_AUTHORITY_RECEIPT_CONTENT_SHA256", "").strip(),
+            )
+            completion_sha = hashlib.sha256(receipt_bytes(os.environ.get("WORKER_COMPLETION_AUTHORITY_FILE", "").strip())).hexdigest()
+            validate_shell_denial_receipt(target, completion, os.environ.get("WORKER_AUTHORITY_RECEIPT_CONTENT_SHA256", "").strip(), completion_sha)
+            reason = "已存在首个 Shell 拒绝回执；此 Dispatch 不得继续消费工具"
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+            reason = "Shell 拒绝回执不可验证；此 Dispatch 必须保持停止"
+        print(json.dumps({"continue": False, "stopReason": reason}, ensure_ascii=False))
         return 0
 
     auth_file = os.environ.get("WORKER_INSTALL_AUTH_FILE", "").strip()
@@ -991,6 +1076,9 @@ def main() -> int:
         )
         if value
     }
+    if os.environ.get("WORKER_AUTHORITY_RECEIPT_FILE", "").strip():
+        protected_files.add(str(Path(os.environ["WORKER_AUTHORITY_RECEIPT_FILE"]).with_suffix(".shell-denial.json")))
+        protected_files.add(str(Path(os.environ["WORKER_AUTHORITY_RECEIPT_FILE"]).with_suffix(".shell-guard.lock")))
     # Update 与 Edit/Write/NotebookEdit 同为文件写工具（Task-114-R4）：spawn 生成的
     # PreToolUse matcher 已含 Update，本分支若漏识别，implementer 可绕过不可变
     # 授权证据边界用 Update 改写 INSTALL_AUTHORIZATION.json 等 authority evidence。
@@ -1013,7 +1101,7 @@ def main() -> int:
 
     command = tool_input.get("command")
     if not isinstance(command, str) or not command.strip():
-        deny("INSTALL_GUARD_INPUT_INVALID", "Shell 工具缺少非空 command")
+        deny("INSTALL_GUARD_INPUT_INVALID", "Shell 工具缺少非空 command", fail_stop=exact_only, payload=payload)
         return 0
     command = command.strip()
 
@@ -1042,6 +1130,9 @@ def main() -> int:
         deny(
             "ORCA_COMPLETION_AUTHORITY_INVALID",
             "Orca 协议命令与本次运行期 completion receipt 不匹配；立即停止，不得改写、包装或重试",
+            fail_stop=shell_policy == "exact_only",
+            payload=payload,
+            command=command,
         )
         return 0
     # Tracked-file deletion is a high-risk built-in class.  It must run before
@@ -1052,7 +1143,7 @@ def main() -> int:
     if git_rm_recognized:
         if git_rm_allowed:
             return 0
-        deny("GIT_RM_AUTHORITY_BLOCKED", git_rm_reason)
+        deny("GIT_RM_AUTHORITY_BLOCKED", git_rm_reason, fail_stop=shell_policy == "exact_only", payload=payload, command=command)
         return 0
     if not is_install_command(command):
         if command in allowed_shell:
@@ -1062,6 +1153,9 @@ def main() -> int:
         deny(
             "SHELL_COMMAND_NOT_ALLOWLISTED",
             "Shell 命令未列入 spawn 的精确 allowed_shell_commands；按 fail-closed 阻断",
+            fail_stop=shell_policy == "exact_only",
+            payload=payload,
+            command=command,
         )
         return 0
     if command in authorized and source:
@@ -1071,8 +1165,44 @@ def main() -> int:
         "DEPENDENCY_INSTALL_BLOCKED",
         "验证不等于安装授权；该精确命令未获批准。缺工具时写 STATUS=blocked/RESULT，"
         "由 PM 以 --allow-install-command 与 --install-authorization-source 显式授权",
+        fail_stop=shell_policy == "exact_only",
+        payload=payload,
+        command=command,
     )
     return 0
+
+
+def main() -> int:
+    backend = os.environ.get("WORKER_GUARD_BACKEND", "").strip().lower()
+    if backend not in {"claude-code", "claude_code", "claude"}:
+        return _main_unlocked()
+    try:
+        _, _, _, _, policy = load_authorization(
+            os.environ.get("WORKER_INSTALL_AUTH_FILE", "").strip(),
+            os.environ.get("WORKER_INSTALL_AUTH_B64", "").strip(),
+        )
+    except ValueError:
+        print(json.dumps({"continue": False, "stopReason": "Claude Shell 授权快照不可验证；Worker 必须停止"}, ensure_ascii=False))
+        return 0
+    if policy != "exact_only":
+        return _main_unlocked()
+    authority_path = os.environ.get("WORKER_AUTHORITY_RECEIPT_FILE", "").strip()
+    authority_sha = os.environ.get("WORKER_AUTHORITY_RECEIPT_CONTENT_SHA256", "").strip()
+    try:
+        load_authority(authority_path, authority_sha)
+        lock_path = Path(authority_path).with_suffix(".shell-guard.lock")
+        fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1 or info.st_mode & 0o077:
+                raise ValueError("Shell guard lock is not owner-private")
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            return _main_unlocked(exact_only=True)
+        finally:
+            os.close(fd)
+    except (OSError, ValueError):
+        print(json.dumps({"continue": False, "stopReason": "exact-only Shell guard 状态不可验证；Worker 必须停止"}, ensure_ascii=False))
+        return 0
 
 
 if __name__ == "__main__":

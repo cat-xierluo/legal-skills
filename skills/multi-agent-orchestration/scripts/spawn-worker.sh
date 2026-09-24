@@ -1327,7 +1327,11 @@ dependency_install_guard_setup() {
   printf -v hook_command "bash '%s'" "$guard_hook"
   case "$WORKER_BACKEND" in
     claude-code|claude_code)
-      merge_pretool_hook "$INSTALL_GUARD_SETTINGS_FILE" "Bash|Shell|Terminal|Edit|Write|NotebookEdit|Update" "$hook_command"
+      if [ "$SHELL_POLICY" = "exact_only" ]; then
+        merge_pretool_hook "$INSTALL_GUARD_SETTINGS_FILE" "*" "$hook_command"
+      else
+        merge_pretool_hook "$INSTALL_GUARD_SETTINGS_FILE" "Bash|Shell|Terminal|Edit|Write|NotebookEdit|Update" "$hook_command"
+      fi
       merge_claude_exact_shell_permissions "$INSTALL_GUARD_SETTINGS_FILE"
       ;;
     codebuddy)

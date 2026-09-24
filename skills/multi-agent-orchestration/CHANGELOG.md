@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.27.12] - 2026-09-24
+
+### 修复
+
+- Claude Code `exact_only` 首次 Shell 拒绝写入 Dispatch/authority 绑定的不可覆盖回执，并用 PreToolUse `continue:false` 停止 Worker；同一回执之后所有工具调用继续拒绝，防止弱模型在被拒后仍生成大量业务产物。
+- exact-only hook 覆盖所有 PreToolUse 工具，授权快照异常也停止；默认 Shell 策略不改变。拒绝回执只存命令哈希，不复制客户材料或原始命令。
+
+### 验证
+
+- 隔离故障注入覆盖首拒、重复/并发拒绝、回执及 completion 哈希漂移、授权不可读、正常逐字命令和默认策略。该候选仍需真实 Claude Code/Orca 拒绝 canary 才能证明 provider 侧立即停机；不能以静态 hook 输出代替 live 结论。
+
 ## [2.27.11] - 2026-09-23
 
 ### 验证
