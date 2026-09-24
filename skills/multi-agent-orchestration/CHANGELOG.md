@@ -9,7 +9,8 @@
 
 ### 验证
 
-- 隔离故障注入覆盖首拒、重复/并发拒绝、回执及 completion 哈希漂移、授权不可读、正常逐字命令和默认策略。该候选仍需真实 Claude Code/Orca 拒绝 canary 才能证明 provider 侧立即停机；不能以静态 hook 输出代替 live 结论。
+- 隔离故障注入覆盖首拒、重复/并发拒绝、回执及 completion 哈希漂移、授权不可读、正常逐字命令和默认策略；这些静态证据本身不替代 live 结论。
+- 后续单次 Claude Code + MiniMax-M3[1m] Orca smoke 已实测：一次未授权 `ls` 被 hook 拒绝，PM 回执与原始 JSONL 一致，Claude 记录 `hook_stopped_continuation` 且后续无工具调用。外部 terminal 无法证明关闭，Orca Dispatch 由 PM abandon 后 failed、资源 retained；不把本修复冒充 supervisor 自动失败结算或课程质量通过。
 
 ## [2.27.11] - 2026-09-23
 

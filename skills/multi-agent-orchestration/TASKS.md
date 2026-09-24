@@ -27,11 +27,12 @@ Hermes 专项和 ZCode 专项不插入上述顺序；只有卡片状态转为 `R
 
 ## TASK-2026-09-24-EXACT-SHELL-FIRST-DENIAL-STOP — 首次拒绝止损与 PM 回执
 
-- 状态：`IN_PROGRESS`；优先级：`P0`；Owner：Codex `/root`；候选分支 `fix/mao-first-shell-denial`，起点 `9e3a960a7fad4acee6c931b5080c34c960e8510b`，仅改本 Skill 和根 README 版本索引。
+- 状态：`IN_PROGRESS`（候选 live 协议验收已通过，尚未集成主干）；优先级：`P0`；Owner：Codex `/root`；候选分支 `fix/mao-first-shell-denial`，起点 `9e3a960a7fad4acee6c931b5080c34c960e8510b`，仅改本 Skill 和根 README 版本索引。
 - 触发：course-generator Round 36 r13 的 Claude/MiniMax Worker 被 exact-only hook 拒绝六次 Shell，却继续生成课程，并在 Delivery 中自报零拒绝。该运行按 `INVALID_RUN` 结算，不能成为候选质量样本。
 - 目标：首次 Shell 拒绝在 hook 内写入 Dispatch 绑定的不可覆盖 PM 回执，返回 Claude 顶层 `continue:false`，之后任何工具请求失败关闭；正常精确命令及默认策略不受影响。PM 独立审计原始 transcript，不采信 Worker 自报。
 - 验收：正反例、两并发拒绝、回执漂移、授权不可读与历史 transcript 假报零拒绝回归通过；真实 Claude Code + Orca 拒绝 canary 证明首拒后无新增业务调用。Delivery、Orca Dispatch、外部 terminal 按真实状态独立结算。没有 live 正例前为 `NOT_VERIFIED`。
 - 2026-09-24 候选证据：首拒故障注入 8/8、依赖门禁 183/183、metadata 32/32、launch 42/42、completion authority 8/8；Harness Failure Audit 无 finding，Security Scan 0 critical/0 high。相邻 `test_worker_delivery_prompt.py` 为 8/9，失败的 `test_delivered_binding_command_fails_closed_without_guessing_or_writing` 已在未改的冻结起点原样复现，不能归因于本修复，也不能写成全量通过。真实 provider/Orca 拒绝路径仍未验证。
+- 2026-09-24 live smoke：冻结 commit `a65b4f968065a4c624ccd35668a70fea405b7668` 经 MAO/Orca 派发唯一 Claude Code + MiniMax-M3[1m] Worker，Run `run_83319a4caa97` / Dispatch `ctx_a2ac1b1f6f76`。允许的 check 与 Session Context 探针通过；第 3 次 Bash 调用 `ls` 在 hook 前执行闸门被拒，私有回执绑定本次 authority/completion/Dispatch，原始 JSONL 下一行出现 `hook_stopped_continuation` 且无后续 tool_use。PM 独立审计 1 次拒绝。Orca 不会自动失败：PM 对 external terminal 的 stop 返回 unknown，随后 abandon 撤销 capability、Task/Dispatch 标 failed；release 幂等返回 retained/identity_unproven。此项只关闭 Claude exact-only 首拒停机与回执，未关闭 supervisor 原子失败结算（EHCG-P011），亦未证明课程质量。完整证据见私有 Eval Harness `p013-shell-denial-smoke-result.md`。
 - 非目标：不复用 r13 claim/Dispatch 或业务树，不声称已经完成 EHCG-P011 的 supervisor 原子 failed 状态，也不据静态 hook 测试宣称 course-generator v2.10.24 的语义质量。
 
 ## TASK-2026-09-22-EXACT-SHELL-POLICY — 逐命令精确 Shell 执行策略

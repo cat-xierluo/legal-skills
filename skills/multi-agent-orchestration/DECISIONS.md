@@ -3,7 +3,7 @@
 ## DEC-2026-09-24-EXACT-SHELL-FIRST-DENIAL-STOP — 首拒即停止，质量由 PM 独立审计
 
 - 日期：2026-09-24
-- 状态：候选，待 live 拒绝 canary 验证
+- 状态：已采纳；2026-09-24 单次 live MiniMax 首拒 smoke 已验证 Claude hook 停机，Orca 原子失败结算仍为独立未完成项
 - 背景：course-generator Round 36 r13 的 hook 拦截六次未授权 Shell，但 Claude Worker 继续生成课程并自报零拒绝。单次 `permissionDecision:deny` 只拒绝工具，不能保证会话停机。
 - 决策：仅对 Claude Code `exact_only` 增加首拒不可覆盖回执与 PreToolUse 顶层 `continue:false`；全工具 matcher 防止拒绝后改用其他工具续跑。回执绑定 PM authority/completion 哈希与 Run/Task/Dispatch/terminal，命令仅记 SHA-256。PM 从哈希绑定的原始 transcript 独立计算拒绝次数，任何一拒都取消该运行的质量样本资格。
 - 边界：hook 终止 Claude 不等于 Orca Dispatch 已自动失败结算；PM 仍负责 Delivery、terminal 与 retained 资源对账。P011 所要求的 supervisor 原子 fenced/failed 状态以及唯一失败终态上报仍需单独实现和验证，不得用本候选宣称全部关闭。
