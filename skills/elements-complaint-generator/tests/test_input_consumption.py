@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """输入覆盖诊断和审计发现的最小回归；不依赖 LibreOffice。"""
 import json
+import copy
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ import fill_template as ft
 import audit_input_consumption as input_audit
 import smoke_render_longtext as matrix
 from lxml import etree
+from layout_gate import load_policy
 
 
 def tiny_doc():
@@ -46,6 +48,29 @@ class ConsumptionTests(unittest.TestCase):
             return True
         r = self.audit({"内容": "必须落位"}, [rule])
         self.assertEqual(r["unconsumed_inputs"], ["内容"])
+
+    def test_final_replay_detects_later_overwrite(self):
+        def write_input(doc, elements):
+            if elements["内容"] is None:
+                return False
+            next(ft.iter_paragraphs(doc)).text = elements["内容"]
+            return True
+        def overwrite(doc, _elements):
+            next(ft.iter_paragraphs(doc)).text = "固定覆盖"
+            return True
+        elements = {"内容": "应当保留"}
+        for rules, expected in (([write_input], []), ([write_input, overwrite], ["内容"])):
+            with self.subTest(overwritten=bool(expected)):
+                doc = tiny_doc()
+                template_parts = copy.deepcopy(doc.parts)
+                result = ft.apply_rules(doc, rules, elements, audit_consumption=True)
+                self.assertEqual(result["unconsumed_inputs"], [])
+                with patch.object(ft, "merge_sections_and_normalize"):
+                    actual = ft.find_final_unconsumed_inputs(
+                        template_parts, lambda _elements: rules, elements,
+                        result["input_consumption"], doc.parts, {},
+                    )
+                self.assertEqual(actual, expected)
 
     def test_partial_container_success_does_not_cover_other_fields(self):
         def rule(doc, e):
@@ -235,6 +260,18 @@ class CaseSpecificLeafTests(unittest.TestCase):
         elements["诉讼请求"]["违约金滞纳金"]["滞纳金"]["截至日期"] = "2026-08-18"
         conflict = input_audit.audit("12-lease-finance", elements)
         self.assertIn(shared, conflict["needs_review"])
+
+    def test_finance_lease_shared_date_survives_final_rule_chain(self):
+        elements = json.loads((ROOT / "tests/fixtures/12-lease-finance-sample.json").read_text())["elements"]
+        tree, builder = ft.resolve_case("12-lease-finance")
+        doc = ft.DocParts(ft.load_text_parts(tree))
+        original = copy.deepcopy(doc.parts)
+        result = ft.apply_rules(doc, builder(elements), elements, audit_consumption=True)
+        policy = load_policy(ROOT / "config/layout-policy.json", tree.name)
+        ft.merge_sections_and_normalize(doc.parts, policy)
+        self.assertEqual(ft.find_final_unconsumed_inputs(
+            original, builder, elements, result["input_consumption"], doc.parts, policy,
+        ), [])
 
     def test_cost_choice_is_scoped_to_its_heading(self):
         for case_type in ("07-house-sale", "11-lease", "12-lease-finance", "14-property"):

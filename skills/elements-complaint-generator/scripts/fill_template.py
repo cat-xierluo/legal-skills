@@ -1529,13 +1529,13 @@ def build_rules_11_lease(tree_dir=None, elements=None) -> list[RuleFunc]:
     ], elements)
 
 
-def _date_amount_inplace(path: str, ctx: str) -> RuleFunc:
+def _date_amount_inplace(path: str, ctx: str, *, write_date: bool = True) -> RuleFunc:
     """保留模板段前缀的带日期金额句：'截至 年 月 日止，尚欠物业费 元' → 原地填日期+金额。"""
     def rule(doc, elements):
         v = _get_path(elements, path)
         if not isinstance(v, dict):
             return False
-        d = fmt_date(v.get("截至日期", ""))
+        d = fmt_date(v.get("截至日期", "")) if write_date else ""
         for p in iter_paragraphs(doc):
             if ctx in p.text and "□" not in p.text and f"{ctx}" in p.text and re.search(rf"{re.escape(ctx)}\s*元", p.text):
                 if d:
@@ -1568,7 +1568,7 @@ def build_rules_12_lease_finance(tree_dir=None, elements=None) -> list[RuleFunc]
     return _generic_plus(tree_dir, [
         make_yes_no_after_heading("诉讼请求.是否主张诉讼费用", "是否主张诉讼费用"),
         _date_amount_inplace("诉讼请求.违约金滞纳金.违约金", "违约金"),
-        _date_amount_inplace("诉讼请求.违约金滞纳金.滞纳金", "滞纳金"),
+        _date_amount_inplace("诉讼请求.违约金滞纳金.滞纳金", "滞纳金", write_date=False),
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
         _pick_in_window_rules("诉讼请求.履行或解除", "继续履行□",
                               ("继续履行", "判令解除融资租赁合同", "确认融资租赁合同已于")),
@@ -2772,6 +2772,38 @@ def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict, *,
     }
 
 
+def find_final_unconsumed_inputs(template_parts: dict, rules_builder, elements: dict,
+                                 consumption: dict, final_parts: dict,
+                                 layout_policy: dict) -> list[str]:
+    """逐叶移除后重跑完整规则链；最终 Word 文本不变则没有存活证据。
+
+    与规则级差异不同，这一步能发现后续规则覆盖或版式后处理吞掉已写文本。
+    它仍不能证明写入的是法律上正确的表格槽位，后者须做逐案由审阅。
+    """
+    final_text = all_text_of_parts(final_parts)
+    unproven = []
+    for path, value in _iter_leaf_paths(elements):
+        if _is_empty_value(value):
+            continue
+        label = ".".join(path)
+        if consumption.get(label, {}).get("status") != "output_effect_observed":
+            continue  # 规则级未写入已由前一道门禁处理；内置/人工忽略另行记录。
+        ablated = without_leaf(elements, path)
+        probe_parts = copy.deepcopy(template_parts)
+        probe_doc = DocParts(probe_parts)
+        try:
+            probe_result = apply_rules(probe_doc, rules_builder(ablated), ablated)
+            if any(status == "error" for status, _ in probe_result["details"]):
+                unproven.append(label)
+                continue
+            merge_sections_and_normalize(probe_parts, layout_policy)
+            if all_text_of_parts(probe_parts) == final_text:
+                unproven.append(label)
+        except Exception:
+            unproven.append(label)
+    return sorted(set(unproven))
+
+
 def load_text_parts(tree_dir: Path) -> dict[str, etree._ElementTree]:
     """读取模板树中所有 word/*.xml 文本 part（跳过 .rels）。"""
     parts = {}
@@ -3785,6 +3817,7 @@ def main() -> int:
 
         # 加载 → 应用规则 → 写回 → 临时打包
         parts = load_text_parts(tree_work)
+        template_parts = copy.deepcopy(parts) if not args.allow_unconsumed_inputs else None
         doc = DocParts(parts)
         rules = rules_builder(elements)
         result = apply_rules(doc, rules, elements,
@@ -3838,6 +3871,20 @@ def main() -> int:
         policy_path = Path(__file__).resolve().parent.parent / "config/layout-policy.json"
         layout_policy = load_policy(policy_path, tree_src.name)
         layout_stats = merge_sections_and_normalize(parts, layout_policy)
+        if template_parts is not None:
+            final_unconsumed = find_final_unconsumed_inputs(
+                template_parts, rules_builder, elements, result["input_consumption"],
+                parts, layout_policy,
+            )
+            if final_unconsumed:
+                print(
+                    f"[fill_template] 阻断：{len(final_unconsumed)} 个输入叶的规则级写入"
+                    "未在最终 DOCX 文本中存活，未发布输出",
+                    file=sys.stderr,
+                )
+                for path in final_unconsumed:
+                    print(f"  - {path}", file=sys.stderr)
+                return 6
         print(
             "[fill_template] 版式归一："
             f"删节={layout_stats['sections_removed']} "
