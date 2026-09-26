@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-09-27 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.1 | 修复借贷角色错位及金额日期漏填、租赁解除日期和证券责任范围漏写；默认按案由阻断无写入证据的字段，并提供逐叶诊断。 |
 | 2026-09-24 | 更新 | [multi-agent-orchestration](skills/multi-agent-orchestration/) | v2.28.0 | Claude Code auto Worker 的普通 Bash 改由原生 auto 和 settings 判断；编排 hook 保留安装、Orca 协议、tracked 删除及受保护 Git 操作门禁。 |
 | 2026-09-23 | 更新 | [local-asr](skills/local-asr/) | v2.0.0→v2.1.1 | 技能由 funasr-transcribe 正式更名；MOSS-MLX 保持默认，FunASR 管线保留；新增认领式声纹注册——本人声纹从转录结果认领入库，后续录音自动识别标注说话人；认领询问附带每位说话人的发言叙述，凭内容即可打标。 |
 | 2026-09-23 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.7 | 云端转录后的本地摘要注入改用 local-asr 路径，并同步指引与测试。 |
@@ -41,7 +42,6 @@
 | 2026-09-23 | 更新 | [project-init](skills/project-init/) | v1.2.5 | 更新示例配置中的本地 ASR 技能名称。 |
 | 2026-09-23 | 更新 | [skill-lint](skills/skill-lint/) | v2.9.1 | 更新开发与编排参考文档中的本地 ASR 路径。 |
 | 2026-09-23 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.9 | 更新配置示例中的上游转录技能名称。 |
-| 2026-09-23 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.2 | 更新本地转录技能链接，并对齐前端元数据版本。 |
 </details>
 
 ## 📋 项目概述

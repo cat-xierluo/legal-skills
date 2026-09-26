@@ -28,6 +28,7 @@ from fill_template import (  # noqa: E402
     apply_font_compatibility,
     apply_publication_mark_cleanup,
     apply_rules,
+    find_unknown_fields,
     apply_semantic_table_headers,
     fix_footers_and_pagination,
     load_text_parts,
@@ -405,15 +406,11 @@ def render_one(
             DocParts(parts), rules_builder(elements), elements
         )
         errors = [name for status, name in rules_result["details"] if status == "error"]
-        unresolved_stress = sorted(
-            set(rules_result["unresolved_inputs"]).intersection(stress_paths)
-        )
-        content_warnings = sorted(
-            set(rules_result["unresolved_inputs"]) - set(stress_paths)
-        )
-        if errors or unresolved_stress:
+        unresolved = sorted(rules_result["unresolved_inputs"])
+        unknown = find_unknown_fields(elements)
+        if errors or unresolved or unknown:
             raise RuntimeError(
-                f"规则失败={errors[:3]} 压力字段未消费={unresolved_stress[:3]}"
+                f"规则失败={errors[:3]} 有值字段未消费={unresolved[:3]} 未知字段={unknown[:3]}"
             )
         policy = load_policy(SKILL_DIR / "config/layout-policy.json", tree_name)
         layout_stats = merge_sections_and_normalize(parts, policy)

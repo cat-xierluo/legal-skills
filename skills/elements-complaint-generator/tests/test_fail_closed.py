@@ -5,7 +5,7 @@
 1. 残留校验失败 → 不发布、不覆盖已有输出（历史回归）。
 2. 未知/错位的业务字段路径 → 拒绝渲染，不发布、不覆盖、不留临时文件。
 3. 未知字段的 false/0 同样拒绝（只有 None/空字符串/空容器按空值放行）。
-4. --allow-unknown-fields 显式放行 → 仅该旗标下才允许发布。
+4. 未知字段 + 旧合成 fixture 的输入消费诊断均显式跳过时，开发逃生通道可用。
 """
 from __future__ import annotations
 
@@ -14,7 +14,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -61,6 +63,7 @@ class FailClosedPublishTests(unittest.TestCase):
             output.write_bytes(sentinel)
             result = _run_fill(
                 SAMPLE, output, "--verify-residual", "民事起诉状",
+                "--allow-unconsumed-inputs",
             )
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(output.read_bytes(), sentinel)
@@ -123,23 +126,26 @@ class FailClosedPublishTests(unittest.TestCase):
             self.assertFalse(output.exists())
 
     def test_legal_falsy_value_still_publishes(self):
-        """合法路径上的 false（如放弃诉讼费用）放行不误报。"""
+        """明确的 false 应在诉讼费用栏勾否，不可仅凭 false 假值放行。"""
         with tempfile.TemporaryDirectory(prefix="ecg-fail-closed-") as directory:
             work = Path(directory)
             output = work / "out.docx"
-            elements = _write_elements(
-                work,
-                "legal-falsy-elements.json",
-                mutate=lambda raw: raw["elements"]["诉讼请求"].update(
-                    {"是否主张诉讼费用": False}
-                ),
-            )
+            elements = work / "legal-falsy-elements.json"
+            elements.write_text(json.dumps({"case_type": "09-private-lending", "elements": {
+                "诉讼请求": {"是否主张诉讼费用": False}
+            }}, ensure_ascii=False), encoding="utf-8")
             result = _run_fill(elements, output)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertTrue(output.exists())
+            with zipfile.ZipFile(output) as package:
+                root = ElementTree.fromstring(package.read("word/document.xml"))
+            text = "".join(node.text or "" for node in root.iter(
+                "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"))
+            position = text.index("是否主张诉讼费用")
+            self.assertIn("是□ 否☑", text[position:position + 60])
 
     def test_unknown_fields_escape_hatch_allows_publish(self):
-        """--allow-unknown-fields 显式放行后才可发布（逃生通道可用）。"""
+        """两类开发旗标均显式给出时，旧合成 fixture 的逃生通道可用。"""
         with tempfile.TemporaryDirectory(prefix="ecg-fail-closed-") as directory:
             work = Path(directory)
             output = work / "out.docx"
@@ -148,7 +154,7 @@ class FailClosedPublishTests(unittest.TestCase):
                 "unknown-elements.json",
                 mutate=lambda raw: raw["elements"].update({"神秘的附加主张": "测试"}),
             )
-            result = _run_fill(elements, output, "--allow-unknown-fields")
+            result = _run_fill(elements, output, "--allow-unknown-fields", "--allow-unconsumed-inputs")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertTrue(output.exists())
 

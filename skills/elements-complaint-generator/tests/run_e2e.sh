@@ -95,19 +95,21 @@ main() {
     --output "$EVIDENCE_DIR/05-e2e.docx" --layout-check docx
 
   echo "[e2e] ========== sample 全要素填充（两案由）=========="
+  # 旧 sample 混有不属于当前模板的合成字段；本段只保持历史版式/填充断言，
+  # 不充当输入完整性正例。正式默认路径的 fail-closed 在 test_input_consumption.py 验证。
   run_stage_filtered 09-sample-fill.log 'rules|完整性|版式门禁' \
     python3 -B scripts/fill_template.py --case-type 09-private-lending \
     --elements tests/fixtures/09-private-lending-sample.json \
-    --output "$EVIDENCE_DIR/09-sample.docx" --layout-check docx
+    --output "$EVIDENCE_DIR/09-sample.docx" --layout-check docx --allow-unconsumed-inputs
   run_stage_filtered 05-sample-fill.log 'rules|完整性|版式门禁' \
     python3 -B scripts/fill_template.py --case-type 05-divorce \
     --elements tests/fixtures/05-divorce-sample.json \
-    --output "$EVIDENCE_DIR/05-sample.docx" --layout-check docx
+    --output "$EVIDENCE_DIR/05-sample.docx" --layout-check docx --allow-unconsumed-inputs
   for ct in 06-sale 15-labor 21-traffic 22-copyright 23-trademark 27-tradesecret 24-patent 28-tech 13-construction 08-loan 10-creditcard 07-house-sale 11-lease 14-property 12-lease-finance 16-securities-fraud 17-property-loss 18-liability 19-guarantee 20-personal 25-design-patent 29-unfair-competition 30-civil-monopoly 60-enforcement 65-objection; do
     run_stage_filtered "fill-$ct.log" 'rules|版式门禁' \
       python3 -B scripts/fill_template.py --case-type $ct \
       --elements tests/fixtures/$ct-sample.json \
-      --output "$EVIDENCE_DIR/$ct.docx" --layout-check docx
+      --output "$EVIDENCE_DIR/$ct.docx" --layout-check docx --allow-unconsumed-inputs
   done
 
   echo "[e2e] ========== 断言（带标签形态，防标签吃字/勾选错位回归）=========="
@@ -252,6 +254,7 @@ PYEOF
 
   echo "[e2e] ========== 68 主文书长文本矩阵合同（快速）=========="
   run_stage longtext-contract.log python3 -B tests/test_longtext_matrix.py
+  run_stage input-consumption.log python3 -B tests/test_input_consumption.py
 
   echo "[e2e] ========== 113 棵模板树版式静态门禁 =========="
   run_stage layout-static.log \

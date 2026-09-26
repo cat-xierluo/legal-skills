@@ -13,6 +13,12 @@ from smoke_render_longtext import (  # noqa: E402
     build_stress_elements,
     primary_targets,
     stability_fingerprint,
+    find_unknown_fields,
+    _production_case_type,
+    resolve_case,
+    apply_rules,
+    DocParts,
+    load_text_parts,
 )
 
 
@@ -32,7 +38,12 @@ def main() -> int:
 
     coverage = {}
     for number, tree_name in targets:
-        _, paths = build_stress_elements(templates / tree_name)
+        elements, paths = build_stress_elements(templates / tree_name)
+        require(not find_unknown_fields(elements), f"{number} 压力输入未通过生产 Schema")
+        source, builder = resolve_case(_production_case_type(number), templates)
+        result = apply_rules(DocParts(load_text_parts(source)), builder(elements), elements)
+        require(not result["unresolved_inputs"], f"{number} 有值字段未消费: {result['unresolved_inputs']}")
+        require(not any(status == "error" for status, _ in result["details"]), f"{number} 规则执行失败")
         coverage[number] = paths
     require(
         all(coverage.values()),

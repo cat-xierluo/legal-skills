@@ -150,6 +150,8 @@ def build_generic_rules(tree_dir: Path, elements: dict | None = None) -> list[Ru
         v = _get_path(elements, f"当事人.自然人{n}.{field}")
         if v:
             return v
+        if n > 2:
+            return None  # 第三/四槽不得回退为被告，避免复制对方信息到第三人块。
         alias = "原告" if n == 1 else "被告"
         return _get_path(elements, f"当事人.{alias}.{field}")
 
@@ -314,8 +316,10 @@ def build_generic_rules(tree_dir: Path, elements: dict | None = None) -> list[Ru
                         v = ag.get(f)
                         if v and label in q.text:
                             hit = replace_in_paragraph(q, label, f"{label}{v}") or hit
-                    if "代理权限" in t and ag.get("特别授权"):
-                        hit = replace_in_paragraph(q, "特别授权□", "特别授权☑") or hit
+                    if "代理权限" in t:
+                        authority = ag.get("代理权限") or ("特别授权" if ag.get("特别授权") else None)
+                        if authority in ("一般授权", "特别授权"):
+                            hit = replace_option_check(q, authority) or hit
                     if "无□" in t and q is not p:
                         break
                 if hit:
@@ -381,7 +385,9 @@ def build_generic_rules(tree_dir: Path, elements: dict | None = None) -> list[Ru
         from fill_template import build_common_mediation_rules
         rules += build_common_mediation_rules()
     if has_signature:
-        rules.append(make_text_replace_rule("具状人_签字_盖章", "具状人（签字、盖章）："))
+        signature_label = next((label for label in ("具状人（签字、盖章）：", "具状人（签字）：")
+                                if any(label in text for text in texts)), "具状人（签字、盖章）：")
+        rules.append(make_text_replace_rule("具状人_签字_盖章", signature_label))
         rules.append(make_signature_date_rule())
 
     return rules

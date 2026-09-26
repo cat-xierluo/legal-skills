@@ -43,9 +43,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from lxml import etree
+try:
+    from lxml import etree
+except ImportError:
+    raise SystemExit("[fill_template] 缺少依赖 lxml；请运行：python3 -m pip install lxml")
 
 from pack_docx import pack_tree
+from input_consumption import Reads, without_leaf
 
 # ---------------------------------------------------------------------------
 # OOXML 常量与段落抽象
@@ -463,6 +467,8 @@ def make_checkbox_rule(path: str, match_text: str,
     """checkbox 规则：truthy 时把 match_text 的第一个 □ 改 ☑。"""
     def rule(doc: DocParts, elements: dict) -> bool:
         value = _get_path(elements, path)
+        if value is None:
+            return False
         checked = bool(value)
         if invert:
             checked = not checked
@@ -478,7 +484,10 @@ def make_checkbox_rule(path: str, match_text: str,
         if not targets:
             return False
         for p in targets:
-            check_box(p, match_text, checked)
+            if not checked and "是□" in match_text and "否□" in match_text:
+                replace_option_check(p, "否")
+            else:
+                check_box(p, match_text, checked)
         return True
     return rule
 
@@ -646,7 +655,7 @@ def make_signature_date_rule() -> RuleFunc:
             return False
         paras = list(iter_paragraphs(doc))
         for i, p in enumerate(paras):
-            if "具状人（签字、盖章）" not in p.text:
+            if not any(label in p.text for label in ("具状人（签字、盖章）", "具状人（签字）")):
                 continue
             if "日期：" in p.text:
                 return replace_in_paragraph(p, "日期：", f"日期：{fmt_date(v)}")
@@ -730,8 +739,12 @@ def build_common_mediation_rules() -> list[RuleFunc]:
 def build_rules_02_private_lending(tree_dir=None, elements=None) -> list[RuleFunc]:
     rules: list[RuleFunc] = []
 
-    # --- 通用层：当事人块（09 布局：代理人表独立，被告 姓名=1 单位/职务/电话=1）---
-    rules += build_common_party_rules()
+    # 09 的代理人块位于原被告之间；全局 occurrence=1 会把被告写进代理人。
+    # 按含性别/证件的自然人窗口定位，复用通用主体规则，但不重复追加调解/落款。
+    import generic_rules
+    party_tree = tree_dir or _TEMPLATES_DIR / CASE_TYPE_TO_TREE["09-private-lending"]
+    rules += [rule for rule in generic_rules.build_generic_rules(party_tree, elements)
+              if rule.__name__.startswith(("gen[自然人", "gen[法人", "gen[代理人"))]
 
     # --- 诉讼请求 ---
     def rule_benjin(doc, elements):
@@ -740,11 +753,13 @@ def build_rules_02_private_lending(tree_dir=None, elements=None) -> list[RuleFun
             return False
         date = fmt_date(v.get("截至日期", ""))
         amount = v.get("尚欠金额", "")
-        new_text = f"截至{date}止，尚欠本金{amount}元（人民币，下同；如外"
+        new_text = f"截至{date}止，尚欠本金{amount}元"
         for p in iter_paragraphs(doc):
             if "尚欠本金" in p.text and "（人民币" in p.text:
-                p.text = re.sub(r"截至.*?（人民币", new_text, p.text, count=1)
-                return True
+                text, count = re.subn(r"截至.*?尚欠本金\s*元", lambda _: new_text, p.text, count=1)
+                if count:
+                    p.text = text
+                    return True
         return False
     rules.append(rule_benjin)
 
@@ -754,11 +769,14 @@ def build_rules_02_private_lending(tree_dir=None, elements=None) -> list[RuleFun
             return False
         date = fmt_date(v.get("截至日期", ""))
         amount = v.get("尚欠利息", "")
-        new_text = f"截至{date}止，尚欠利息{amount}元；"
+        new_text = f"截至{date}止，尚欠利息{amount}"
         for p in iter_paragraphs(doc):
             if "尚欠利息" in p.text:
-                p.text = re.sub(r"截至.*?；", new_text, p.text, count=1)
-                return True
+                # 当前官方树把“元；”放在后续段落，不能要求本段有分号。
+                text, count = re.subn(r"截至.*?尚欠利息", lambda _: new_text, p.text, count=1)
+                if count:
+                    p.text = text
+                    return True
         return False
     rules.append(rule_lixi)
 
@@ -774,6 +792,7 @@ def build_rules_02_private_lending(tree_dir=None, elements=None) -> list[RuleFun
         make_checkbox_rule("诉讼请求.是否主张实现债权的费用.勾选", "是□    明细："),
         make_text_replace_rule("诉讼请求.是否主张实现债权的费用.明细", "明细："),
         make_checkbox_rule("诉讼请求.是否主张诉讼费用", "是□ 否□"),
+        make_fill_after_rule("诉讼请求.标的总额", "8. 标的总额"),
     ]
 
     # --- 约定管辖和诉前保全 ---
@@ -793,7 +812,7 @@ def build_rules_02_private_lending(tree_dir=None, elements=None) -> list[RuleFun
         make_text_replace_rule("事实与理由.签订主体.借款人", "借款人："),
         make_text_replace_rule("事实与理由.借款金额.约定", "约定："),
         make_text_replace_rule("事实与理由.借款金额.实际提供", "实际提供："),
-        make_checkbox_rule("事实与理由.借款金额.提供方式", "现金□"),
+        make_pick_option_rule("事实与理由.借款金额.提供方式", "提供方式：", ("现金", "转账")),
         make_checkbox_rule("事实与理由.借款期限.是否到期", "是否到期：是□    否□"),
     ]
 
@@ -843,11 +862,10 @@ def build_rules_02_private_lending(tree_dir=None, elements=None) -> list[RuleFun
             return False
         date = fmt_date(v_time) if v_time else "        年        月         日"
         amount = v_amount if v_amount else "          元"
-        new_text = f"{date}，{amount}"
+        new_text = f"{date}，{amount}" + ("" if str(amount).endswith("元") else "元")
         for p in iter_paragraphs(doc):
-            if "年        月         日，          元" in p.text:
-                replace_in_paragraph(p, "        年        月         日，          元", new_text)
-                return True
+            if re.fullmatch(r"\s*年\s*月\s*日[，,]\s*元\s*", p.text):
+                return replace_in_paragraph(p, p.text, new_text)
         return False
     rules.append(rule_jiekuan_time)
 
@@ -1070,23 +1088,33 @@ def make_date_interest_sentence(path: str, ctx: str) -> RuleFunc:
     return rule
 
 
-def make_yes_no_pair(path: str, yes_ctx: str, no_ctx: str, detail_label: str | None = None) -> RuleFunc:
+def make_yes_no_pair(path: str, yes_ctx: str, no_ctx: str, detail_label: str | None = None,
+                     detail_key: str | None = None) -> RuleFunc:
     """两段式有/无（或 是/否）：勾选段含 yes_ctx、独立"否□/无□"段含 no_ctx。
-    elements[path] = {勾选: bool, 明细|内容: str}；detail_label 为 yes 段内的明细标签。"""
+    elements[path] = {勾选: bool, 明细|内容: str}；detail_label 为 yes 段内的明细标签。
+    其他字段名必须通过 detail_key 显式声明，不能只读取父级后静默丢弃。"""
     _yc = re.sub(r"\s+", "", yes_ctx)
     _nc = re.sub(r"\s+", "", no_ctx)
     def rule(doc, elements):
         v = _get_path(elements, path)
-        if not isinstance(v, dict):
+        if not isinstance(v, dict) or v.get("勾选") is None:
             return False
         hit = False
         for p in iter_paragraphs(doc):
             if _yc in re.sub(r"\s+", "", p.text) and "□" in p.text:
                 if v.get("勾选"):
                     hit = replace_option_check(p, "有") or replace_option_check(p, "是") or hit
-                    val = v.get("内容") or v.get("明细") or v.get("费用明细")
+                    val = (v.get(detail_key) if detail_key else
+                           v.get("内容") or v.get("明细") or v.get("费用明细"))
                     if val and detail_label and detail_label in p.text:
-                        hit = replace_in_paragraph(p, detail_label, f"{detail_label}{val}") or hit
+                        if detail_key == "确认合同于":
+                            date_area = re.search(r"确认合同于\s*年\s*月\s*日", p.text)
+                            if date_area:
+                                hit = replace_in_paragraph(
+                                    p, date_area.group(), f"确认合同于{fmt_date(val)}"
+                                ) or hit
+                        else:
+                            hit = replace_in_paragraph(p, detail_label, f"{detail_label}{val}") or hit
                 break
         if not v.get("勾选"):
             for p in iter_paragraphs(doc):
@@ -1096,6 +1124,25 @@ def make_yes_no_pair(path: str, yes_ctx: str, no_ctx: str, detail_label: str | N
                     break
         return hit
     rule.__name__ = f"yn[{path}]"
+    return rule
+
+
+def make_yes_no_after_heading(path: str, heading: str) -> RuleFunc:
+    """只在指定标题后的窗口勾是/否，避免命中前面其他业务项的复选框。"""
+    def rule(doc, elements):
+        value = _get_path(elements, path)
+        if not isinstance(value, bool):
+            return False
+        plist = list(iter_paragraphs(doc))
+        for index, paragraph in enumerate(plist):
+            if heading not in re.sub(r"\s+", "", paragraph.text):
+                continue
+            for target in plist[index:index + 5]:
+                if "是□" in target.text and "否□" in target.text:
+                    return replace_option_check(target, "是" if value else "否")
+            return False
+        return False
+    rule.__name__ = f"yn_heading[{path}]"
     return rule
 
 
@@ -1453,6 +1500,7 @@ def _pick_in_window_rules(path: str, anchor_ctx: str, options: tuple) -> RuleFun
 def build_rules_07_house_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
     """07 房屋买卖：合同效力/具体主张走通用勾选 + 管辖/保全。"""
     return _generic_plus(tree_dir, [
+        make_yes_no_after_heading("诉讼请求.是否主张诉讼费用", "是否主张诉讼费用"),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
         make_text_replace_rule("约定管辖.合同条款及内容", "合同条款及内容："),
         make_checkbox_rule("诉前保全.是否已经诉前保全", "保全法院："),
@@ -1465,9 +1513,11 @@ def build_rules_07_house_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
 def build_rules_11_lease(tree_dir=None, elements=None) -> list[RuleFunc]:
     """11 房屋租赁：迟延租金利息句 + 解除合同 + 管辖/保全。"""
     return _generic_plus(tree_dir, [
+        make_yes_no_after_heading("诉讼请求.是否主张诉讼费用", "是否主张诉讼费用"),
         make_date_interest_sentence("诉讼请求.迟延租金利息", "迟延支付租金的利息"),
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
-        make_yes_no_pair("诉讼请求.解除合同", "是□ 确认合同于", "否□", "确认合同于"),
+        make_yes_no_pair("诉讼请求.解除合同", "是□ 确认合同于", "否□",
+                         "确认合同于", "确认合同于"),
         make_yes_no_pair("诉讼请求.担保权利", "是□ 内容：", "否□", "内容："),
         make_yes_no_pair("诉讼请求.实现债权费用", "是□ 内容：", "否□", "内容："),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
@@ -1500,6 +1550,7 @@ def _date_amount_inplace(path: str, ctx: str) -> RuleFunc:
 def build_rules_14_property(tree_dir=None, elements=None) -> list[RuleFunc]:
     """14 物业：带日期金额句（原地保留"截至…止"前缀）。"""
     return _generic_plus(tree_dir, [
+        make_yes_no_after_heading("诉讼请求.是否主张诉讼费用", "是否主张诉讼费用"),
         _date_amount_inplace("诉讼请求.尚欠物业费", "尚欠物业费"),
         _date_amount_inplace("诉讼请求.违约金", "欠逾期物业费的违约金"),
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
@@ -1515,6 +1566,7 @@ def build_rules_14_property(tree_dir=None, elements=None) -> list[RuleFunc]:
 def build_rules_12_lease_finance(tree_dir=None, elements=None) -> list[RuleFunc]:
     """12 融资租赁：违约金滞纳金句 + 履行或解除窗口勾选。"""
     return _generic_plus(tree_dir, [
+        make_yes_no_after_heading("诉讼请求.是否主张诉讼费用", "是否主张诉讼费用"),
         _date_amount_inplace("诉讼请求.违约金滞纳金.违约金", "违约金"),
         _date_amount_inplace("诉讼请求.违约金滞纳金.滞纳金", "滞纳金"),
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
@@ -1535,7 +1587,8 @@ def build_rules_16_securities_fraud(tree_dir=None, elements=None) -> list[RuleFu
     """16 证券虚假陈述：投资差额损失 + 责任主体两段式。"""
     return _generic_plus(tree_dir, [
         make_amount_sentence("诉讼请求.投资差额损失", "投资差额损失"),
-        make_yes_no_pair("诉讼请求.责任主体", "是□ 责任主体及责任范围：", "否□", "责任主体及责任范围"),
+        make_yes_no_pair("诉讼请求.责任主体", "是□ 责任主体及责任范围：", "否□",
+                         "责任主体及责任范围：", "责任主体及责任范围"),
         make_yes_no_pair("诉讼请求.实现债权费用", "是□ 费用明细：", "否□", "费用明细："),
         make_checkbox_rule("诉讼请求.是否主张诉讼费用", "是□ 否□", occurrence=0),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
@@ -2348,7 +2401,7 @@ def _build_known_path_patterns() -> frozenset:
             "具体情形", "具体请求", "合同效力", "后续利息起算日", "后续起算日",
             "医疗票据", "双倍工资", "未休年休假工资", "社保经济损失",
             "违法解除赔偿金", "残疾赔偿金", "精神损害抚慰金", "投资差额损失",
-            "经济损失", "给付价款", "营养费", "标的总额",
+            "经济损失", "给付价款", "营养费", "标的总额", "伤残等级",
             "履行或解除", "完整表述", "提前还款或解除", "解除确认日期",
             "计算方式", "计算依据或参考因素", "损失计算依据",
             "是否主张诉讼费用", "请求至实际清偿之日", "逾期违约金",
@@ -2453,6 +2506,42 @@ def find_unknown_fields(elements: dict) -> list[str]:
             continue
         unknown.append(".".join(segments))
     return sorted(unknown)
+
+
+def case_contract_ignores(case_type: str, elements: dict, consumption: dict,
+                          final_text: str = "") -> dict[str, str]:
+    """登记受控冗余输入；仅在对应字段已写入或固定模板语义仍存在时生效。"""
+    ignored = {}
+    if case_type in {"09-private-lending", "05-divorce"}:
+        party = elements.get("当事人", {})
+        if isinstance(party, dict):
+            for role in ("原告", "被告"):
+                person = party.get(role, {})
+                name_path = f"当事人.{role}.姓名"
+                if (isinstance(person, dict) and person.get("主体类型") == "自然人"
+                        and consumption.get(name_path, {}).get("status") == "output_effect_observed"):
+                    ignored[f"当事人.{role}.主体类型"] = "抽取器的自然人路由元数据；对应姓名已写入自然人槽"
+            agents = party.get("委托诉讼代理人", [])
+            if isinstance(agents, list):
+                for index, agent in enumerate(agents):
+                    name_path = f"当事人.委托诉讼代理人.{index}.姓名"
+                    if (isinstance(agent, dict) and agent.get("主体类型") == "自然人"
+                            and consumption.get(name_path, {}).get("status") == "output_effect_observed"):
+                        ignored[f"当事人.委托诉讼代理人.{index}.主体类型"] = "抽取器的自然人路由元数据；对应代理人姓名已写入"
+    if case_type == "12-lease-finance":
+        request = elements.get("诉讼请求", {})
+        if isinstance(request, dict):
+            charges = request.get("违约金滞纳金", {})
+            if isinstance(charges, dict):
+                penalty, late = charges.get("违约金", {}), charges.get("滞纳金", {})
+                if (isinstance(penalty, dict) and isinstance(late, dict)
+                        and penalty.get("截至日期") and late.get("截至日期") == penalty.get("截至日期")
+                        and consumption.get("诉讼请求.违约金滞纳金.违约金.截至日期", {}).get("status") == "output_effect_observed"):
+                    ignored["诉讼请求.违约金滞纳金.滞纳金.截至日期"] = "同一模板句共用截至日期；与已写入的违约金日期相同"
+            if (request.get("请求至实际清偿之日") is True
+                    and "计算至全部款项实际付清之日" in final_text):
+                ignored["诉讼请求.请求至实际清偿之日"] = "模板固定载明计算至全部款项实际付清之日"
+    return ignored
 
 
 # ---------------------------------------------------------------------------
@@ -2580,7 +2669,8 @@ def resolve_case(case_type: str, templates_dir: Path | None = None) -> tuple[Pat
     return tree_dir, (lambda elements=None: generic_rules.build_generic_rules(tree_dir, elements))
 
 
-def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict) -> dict:
+def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict, *,
+                audit_consumption: bool = False) -> dict:
     """应用规则，并识别“有输入却全部跳过”的路径。
 
     多个规则可针对同一字段的不同模板布局；因此以 path 分组，只要其中
@@ -2593,6 +2683,10 @@ def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict) -> dict:
     details = []
     applied_count = 0
     skipped_count = 0
+    leaves = {path: value for path, value in _iter_leaf_paths(elements)
+              if not _is_empty_value(value)}
+    consumed: dict[tuple, list[str]] = {}
+    read_paths: set[tuple] = set()
     path_outcomes: dict[str, list[str]] = {}
     path_pattern = re.compile(
         # 只对“直接写文本”规则做 path 级硬判定。勾选规则常与通用
@@ -2603,10 +2697,26 @@ def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict) -> dict:
         name = getattr(rule, "__name__", "rule")
         match = path_pattern.match(name)
         path = match.group(1) if match else None
+        reads = Reads()
+        before = copy.deepcopy(doc.parts) if audit_consumption else None
         try:
-            if rule(doc, elements):
+            if rule(doc, reads.wrap(elements) if audit_consumption else elements):
                 applied_count += 1
                 details.append(("applied", name))
+                # 返回 True / 读过字段均不足以证明消费。逐叶置空复算本条规则，
+                # 对照同一份规则前 XML，只有产物不同才认定该叶影响了输出。
+                # 复算在副本上进行，绝不污染真实候选；失败也不当成消费证据。
+                after_xml = {k: etree.tostring(v) for k, v in doc.parts.items()} if audit_consumption else {}
+                before_xml = {k: etree.tostring(v) for k, v in before.items()} if audit_consumption else {}
+                if audit_consumption and after_xml != before_xml:
+                    for leaf in reads.paths & leaves.keys():
+                        probe = DocParts(copy.deepcopy(before))
+                        try:
+                            rule(probe, without_leaf(elements, leaf))
+                        except Exception:
+                            continue
+                        if {k: etree.tostring(v) for k, v in probe.parts.items()} != after_xml:
+                            consumed.setdefault(leaf, []).append(name)
                 if path:
                     path_outcomes.setdefault(path, []).append("applied")
             else:
@@ -2620,6 +2730,7 @@ def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict) -> dict:
             if path:
                 path_outcomes.setdefault(path, []).append("error")
             print(f"[fill_template] 规则错误: {name}: {e}", file=sys.stderr)
+        read_paths.update(reads.paths)
     unresolved = []
     for path, outcomes in path_outcomes.items():
         value = _get_path(elements, path)
@@ -2648,6 +2759,16 @@ def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict) -> dict:
         "skipped": skipped_count,
         "details": details,
         "unresolved_inputs": sorted(unresolved),
+        "input_consumption": {
+            ".".join(path): {
+                "status": "output_effect_observed" if path in consumed else "needs_review",
+                "rules": consumed.get(path, []),
+                "reason": ("XML differential" if path in consumed else
+                           "read_without_proven_write" if path in read_paths else "no_rule_read"),
+            }
+            for path in sorted(leaves) if audit_consumption
+        },
+        "unconsumed_inputs": sorted(".".join(path) for path in leaves if audit_consumption and path not in consumed),
     }
 
 
@@ -3552,6 +3673,8 @@ def run_batch(args) -> int:
                 cmd += ["--verify-residual", args.verify_residual]
             if args.allow_unknown_fields:
                 cmd += ["--allow-unknown-fields"]
+            if args.allow_unconsumed_inputs:
+                cmd += ["--allow-unconsumed-inputs"]
             import subprocess
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
             if r.returncode == 0:
@@ -3589,6 +3712,10 @@ def main() -> int:
              "产物不得标记为可交付）",
     )
     parser.add_argument(
+        "--allow-unconsumed-inputs", action="store_true",
+        help="跳过逐叶写入诊断（仅用于旧 fixture/规则排查，产物不可交付）",
+    )
+    parser.add_argument(
         "--batch", type=Path, default=None,
         help="批量模式：目录下每个 *-elements.json 渲染为同名 .docx（按文件内 case_type 字段路由案由）",
     )
@@ -3612,8 +3739,23 @@ def main() -> int:
     # 兼容两种结构：直接要素 dict / {case_type, elements:{...}} 嵌套
     if isinstance(elements_raw, dict) and "elements" in elements_raw and isinstance(elements_raw["elements"], dict):
         elements = elements_raw["elements"]
+        ignored_inputs = elements_raw.get("ignored_inputs", {})
     else:
         elements = elements_raw
+        ignored_inputs = {}
+
+    if not isinstance(elements, dict) or not isinstance(ignored_inputs, dict) or any(
+        not isinstance(path, str) or not path or not isinstance(reason, str) or not reason.strip()
+        for path, reason in ignored_inputs.items()
+    ):
+        print("[fill_template] 错误：elements 必须为对象；ignored_inputs 必须是精确路径到非空理由的映射", file=sys.stderr)
+        return 2
+    if isinstance(elements_raw, dict) and elements_raw.get("case_type") not in (None, args.case_type):
+        print("[fill_template] 阻断：输入 case_type 与命令行案由不一致，未发布输出", file=sys.stderr)
+        return 6
+    if ignored_inputs and args.allow_unconsumed_inputs:
+        print("[fill_template] 错误：显式忽略合同不能与跳过逐叶诊断同时使用", file=sys.stderr)
+        return 2
 
     # 未知/错位业务字段 fail-closed：路径不在 Schema（或合法名字放错层级）时，
     # 有输入却无对应规则的字段会被静默丢弃，宁可拒绝渲染也不产出缺内容的文书。
@@ -3645,7 +3787,8 @@ def main() -> int:
         parts = load_text_parts(tree_work)
         doc = DocParts(parts)
         rules = rules_builder(elements)
-        result = apply_rules(doc, rules, elements)
+        result = apply_rules(doc, rules, elements,
+                             audit_consumption=not args.allow_unconsumed_inputs)
         errors = [name for status, name in result["details"] if status == "error"]
         if errors:
             print(f"[fill_template] 阻断：{len(errors)} 条规则执行失败，未发布输出", file=sys.stderr)
@@ -3658,6 +3801,38 @@ def main() -> int:
             for path in result["unresolved_inputs"]:
                 print(f"  - {path}", file=sys.stderr)
             return 3
+        unconsumed = set(result["unconsumed_inputs"])
+        contract_ignores = case_contract_ignores(
+            args.case_type, elements, result["input_consumption"], all_text_of_parts(parts)
+        )
+        applied_contract_ignores = sorted(unconsumed & contract_ignores.keys())
+        if applied_contract_ignores:
+            print(f"[fill_template] 案由合同忽略 {len(applied_contract_ignores)} 个路由元数据字段", file=sys.stderr)
+            for path in applied_contract_ignores:
+                print(f"  - {path}", file=sys.stderr)
+        unconsumed.difference_update(applied_contract_ignores)
+        invalid_ignores = sorted(set(ignored_inputs) - unconsumed)
+        if invalid_ignores:
+            print("[fill_template] 阻断：ignored_inputs 含不存在或已写入的路径，未发布输出", file=sys.stderr)
+            for path in invalid_ignores:
+                print(f"  - {path}", file=sys.stderr)
+            return 6
+        if ignored_inputs:
+            print(f"[fill_template] 显式忽略 {len(ignored_inputs)} 个未写入路径（理由已在输入中记录；须人工复核）", file=sys.stderr)
+            for path in sorted(ignored_inputs):
+                print(f"  - {path}", file=sys.stderr)
+        unconsumed.difference_update(ignored_inputs)
+        if unconsumed:
+            print(
+                f"[fill_template] 阻断：{len(unconsumed)} 个非空输入叶路径"
+                "没有规则级写入证据，未发布输出（可用 audit_input_consumption.py 复核）",
+                file=sys.stderr,
+            )
+            for path in sorted(unconsumed):
+                print(f"  - {path}", file=sys.stderr)
+            return 6
+        if args.allow_unconsumed_inputs:
+            print("[fill_template] 警告：已跳过逐叶写入诊断；此产物不可交付", file=sys.stderr)
 
         from layout_gate import check as check_layout, load_policy
         policy_path = Path(__file__).resolve().parent.parent / "config/layout-policy.json"
