@@ -227,3 +227,53 @@
 
 - Task-006（DONE，2026-09-18）：完成定位与撰写规划；用户确认基于现有材料自动分派法官、原被告或控辩。实现随后由 Task-008 承接。
 - Task-007（DONE，2026-09-18）：完成书记员中转规划，区分记录持久化和宿主唤醒；通过限定材料包、提交稿及单写者事件衔接角色。架构取舍见 DEC-005，实现由 Task-008 承接。
+
+## 2026-10-02 审计修复波次
+
+本轮用户指定 `multi-agent-orchestration`，由 ZCode CLI、MiniMax Code worker 修复，PM 协调验收并推进集成 PR。候选 `2c727a3b` 可从 Git 恢复；当前主线仍为 v1.2.1，旧调试日志未全部找回，源码恢复不等于 Runtime 证据恢复。上一轮新增 Task-020—024 未出现在当前文件，以下按已有审计结论重新登记，不能据此补记运行成功。
+
+### Task-020 · 前序修改审计
+
+- 状态：DONE（审计登记，不代表缺陷修复）；依据：候选提交及此前审计结论。
+- 发现：语义烟测曾直接给答案、角色可读全量 manifest、末轮法官自查；四次发言不等于四次冷启动。书记员 packet 实際过滤与模型读入范围须分开。
+- 静态/CLI历史结果只支持协议能力，Claude完整闭环和多轮稳定性仍为 NOT_VERIFIED。
+
+### Task-021 · 不泄露预期答案的角色分包验证资产
+
+- 状态：PARKED_FOR_MEMORY；优先级：P1；归属：MiniMax Code，`MC-021`。
+- 输入：合成民事材料、现有 clerk packet；不读取客户案卷。
+- 范围：prepare_probe.py、test_prepare_probe.py、独立 reviewer 合同、blind-probe.md；与 ZCode 修改范围正交。
+- 验收：角色输入无答案和全量 manifest 路径；私有材料按角色过滤；独立复核答案单独保存；运行实际 CLI 并拒绝覆盖输出。
+- 本轮交付是验证资产，实际冷启动角色攻防和独立领域复核继续由 Task-011/005 验收，不提前标完成。
+
+### Task-022 · 合法推断与事实失真边界
+
+- 状态：PARKED_FOR_MEMORY；优先级：P1；归属：ZCode CLI，`MC-022-023`。
+- 输入：v1.2.2 候选与四类对照：无源确定断言、仅贴推断标签、带材料和桥梁的条件推断、当前无记录。
+- 验收：允许有桥梁的条件论证；标签不豁免无源断言；书记员不能裁决证明力或代角色改观点；模板、主文、rubric一致。
+
+### Task-023 · 有界修稿与入卷后更正
+
+- 状态：PARKED_FOR_MEMORY；优先级：P1；归属：ZCode CLI，`MC-022-023`。
+- 范围：同一派发语义修稿的次数/时间边界；入卷后以新回合保留旧发言并给受影响双方回应机会；关闭后只能新建 run 并维护来源映射。
+- 验收：真实 CLI 回归验证旧记录不覆盖、close 后禁止 dispatch、新run不能把旧seq填respond_to；反复packet读取不消耗技术派发次数，说明主控另行限时。
+- 非目标：用脚本声称自动判定法律语义或执行主控语义预算。
+
+### Task-024 · 持续候选、集成与证据恢复
+
+- 状态：BLOCKED（依赖Task-021—023的内存排队解除）；优先级：P1；归属：PM 集成，ZCode 随行同步技能文档。
+- 范围：从旧候选恢复已实现修订；本波次按最新 origin/main 独立工作树、冻结提交、独立复核、验收后集成 PR；更新技能版本/README 动态，忽略 Runtime 日志。
+- 验收：PR只包含 moot-court 与必要 README 行；安全与链接/格式检查通过；真实worker产物及精确head记录到本地忽略档案。
+- 未找到的历史调试日志保持 NOT_VERIFIED；不恢复其他技能、不覆盖主目录无关改动。
+- 后续：Task-011 Claude Code G5 → Task-005 多轮稳定性 → Task-019 WorkBuddy/千问办公；Task-017 继续暂缓。
+
+#### 本轮验收与阻塞（2026-10-02）
+
+- 派发价值门：`dispatch-value-gate.v2` 通过，任务/范围/验证命令已绑定；Orca 1.4.218、ZCode CLI 0.16.9、MiniMax Code 0.5.10入口可用；GitHub认证和origin/main身份已核对。两backend均采用用户明确选择，未切换模型/账号或安装依赖。
+- 三轮现场派发预检：两个backend均在内存门拒绝，未创建worker工作树/终端/Task/Dispatch，业务注入为0。依MAO规则正式记 `PARKED_FOR_MEMORY`；不能称为worker失败或已修复。
+- 首轮折算可派发内存约2.6—2.9GiB，低于3GiB预算；后续swap使用比例约0.97—0.99触发critical、slots=0。末轮ZCode曾报告safe_available=30.81GiB仍因swap比例拒绝：仅记录门判定与现场事实，不据此认定系统立即OOM或门实现有缺陷；预算与压力信号如需调整，须另行评估，当前不得放宽。
+- ZCode每轮派发前只读预算计划与validate-dispatch通过；只证明校验时点，不证明worker已使用某provider或持续账号锁。私人观测和完整启动信息留在忽略目录，不进入PR。
+- 基线验证：`python3 -B skills/moot-court/scripts/test_clerk.py`，17/17通过；当前v1.2.1静态安全扫描0 critical/high，2项测试subprocess medium和临时文件清理info不作为新缺陷。没有生成新候选，因此未执行本波交付后门/独立review门或新候选领域验证。
+- 本地证据：`archive/2026-10-02-worker-wave/` 中dispatch合同、任务输入、候选变更hash、queue.json、三轮启动日志、真实memory-cycle3.json、baseline-test.log和baseline-security.json，全部忽略。早期非提权probe的unprobeable不是宿主内存结论，真实宿主结论以上述cycle3为准。
+- 停止条件：按 `multi-agent-orchestration/references/22-mem-budget-lane.md` 连续3轮不足正式泊车。不手动启动、不关闭其他用户进程、不放宽预算、不用PM实现绕过所选worker。当前无修复PR；恢复后使用原Task/波次合同重新现场观测，再派发一次，验收冻结head并独立review后推进集成PR。
+- 本轮仅更新任务/执行证据，未改变Skill行为，故不递增技能版本、不新增CHANGELOG或虚构DECISIONS。计划集成分支 `codex/moot-court-v123-integration` 按long-lived保留本地任务检查点，尚未推送。
