@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0] - 2026-10-01
+
+### 新增
+- 官方Desktop CLI/PluginManager Remote部署流程，分开保留CLI、HMR激活、Host实读及受影响模态证据；Agent/模型行为验证专用Session循环，纯Host/GUI不发模型并将模型层标N/A。
+
+### 修复
+- 区分CLI未显式invoke HMR与profile manifest watcher：新bundle名单变化可触发reconcile；已有包更新仍按restart-required处理。
+- 明确正常生产profile已有用户授权时可直接执行，不重复要求隔离登录；新实验仍默认隔离，不启动第二生产Host、不改默认模型或复制凭据。
+
+### 文档完善
+- 补充AA createAndStart必填参数与INVALID_PARAMS、accepted/idle不能证明模型成功；显式模型选择可写全局默认，优先沿用正式SessionController默认或已有Session startTurn且不传selections。
+- 记录AA bridge与正式PluginManager Remote的能力边界，不把静态API存在或catalog读取当作远程安装/模型/UI验收成功。首装CLI、同Host在线激活及原生Desktop新入口/只读页面已验；模型轮实际MISSING_CREDENTIAL，工具循环仍NOT_VERIFIED。
+
 ## [0.6.0] - 2026-10-01
 
 - official-capabilities 新增条目 #6（插件 Config 与 settings 表单机制：Config 命名导出/~standard 同步契约/volatile 活引用与写协议/vendor 方言门/子节点 toJSON——零依赖 duck-typed 三暗门，dsh-plugins PR #55）与 #7（`domain/changed` 存储域变更事件：耐久后写序 emit/新快照/进程内边界，PR #68）；待查清单收口「读取回执」项（bizlink v1 固化时评估维持业务侧）。
