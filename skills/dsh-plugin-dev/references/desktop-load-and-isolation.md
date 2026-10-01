@@ -54,7 +54,15 @@ AA bridge `createAndStart` 要求绝对且可读的 cwd，并显式提供 model�
 
 安全消费者优先采用已核正式 `SessionController.create/prompt` 并沿用已有模型默认；或对已经创建的专用Session调用 bridge.startTurn，**不传selections**。使用createAndStart或显式改选前核对匹配版本的参数与默认写入路径，只有现有授权覆盖该变更才执行，不盲创建、不改默认模型来绕过凭据失败。若本轮产生误写，只按预先记录及逐字段精确确认的自有变更恢复，保留其他配置与凭据；没有准确对账条件时不要批量回写。
 
-2026-10-01实物验证分别证明：缺参创建被明确拒绝；完整创建accepted后模型轮以MISSING_CREDENTIAL失败；显式模型选择确有全局默认写入副作用。上述失败边界已经核实，模型工具循环仍 `NOT_VERIFIED`，不把注册工具、idle或创建accepted写成模型验收通过。
+2026-10-01实物验证分别证明：缺参创建被明确拒绝；完整创建accepted后模型轮以MISSING_CREDENTIAL失败；显式模型选择确有全局默认写入副作用。上述首次失败边界已经核实；在该失败阶段模型工具循环为 `NOT_VERIFIED`，不把注册工具、idle或创建accepted写成模型验收通过。
+
+### 后续账号通道的有限实测（2026-10-01）
+
+用户随后明确实际使用已登录的DeepSeek账号通道。沿用同一专用测试Session的后续模型轮，完整快照包含真实 `skill` 读取与插件 `orchestrator_task_list` 调用；两项均done且isError=false，任务列表为空，对应turn.end.reason为completed。该证据只证明账号通道下本次两工具的只读模型循环通过，不代表全部插件工具、业务派发、项目PM或全系统通过；也不抹去前一API Key通道的MISSING_CREDENTIAL历史。
+
+默认选择曾受显式selections写入影响，后续已对自有新增条目逐字段精确匹配并撤销、保留其他默认记录。不能宣称此流程从未写默认；新增生产消费者仍优先已有Session startTurn不传selections，或先核正式SessionController默认继承合同与实际副作用。
+
+公开文档只沉淀通道区分、轮终态和有限验收边界；原始快照与恢复记录保留在实际测试项目证据，不公开个人profile、会话身份、账号材料或凭据位置。
 
 | 证据层 | 可证明 | 不能替代 |
 |---|---|---|
