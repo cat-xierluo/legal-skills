@@ -1,4 +1,48 @@
-# 主目录固定 main：保留文件编辑，禁止常规分支切换
+# 主目录固定 main：允许 add/commit，命令前拦截切换与覆盖
+
+## 当前合同（2026-10-05 用户纠偏）
+
+允许普通 Skill 文件编辑、新增、删除以及主目录 `git add`、正常新建 `git commit`、读取状态和差异。main 指针可随正常提交前进，不固定在旧 SHA。阻止未经具名维护的切分支、detached checkout、旧版本覆盖工作区、重置/清场和历史改写。共享索引依旧要求具名 writer 串行，允许提交不等于多 writer 同时提交。
+
+**不要重装四元数据 uchg/常驻 index.lock 方案。** 它与主目录正常暂存/提交冲突。`main-guard.py install` 现在默认拒绝，只有明确接受提交受限的别处场景才可加 `--allow-index-blocking`；历史 verify/release 保留，不自动解锁他人或旧状态已漂移的现场。
+
+只锁 HEAD 也不满足防覆盖：本机隔离实测正常 add/commit 成功，但 `git switch other` 退出 128 时工作区文件已换成 other 内容。只看返回码或“仍在 main”会漏掉这类事故。Git 官方 [post-checkout](https://git-scm.com/docs/githooks#_post_checkout) 在工作区更新后才运行，不能用事后钩子拒绝模拟事前保护。
+
+## 命令入口门禁
+
+用 `scripts/main-git-gate.py` 在实际 Git 执行前判断当前真实检出和命令。传入已核主目录、真实 Git 可执行文件绝对路径，保留实际 cwd 和参数：
+
+```bash
+python3 "$git_workflow_dir/scripts/main-git-gate.py"   --repo "$main_repo" --git "$real_git_binary" -- add -- "$authorized_file"
+python3 "$git_workflow_dir/scripts/main-git-gate.py"   --repo "$main_repo" --git "$real_git_binary" -- commit -m "$commit_message"
+```
+
+也可在具名 Agent/runtime 启动时，仅给该进程提供临时 `bin/git` 包装入口并将其目录置于进程 PATH 最前；禁止修改系统 Git、其他项目配置、全局 shell/PATH 或未授权客户端。已有 worker 不强停重启，沿安全交接渐进接入。保留现有 commit hooks，本门禁不安装/覆盖 hooks。
+
+| 经过该入口的操作 | 行为 |
+|---|---|
+| add、普通 commit、status/diff/log/show 等 | 放行，main 正常前进，不锁 index/main ref，不创建常驻锁 |
+| restore --staged（仅默认 HEAD，不同时恢复文件） | 放行，用于取消暂存，业务文件保持 |
+| switch/checkout/restore 工作区、reset/clean/stash | 执行前拒绝；拒绝时 HEAD、索引、文件都不改变 |
+| merge/pull/rebase/cherry-pick/revert/amend、底层 ref/index 覆写、未知 alias | 原主目录需具名维护；默认拒绝，不拿维护命令覆盖正常文件 |
+| -C 路由 | 核实际目标；受管主目录规则保持 |
+| 环境仓库/索引覆写、未知全局选项、非身份配置覆写 | 拒绝，防误路由；身份字段和单次签名选项可传 |
+| linked 稀疏 worktree 的常规 add/commit/switch | 不受主目录命令清单限制，仍按其原任务规则 |
+
+门禁不会清场、切回 main、备份全仓、发表、复制凭证或启动轮询。若发现主目录不在 main，拒绝继续写入并保留现场，不能自行切回。维护例外由原 owner 与 root 固定范围后在独立入口执行，不能把绕门禁当普通提交。
+
+## 覆盖范围与真实验收
+
+这是一项**命令入口护栏**，不是任意程序的文件系统隔离。只有经过门禁的调用会被拦截。绝对路径 Git、未接入入口的旧 Agent、GUI 内置 Git/libgit2、直接文件复制/写入等不在覆盖内；未逐个验证的客户端标 `NOT_VERIFIED`。不以“脚本已放盘”签全客户端已安装，不声称同一账号可写文件却绝对无法用其他程序覆盖它。
+
+若用户要求所有任意程序都不可绕过，同时同账号可正常编辑提交，现有 Git 文件权限/钩子不能同时保证；需要运行时强制命令策略或更强账号/沙箱隔离，并逐个核接入范围。不要重新用索引锁封死 add/commit，也不要仅锁 HEAD 然后声称防覆盖。
+
+有界隔离实测：`python3 "$git_workflow_dir/scripts/test-main-git-gate.py"`。覆盖正常 add/commit/main 前进、切换/恢复/历史命令在执行前拒绝且索引文件 SHA 不变、-C/alias/环境路由、取消暂存不覆写、非 main 拒绝及创建时稀疏 worker 实际提交。调用方运行时接入、GUI 和真实主目录某次业务提交另行结算，不由隔离测试代签。
+
+## 历史四元数据模式（非当前主目录默认）
+
+下文保留旧安装/解除合同用于核历史回执。**当前用户要求 add/commit 不受阻，不应执行此安装。** 旧 install 示例只适用于另有明确接受索引阻断授权的仓库，并必须补 `--allow-index-blocking`。
+
 
 ## 目标与边界
 

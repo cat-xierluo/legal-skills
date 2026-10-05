@@ -99,6 +99,8 @@ def unchanged(repo, rows, locked=False):
 
 
 def install(a):
+    require(getattr(a, 'allow_index_blocking', False),
+            '四元数据锁会阻断主目录 add/commit；当前默认不安装。仅明确接受此限制时使用 --allow-index-blocking')
     repo = layout(a.repo)
     state = external(a.state, repo)
     require(not state.exists(), '旧清单不能覆盖；使用新维护窗口清单')
@@ -222,6 +224,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='command', required=True)
     i = sub.add_parser('install')
+    i.add_argument('--allow-index-blocking', action='store_true',
+                   help='显式接受主目录 add/commit 被阻断；不适用需要正常提交的主目录')
     for key in ('repo', 'expected-head', 'base', 'handoff', 'state'):
         i.add_argument('--' + key, required=True)
     v = sub.add_parser('verify')

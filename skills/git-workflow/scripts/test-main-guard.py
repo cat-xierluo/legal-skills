@@ -44,7 +44,7 @@ class Tests(unittest.TestCase):
         self.receipt.write_text(json.dumps(self.handoff))
         self.state = self.root / 'state.json'
         self.args = SimpleNamespace(repo=str(self.repo), expected_head=self.head, base=self.head,
-                                    handoff=str(self.receipt), state=str(self.state))
+                                    handoff=str(self.receipt), state=str(self.state), allow_index_blocking=True)
 
     def git(self, *args, cwd=None, check=True):
         return subprocess.run(['git', '-C', str(cwd or self.repo), *args], capture_output=True,
@@ -60,6 +60,16 @@ class Tests(unittest.TestCase):
 
     def install(self):
         return guard.install(self.args)
+
+    def test_default_install_does_not_block_add_commit(self):
+        self.args.allow_index_blocking = False
+        with self.assertRaises(guard.GuardError):
+            self.install()
+        self.assertFalse((self.repo / '.git/index.lock').exists())
+        self.assertFalse(self.state.exists())
+        (self.repo / 'skill/TASKS.md').write_text('ordinary main edit\n')
+        self.assertEqual(self.git('add', 'skill/TASKS.md').returncode, 0)
+        self.assertEqual(self.git('commit', '-m', 'ordinary').returncode, 0)
 
     def test_edit_allowed_switch_blocked_before_any_file_change(self):
         self.git('switch', 'other')
