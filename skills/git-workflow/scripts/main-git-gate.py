@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command-entry guard: preserve normal main commits, reject worktree replacement.
+"""Command-entry guard: default main to read-only; named integration may add/commit.
 
 Only commands routed through this entry are guarded. Not a security boundary,
 Git hook, global executable replacement, or protection for native GUI clients.
@@ -55,7 +55,7 @@ def query(git, cwd, *args):
     return r.returncode, r.stdout.strip()
 
 
-def check(git, protected, argv):
+def check(git, protected, argv, integration_owner=None, expected_head=None):
     for key in ROUTING_ENV:
         if os.environ.get(key):
             refuse("存在环境路由覆写 " + key)
@@ -72,6 +72,12 @@ def check(git, protected, argv):
         if any(a == "--output" or a.startswith("--output=") for a in args):
             refuse("读取命令的文件输出覆写需单独维护")
         return
+    if command in {"add", "commit", "restore"}:
+        if not integration_owner or not integration_owner.strip() or not expected_head:
+            refuse("主目录仅加载和集成；开发请使用独立 worktree，采用须具名 owner 与完整 expected HEAD")
+        code, actual = query(git, cwd, "rev-parse", "HEAD")
+        if code or len(expected_head) != 40 or actual != expected_head:
+            refuse("集成基准已漂移；重新核验 owner、HEAD、索引及逐文件清单")
     if command == "add":
         return
     if command == "commit":
@@ -102,6 +108,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--repo", required=True, help="受管主目录的真实绝对路径")
     p.add_argument("--git", required=True, help="已核真实 Git 二进制绝对路径，不能指回本门禁")
+    p.add_argument("--integration-owner", help="已获授权的具名集成者；不是普通开发开关")
+    p.add_argument("--expected-head", help="该次集成核验的完整主目录 HEAD；每次提交后重新核验")
+    p.add_argument("--check-only", action="store_true", help="只核准命令，不执行 Git")
     p.add_argument("args", nargs=argparse.REMAINDER)
     ns = p.parse_args()
     protected = Path(ns.repo).resolve()
@@ -113,7 +122,11 @@ def main():
     if not (protected / ".git").is_dir():
         refuse("受管路径不是具名主检出")
     argv = ns.args[1:] if ns.args[:1] == ["--"] else ns.args
-    check(str(git), protected, argv)
+    if bool(ns.integration_owner) != bool(ns.expected_head):
+        refuse("integration-owner 与 expected-head 必须同时提供")
+    check(str(git), protected, argv, ns.integration_owner, ns.expected_head)
+    if ns.check_only:
+        return
     os.execv(str(git), [str(git), *argv])
 
 

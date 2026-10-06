@@ -1,47 +1,58 @@
-# 主目录固定 main：允许 add/commit，命令前拦截切换与覆盖
+# 主目录固定 main，Agent 开发使用独立 worktree
 
-## 当前合同（2026-10-05 用户纠偏）
+## 当前合同（2026-10-06 用户明确调整）
 
-允许普通 Skill 文件编辑、新增、删除以及主目录 `git add`、正常新建 `git commit`、读取状态和差异。main 指针可随正常提交前进，不固定在旧 SHA。阻止未经具名维护的切分支、detached checkout、旧版本覆盖工作区、重置/清场和历史改写。共享索引依旧要求具名 writer 串行，允许提交不等于多 writer 同时提交。
+所有项目的 Agent 开发、编辑、测试和提交在各自独立 worktree 中完成。主目录保持 main，作为稳定加载入口；仅具名集成者可按已核清单串行采用成果。此要求替代 2026-10-05 的“主目录允许普通编辑及 add/commit”默认。仓库默认分支名称另有明确约定时沿用该名称，不擅自重命名；本脚本目前仅实现 main 保护。
 
-**不要重装四元数据 uchg/常驻 index.lock 方案。** 它与主目录正常暂存/提交冲突。`main-guard.py install` 现在默认拒绝，只有明确接受提交受限的别处场景才可加 `--allow-index-blocking`；历史 verify/release 保留，不自动解锁他人或旧状态已漂移的现场。
+共享的应是仓库对象库和成果，不是多个 Agent 同时编辑的主目录或索引。一个工作树只交给一个具名 writer；提交前核真实 cwd、根目录、分支、完整 HEAD 和允许路径。Skill/套件从创建开始稀疏检出，方法只在 [稀疏合同](sparse-worktree.md) 维护。
 
-只锁 HEAD 也不满足防覆盖：本机隔离实测正常 add/commit 成功，但 `git switch other` 退出 128 时工作区文件已换成 other 内容。只看返回码或“仍在 main”会漏掉这类事故。Git 官方 [post-checkout](https://git-scm.com/docs/githooks#_post_checkout) 在工作区更新后才运行，不能用事后钩子拒绝模拟事前保护。
+### 开始开发
+
+先复用属于本任务且适用的树，否则创建独立树。不能为建树清理、stash、reset 或切换主目录。发现主目录不是 main 时保留现场并排查，不自行 switch/checkout 回 main；这种“修正”本身也会换掉共享文件。已有在途会话的材料保留，沿原 owner 的安全交接迁移，不能强停任务或把未回执者视为停写。
+
+### 采用与交付
+
+集成者在任务记录中绑定本人、候选 OID、来源、允许路径、主目录 HEAD 和原 index/dirty。完成差异与消费者验证后，仅采用已核增量；本机较新提交和他人未提交修改必须保留，任何目标文件、HEAD 或 index 的并发漂移都停止该次采用。禁止主目录 checkout/pull/reset、整枝合并或旧目录复制来“同步”，具体对账走 [改动集成](change-integration.md)。
+
+在 worktree 提交只是候选完成，不等于共享 Skill 已更新。还要核实际安装链接、加载版本与候选哈希。共享入口指向经过采用的 main 或有来源记录的固定快照，不指向临时开发树。云端发表另按已有授权；不由本合同自动推送。
 
 ## 命令入口门禁
 
-用 `scripts/main-git-gate.py` 在实际 Git 执行前判断当前真实检出和命令。传入已核主目录、真实 Git 可执行文件绝对路径，保留实际 cwd 和参数：
+`scripts/main-git-gate.py` 在 Git 执行前判断真实目录，默认只允许受管主目录的读取命令。具名采用必须显式给出 owner 和核验过的完整主目录 HEAD：
 
 ```bash
-python3 "$git_workflow_dir/scripts/main-git-gate.py"   --repo "$main_repo" --git "$real_git_binary" -- add -- "$authorized_file"
-python3 "$git_workflow_dir/scripts/main-git-gate.py"   --repo "$main_repo" --git "$real_git_binary" -- commit -m "$commit_message"
+python3 "$git_workflow_dir/scripts/main-git-gate.py" \
+  --repo "$main_repo" --git "$real_git_binary" -- status --short
+python3 "$git_workflow_dir/scripts/main-git-gate.py" \
+  --repo "$main_repo" --git "$real_git_binary" \
+  --integration-owner "$verified_owner" --expected-head "$verified_main_sha" \
+  -- add -- "$reviewed_path"
 ```
 
-也可在具名 Agent/runtime 启动时，仅给该进程提供临时 `bin/git` 包装入口并将其目录置于进程 PATH 最前；禁止修改系统 Git、其他项目配置、全局 shell/PATH 或未授权客户端。已有 worker 不强停重启，沿安全交接渐进接入。保留现有 commit hooks，本门禁不安装/覆盖 hooks。
+`--check-only` 只检查、不执行 Git。每次提交改变 HEAD 后重新核验并记录，不复用旧 expected HEAD。owner/HEAD 参数是调用者的具名意图与漂移检查，不证明用户授权、目标内容正确或独占锁已建立；调用方仍须完成上面的采用合同，不把这些参数当作普通开发开关。只检查模式与真实执行之间仍可能发生竞态，不能代替集成串行化。
 
-| 经过该入口的操作 | 行为 |
+| 经过入口的操作 | 行为 |
 |---|---|
-| add、普通 commit、status/diff/log/show 等 | 放行，main 正常前进，不锁 index/main ref，不创建常驻锁 |
-| restore --staged（仅默认 HEAD，不同时恢复文件） | 放行，用于取消暂存，业务文件保持 |
-| switch/checkout/restore 工作区、reset/clean/stash | 执行前拒绝；拒绝时 HEAD、索引、文件都不改变 |
-| merge/pull/rebase/cherry-pick/revert/amend、底层 ref/index 覆写、未知 alias | 原主目录需具名维护；默认拒绝，不拿维护命令覆盖正常文件 |
-| -C 路由 | 核实际目标；受管主目录规则保持 |
-| 环境仓库/索引覆写、未知全局选项、非身份配置覆写 | 拒绝，防误路由；身份字段和单次签名选项可传 |
-| linked 稀疏 worktree 的常规 add/commit/switch | 不受主目录命令清单限制，仍按其原任务规则 |
+| 主目录 status/diff/log/show 等读取 | 放行，不锁 index/main 引用 |
+| 主目录普通 add/commit/取消暂存 | 默认拒绝；具名且 HEAD 匹配的采用流程方可放行 |
+| switch/checkout/工作区 restore/reset/clean/stash | 一律在执行前拒绝，集成参数也不豁免 |
+| merge/pull/rebase/cherry-pick/revert/amend、底层 ref/index 覆写、未知 alias | 拒绝；维护另行绑定范围，不能当普通采用 |
+| -C 路由、环境路由与配置覆写 | 核真实受管目录；不接受未知路由/配置绕过 |
+| linked worktree 的 add/commit | 正常执行，仍受其任务允许路径与 owner 约束 |
 
-门禁不会清场、切回 main、备份全仓、发表、复制凭证或启动轮询。若发现主目录不在 main，拒绝继续写入并保留现场，不能自行切回。维护例外由原 owner 与 root 固定范围后在独立入口执行，不能把绕门禁当普通提交。
+不修改系统 Git、全局 PATH，不覆盖原 commit hooks。只有经过此入口的命令受到这层保护。新 worker 启动时由其 runtime 接入并实测；不能只放脚本就记录“已接入”。旧 worker 不强制重启。全局 AGENTS 属协作规则，不能替代运行时执行控制。
 
-## 覆盖范围与真实验收
+## 验收与未覆盖边界
 
-这是一项**命令入口护栏**，不是任意程序的文件系统隔离。只有经过门禁的调用会被拦截。绝对路径 Git、未接入入口的旧 Agent、GUI 内置 Git/libgit2、直接文件复制/写入等不在覆盖内；未逐个验证的客户端标 `NOT_VERIFIED`。不以“脚本已放盘”签全客户端已安装，不声称同一账号可写文件却绝对无法用其他程序覆盖它。
+运行 `python3 scripts/test-main-git-gate.py`，使用临时真实 Git 仓库核：主目录开发命令拒绝后文件/HEAD/index 不变、具名采用、HEAD 漂移拒绝、check-only 不暂存、不同分支切换提前拒绝、独立稀疏 worktree 实际提交。
 
-若用户要求所有任意程序都不可绕过，同时同账号可正常编辑提交，现有 Git 文件权限/钩子不能同时保证；需要运行时强制命令策略或更强账号/沙箱隔离，并逐个核接入范围。不要重新用索引锁封死 add/commit，也不要仅锁 HEAD 然后声称防覆盖。
+这是命令入口护栏，不是文件系统安全边界。绝对路径 Git、未接入的 Agent、GUI 内置 Git/libgit2、直接文件 API 写入都可绕过；客户端未逐项实测为 `NOT_VERIFIED`。需要所有程序都不能切换时，必须另行做 runtime 强制策略或账号/沙箱隔离，不能由本脚本宣称达到。
 
-有界隔离实测：`python3 "$git_workflow_dir/scripts/test-main-git-gate.py"`。覆盖正常 add/commit/main 前进、切换/恢复/历史命令在执行前拒绝且索引文件 SHA 不变、-C/alias/环境路由、取消暂存不覆写、非 main 拒绝及创建时稀疏 worker 实际提交。调用方运行时接入、GUI 和真实主目录某次业务提交另行结算，不由隔离测试代签。
+不重装常驻 index.lock 或只锁 HEAD。仅锁 HEAD 的已知反例是 switch 虽退出 128，业务文件却已变成另一分支内容；post-checkout 是事后钩子，也不能实现事前拦截。现存锁先核 owner，不能自行删除。
 
-## 历史四元数据模式（非当前主目录默认）
+## 历史四元数据模式（历史资料，不自动安装）
 
-下文保留旧安装/解除合同用于核历史回执。**当前用户要求 add/commit 不受阻，不应执行此安装。** 旧 install 示例只适用于另有明确接受索引阻断授权的仓库，并必须补 `--allow-index-blocking`。
+下文仅保留旧安装/解除合同用于核历史回执，不构成现行开发授权。现行规则见上文；不因为主目录改为加载/集成就自动重装锁。 旧 install 示例只适用于另有明确接受索引阻断授权的仓库，并必须补 `--allow-index-blocking`。
 
 
 ## 目标与边界

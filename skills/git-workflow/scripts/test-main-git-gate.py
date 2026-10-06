@@ -41,9 +41,11 @@ class GateTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.strip()
 
-    def run_gate(self, *args, cwd=None, env=None):
+    def run_gate(self, *args, cwd=None, env=None, integration=False, expected=None):
+        options = ["--integration-owner", "fixture-owner", "--expected-head",
+                   expected or self.raw("rev-parse", "HEAD")] if integration else []
         return subprocess.run([sys.executable, str(GATE), "--repo", str(self.root),
-                               "--git", GIT, "--", *args], cwd=cwd or self.root,
+                               "--git", GIT, *options, "--", *args], cwd=cwd or self.root,
                               capture_output=True, text=True, env=env)
 
     def snapshot(self):
@@ -58,16 +60,38 @@ class GateTest(unittest.TestCase):
         self.assertEqual(before, self.snapshot())
         self.assertEqual(self.raw("branch", "--show-current"), "main")
 
-    def test_normal_edit_add_commit_and_read(self):
+    def test_named_integration_add_commit_and_read(self):
         old = self.raw("rev-parse", "HEAD")
         self.file.write_text("normal Skill edit\n")
         for args in [("add", "skill/a.txt"), ("commit", "-m", "normal"),
                      ("status", "--short"), ("diff",), ("log", "-1", "--oneline")]:
-            r = self.run_gate(*args)
+            r = self.run_gate(*args, integration=True)
             self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotEqual(old, self.raw("rev-parse", "HEAD"))
         self.assertEqual(self.file.read_text(), "normal Skill edit\n")
         self.assertFalse((self.root / ".git/index.lock").exists())
+
+    def test_main_development_denied_by_default(self):
+        self.file.write_text("unrelated unfinished edit\n")
+        for args in [("add", "skill/a.txt"), ("commit", "-am", "worker"),
+                     ("restore", "--staged", "skill/a.txt")]:
+            self.deny_unchanged(*args)
+
+    def test_named_integration_head_drift_and_switch_denied(self):
+        self.deny_unchanged("add", "skill/a.txt", integration=True,
+                            expected="0" * 40)
+        self.deny_unchanged("switch", "other", integration=True)
+        self.deny_unchanged("reset", "--hard", "other", integration=True)
+
+    def test_check_only_does_not_stage(self):
+        self.file.write_text("candidate\n")
+        before = self.snapshot()
+        args = [sys.executable, str(GATE), "--repo", str(self.root), "--git", GIT,
+                "--integration-owner", "fixture-owner", "--expected-head",
+                self.raw("rev-parse", "HEAD"), "--check-only", "--", "add", "skill/a.txt"]
+        result = subprocess.run(args, cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(before, self.snapshot())
 
     def test_switch_checkout_and_file_restore_before_any_change(self):
         for args in [("switch", "other"), ("switch", "--detach", "HEAD"),
@@ -105,7 +129,7 @@ class GateTest(unittest.TestCase):
     def test_unstage_without_file_overwrite(self):
         self.file.write_text("keep working file\n")
         self.raw("add", "skill/a.txt")
-        r = self.run_gate("restore", "--staged", "skill/a.txt")
+        r = self.run_gate("restore", "--staged", "skill/a.txt", integration=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.file.read_text(), "keep working file\n")
         self.deny_unchanged("restore", "--staged", "--worktree", "skill/a.txt")
