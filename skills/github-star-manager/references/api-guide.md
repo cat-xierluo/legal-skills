@@ -49,9 +49,33 @@ GET /repos/{owner}/{repo}/commits
 ## 使用限制
 
 | 限制 | 无 Token | 有 Token |
-|------|------------|-------------|
+|------|------------|------------|
 | 请求频率 | 60 次/小时 | 5000 次/小时 |
 | 单页结果数 | 最大 100 | 最大 100 |
+
+## 搜索限定符
+
+Search API 的 `q` 参数支持丰富的限定符，是「用户记不清完整路径，只给了关键词+日期附近+用户名片段」这类模糊回忆场景的强信号。常用限定符：
+
+| 限定符 | 用法 | 场景 |
+|---|---|---|
+| `created:` | `created:YYYY-MM-DD..YYYY-MM-DD` | 时间窗收窄——最关键，新发布小项目唯一救命稻草 |
+| `pushed:` | `pushed:YYYY-MM-DD..YYYY-MM-DD` | 最近活跃时间窗 |
+| `language:` | `language:python` | 已知技术栈 |
+| `stars:` | `stars:>100`<br>`stars:10..50` | 排除冷门或过滤高星 |
+| `user:` / `org:` | `user:foo` `org:bar` | 锁定所有者 |
+| `topic:` | `topic:machine-learning` | 按标签 |
+| `in:` | `in:name,description,readme` | 限定搜索字段 |
+
+**调用模式**：把限定符直接拼进 `q`，空格分隔，特殊字符 URL-encode。
+
+```bash
+# 模糊回忆「8 月 24 日左右发布的、含 skent 的 ASCII 模拟器」
+gh api "search/repositories?q=ascii+simulation+art+console+created:2026-08-23..2026-08-25&sort=updated&order=desc&per_page=30"
+```
+
+**关键决策**：当用户给出的日期精度到日，且关键词已在站内（如 `author:SkentSun + ascii`），稳定优先。
+**Pitfall**：`web_extract` 无法访问 `github.com`（会报错 `Blocked: URL targets a private or internal network address`），需要 README/页面内容时只能走 API（`/repos/{owner}/{repo}/readme` 返回 base64）或浏览器。
 
 ## 最佳实践
 

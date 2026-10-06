@@ -60,6 +60,7 @@ description: GitHub Star 项目管理工具，支持从内容自动发现并 Sta
    - 社交账号名 ↔ GitHub owner 互证：博主昵称与 owner 名常有派生关系，可作中优先级佐证（实测：抖音"耳朵"→erduo1998-cell、"姚老师"→yaojingang、"文森特"→Vincentwei1021），但不单独定论
    - 改名仓库识别：内容中的旧名 404 时，查 `gh api repos/旧名` 是否返回 301/新 full_name——GitHub API 对改名仓库自动重定向，返回的 full_name 即新名；若新仓库已在库则视为同一项目跳过（实测：erduo-hyperframes-broll → erduo-broll-loop-engineering）
    - 按名称搜索：当只有项目名时使用 `gh search repos`
+   - **模糊记忆 + 时间窗搜索**（用户只记得关键词+日期附近+用户名片段，GitHub 网页搜不到时）：直接调 GitHub Search API，把 `created:YYYY-MM-DD..YYYY-MM-DD` 作为最关键限定词拼进 `q`。小成新项目（< 几十 star、未设 topics）通常网页搜索排名被淹没，时间窗限定是唯一能稳定命中的手段。用户名片段拼进 `q`（如 `skent ascii simulation`）作为二次过滤。完整调用范例与可拼限定符清单见 `references/api-guide.md` 的「搜索限定符」一节。
    - 同名候选消歧（社交内容常只给项目名，同名候选多为 fork/搬运/衍生项目）。**证据优先级：来源亲授全称 > 语义比对 > 排除规则 > 版本轨迹；Star 数量级只是参考信号，永不单独定论**——实测反例：taste-skill 同名的 Leonxlnx 版 8.9 万⭐比目标 senlindesign 版（366⭐）高两个数量级，靠语义（"Reverse-engineer any website's design taste" 与帖内 tastelab 页面吻合）+ 作者评论区亲授全称才锁定 senlindesign 版：
      1. **来源亲授证据**：作者/评论区给出的 owner/repo 全称直接采信，跳过其余消歧
      2. **语义锚定**：不要只比对项目名文字——把内容展示的功能场景与各候选仓库 description 逐一比对（如"单色印刷审美"帖 ↔ "One-ink editorial print"；"英文内嵌字幕视频截图" ↔ "保留视频内嵌字幕，精确取帧生成长图"；"逆向网站设计品味" ↔ "reverse-engineer any website's design taste"）
