@@ -19,7 +19,7 @@ DY-001（2026-10-10）下载隔离与身份/路径契约：
   F2 仍写 <staging>/douyin/post/<昵称>/；整理完成后把有效媒体发布到
   <root>/<安全昵称>/，再清理本次 staging。绝不触碰共享 <root>/douyin/
   （旧版启动时 rmtree 该目录会删除并发运行的在途材料）。
-- 超过 24h 的历史 staging 视为崩溃残留可清理（下载单博主上限 900s）。
+- 历史 staging 仅提示，不凭年龄删除；失败保留本次材料供核查。
 - 作者身份按当前 URL 解析出的 sec_user_id 精确查询，不再取数据库最后一行。
 - --root/--db 显式覆盖下载根目录与元数据库；db 覆盖时不写默认 following.json
   （following.json 绑定默认库，跨库重建会污染清单）。
@@ -36,6 +36,9 @@ import os
 import time
 import uuid
 import argparse
+import tempfile
+import fcntl
+from contextlib import contextmanager
 from pathlib import Path
 from datetime import datetime
 
@@ -61,7 +64,7 @@ from f2.apps.douyin.db import AsyncUserDB, AsyncVideoDB
 from f2.utils.conf_manager import ConfigManager
 import f2
 
-# staging 清理阈值：下载单博主超时 900s，24h 远超任何合法运行
+# staging 提示阈值：年龄不能证明运行已结束，不自动删除
 STAGING_MAX_AGE_HOURS = 24
 
 
@@ -230,7 +233,7 @@ def save_video_metadata_from_raw(raw_data: dict, nickname: str = ""):
 # ============ staging 管理（DY-001：每次运行只操作自己的临时材料） ============
 
 def make_staging_root(downloads_path: Path) -> Path:
-    """创建本次运行独立的 staging 目录，并清理超龄崩溃残留"""
+    """创建本次运行独立的 staging 目录，并提示超龄残留"""
     staging_base = downloads_path / ".f2-staging"
     staging_base.mkdir(parents=True, exist_ok=True)
     _sweep_stale_staging(staging_base)
@@ -240,7 +243,7 @@ def make_staging_root(downloads_path: Path) -> Path:
 
 
 def _sweep_stale_staging(staging_base: Path, max_age_hours: int = STAGING_MAX_AGE_HOURS):
-    """清理超过阈值的 run-* staging 目录（只匹配本命名约定，绝不碰共享 douyin/）"""
+    """提示超过阈值的 run-* 目录；缺少归属/活跃证据时保留"""
     cutoff = time.time() - max_age_hours * 3600
     if not staging_base.exists():
         return
@@ -249,14 +252,13 @@ def _sweep_stale_staging(staging_base: Path, max_age_hours: int = STAGING_MAX_AG
             continue
         try:
             if d.stat().st_mtime < cutoff:
-                shutil.rmtree(d, ignore_errors=True)
-                print(f"[清理] 过期 staging 残留: {d.name}")
+                print(f"[保留] 超龄 staging 需核验归属后清理: {d.name}")
         except OSError:
             pass  # 正被并发访问等异常时留给下一轮
 
 
 def cleanup_staging(staging_root: Path):
-    """清理本次运行自己的 staging 目录（失败容忍：残留交给超龄清扫）"""
+    """成功后仅清理本次 staging；失败残留不自动清扫"""
     if staging_root and staging_root.exists():
         shutil.rmtree(staging_root, ignore_errors=True)
 
@@ -270,41 +272,74 @@ VIDEO_INDEX = "_videos.json"   # DCM-004: 视频文件→aweme_id 稳定映射(�
 VIDEO_INDEX_SCHEMA = 1
 
 
-def update_video_index(author_dir: Path, video_map: dict):
-    """把 <naming> → aweme_id 映射与实际落盘文件名写入/合并 _videos.json(幂等)。"""
-    idx_path = author_dir / VIDEO_INDEX
-    index = {"schema_version": VIDEO_INDEX_SCHEMA, "videos": {}}
-    if idx_path.exists():
+@contextmanager
+def author_index_lock(author_dir: Path):
+    """同作者发布/索引串行化；锁文件保留，避免 unlink 后锁住不同 inode。"""
+    lock_path = author_dir / "._download-index.lock"
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "a+") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
         try:
-            data = json.loads(idx_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("videos"), dict):
-                index = data
-        except Exception:
-            pass
-    changed = False
-    now_iso = datetime.now().isoformat()
-    for naming, meta in (video_map or {}).items():
-        aid = str(meta.get("aweme_id", ""))
-        if not aid:
-            continue
-        # 实际文件: 优先 exact naming.mp4, 否则任何以 naming 开头的 mp4
-        cand = author_dir / f"{naming}.mp4"
-        if not cand.exists():
-            matches = sorted(author_dir.glob(f"{naming}*.mp4"))
-            cand = matches[0] if matches else None
-        entry = {
-            "aweme_id": aid,
-            "file": cand.name if cand else None,
-            "file_missing": cand is None,
-            "fetched_at": now_iso,
-        }
-        existing = index["videos"].get(aid)
-        if not (existing and existing.get("file") == entry["file"]):
-            index["videos"][aid] = entry
-            changed = True
-    if changed or not idx_path.exists():
-        idx_path.write_text(json.dumps(index, ensure_ascii=False, indent=2),
-                            encoding="utf-8")
+            yield
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
+def _read_index(path: Path, key: str) -> dict:
+    if path.is_symlink():
+        raise ValueError(f"索引不能为符号链接: {path.name}")
+    if not path.exists():
+        return {"schema_version": 1, key: {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if (not isinstance(data, dict) or type(data.get("schema_version")) is not int
+                or data["schema_version"] != 1 or not isinstance(data.get(key), dict)
+                or any(not isinstance(v, dict) for v in data[key].values())):
+            raise ValueError("未知 schema 或索引结构损坏")
+        return data
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"拒绝覆盖损坏索引 {path.name}: {exc}") from exc
+
+
+def _atomic_index(path: Path, data: dict):
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=f".{path.name}.", suffix=".tmp", delete=False) as out:
+            tmp = Path(out.name)
+            json.dump(data, out, ensure_ascii=False, indent=2)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp is not None and tmp.exists():
+            tmp.unlink()
+
+
+def update_video_index(author_dir: Path, video_map: dict):
+    """在锁内读改写；仅精确命名可绑定，缺失时保留缺项，不猜同前缀作品。"""
+    with author_index_lock(author_dir):
+        idx_path = author_dir / VIDEO_INDEX
+        index = _read_index(idx_path, "videos")
+        changed = False
+        now_iso = datetime.now().isoformat()
+        for naming, meta in (video_map or {}).items():
+            aid = str(meta.get("aweme_id", ""))
+            if not aid:
+                continue
+            if Path(naming).name != naming:
+                raise ValueError("视频命名不得包含路径")
+            cand = author_dir / f"{naming}.mp4"
+            exists = cand.is_file() and not cand.is_symlink()
+            entry = {"aweme_id": aid, "file": cand.name if exists else None,
+                     "file_missing": not exists, "fetched_at": now_iso}
+            existing = index["videos"].get(aid)
+            if not (existing and existing.get("file") == entry["file"]
+                    and existing.get("file_missing") == entry["file_missing"]):
+                index["videos"][aid] = entry
+                changed = True
+        if changed or not idx_path.exists():
+            _atomic_index(idx_path, index)
 
 
 def build_video_map(kwargs: dict, video_list: list) -> dict:
@@ -341,16 +376,7 @@ def _image_signature_ok(path: Path) -> bool:
 
 
 def _load_cover_index(author_dir: Path) -> dict:
-    idx_path = author_dir / COVER_INDEX
-    if not idx_path.exists():
-        return {"schema_version": COVER_INDEX_SCHEMA, "covers": {}}
-    try:
-        data = json.loads(idx_path.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("covers"), dict):
-            return data
-    except Exception:
-        pass
-    return {"schema_version": COVER_INDEX_SCHEMA, "covers": {}}
+    return _read_index(author_dir / COVER_INDEX, "covers")
 
 
 def build_cover_map(kwargs: dict, video_list: list) -> dict:
@@ -395,6 +421,13 @@ def reorganize_files(nickname: str, uid: str, staging_root: Path,
     new_path = downloads_path / folder_name
     new_path.mkdir(parents=True, exist_ok=True)
 
+    with author_index_lock(new_path):
+        # 在发布任何媒体前校验，避免损坏索引被空对象替换。
+        index = _load_cover_index(new_path)
+        return _publish_files(nickname, old_path, new_path, folder_name, cover_map, index)
+
+
+def _publish_files(nickname, old_path, new_path, folder_name, cover_map, index):
     # 移动文件(F2 静态封面为 .jpeg,旧清单漏了该扩展名——Task-002 修正)
     moved_count = 0
     cover_files = []  # (staging内文件, 命名stem)
@@ -412,7 +445,6 @@ def reorganize_files(nickname: str, uid: str, staging_root: Path,
     bound = unbound = invalid = 0
     if cover_files:
         cover_map = cover_map or {}
-        index = _load_cover_index(new_path)
         now_iso = datetime.now().isoformat()
         for f in cover_files:
             meta = cover_map.get(f.stem)
@@ -450,8 +482,7 @@ def reorganize_files(nickname: str, uid: str, staging_root: Path,
                     {"file": f.name, "fetched_at": now_iso})
                 unbound += 1
         idx_path = new_path / COVER_INDEX
-        idx_path.write_text(json.dumps(index, ensure_ascii=False, indent=2),
-                            encoding="utf-8")
+        _atomic_index(idx_path, index)
         print(f"  [封面] {nickname}: 绑定 {bound} 无效 {invalid} 未绑定 {unbound}")
 
     if moved_count > 0:
@@ -529,10 +560,9 @@ async def download_with_stats(url: str, max_counts: int = None,
     print(f"[下载] 开始下载...")
     print(f"[路径] {downloads_path} (staging: {staging_root.name})")
 
-    # 创建元数据表
-    create_video_metadata_table()
-
+    completed = False
     try:
+        create_video_metadata_table()
         # 初始化 Handler
         handler = DouyinHandler(kwargs)
 
@@ -624,14 +654,17 @@ async def download_with_stats(url: str, max_counts: int = None,
         if folder_name:
             print(f"[位置] {downloads_path / folder_name}")
 
+        completed = sync_ok
         return sync_ok
 
     except Exception as e:
         print(f"[失败] 下载中断: {e}")
         return False
     finally:
-        # 只清理本次运行自己的 staging；已有视频/状态/共享 douyin/ 不受影响
-        cleanup_staging(staging_root)
+        if completed:
+            cleanup_staging(staging_root)
+        else:
+            print(f"[保留] 未完成运行的 staging: {staging_root}")
 
 
 def parse_args(argv):

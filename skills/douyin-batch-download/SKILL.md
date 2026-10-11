@@ -2,7 +2,7 @@
 name: douyin-batch-download
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.11.0"
+version: "1.11.2"
 license: MIT
 description: 抖音视频批量下载工具 - 基于 F2 框架实现高效、增量的视频下载功能。支持单个/批量博主下载，自动 Cookie 管理，差量更新机制。本技能应在用户需要批量下载特定博主视频、服务器部署自动化下载、或定期更新视频库时使用。
 ---
@@ -206,3 +206,9 @@ skills/douyin-batch-download/
 下载的视频可以使用 [local-asr](../../skills/local-asr/) 技能将视频转录为带时间戳的 Markdown 文件。
 
 **配合方式**：先使用抖音下载技能获取视频，再使用 local-asr 技能进行转录。两个技能独立运行，可根据需要灵活组合使用。
+
+## 并发与故障恢复（1.11.2）
+
+- 同一作者的媒体发布和索引读改写使用操作系统文件锁；索引通过临时文件原子替换，损坏或未知版本拒绝覆盖。锁文件持续保留，不按文件存在判断进程是否仍持锁。
+- 视频只按精确文件名关联作品，找不到时记录缺失，不以相同前缀猜测。
+- 失败运行保留本次 `.f2-staging/run-*` 材料；历史 staging 只提示，不凭修改时间自动清除。成功运行只清理自身目录。

@@ -293,7 +293,7 @@ class TestDownloadIsolation(DY001TestBase):
         self.assertEqual(self.fetch_calls, [])
 
     def test_06_download_failure_preserves_everything(self):
-        """下载中断:返回 False,旧视频原样,staging 清理,fetch time 不更新"""
+        """下载中断:返回 False,旧视频原样,staging 保留,fetch time 不更新"""
         old_video = self.root / "目标作者" / "old.mp4"
         old_video.parent.mkdir(parents=True, exist_ok=True)
         old_video.write_bytes(b"OLD-VIDEO")
@@ -314,7 +314,10 @@ class TestDownloadIsolation(DY001TestBase):
         self.assertEqual(_sha(old_video), before)
         self.assertEqual(self.fetch_calls, [])
         staging_base = self.root / ".f2-staging"
-        self.assertEqual(list(staging_base.iterdir()) if staging_base.exists() else [], [])
+        retained = list(staging_base.iterdir())
+        self.assertEqual(len(retained), 1)
+        self.assertTrue(retained[0].name.startswith("run-"))
+        self.assertIn("未完成运行的 staging", out)
 
     def test_07_sync_failure_no_fetch_time(self):
         """同步失败:返回 False 且不更新 last_fetch_time(默认库模式)"""
