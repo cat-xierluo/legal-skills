@@ -34,14 +34,15 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-10-11 | 更新 | [litigation-analysis](skills/litigation-analysis/) | v1.5.0 | 聚焦单份判决深析；起诉状与庭审参考迁至综合研判，重整模板与交接，源码待发布。 |
+| 2026-10-11 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.1.0 | 明确综合研判与检索职责，承接起诉状、庭审参考，复用判决节点成果；源码待发布。 |
 | 2026-10-09 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.3 | 增加标准 updater 验签、真实进程回收/安装/恢复门禁、旧客户端手动引导及不可变发布规则；源码候选1.6.3尚未发布，下载保留1.6.0。 |
 | 2026-10-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.14 | 合同语义门禁严格校验可用性布尔值与摘录类型，拒绝 truthy 假通过并返回结构化输入错误；完整候选回归仍有2项既有候选/历史产物绑定不匹配，源码待发布。 |
 | 2026-10-06 | 更新 | [git-workflow](skills/git-workflow/) | v1.23.1 | 统一分支命名与 PR 生命周期；主目录门禁拒绝 Git 缩写和组合参数造成的历史/文件覆写。 |
 | 2026-10-04 | 更新 | [multi-agent-orchestration](skills/multi-agent-orchestration/) | v2.36.8 | 整合已独审派发准入、业务产物与持续配置检查，保留 GUI 和工程证据链；公开关闭恢复诊断，原生身份缺口继续阻断真实业务恢复。 |
 | 2026-10-02 | 更新 | [moot-court](skills/moot-court/) | v1.2.4 | 增加 Claude 原生子代理调用的被动索引与14项回归，绑定日志来源并区分完成和未完成；保留完整庭审的有界部分实测，G5及多轮稳定性仍未验证。 |
 | 2026-09-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.1 | 修复09原模板字段串栏、金额尾注/单位和布尔/枚举/调解错位；新增逐栏OOXML正反例，正式版PDF及DSH宿主验收仍独立阻断。 |
-| 2026-09-30 | 更新 | [legal-text-format](skills/legal-text-format/) | v1.2.2→v1.2.3 | 修复固定窗口、日期与关键词导致的案例内容丢失；保留序号、数字、链接和 CLI 尾字符，补充合成回归与保守清理边界。 |
-| 2026-09-30 | 更新 | [pdf-organizer](skills/pdf-organizer/) | v0.6.1 | 修复重复清单编号掩盖覆盖异常、严格模式不完整编译/审计失败未阻断、交错来源溯源顺序丢失；页码范围展开前检查边界，补合成 PDF 回归与执行非事务边界。 |
+
 
 </details>
 
@@ -234,11 +235,11 @@
 <tr>
 <td><a href="skills/litigation-analysis/"><strong>litigation-analysis</strong></a></td>
 <td>通用·诉讼</td>
-<td style="word-break:break-word">诉讼分析工具，支持起诉状与证据分析、判决书深度分析、庭审笔录复盘。覆盖诉讼全流程：案件初期评估→判决分析→庭审复盘，生成内部版/研究版/客户版三层输出，支持上诉/再审决策支持</td>
+<td style="word-break:break-word">判决书深度分析：围绕单份判决拆解事实、证据、裁判理由与主文，提出文内疑点和待核问题；综合研判、庭审复盘和完整上诉再审决策由 legal-case-analysis 承接</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.4.0</td>
+<td style="text-align:center">v1.5.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/litigation-analysis-1.4.0.zip">下载</a></td>
-<td></td>
+<td>源码待发布；下载仍为上一已发布包</td>
 </tr>
 <tr>
 <td><a href="skills/moot-court/"><strong>moot-court</strong></a></td>
@@ -261,11 +262,11 @@
 <tr>
 <td><a href="skills/legal-case-analysis/"><strong>legal-case-analysis</strong></a></td>
 <td>通用·分析</td>
-<td style="word-break:break-word">通用法律分析技能，基于案件材料、咨询材料、合同资料、证据材料或检索结果进行法律分析、案件研判、风险评估与诉讼/非诉策略；前置分析引擎，报告为可选交付形态</td>
+<td style="word-break:break-word">综合案件研判：整合案件、咨询、合同、证据与庭审材料，组织法律检索并形成风险和策略判断；复用判决分析成果，按需交付底稿或报告</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.0.0</td>
+<td style="text-align:center">v1.1.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/legal-case-analysis-1.0.0.zip">下载</a></td>
-<td></td>
+<td>源码待发布；下载仍为上一已发布包</td>
 </tr>
 <tr>
 <td><a href="skills/legal-proposal-generator/"><strong>legal-proposal-generator</strong></a></td>
