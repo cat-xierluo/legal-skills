@@ -24,7 +24,7 @@
 | :--- | :--- | :--- |
 | [elements-complaint-generator](../../skills/elements-complaint-generator/) | 把常规起诉状转成官方要素式示范文本结构 | [已发布 v0.16.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/elements-complaint-generator-0.16.0.zip) |
 | [judgment-analysis](../../skills/judgment-analysis/) | 单份判决的事实认定、裁判理由与主文深析；源码 v1.6.1 待发布 | [旧名已发布 v1.4.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/litigation-analysis-1.4.0.zip) |
-| [hearing-review](../../skills/hearing-review/) | 结合案卷复盘庭前—庭中变化、攻防与庭后行动；源码 v1.0.0 | 源码候选，尚未发布包 |
+| [hearing-review](../../skills/hearing-review/) | 结合案卷复盘庭前—庭中变化、攻防与庭后行动；源码 v1.0.1 | 源码初稿，尚未发布包 |
 | [legal-proposal-generator](../../skills/legal-proposal-generator/) | 生成诉讼方案、沟通报告和结案汇报 | [已发布 v0.4.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/legal-proposal-generator-0.4.1.zip) |
 | [md2word](../../skills/md2word/) | 输出符合中文专业排版的 Word 文档 | [已发布 v1.3.8](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/md2word-1.3.8.zip) |
 | [legal-case-analysis](../../skills/legal-case-analysis/) | 主导综合研判与上诉再审判断，复用庭审复盘成果；源码 v1.2.0 待发布 | [已发布 v1.0.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/legal-case-analysis-1.0.0.zip) |
