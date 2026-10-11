@@ -2,9 +2,9 @@
 name: legal-case-analysis
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.2.0"
+version: "1.2.1"
 license: CC-BY-NC
-description: 综合案件研判。本技能应在用户需要整合案件、咨询、合同、证据、庭审笔录或检索材料，判断请求与抗辩、组织法律检索、评估风险并制定诉讼或非诉策略时使用，包括起诉状证据初评、结合庭审变化的综合研判和上诉再审评估。仅复盘庭审用 hearing-review；仅解读一份判决书用 judgment-analysis；纯检索或仅将已有结论成文分别交检索、文档技能。
+description: 综合案件研判。本技能应在用户需要整合案件、咨询、合同、证据、庭审笔录或检索材料，判断请求与抗辩、组织法律检索、评估风险并制定诉讼或非诉策略时使用，包括起诉状证据初评、结合庭审变化的综合研判和上诉再审评估。仅复盘庭审用 litigation-hearing-review；仅解读一份判决书用 judgment-analysis；纯检索或仅将已有结论成文分别交检索、文档技能。
 ---
 
 # 综合案件研判
@@ -22,7 +22,7 @@ description: 综合案件研判。本技能应在用户需要整合案件、咨�
 | 用户目标 | 主责 |
 |---|---|
 | 读懂这份判决、拆解裁判理由和文内疑点 | `judgment-analysis`；它无需本 Skill 前置 |
-| 复盘本次庭审，分析攻防变化和庭后动作 | `hearing-review`；结合相关案卷独立完成 |
+| 复盘本次庭审，分析攻防变化和庭后动作 | `litigation-hearing-review`；结合相关案卷独立完成 |
 | 整合起诉状、证据、庭审、判决等材料，判断请求/抗辩或完整上诉再审路径 | 本 Skill；按目标补足事实与法源 |
 | 围绕明确命题仅查法条或类案 | 当前可用法律检索 Skill；需要适用分析再回本 Skill |
 | 已有研判结论，组织成服务方案或汇报 | `legal-proposal-generator` |

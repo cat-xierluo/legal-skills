@@ -1,4 +1,0 @@
-interface:
-  display_name: "庭审复盘"
-  short_description: "结合案卷与实际庭审记录，分析庭审变化、攻防得失和庭后行动"
-  default_prompt: "使用 $hearing-review 结合案件上下文复盘本次庭审，交付争点变化、质证分析及庭后行动清单。"
