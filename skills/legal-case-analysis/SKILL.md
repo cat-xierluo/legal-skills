@@ -2,16 +2,16 @@
 name: legal-case-analysis
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.1.1"
+version: "1.2.0"
 license: CC-BY-NC
-description: 综合案件研判。本技能应在用户需要整合案件、咨询、合同、证据、庭审笔录或检索材料，判断请求与抗辩、组织法律检索、评估风险并制定诉讼或非诉策略时使用，包括起诉状证据初评、庭审复盘和上诉再审综合研判。仅解读一份判决书用 judgment-analysis；纯检索或仅将已有结论成文分别交检索、文档技能。
+description: 综合案件研判。本技能应在用户需要整合案件、咨询、合同、证据、庭审笔录或检索材料，判断请求与抗辩、组织法律检索、评估风险并制定诉讼或非诉策略时使用，包括起诉状证据初评、结合庭审变化的综合研判和上诉再审评估。仅复盘庭审用 hearing-review；仅解读一份判决书用 judgment-analysis；纯检索或仅将已有结论成文分别交检索、文档技能。
 ---
 
 # 综合案件研判
 
-通用法律分析 Skill。用于把零散案件材料整理成可验证、可检索、可论证、可复用的法律分析结果。
+围绕一个案件目标整合事实、证据、检索与阶段成果，形成可追溯的请求/抗辩、风险、路径和行动判断。
 
-本技能首先是法律分析引擎，其次才按需要生成报告、咨询答复、客户说明或检索任务清单。法律分析可以作为其他 Skill 的前置步骤使用。
+以综合案件研判为交付边界，按需要生成底稿、咨询答复、客户说明或报告。事实抽取、证据评价、要件分析与法律适用是本场景使用的方法；相邻场景也保留各自的分析能力。
 
 本技能不绑定具体案由。具体领域规则通过案件材料、法律检索结果和用户目标动态补足。
 
@@ -22,11 +22,14 @@ description: 综合案件研判。本技能应在用户需要整合案件、咨�
 | 用户目标 | 主责 |
 |---|---|
 | 读懂这份判决、拆解裁判理由和文内疑点 | `judgment-analysis`；它无需本 Skill 前置 |
+| 复盘本次庭审，分析攻防变化和庭后动作 | `hearing-review`；结合相关案卷独立完成 |
 | 整合起诉状、证据、庭审、判决等材料，判断请求/抗辩或完整上诉再审路径 | 本 Skill；按目标补足事实与法源 |
 | 围绕明确命题仅查法条或类案 | 当前可用法律检索 Skill；需要适用分析再回本 Skill |
 | 已有研判结论，组织成服务方案或汇报 | `legal-proposal-generator` |
 
-收到判决分析成果时，按 [职责与交接规则](references/analysis-engine-boundary.md) 复用来源、争点和待核问题；无需再生成一份同样的判决报告。用户只要整理既有信息时不强制启动全案分析。
+职责不要求输入材料互斥。各场景可读取同一案卷，按交付目标选择分析视角；本Skill复用阶段成果，并在冲突、重大判断或来源不足时核回原材料。证据评价保留在各场景中，不机械拆成必经独立节点。
+
+收到判决分析或庭审复盘成果时，按 [职责与交接规则](references/analysis-engine-boundary.md) 复用来源、争点和待核问题；无需再生成一份同样的阶段报告。用户只要整理既有信息时不强制启动全案分析。
 
 ## 核心原则
 
@@ -87,14 +90,14 @@ description: 综合案件研判。本技能应在用户需要整合案件、咨�
 分析过程和工作方法放在 `references/` 中，按任务需要读取：
 
 - `references/iteration-context.md`：长期迭代上下文，包括定位、边界、资源分层和后续演进方向。
-- `references/analysis-engine-boundary.md`：法律分析引擎定位，以及与 `legal-proposal-generator` 等 Skill 的协作边界。
+- `references/analysis-engine-boundary.md`：综合研判定位，以及与 `legal-proposal-generator` 等 Skill 的协作边界。
 - `references/workflow.md`：完整工作流，包括目标识别、案件阶段、材料处理、检索、论证和交付检查。
 - `references/report-depth-control.md`：按案件复杂度选择简版咨询、标准分析或复杂案件分阶段报告。
 - `references/element-litigation-nine-step.md`：要件式诉讼分析九步法，用于**民事/民商事**诉讼和争议解决场景的分析支架。
 - `references/criminal-case-analysis.md`：刑事案件分析法（**不法—有责二阶层为主干**，审查起诉骨架 + 辩护对抗检验），用于刑事案件研判、审查起诉/审查逮捕底稿、定性与量刑分析；先客观不法后主观有责，层层递进、任一层不过即出罪。
 - `references/fact-evidence-extraction.md`：事实与证据抽取规则。
 - `references/complaint-evidence-extraction.md`：起诉状与证据初评，按需进入综合研判。
-- `references/hearing-transcript-extraction.md`：庭审复盘、质证情况与庭后待办；不把法官提问当作裁判结论。
+- `references/hearing-transcript-extraction.md`：庭审复盘独立入口的迁移指针及综合研判衔接。
 - `references/civil-commercial-analysis-workflow.md`：复杂民商事案件法律分析步骤。
 - `references/issue-spotting.md`：法律问题识别和问题树拆解规则，含权利束型案由的权项穷尽规则（人身权项/财产权项分列）、程序路径（主/并行/后续）识别规则与管辖分析衔接。
 - `references/legal-research-bridge.md`：法律检索衔接规则。

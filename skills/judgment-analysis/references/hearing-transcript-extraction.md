@@ -1,5 +1,5 @@
-# 庭审笔录复盘：职责迁移说明
+# 庭审复盘参考迁移
 
-自 v1.5.0 起，本流程由 `legal-case-analysis` 承接，不再属于判决书深度分析节点。需要此类任务时读取该 Skill 及其 `references/hearing-transcript-extraction.md`；未安装时说明缺少入口，不伪称已经执行。
+庭审复盘的完整方法现由 [hearing-review](../../hearing-review/SKILL.md) 唯一维护：结合本次庭审记录与相关案卷，对照庭前准备并形成攻防评析和庭后动作。
 
-旧路径保留用于迁移提示，不在此维护第二份流程。`judgment-analysis` 仅处理一份判决书的文内分析。
+判决书深度分析不处理此场景；围绕案件整体路径的综合研判使用 `legal-case-analysis`，复用复盘成果并核必要原材料。
