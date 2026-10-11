@@ -16,7 +16,7 @@
 | 许可证             | 说明                                                         | 示例技能                                                          |
 | :----------------- | :----------------------------------------------------------- | :---------------------------------------------------------------- |
 | **MIT**      | 可自由使用，包括商用，但需保留署名                           | wechat-article-fetch、mineru-ocr、md2word 等                      |
-| **CC-BY-NC** | 可自由使用，但**不可商用**，且需保留署名             | litigation-analysis、patent-analysis、legal-proposal-generator 等 |
+| **CC-BY-NC** | 可自由使用，但**不可商用**，且需保留署名             | judgment-analysis、patent-analysis、legal-proposal-generator 等 |
 
 > 💡 如需将技能用于商业目的，请添加微信（ywxlaw）联系授权
 
@@ -34,8 +34,8 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-10-11 | 更新 | [litigation-analysis](skills/litigation-analysis/) | v1.5.0 | 聚焦单份判决深析；起诉状与庭审参考迁至综合研判，重整模板与交接，源码待发布。 |
-| 2026-10-11 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.1.0 | 明确综合研判与检索职责，承接起诉状、庭审参考，复用判决节点成果；源码待发布。 |
+| 2026-10-11 | 更新 | [judgment-analysis](skills/judgment-analysis/) | v1.6.0 | 正式更名为判决书深度分析；迁移流程、模板与参考，旧名仅作迁移提示；源码候选待发布。 |
+| 2026-10-11 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.1.1 | 更新判决节点引用为 judgment-analysis；保留综合研判工作流，源码候选待发布。 |
 | 2026-10-09 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.3 | 增加标准 updater 验签、真实进程回收/安装/恢复门禁、旧客户端手动引导及不可变发布规则；源码候选1.6.3尚未发布，下载保留1.6.0。 |
 | 2026-10-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.14 | 合同语义门禁严格校验可用性布尔值与摘录类型，拒绝 truthy 假通过并返回结构化输入错误；完整候选回归仍有2项既有候选/历史产物绑定不匹配，源码待发布。 |
 | 2026-10-06 | 更新 | [git-workflow](skills/git-workflow/) | v1.23.1 | 统一分支命名与 PR 生命周期；主目录门禁拒绝 Git 缩写和组合参数造成的历史/文件覆写。 |
@@ -233,12 +233,12 @@
 <td>下载链接仍为上一已发布包</td>
 </tr>
 <tr>
-<td><a href="skills/litigation-analysis/"><strong>litigation-analysis</strong></a></td>
+<td><a href="skills/judgment-analysis/"><strong>judgment-analysis</strong></a></td>
 <td>通用·诉讼</td>
 <td style="word-break:break-word">判决书深度分析：围绕单份判决拆解事实、证据、裁判理由与主文，提出文内疑点和待核问题；综合研判、庭审复盘和完整上诉再审决策由 legal-case-analysis 承接</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.5.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/litigation-analysis-1.4.0.zip">下载</a></td>
+<td style="text-align:center">v1.6.0</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/litigation-analysis-1.4.0.zip">旧名已发布包</a></td>
 <td>源码待发布；下载仍为上一已发布包</td>
 </tr>
 <tr>
@@ -264,7 +264,7 @@
 <td>通用·分析</td>
 <td style="word-break:break-word">综合案件研判：整合案件、咨询、合同、证据与庭审材料，组织法律检索并形成风险和策略判断；复用判决分析成果，按需交付底稿或报告</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.1.0</td>
+<td style="text-align:center">v1.1.1</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/legal-case-analysis-1.0.0.zip">下载</a></td>
 <td>源码待发布；下载仍为上一已发布包</td>
 </tr>
