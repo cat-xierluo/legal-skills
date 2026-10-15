@@ -213,7 +213,7 @@ def observations(lines, frame):
             if line['confidence'] is not None:
                 current['confidence_values'].append(line['confidence'])
         i += 1
-    return [x for x in result if x['text']]
+    return [x for x in result if x['text'] or x['header_refs']]
 
 
 def ref(frame, line):
@@ -229,6 +229,9 @@ def stitch(pages):
     """Sequence-aligned observations, never a global set of identical texts."""
     blocks, issues = [], []
     for frame, obs in pages:
+        issues.extend({'kind': 'header_without_body', 'frame': frame['id'],
+                       'page_time': item['page_time'], 'speaker': item['speaker'],
+                       'header_refs': item['header_refs']} for item in obs if not item['text'])
         if not obs:
             issues.append({'kind': 'empty_ocr', 'frame': frame['id']})
             continue
@@ -355,13 +358,16 @@ def merge_observation(block, item):
 
 def make_review(root, frames, issues, max_groups, max_images):
     chosen, used = [], set()
-    # Boundary and layout questions first, then dispersed alignment/reading questions.
-    candidates = [(f['id'], '裁区是否保留首尾行和标签？') for f in frames if f['roi']['boundary_lines']]
-    candidates += [(f['id'], '自动正文裁区是否排除了固定控件且保留正文？') for f in frames if f['roi']['method'] != 'explicit']
+    # Specific missing-text/alignment questions take priority over generic ROI checks.
+    candidates = [(x.get('frame'), '此处有标签无正文或对齐疑点；逐图确认可见内容，不能按OCR猜补。')
+                  for x in issues if x.get('frame') and x['kind'] in
+                  ('header_without_body', 'ambiguous_sequence_alignment', 'empty_ocr')]
+    candidates += [(f['id'], '裁区是否保留首尾行和标签？') for f in frames if f['roi']['boundary_lines']]
     candidates += [(x.get('frame'), '相邻画面是否同一文字片段？只报告可见差异。') for x in issues if x.get('frame')]
-    if candidates:
-        step = max(1, len(candidates)//max(1, max_groups))
-        candidates = candidates[::step]+candidates
+    generic = [(f['id'], '自动正文裁区是否排除了固定控件且保留正文？') for f in frames if f['roi']['method'] != 'explicit']
+    if generic:
+        step = max(1, len(generic)//max(1, max_groups))
+        candidates += generic[::step]+generic
     lookup = {f['id']: i for i, f in enumerate(frames)}
     for fid, question in candidates:
         if fid not in lookup or len(chosen) >= max_groups:
@@ -394,8 +400,9 @@ def write_texts(root, blocks, issues, status):
         label = ' '.join(x for x in (b['page_time'], b['speaker']) if x)
         if b['uncertain_alignment']:
             label += ' [待核对齐]'
-        txt += [f"[{b['id']}] {label}", b['text'], '']
-        md += [f"## {b['id']} {label}", '', b['text'].replace('\n','  \n'), '']
+        reading = b['text'] or '〔仅识别到说话人/时间；正文未识别，待核〕'
+        txt += [f"[{b['id']}] {label}", reading, '']
+        md += [f"## {b['id']} {label}", '', reading.replace('\n','  \n'), '']
     (root/'transcript.txt').write_text('\n'.join(txt)+'\n', encoding='utf-8')
     (root/'transcript.md').write_text('\n'.join(md)+'\n', encoding='utf-8')
     with (root/'provenance.tsv').open('w', encoding='utf-8') as f:
@@ -410,8 +417,8 @@ def write_texts(root, blocks, issues, status):
     for x in issues:
         unresolved.append('- '+json.dumps(x, ensure_ascii=False))
     for b in blocks:
-        if len(b['variants']) > 1 or b['edge'] or b['uncertain_alignment']:
-            reason = '/'.join(x for x,flag in [('未对齐',b['uncertain_alignment']),('读数变体',len(b['variants'])>1),('边界行',b['edge'])] if flag)
+        if len(b['variants']) > 1 or b['edge'] or b['uncertain_alignment'] or not b['text']:
+            reason = '/'.join(x for x,flag in [('正文未识别',not b['text']),('未对齐',b['uncertain_alignment']),('读数变体',len(b['variants'])>1),('边界行',b['edge'])] if flag)
             unresolved += [f"\n## {b['id']}：{reason}", '', b['text'], '', '来源：'+', '.join(sorted({r['frame'] for r in b['refs']})), '', '原读数：']+[v['text'] for v in b['variants']]
     (root/'uncertain.md').write_text('\n'.join(unresolved)+'\n', encoding='utf-8')
 
@@ -571,7 +578,7 @@ def run(args):
             pages.append((frame, observations(record['normalized_lines'], frame)))
         blocks, alignment_issues = stitch(pages)
         issues.extend(alignment_issues)
-        if not blocks:
+        if not any(b['text'] for b in blocks):
             status = 'failed'; issues.append({'kind': 'no_text_extracted'})
         issues.extend({'kind': 'engine_error', **e} for e in errors)
         # Remaining extracted full pages are listed even after engine halt.

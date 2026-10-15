@@ -131,6 +131,19 @@ def audit_content_regressions():
                                 {'text':'正文','bbox':[.03,.20,.90,.24]}]})
     parsed=observations(ls,frame(1))
     assert parsed[0]['speaker']=='我' and parsed[0]['page_time']=='17:09'
+    # A visible timestamp with no OCR body is a gap, not an absent utterance.
+    missing=observations([line('其他',.10),line('18:27',.13),line('我',.20),line('18:28',.23),line('下一句正文',.3)],frame(1))
+    assert len(missing)==2 and missing[0]['page_time']=='18:27' and missing[0]['text']==''
+    blocks,issues=stitch([(frame(1),missing)])
+    assert any(x['kind']=='header_without_body' and x['page_time']=='18:27' for x in issues)
+    with tempfile.TemporaryDirectory(prefix='scroll-missing-body-') as folder:
+        root=Path(folder);write_texts(root,blocks,issues,'draft_requires_review')
+        assert '18:27' in (root/'transcript.txt').read_text() and '正文未识别' in (root/'transcript.txt').read_text()
+        from scroll_text import make_review
+        fs=[dict(frame(i),roi={'method':'full_page_fallback','box':[0,0,10,10],'boundary_lines':[]},full='full.png',body='body.png') for i in range(1,20)]
+        make_review(root,fs,issues,1,3)
+        questions=json.loads((root/'review/questions.json').read_text())['questions']
+        assert questions[0]['target']=='F000001' and '标签无正文' in questions[0]['question']
     from ocr_runtime import backend_candidates
     assert backend_candidates('rapidocr',rapid_python='/__absent_explicit_interpreter__')==[]
 
