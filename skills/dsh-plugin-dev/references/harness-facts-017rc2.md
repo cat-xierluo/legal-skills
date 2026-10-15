@@ -1,5 +1,7 @@
 # 0.1.7-rc.2 事实快照（Desktop 2.0.15 实测）
 
+> 历史快照：仅解释文中标注版本，不再作为当前开发默认。现行入口见 [官方开发路径](official-development-workflow.md) 与 [0.2.0-rc.2 事实](harness-facts-020rc2.md)；其中 external、静态 primitives、schema 与工件后缀等规则已有勘正。
+
 日期：2026-09-29。事实源：本机 `/Applications/DSH Desktop.app/Contents/Resources/app/node_modules/@deepseek-ai/`（内嵌 = 真实契约）+ npm registry + 桌面仓库 releases。升级后逐条复核，不采信本文记忆。
 
 ## 版本矩阵

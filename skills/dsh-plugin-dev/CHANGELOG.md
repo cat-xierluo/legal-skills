@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.0] - 2026-10-15
+
+### 新增
+- 官方开发路径与五类源码样本、0.2.0-rc.2事实快照、三个高关注社区样本；固定日期/OID/热度口径，区分安装版、SDK、滚动文档及0.2.1-alpha.3上游观察项。
+- client-root可重复指定、expected-version对账、JSON总状态与有限静态解析helper；可选真实安装库projection合成消费者。
+
+### 修复
+- 条件exports按Node ESM声明顺序；词典嵌套展开与后写浅覆盖；patch真正insert层级与id/name校验；bundle.patch数组；平台静态模块inject；external双向/client归一；取消.cjs后缀误报。
+- 独立审查补修：组合包无需插入自身或声明根代码入口；词典 mutation/别名逃逸降级；Node 特殊条件转人工；exports 按 URL 解码。
+- factory id与合法module构造核验，title变量不再误报JSX属性；缺源码/不可判构建表达式转NOT_VERIFIED；坏JSON/未知参数输出报告，退出码封顶255。
+
+### 改进
+- 依赖按Host/client区别处理；schema按消费者选择；确认primitives供给链、settings表单路径和投影引用计数；取消不替代业务CAS。
+- Desktop独立home/userData实验优先；按插件形态分层验收、检查分发包/实际加载代码/卸载结算；保留历史快照与已知缺证。
+- 自测从41增至99项，保留合法对照与审查反例；另有6项真实安装库断言、版本不符拒绝与代表性无旧上下文前向试用。
+- 本次为源码升级，第三方插件实际安装、Desktop GUI、模型与发布渠道未验收；不把静态研究当生产验证。
+
 ## [0.6.2] - 2026-10-14
 
 ### 修复（审计 DPD-AUDIT-001，F01–F08 逐项绑定最小反例入回归）

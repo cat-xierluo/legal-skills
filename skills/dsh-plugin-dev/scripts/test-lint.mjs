@@ -11,7 +11,7 @@
 
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, renameSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -39,7 +39,7 @@ function buildFakeHarness(root) {
   write(
     path.join(root, 'packages', 'client', 'web', 'src', 'platform.ts'),
     `export const PLATFORM_MODULES = [\n`
-    + `  'react', 'react/jsx-runtime', '@deepseek-ai/cordis', '@deepseek-ai/dsh-client-ui-slots',\n`
+    + `  'react', 'react/jsx-runtime', '@deepseek-ai/cordis', '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-dockkit',\n`
     + `] as const\n\n`
     + `export const PRELOADED_CLIENT_EXTERNALS = [\n] as const\n`,
   )
@@ -151,7 +151,7 @@ function buildInvalidPlugin(root) {
   }, null, 2))
   // cordis.patch.yml 故意缺失 → bundle FAIL
   write(path.join(root, 'lib', 'index.js'), 'export const apply = () => {}\n')
-  // 后缀 .cjs（banner/footer 本身完整，隔离验证后缀规则）
+  // .cjs 路径与 exports 一致；该后缀本身合法，其余缺陷仍应被抓。
   write(path.join(root, 'lib', 'client.cjs'), INVALID_ARTIFACT)
   write(
     path.join(root, 'tsdown.client.config.ts'),
@@ -182,16 +182,16 @@ function buildInvalidPlugin(root) {
 }
 
 // ── 运行 lint 并解析 --json ─────────────────────────────────────────────────
-function runLint(target, harnessRoot, viaEnv = false) {
+function runLint(target, harnessRoot, viaEnv = false, extraArgs = []) {
   const args = [SCRIPT, target]
   if (!viaEnv) args.push('--harness-root', harnessRoot)
-  args.push('--json')
+  args.push('--json', ...extraArgs)
   const env = viaEnv ? { ...process.env, DSH_HARNESS_ROOT: harnessRoot } : { ...process.env }
   const res = spawnSync(process.execPath, args, { env, encoding: 'utf8' })
   const marker = '__DSH_LINT_JSON__'
   const line = (res.stdout ?? '').split('\n').find(l => l.startsWith(marker))
   assert.ok(line !== undefined, `lint 输出缺少 ${marker} 行；stderr: ${res.stderr}`)
-  return { report: JSON.parse(line.slice(marker.length)), exitStatus: res.status }
+  return { report: JSON.parse(line.slice(marker.length)), exitStatus: res.status, stdout: res.stdout }
 }
 
 function findingsOf(report, level) {
@@ -227,8 +227,8 @@ try {
     assert.equal(valid.report.harness.dshVersion, FAKE_VERSION)
     assert.equal(valid.report.harness.binVersion, FAKE_VERSION)
   })
-  ok('平台模块表从源码解析（4 项基线）', () => {
-    assert.ok(findingsOf(valid.report, 'PASS').some(message => message.includes('平台模块表 4 项')))
+  ok('平台模块表从源码解析（6 项基线）', () => {
+    assert.ok(findingsOf(valid.report, 'PASS').some(message => message.includes('平台模块表 6 项')))
   })
   if (gitOk) {
     ok('harness git commit 溯源', () => assert.match(valid.report.harness.commit ?? '', /^[0-9a-f]{40}$/))
@@ -246,9 +246,9 @@ try {
   // 规则 1：bundle patch 文件缺失
   assertHasFinding(report, 'FAIL', 'dsh.bundle.patch 指向的文件不存在')
   ok('规则 bundle: patch 缺失被抓')
-  // 规则 2：工件后缀 .cjs
-  assertHasFinding(report, 'FAIL', '工件后缀是 .cjs')
-  ok('规则 工件后缀: .cjs 被抓（banner 完整仍放行 banner 规则）', () => {
+  // 规则 2：.cjs 与 exports 路径一致，后缀本身不是违约。
+  assertNoFinding(report, 'FAIL', '工件后缀是 .cjs')
+  ok('规则 工件路径: 已存在的 .cjs 不误报（banner 仍独立核验）', () => {
     assert.ok(findingsOf(report, 'PASS').some(message => message.includes('banner 契约完整')))
   })
   // 规则 3：模块表无法应答的 bare require
@@ -391,17 +391,17 @@ try {
   }), harnessRoot)
   ok('F03 包名只在注释不算有效引用', () => {
     assertNoFinding(f03b.report, 'PASS', 'patch row 引用了')
-    assertHasFinding(f03b.report, 'FAIL', '未找到 @test/valid-plugin 的有效声明行')
+    assertHasFinding(f03b.report, 'WARN', '实际 insert row name: @test/other-plugin')
   })
 
-  // F03 包名出现在非 id/name 值位置 → 转人工
+  // F03 完整简单结构已可解析：包名在 config/homepage 不代表 insert row name
   const f03c = runLint(cloneValid('f03-name-in-value', (root) => {
     write(path.join(root, 'cordis.patch.yml'),
       "- insert:\n    - id: other\n      name: '@test/other-plugin'\n      homepage: 'https://example.com/@test/valid-plugin'\n")
   }), harnessRoot)
-  ok('F03 包名在非 id/name 值 → NOT_VERIFIED 不 PASS', () => {
+  ok('F03 包名在非 row name 值不冒充自身引用，组合包转人工对账', () => {
     assertNoFinding(f03c.report, 'PASS', 'patch row 引用了')
-    assertHasFinding(f03c.report, 'NOT_VERIFIED', '非 id/name 声明位置')
+    assertHasFinding(f03c.report, 'WARN', '实际 insert row name: @test/other-plugin')
   })
 
   // F03 正例：合法 insert 行仍 PASS（valid 基线）
@@ -443,8 +443,8 @@ try {
   const f05b = runLint(cloneValid('f05-no-src', (root) => {
     rmSync(path.join(root, 'src', 'client'), { recursive: true, force: true })
   }), harnessRoot)
-  ok('F05 无 client 源 → WARN 明示未覆盖', () => {
-    assertHasFinding(f05b.report, 'WARN', '未发现 ts/tsx/js/mjs/jsx/css 源')
+  ok('F05 无 client 源 → NOT_VERIFIED 明示未覆盖', () => {
+    assertHasFinding(f05b.report, 'NOT_VERIFIED', '未发现 ts/tsx/js/mjs/cjs/jsx/css 源')
   })
 
   // F06 deps.alwaysBundle 是强制内联（tsdown 语义），不再当 external 误报
@@ -464,6 +464,314 @@ try {
   }), harnessRoot)
   ok('F06 alwaysBundle 与 external 同名 → 方向冲突 FAIL', () => {
     assertHasFinding(f06b.report, 'FAIL', '方向冲突')
+  })
+
+
+  console.log('0.2.0 语义与边界回归')
+  const checkCase = (name, mutate, inspect, args = []) => {
+    const root = cloneValid(name, mutate)
+    const result = runLint(root, harnessRoot, false, args)
+    ok(name, () => inspect(result, root))
+    return root
+  }
+  const noFails = result => assert.equal(result.report.fails, 0, JSON.stringify(findingsOf(result.report, 'FAIL')))
+  const writeLocales = (root, source) => write(path.join(root, 'src/client/locales.ts'), source)
+
+  checkCase('条件 exports 遵循 import 在 default 之前的声明顺序', root => {
+    mutatePkg(root, p => { p.exports['.'] = { import: './lib/missing.js', default: './lib/index.js' } })
+  }, (result, root) => {
+    assertHasFinding(result.report, 'FAIL', './lib/missing.js')
+    assertNoFinding(result.report, 'PASS', 'node half 入口存在')
+    const actual = spawnSync(process.execPath, ['--input-type=module', '-e', "import('@test/valid-plugin')"], { cwd: root, encoding: 'utf8' })
+    assert.notEqual(actual.status, 0)
+    assert.match(actual.stderr, /ERR_MODULE_NOT_FOUND/)
+  })
+  checkCase('default 在前时正确优先，require 不是 ESM 活跃条件', root => {
+    mutatePkg(root, p => { p.exports['.'] = { require: './lib/missing.cjs', default: './lib/index.js', import: './lib/missing.js' } })
+  }, (result, root) => {
+    noFails(result)
+    const actual = spawnSync(process.execPath, ['--input-type=module', '-e', "import('@test/valid-plugin')"], { cwd: root, encoding: 'utf8' })
+    assert.equal(actual.status, 0, actual.stderr)
+  })
+  checkCase('node null 阻断后续 default，不能绕过封禁', root => {
+    mutatePkg(root, p => { p.exports['.'] = { node: null, default: './lib/index.js' } })
+  }, (result, root) => {
+    assertHasFinding(result.report, 'FAIL', 'null')
+    const actual = spawnSync(process.execPath, ['--input-type=module', '-e', "import('@test/valid-plugin')"], { cwd: root, encoding: 'utf8' })
+    assert.notEqual(actual.status, 0)
+    assert.match(actual.stderr, /ERR_PACKAGE_PATH_NOT_EXPORTED/)
+  })
+  checkCase('顶层条件 exports 简写无需 main', root => {
+    mutatePkg(root, p => { delete p.main; delete p.dsh.client; p.exports = { import: './lib/index.js', default: './lib/missing.js' } })
+  }, result => {
+    noFails(result)
+    assertHasFinding(result.report, 'PASS', 'node half 入口存在: ./lib/index.js')
+  })
+  checkCase('exports 数组 null/无效目标回退到合法目标', root => {
+    mutatePkg(root, p => { p.exports['.'] = [null, 'not-local', './lib/index.js'] })
+  }, (result, root) => {
+    noFails(result)
+    const actual = spawnSync(process.execPath, ['--input-type=module', '-e', "import('@test/valid-plugin')"], { cwd: root, encoding: 'utf8' })
+    assert.equal(actual.status, 0, actual.stderr)
+  })
+  checkCase('缺根子路径时不能使用 main 绕过 exports', root => {
+    mutatePkg(root, p => { delete p.exports['.'] })
+  }, result => assertHasFinding(result.report, 'FAIL', '未导出'))
+
+  checkCase('嵌套 spread 保留父路径，不接受扁平错位词典', root => {
+    writeLocales(root, "const base={hidden:'x'}; export const zh={a:{...base}}; export const en={a:'A',hidden:'H'};")
+  }, result => assertHasFinding(result.report, 'FAIL', 'a.hidden'))
+  checkCase('嵌套 spread 与同形显式对象平价', root => {
+    writeLocales(root, "const base={hidden:'x'}; export const zh={a:{...base}}; export const en={a:{hidden:'H'}};")
+  }, result => {
+    noFails(result)
+    assertHasFinding(result.report, 'PASS', '键集平价（1 叶路径')
+  })
+  checkCase('spread 后写属性按 JS 浅覆盖，不能保留旧子树', root => {
+    writeLocales(root, "const base={a:{x:'x'}}; export const zh={...base,a:{y:'y'}}; export const en={a:{x:'X',y:'Y'}};")
+  }, result => assertHasFinding(result.report, 'FAIL', 'en 多 [a.x]'))
+  checkCase('属性后写 spread 同样浅覆盖', root => {
+    writeLocales(root, "const base={a:{x:'x'}}; export const zh={a:{y:'y'},...base}; export const en={a:{x:'X'}};")
+  }, result => { noFails(result); assertHasFinding(result.report, 'PASS', '键集平价（1 叶路径') })
+  checkCase('spread 链在所属子对象解析', root => {
+    writeLocales(root, "const a={x:'x'}; const b={...a,y:'y'}; export const zh={nested:{...b}}; export const en={nested:{x:'X',y:'Y'}};")
+  }, result => { noFails(result); assertHasFinding(result.report, 'PASS', '键集平价（2 叶路径') })
+  checkCase('复杂值、计算键及循环展开均不能假 PASS', root => {
+    writeLocales(root, "const base={...base}; export const zh={...base}; export const en={};")
+  }, result => {
+    assertHasFinding(result.report, 'NOT_VERIFIED', '循环引用')
+    assertNoFinding(result.report, 'PASS', '键集平价')
+  })
+  checkCase('对象成员表达式值转人工，不当作叶键蒙混平价', root => {
+    writeLocales(root, "export const zh={a: runtime.dictionary}; export const en={a:'A'};")
+  }, result => {
+    assertHasFinding(result.report, 'NOT_VERIFIED', '不是静态对象或字面量')
+    assertNoFinding(result.report, 'PASS', '键集平价')
+  })
+  checkCase('字符串中的假 const 不参与词典声明解析', root => {
+    writeLocales(root, 'const text="export const zh = {hidden: 1}"; export const zh={a:"A"}; export const en={a:"A"};')
+  }, result => { noFails(result); assertHasFinding(result.report, 'PASS', '键集平价（1 叶路径') })
+
+
+  checkCase('平面点号键不与嵌套路径混同', root => {
+    writeLocales(root, "export const zh={'a.x':'x'}; export const en={a:{x:'X'}};")
+  }, result => {
+    assertHasFinding(result.report, 'FAIL', '键集不平价')
+    assertHasFinding(result.report, 'FAIL', '["a.x"]')
+  })
+  checkCase('函数局部 const 不作为外层 spread 的来源', root => {
+    writeLocales(root, "function sample(){const base={hidden:'x'}}; export const zh={...base}; export const en={hidden:'H'};")
+  }, result => {
+    assertHasFinding(result.report, 'NOT_VERIFIED', '展开源 base 不在同文件')
+    assertNoFinding(result.report, 'PASS', '键集平价')
+  })
+  checkCase('__proto__ 特殊语义转人工', root => {
+    writeLocales(root, "export const zh={__proto__:{hidden:'x'}}; export const en={__proto__:{hidden:'H'}};")
+  }, result => {
+    assertHasFinding(result.report, 'NOT_VERIFIED', '__proto__')
+    assertNoFinding(result.report, 'PASS', '键集平价')
+  })
+  checkCase('对象后续成员选择不能当独立字面量', root => {
+    writeLocales(root, "export const zh={a:{x:'x'}}.a; export const en={a:{x:'X'}};")
+  }, result => {
+    assertHasFinding(result.report, 'NOT_VERIFIED', '不是独立对象字面量')
+    assertNoFinding(result.report, 'PASS', '键集平价')
+  })
+  checkCase('组合包可仅装配其他包且不声明根代码入口', root => {
+    mutatePkg(root, p => { delete p.main; delete p.exports; delete p.dsh.client })
+    write(path.join(root, 'cordis.patch.yml'), "- insert:\n    - id: child\n      name: '@test/child'\n")
+  }, result => {
+    noFails(result)
+    assertHasFinding(result.report, 'WARN', '实际 insert row name: @test/child')
+    assert.match(result.stdout, /组合包未声明根 Node 入口/)
+  })
+  checkCase('仅配置 patch 不凭无 insert 判违规，也不证明激活', root => {
+    mutatePkg(root, p => { delete p.main; delete p.exports; delete p.dsh.client })
+    write(path.join(root, 'cordis.patch.yml'), "- id: child\n  config:\n    enabled: true\n")
+  }, result => {
+    noFails(result)
+    assertHasFinding(result.report, 'NOT_VERIFIED', 'patch 未见 insert row')
+  })
+  checkCase('patch 插入根包自身仍须有真实根入口', root => {
+    mutatePkg(root, p => { delete p.main; delete p.exports; delete p.dsh.client })
+  }, result => assertHasFinding(result.report, 'FAIL', '指向的文件不存在'))
+  for (const source of [
+    "const base={a:'甲'};base.hidden='隐';export const zh={...base};export const en={a:'A'};",
+    "export const zh={a:'甲'};export const en={a:'A'};delete en.a;",
+    "const base={a:'甲'};const alias=base;alias.hidden='隐';export const zh={...base};export const en={a:'A'};",
+    "const base={a:'甲'};Object.assign(base,{hidden:'隐'});export const zh={...base};export const en={a:'A'};",
+  ]) checkCase('词典 mutation/别名逃逸降级 ' + source.slice(0, 45), root => writeLocales(root, source), result => {
+    assertHasFinding(result.report, 'NOT_VERIFIED', '在字面量之外被引用')
+    assertNoFinding(result.report, 'PASS', '键集平价')
+  })
+  for (const condition of ['node-addons', 'module-sync']) checkCase('Node 条件需版本/标志对账 ' + condition, root => {
+    mutatePkg(root, p => { p.exports['.'] = { [condition]: './lib/missing.js', default: './lib/index.js' } })
+  }, result => {
+    assertHasFinding(result.report, 'NOT_VERIFIED', 'Node 条件/版本/启动标志')
+    assertNoFinding(result.report, 'PASS', 'node half 入口存在')
+  })
+  checkCase('exports 按 URL 语义解码空格与 query/hash', root => {
+    mutatePkg(root, p => { p.exports['.'] = './lib/hello%20world.js?test=1#probe' })
+    write(path.join(root, 'lib/hello world.js'), 'export const ok = true;')
+  }, (result, root) => {
+    noFails(result)
+    const actual = spawnSync(process.execPath, ['--input-type=module', '-e', "import('@test/valid-plugin')"], { cwd: root, encoding: 'utf8' })
+    assert.equal(actual.status, 0, actual.stderr)
+  })
+  checkCase('exports 编码路径逃逸被拒绝', root => {
+    mutatePkg(root, p => { p.exports['.'] = './%2e%2e/escaped.js' })
+  }, result => assertHasFinding(result.report, 'FAIL', '无效目标'))
+  for (const suffix of ['?url=a%2Fb', '#path%2Fpart', '?url=a%5Cb']) checkCase('exports query/hash 可含编码分隔符 ' + suffix, root => {
+    mutatePkg(root, p => { p.exports['.'] = './lib/index.js' + suffix })
+  }, (result, root) => {
+    noFails(result)
+    const actual = spawnSync(process.execPath, ['--input-type=module', '-e', "import('@test/valid-plugin')"], { cwd: root, encoding: 'utf8' })
+    assert.equal(actual.status, 0, actual.stderr)
+  })
+  checkCase('顶层 patch map 不能冒充插入序列', root => {
+    write(path.join(root, 'cordis.patch.yml'), "name: '@test/valid-plugin'\n")
+  }, result => {
+    assertHasFinding(result.report, 'FAIL', '顶层 YAML 数组')
+    assertNoFinding(result.report, 'PASS', 'patch row 引用')
+  })
+  checkCase('config.name 与 id 不冒充 insert row name', root => {
+    write(path.join(root, 'cordis.patch.yml'), "- insert:\n    - id: '@test/valid-plugin'\n      name: '@test/other'\n      config:\n        name: '@test/valid-plugin'\n")
+  }, result => {
+    assertHasFinding(result.report, 'WARN', '实际 insert row name: @test/other')
+    assertNoFinding(result.report, 'PASS', 'patch row 引用')
+  })
+
+  checkCase('insert row 缺 id 不能凭 name 通过', root => {
+    write(path.join(root, 'cordis.patch.yml'), "- insert:\n    - name: '@test/valid-plugin'\n")
+  }, result => {
+    assertHasFinding(result.report, 'FAIL', 'insert row id 必须是非空字符串')
+    assertNoFinding(result.report, 'PASS', 'patch row 引用')
+  })
+  checkCase('复杂 flow YAML 转 NOT_VERIFIED', root => {
+    write(path.join(root, 'cordis.patch.yml'), "- insert: [{id: p, name: '@test/valid-plugin'}]\n")
+  }, result => {
+    assertHasFinding(result.report, 'NOT_VERIFIED', 'patch 结构无法机械解析')
+    assertNoFinding(result.report, 'PASS', 'patch row 引用')
+  })
+  checkCase('bundle.patch 字符串数组合并核验 row 名', root => {
+    mutatePkg(root, p => { p.dsh.bundle.patch = ['./cordis.patch.yml', './config.patch.yml'] })
+    write(path.join(root, 'config.patch.yml'), "- id: valid-plugin\n  config:\n    enabled: true\n")
+  }, result => {
+    noFails(result)
+    assertHasFinding(result.report, 'PASS', 'patch row 引用')
+  })
+  checkCase('bundle.patch 数组中缺失文件仍失败', root => {
+    mutatePkg(root, p => { p.dsh.bundle.patch = ['./cordis.patch.yml', './missing.yml'] })
+  }, result => assertHasFinding(result.report, 'FAIL', './missing.yml'))
+
+  checkCase('平台 primitives/dockkit 可作 inject 目标而无 dsh.client', root => {
+    mutatePkg(root, p => {
+      p.dsh.client.inject = ['@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-dockkit']
+      for (const name of p.dsh.client.inject) p.devDependencies[name] = FAKE_VERSION
+    })
+  }, result => {
+    noFails(result)
+    assertHasFinding(result.report, 'PASS', '平台基线提供: @deepseek-ai/dsh-client-ui-primitives')
+    assertHasFinding(result.report, 'PASS', '平台基线提供: @deepseek-ai/dsh-client-ui-dockkit')
+  })
+  checkCase('external 声明 /client 与 require 根双向归一', root => {
+    mutatePkg(root, p => { p.dsh.client.external = ['@test/dependency/client'] })
+    write(path.join(root, 'lib/client.js'), VALID_ARTIFACT.replace('const react =', "const dep = require('@test/dependency'); const react ="))
+    write(path.join(root, 'tsdown.client.config.ts'), "export default { deps: { neverBundle: ['@test/dependency'] } };")
+  }, result => { noFails(result); assertHasFinding(result.report, 'PASS', '对账通过 3 项') })
+  checkCase('归一后的 alwaysBundle/external 冲突仍被抓', root => {
+    mutatePkg(root, p => { p.dsh.client.external = ['@test/dependency/client'] })
+    write(path.join(root, 'tsdown.client.config.ts'), "export default { deps: { alwaysBundle: ['@test/dependency'] } };")
+  }, result => assertHasFinding(result.report, 'FAIL', '方向冲突'))
+  checkCase('exports 指向实际 .cjs 工件合法', root => {
+    mutatePkg(root, p => { p.exports['./client'] = './lib/client.cjs' })
+    renameSync(path.join(root, 'lib/client.js'), path.join(root, 'lib/client.cjs'))
+  }, result => { noFails(result); assertHasFinding(result.report, 'PASS', 'client 工件存在: ./lib/client.cjs') })
+  checkCase('exports 与实际产物路径不一致仍失败', root => {
+    mutatePkg(root, p => { p.exports['./client'] = './lib/missing.cjs' })
+  }, result => assertHasFinding(result.report, 'FAIL', 'client 工件不存在'))
+  checkCase('const module 构造合法、工厂 id 必须与包名一致', root => {
+    write(path.join(root, 'lib/client.js'), VALID_ARTIFACT.replace('var module', 'const module').replace('id: "@test/valid-plugin"', 'id: "@test/other"'))
+  }, result => {
+    assertHasFinding(result.report, 'PASS', 'banner 契约完整')
+    assertHasFinding(result.report, 'FAIL', '工厂注册 id @test/other')
+  })
+
+  checkCase('显式 lib/client 布局纳入主题与 locale 扫描', root => {
+    renameSync(path.join(root, 'src/client'), path.join(root, 'lib/client'))
+  }, result => {
+    noFails(result)
+    assertHasFinding(result.report, 'PASS', '范围 lib/client')
+    assertHasFinding(result.report, 'PASS', '键集平价')
+  }, ['--client-root', 'lib/client'])
+  checkCase('重复 client-root 合并扫描且抓住额外目录违规', root => {
+    write(path.join(root, 'extra-client/panel.js'), "export const color='var(--dsw-not-declared)';")
+  }, result => assertHasFinding(result.report, 'FAIL', '--dsw-not-declared'), ['--client-root=src/client', '--client-root', 'extra-client'])
+  checkCase('client-root 拒绝相对越界与绝对路径', undefined, result => {
+    assertHasFinding(result.report, 'FAIL', '--client-root 必须是目标目录内的相对目录')
+    assert.equal(result.report.fails, 2)
+  }, ['--client-root', '../outside', '--client-root', workspace])
+  const outsideSource = path.join(workspace, 'outside-source')
+  write(path.join(outsideSource, 'outside.js'), "export const x='var(--dsw-not-declared)';")
+  checkCase('client-root 拒绝符号链接根逃逸', root => {
+    symlinkSync(outsideSource, path.join(root, 'linked-client'))
+  }, result => {
+    assertHasFinding(result.report, 'FAIL', 'symlink 逃逸')
+    assertNoFinding(result.report, 'FAIL', '--dsw-not-declared')
+  }, ['--client-root', 'linked-client'])
+  checkCase('扫描过程中拒绝符号链接文件逃逸', root => {
+    symlinkSync(path.join(outsideSource, 'outside.js'), path.join(root, 'src/client/linked.js'))
+  }, result => {
+    assertHasFinding(result.report, 'FAIL', 'symlink 逃逸')
+    assertNoFinding(result.report, 'FAIL', '--dsw-not-declared')
+  })
+
+
+  checkCase('title 变量只出文案 WARN，不冒充 JSX 属性 FAIL', root => {
+    write(path.join(root, 'src/client/title.js'), "export const title = '中文标题';")
+  }, result => {
+    noFails(result)
+    assertHasFinding(result.report, 'WARN', 'CJK 字符串字面量')
+    assertNoFinding(result.report, 'FAIL', '用户可见属性硬编码')
+  })
+  checkCase('无法识别构建 external 配置时状态为 NOT_VERIFIED', root => {
+    write(path.join(root, 'tsdown.client.config.ts'), "export default makeClientConfig();")
+  }, result => {
+    noFails(result)
+    assertHasFinding(result.report, 'NOT_VERIFIED', '未找到 externals 声明体')
+    assert.equal(result.report.status, 'NOT_VERIFIED')
+  })
+  checkCase('expected-version 相等通过', undefined, result => {
+    noFails(result)
+    assert.equal(result.report.harness.expectedVersion, FAKE_VERSION)
+  }, ['--expected-version', FAKE_VERSION])
+  checkCase('expected-version 不一致 FAIL', undefined, result => {
+    assertHasFinding(result.report, 'FAIL', '与已知安装版 0.0.1 不一致')
+    assert.equal(result.report.status, 'FAIL')
+  }, ['--expected-version', '0.0.1'])
+  checkCase('未知参数不能静默吞掉', undefined, result => assertHasFinding(result.report, 'FAIL', '未知参数: --typo'), ['--typo'])
+  checkCase('缺参数值输出 FAIL', undefined, result => assertHasFinding(result.report, 'FAIL', '--client-root 缺少值'), ['--client-root'])
+  checkCase('无证状态输出 NOT_VERIFIED，不宣称机械检查通过', root => {
+    rmSync(path.join(root, 'src/client'), { recursive: true, force: true })
+  }, result => {
+    noFails(result)
+    assert.equal(result.report.status, 'NOT_VERIFIED')
+    assert.equal(result.exitStatus, 0)
+    assert.doesNotMatch(result.stdout, /机械层通过|本次机械检查通过/)
+  })
+  checkCase('FAIL 超过255时退出码封顶，不能溢出成0', root => {
+    mutatePkg(root, p => { p.dsh.client.external = Array(256).fill(null) })
+  }, result => {
+    assert.equal(result.report.fails, 256)
+    assert.equal(result.report.status, 'FAIL')
+    assert.equal(result.report.exitCode, 255)
+    assert.equal(result.exitStatus, 255)
+  })
+  checkCase('坏 package.json 仍输出机器报告', root => {
+    write(path.join(root, 'package.json'), '{ invalid json }')
+  }, result => {
+    assert.equal(result.report.status, 'FAIL')
+    assertHasFinding(result.report, 'FAIL', 'package.json 解析失败')
   })
 
   console.log(`\n自测通过：${passed} 项断言全部成立（夹具: ${workspace}）`)

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * dsh-plugin-lint §1 机械层 v2：声明一致性 + client 工件契约 + harness 溯源 + 版本感知规则。
- * 用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--json]
+ * 用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--expected-version <安装版运行时版本>] [--client-root <相对目录> ...] [--json]
  *
  * harness 根解析优先级：--harness-root > 环境变量 DSH_HARNESS_ROOT >
  * config/harness-path.local.yaml。解析不到时 harness 依赖项检查标 NOT_VERIFIED（不误判 PASS）。
@@ -9,33 +9,37 @@
  * 事实源全部来自当前 harness 源码声明（platform.ts / tsdown.client.ts / ui-theme styles / 包 manifest），
  * 或官方 dsh 可执行门（apps/cli/lib/bin.js --version）；不冻结任何版本号假设。
  *
- * 退出码 = FAIL 数（0 为全过）。语义不确定的结论只出 WARN / NOT_VERIFIED，不出 PASS。
+ * 退出码 = min(FAIL 数, 255)；0 只代表无 FAIL，完整性以 JSON status 为准。语义不确定的结论只出 WARN / NOT_VERIFIED，不出 PASS。
  */
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync, statSync, realpathSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parseDictPaths, displayDictPath, parseSimplePatch, resolveEsmExport } from './static-checks.mjs'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const SKILL_DIR = path.resolve(SCRIPT_DIR, '..')
 
 // ── CLI 参数 ────────────────────────────────────────────────────────────────
 function parseArgv(argv) {
-  const parsed = { target: undefined, harnessRoot: undefined, json: false }
+  const parsed = { target: undefined, harnessRoot: undefined, expectedVersion: undefined, clientRoots: [], json: false, errors: [] }
+  const options = { '--harness-root': 'harnessRoot', '--expected-version': 'expectedVersion', '--client-root': 'clientRoots' }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
-    if (arg === '--harness-root') {
-      parsed.harnessRoot = argv[i + 1]
-      i += 1
-    } else if (arg.startsWith('--harness-root=')) {
-      parsed.harnessRoot = arg.slice('--harness-root='.length)
-    } else if (arg === '--json') {
-      parsed.json = true
-    } else if (parsed.target === undefined) {
-      parsed.target = arg
-    }
+    const equals = arg.indexOf('=')
+    const option = equals > 0 ? arg.slice(0, equals) : arg
+    if (Object.prototype.hasOwnProperty.call(options, option)) {
+      const value = equals > 0 ? arg.slice(equals + 1) : argv[i + 1]
+      if (!value || value.startsWith('--')) { parsed.errors.push(`${option} 缺少值`); continue }
+      if (equals < 0) i += 1
+      if (option === '--client-root') parsed.clientRoots.push(value)
+      else parsed[options[option]] = value
+    } else if (arg === '--json') parsed.json = true
+    else if (arg.startsWith('-')) parsed.errors.push(`未知参数: ${arg}`)
+    else if (parsed.target === undefined) parsed.target = arg
+    else parsed.errors.push(`多余位置参数: ${arg}`)
   }
   return parsed
 }
@@ -43,7 +47,7 @@ function parseArgv(argv) {
 const argv = parseArgv(process.argv.slice(2))
 const target = argv.target
 if (target === undefined || !existsSync(target)) {
-  console.error('用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--json]')
+  console.error('用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--expected-version <安装版运行时版本>] [--client-root <相对目录> ...] [--json]')
   process.exit(1)
 }
 const dir = path.resolve(target)
@@ -325,182 +329,58 @@ function findHardcodedCopy(tsx) {
     if (CJK_RE.test(m[1])) jsxTexts.push(m[1].trim())
   }
   const attrRe = /\b(placeholder|title|aria-label|alt|label)\s*=\s*(["'])((?:\\.|(?!\2)[^\\])*)\2/g
-  for (const m of code.matchAll(attrRe)) {
-    if (CJK_RE.test(m[3])) attrTexts.push(`${m[1]}="${m[3].trim()}"`)
+  // Only inspect recognizable JSX opening tags; `const title = '中文'` is not an attribute.
+  for (const tag of code.matchAll(/<[A-Za-z][\w.:-]*(?:\s[^<>]*)?\/?>/g)) {
+    for (const m of tag[0].matchAll(attrRe)) {
+      if (CJK_RE.test(m[3])) attrTexts.push(`${m[1]}="${m[3].trim()}"`)
+    }
   }
   return { literals, jsxTexts, attrTexts }
 }
 
-/**
- * 从 locale 词典源码静态解析导出对象的完整叶路径集（zh/en 平价校验用；不执行词典代码）。
- * 嵌套对象按 `a.x` 完整路径计入；同文件 const 展开可解析合并；跨文件展开/计算键/
- * 方法简写等不可静态确定形态记入 unsupported——调用方须转 NOT_VERIFIED，不出假 PASS。
- */
-function parseDictPaths(source, constName) {
-  const code = stripJsComments(source)
-  const startMatch = code.match(new RegExp(`(?:export\\s+)?const\\s+${constName}\\s*(?::[^=\\n]+)?=\\s*\\{`))
-  if (startMatch === null) return undefined
-  const unsupported = []
-  let cursor = startMatch.index + startMatch[0].length
-
-  const skipStringAt = (quote) => {
-    cursor += 1
-    while (cursor < code.length) {
-      const c = code[cursor]
-      if (c === '\\') { cursor += 2; continue }
-      cursor += 1
-      if (c === quote || c === '\n') return
-    }
-  }
-  const skipTemplateAt = () => {
-    cursor += 1
-    let depth = 0
-    while (cursor < code.length) {
-      const c = code[cursor]
-      if (c === '\\') { cursor += 2; continue }
-      if (c === '`' && depth === 0) { cursor += 1; return }
-      if (c === '$' && code[cursor + 1] === '{') { depth += 1; cursor += 2; continue }
-      if (c === '}' && depth > 0) { depth -= 1; cursor += 1; continue }
-      if (depth > 0 && (c === '"' || c === "'")) { skipStringAt(c); continue }
-      cursor += 1
-    }
-  }
-  const skipBalancedAt = (open, close) => {
-    let depth = 0
-    while (cursor < code.length) {
-      const c = code[cursor]
-      if (c === '"' || c === "'") { skipStringAt(c); continue }
-      if (c === '`') { skipTemplateAt(); continue }
-      if (c === open) depth += 1
-      else if (c === close) {
-        depth -= 1
-        if (depth === 0) { cursor += 1; return }
-      }
-      cursor += 1
-    }
-  }
-  const skipValueAt = () => {
-    let depth = 0
-    while (cursor < code.length) {
-      const c = code[cursor]
-      if (c === '"' || c === "'") { skipStringAt(c); continue }
-      if (c === '`') { skipTemplateAt(); continue }
-      if (c === '(' || c === '[' || c === '{') { depth += 1; cursor += 1; continue }
-      if (c === ')' || c === ']') { depth -= 1; cursor += 1; continue }
-      if (c === '}') { if (depth === 0) return; depth -= 1; cursor += 1; continue }
-      if (c === ',' && depth === 0) return
-      cursor += 1
-    }
-  }
-
-  /** 解析 code[cursor-1] === '{' 起的对象体，返回 { paths, spreads, closed }。 */
-  const parseObject = () => {
-    const paths = new Set()
-    const spreads = []
-    while (cursor < code.length) {
-      while (cursor < code.length && /[\s,]/.test(code[cursor])) cursor += 1
-      if (cursor >= code.length) break
-      const c = code[cursor]
-      if (c === '}') { cursor += 1; return { paths, spreads, closed: true } }
-      if (code.startsWith('...', cursor)) {
-        cursor += 3
-        while (cursor < code.length && /\s/.test(code[cursor])) cursor += 1
-        const m = /^[A-Za-z_$][\w$]*/.exec(code.slice(cursor))
-        if (m === null) { unsupported.push('展开目标不可解析'); skipValueAt(); continue }
-        cursor += m[0].length
-        if (cursor < code.length && /[.(]/.test(code[cursor])) {
-          unsupported.push('展开源为成员表达式/调用，不可静态解析')
-          skipValueAt()
-          continue
-        }
-        spreads.push(m[0])
-        continue
-      }
-      if (c === '[') { unsupported.push('计算键'); skipBalancedAt('[', ']'); skipValueAt(); continue }
-      let key = null
-      if (c === '"' || c === "'") {
-        const start = cursor
-        skipStringAt(c)
-        key = code.slice(start + 1, cursor - 1)
-      } else {
-        const m = /^[A-Za-z_$][\w$]*|^\d[\d.]*/.exec(code.slice(cursor))
-        if (m === null) {
-          unsupported.push(`条目起点不可解析: ${JSON.stringify(code.slice(cursor, cursor + 10))}`)
-          skipValueAt()
-          continue
-        }
-        key = m[0]
-        cursor += m[0].length
-      }
-      while (cursor < code.length && /\s/.test(code[cursor])) cursor += 1
-      if (code[cursor] !== ':') { unsupported.push(`键 ${key} 非简单键值形态（方法简写/getter 等）`); skipValueAt(); continue }
-      cursor += 1
-      while (cursor < code.length && /\s/.test(code[cursor])) cursor += 1
-      if (code[cursor] === '{') {
-        cursor += 1
-        const sub = parseObject()
-        if (!sub.closed) unsupported.push('嵌套对象未闭合')
-        if (sub.paths.size === 0) paths.add(key)
-        else for (const p of sub.paths) paths.add(`${key}.${p}`)
-        spreads.push(...sub.spreads)
-      } else {
-        paths.add(key)
-        skipValueAt()
-      }
-    }
-    unsupported.push('对象未闭合')
-    return { paths, spreads, closed: false }
-  }
-
-  const root = parseObject()
-  // 同文件 const 展开源解析（带循环引用防护）
-  const resolved = new Map()
-  const resolving = new Set()
-  const resolveSpread = (name) => {
-    if (resolved.has(name)) return resolved.get(name)
-    if (resolving.has(name)) {
-      unsupported.push(`展开源 ${name} 循环引用`)
-      return { paths: new Set(), spreads: [] }
-    }
-    resolving.add(name)
-    let result = { paths: new Set(), spreads: [] }
-    const m = code.match(new RegExp(`(?:export\\s+)?const\\s+${name}\\s*(?::[^=\\n]+)?=\\s*\\{`))
-    if (m === null) unsupported.push(`展开源 ${name} 不在同文件（import/运行时构造），键集不完整`)
-    else {
-      const saved = cursor
-      cursor = m.index + m[0].length
-      const obj = parseObject()
-      if (!obj.closed) unsupported.push(`展开源 ${name} 对象未闭合`)
-      for (const s of obj.spreads) {
-        const sub = resolveSpread(s)
-        for (const p of sub.paths) obj.paths.add(p)
-      }
-      result = { paths: obj.paths, spreads: [] }
-      cursor = saved
-    }
-    resolving.delete(name)
-    resolved.set(name, result)
-    return result
-  }
-  for (const name of root.spreads) {
-    const sub = resolveSpread(name)
-    for (const p of sub.paths) root.paths.add(p)
-  }
-  return { paths: root.paths, unsupported }
+/** Source roots are opt-in and remain inside the target, including every followed symlink. */
+const sourceRootNames = argv.clientRoots.length > 0 ? [...new Set(argv.clientRoots)] : ['src/client']
+const sourceRoots = []
+const targetReal = realpathSync(dir)
+const inside = (root, child) => {
+  const relative = path.relative(root, child)
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
 }
-
-function listClientSourceFiles(rootDir) {
+function listClientSourceFiles() {
   const files = []
-  const clientDir = path.join(rootDir, 'src', 'client')
+  const seenDirectories = new Set()
+  const seenFiles = new Set()
   const walk = (current) => {
-    if (!existsSync(current)) return
-    for (const entry of readdirSync(current)) {
-      const full = path.join(current, entry)
-      if (statSync(full).isDirectory()) walk(full)
-      else if (/\.(ts|tsx|js|mjs|jsx|css)$/.test(entry)) files.push(full)
+    let resolved, st
+    try { resolved = realpathSync(current); st = statSync(current) }
+    catch { unverifiable(`client 源路径不可读: ${rel(current)}`); return }
+    if (!inside(targetReal, resolved)) { fail(`client 源路径通过 symlink 逃逸目标目录: ${rel(current)}`); return }
+    if (st.isDirectory()) {
+      if (seenDirectories.has(resolved)) return
+      seenDirectories.add(resolved)
+      let entries
+      try { entries = readdirSync(current) }
+      catch { unverifiable(`client 源目录不可读: ${rel(current)}`); return }
+      for (const entry of entries) walk(path.join(current, entry))
+    } else if (/\.(ts|tsx|js|mjs|cjs|jsx|css)$/.test(current) && !seenFiles.has(resolved)) {
+      seenFiles.add(resolved)
+      files.push(current)
     }
   }
-  walk(clientDir)
+  for (const root of sourceRootNames) {
+    const absolute = path.resolve(dir, root)
+    if (path.isAbsolute(root) || !inside(dir, absolute)) { fail(`--client-root 必须是目标目录内的相对目录: ${root}`); continue }
+    if (!existsSync(absolute)) {
+      if (clientDecl !== undefined || argv.clientRoots.length > 0) unverifiable(`client 源目录不存在: ${root}`)
+      continue
+    }
+    let st
+    try { st = statSync(absolute) } catch { unverifiable(`client 源目录不可读: ${root}`); continue }
+    if (!st.isDirectory()) { fail(`--client-root 不是目录: ${root}`); continue }
+    if (!inside(targetReal, realpathSync(absolute))) { fail(`client 源路径通过 symlink 逃逸目标目录: ${root}`); continue }
+    sourceRoots.push(absolute)
+    walk(absolute)
+  }
   return files
 }
 
@@ -514,6 +394,7 @@ console.log(`harness: ${harnessAvailable ? `${harness.root}（溯源: ${harness.
 
 // ══ §0 harness 溯源 ═══════════════════════════════════════════════════════
 console.log('\n§ 0 harness 溯源')
+for (const error of argv.errors) fail(error)
 if (!harnessAvailable) {
   unverifiable('未解析 harness 根：--harness-root / DSH_HARNESS_ROOT / config/harness-path.local.yaml 均未提供；版本相关检查将标 NOT_VERIFIED')
 } else {
@@ -539,16 +420,33 @@ if (!harnessAvailable) {
   }
 }
 
+if (argv.expectedVersion !== undefined) {
+  harnessProvenance.expectedVersion = argv.expectedVersion
+  if (harnessProvenance.dshVersion === undefined) unverifiable(`无法与已知安装版 ${argv.expectedVersion} 对账：harness 版本未知`)
+  else if (harnessProvenance.dshVersion !== argv.expectedVersion) fail(`harness 版本 ${harnessProvenance.dshVersion} 与已知安装版 ${argv.expectedVersion} 不一致`)
+  else pass(`harness 版本与已知安装版 ${argv.expectedVersion} 一致`)
+}
+
+function finish() {
+  const status = fails > 0 ? 'FAIL' : notVerified > 0 ? 'NOT_VERIFIED' : 'PASS'
+  const exitCode = Math.min(fails, 255)
+  const message = status === 'FAIL' ? '修复后重跑' : status === 'NOT_VERIFIED' ? '机械检查证据不完整，补证后重跑' : '本次机械检查通过（不等于宿主/模型验收）'
+  console.log(`\n结论: ${fails} FAIL / ${warns} WARN / ${notVerified} NOT_VERIFIED — ${status} — ${message}`)
+  console.log('人工续做: 事实溯源、契约对账与按适用性验收（见 SKILL.md 和报告模板）')
+  if (argv.json) console.log(`__DSH_LINT_JSON__${JSON.stringify({ target: dir, harness: harnessProvenance, status, exitCode, fails, warns, notVerified, findings })}`)
+  process.exit(exitCode)
+}
+
 // ══ §1 package.json ═══════════════════════════════════════════════════════
 console.log('\n§ 1 package.json')
 let pkg
 try {
   pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'))
+  if (pkg === null || typeof pkg !== 'object' || Array.isArray(pkg)) throw new Error('manifest 必须是 JSON object')
   pass(`name = ${pkg.name}`)
 } catch (error) {
   fail(`package.json 解析失败: ${error instanceof Error ? error.message : String(error)}`)
-  console.log(`\n结论: ${fails} FAIL / ${warns} WARN / ${notVerified} NOT_VERIFIED — 修复后重跑`)
-  process.exit(fails)
+  finish()
 }
 
 // DSH 依赖与当前 harness 版本漂移（cordis 等独立版本线包不参与对账）
@@ -569,87 +467,79 @@ if (harnessProvenance.dshVersion !== undefined) {
 // ══ §2 dsh.bundle ═════════════════════════════════════════════════════════
 console.log('\n§ 2 dsh.bundle')
 const bundlePatch = pkg.dsh?.bundle?.patch
-if (typeof bundlePatch === 'string') {
-  const patchFile = path.join(dir, bundlePatch)
-  if (existsSync(patchFile)) {
-    pass(`patch 文件存在: ${bundlePatch}`)
-    const patchText = readFileSync(patchFile, 'utf8')
-    // 区分文本出现与有效声明：剥除注释行与空行后，核 id/name 声明值（结构不可辨时转人工，不出假 PASS）
-    const nonComment = patchText.split('\n').filter(line => !/^\s*(?:#.*)?$/.test(line)).join('\n')
-    const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const nameValueRe = new RegExp(`(?:^|\\n)[ \\t]*(?:id|name)[ \\t]*:[ \\t]*['"]?${escapeRe(pkg.name)}['"]?[ \\t]*(?:$|\\n|#)`)
-    const rowStartRe = /^\s*-\s*\w|^\s*\w+\s*:/m
-    if (!nonComment.trim()) {
-      fail(`cordis.patch.yml 无有效声明行（仅注释/空行）——宿主不会装载 ${pkg.name}`)
-    } else if (nameValueRe.test(nonComment)) {
-      pass(`patch row 引用了 ${pkg.name}（id/name 声明值）`)
-    } else if (!rowStartRe.test(nonComment)) {
-      unverifiable(`patch 结构无法机械解析（未识别到 insert/键值行）——转人工核对 ${pkg.name} 的 row 声明`)
-    } else if (nonComment.includes(pkg.name)) {
-      unverifiable(`包名 ${pkg.name} 出现在非 id/name 声明位置——转人工核对 patch row`)
-    } else {
-      fail(`cordis.patch.yml 中未找到 ${pkg.name} 的有效声明行（row name 不一致则 Loader 解析不到）`)
-    }
-  } else fail(`dsh.bundle.patch 指向的文件不存在: ${bundlePatch}`)
+const insertedNames = new Set()
+if (bundlePatch === undefined) {
+  warn('无 dsh.bundle 声明：可能是库或由其他组合包装配；若要独立安装需提供装配入口')
 } else {
-  warn('无 dsh.bundle 声明（纯库可忽略；插件必须有）')
+  const patches = typeof bundlePatch === 'string' ? [bundlePatch] : bundlePatch
+  if (!Array.isArray(patches) || patches.some(patch => typeof patch !== 'string' || patch.length === 0)) {
+    fail('dsh.bundle.patch 必须是路径字符串或路径字符串数组')
+  } else {
+    let patchEvidenceIncomplete = false
+    for (const patch of patches) {
+      const patchFile = path.join(dir, patch)
+      if (!existsSync(patchFile)) { fail(`dsh.bundle.patch 指向的文件不存在: ${patch}`); patchEvidenceIncomplete = true; continue }
+      pass(`patch 文件存在: ${patch}`)
+      let parsed
+      try { parsed = parseSimplePatch(readFileSync(patchFile, 'utf8')) }
+      catch { unverifiable(`patch 文件不可读: ${patch}`); patchEvidenceIncomplete = true; continue }
+      for (const error of parsed.invalid) { fail(`${patch}: ${error}`); patchEvidenceIncomplete = true }
+      if (parsed.unsupported.length > 0) {
+        unverifiable(`patch 结构无法机械解析（${parsed.unsupported.join('；')}）——转人工核对 ${pkg.name} 的 insert row: ${patch}`)
+        patchEvidenceIncomplete = true
+      }
+      for (const name of parsed.names) insertedNames.add(name)
+    }
+    if (patches.length === 0) unverifiable('dsh.bundle.patch 数组为空——没有可核对的 insert row')
+    else if (!patchEvidenceIncomplete) {
+      if (insertedNames.has(pkg.name)) pass(`patch row 引用了 ${pkg.name}（insert row name 声明值）`)
+      else if (insertedNames.size > 0) warn(`patch 未插入根包自身 ${pkg.name}；实际 insert row name: ${[...insertedNames].join(', ')}。组合包合法，需核对被装配入口`)
+      else unverifiable('patch 未见 insert row；配置修改或空补丁须经真实 Loader 核对，不能推断插件已激活')
+    }
+  }
 }
 
 // ══ §3 exports["."] ═══════════════════════════════════════════════════════
 console.log('\n§ 3 exports["."]')
-/** 按 Node 语义解析 exports["."]：字符串 / default / node>import>require>default 条件 / fallback 数组。
- *  无法机械解析的条件形态返回 undefined——调用方转 NOT_VERIFIED，不误判 FAIL 也不出假 PASS。 */
-function resolveDotExportValue(spec, depth = 0) {
-  if (depth > 6 || spec === null || spec === undefined) return undefined
-  if (typeof spec === 'string') return spec
-  if (Array.isArray(spec)) {
-    for (const item of spec) {
-      const r = resolveDotExportValue(item, depth + 1)
-      if (r !== undefined) return r
-    }
-    return undefined
-  }
-  if (typeof spec === 'object') {
-    if (Object.prototype.hasOwnProperty.call(spec, 'default')) {
-      const r = resolveDotExportValue(spec.default, depth + 1)
-      if (r !== undefined) return r
-    }
-    for (const cond of ['node', 'import', 'require', 'default']) {
-      if (cond !== 'default' && Object.prototype.hasOwnProperty.call(spec, cond)) {
-        const r = resolveDotExportValue(spec[cond], depth + 1)
-        if (r !== undefined) return r
-      }
-    }
-    return undefined
-  }
-  return undefined
+let dotExportRaw
+let hasDotExport = false
+let invalidExports = false
+if (pkg.exports !== undefined) {
+  hasDotExport = true
+  if (pkg.exports !== null && typeof pkg.exports === 'object' && !Array.isArray(pkg.exports)) {
+    const keys = Object.keys(pkg.exports)
+    const subpaths = keys.filter(key => key.startsWith('.'))
+    if (subpaths.length > 0 && subpaths.length !== keys.length) invalidExports = true
+    else if (subpaths.length > 0) dotExportRaw = Object.prototype.hasOwnProperty.call(pkg.exports, '.') ? pkg.exports['.'] : null
+    else dotExportRaw = pkg.exports
+  } else dotExportRaw = pkg.exports
 }
-const dotExportRaw = typeof pkg.exports === 'string'
-  ? pkg.exports
-  : (pkg.exports !== null && typeof pkg.exports === 'object' && !Array.isArray(pkg.exports) ? pkg.exports['.'] : undefined)
 let mainExport
-if (dotExportRaw !== undefined) {
-  const resolvedEntry = resolveDotExportValue(dotExportRaw)
-  if (typeof resolvedEntry === 'string') mainExport = resolvedEntry
-  else {
-    unverifiable('exports["."] 为无法机械解析的条件导出形态——入口转人工（可 node --input-type=module -e \'import("<pkg>").then(...)\' 验证）')
-    mainExport = undefined
-  }
-} else {
-  mainExport = pkg.main
-}
-if (mainExport === undefined && dotExportRaw !== undefined) {
-  // 已转 NOT_VERIFIED，跳过存在性判定
-} else if (typeof mainExport === 'string' && existsSync(path.join(dir, mainExport))) {
-  pass(`node half 入口存在: ${mainExport}`)
-} else {
-  fail(`exports["."].default / main 指向的文件不存在: ${String(mainExport)}`)
-}
+const compositionOnly = bundlePatch !== undefined && !insertedNames.has(pkg.name)
+  && pkg.main === undefined && (pkg.exports === undefined || dotExportRaw === null)
+if (compositionOnly && !invalidExports) na('组合包未声明根 Node 入口；需核被装配包/子路径的实际装配')
+else if (invalidExports) fail('exports 混用了子路径与条件键，Node 会拒绝解析')
+else if (hasDotExport) {
+  const result = resolveEsmExport(dotExportRaw)
+  if (result.kind === 'path') mainExport = result.path
+  else if (result.kind === 'blocked') fail('exports["."] 未导出或显式为 null——Node ESM 无法导入根入口')
+  else if (result.kind === 'invalid') fail('exports["."] 包含无效目标或条件形态，Node 会拒绝解析')
+  else unverifiable('exports["."] 为无法机械解析的条件导出形态——Node 条件/版本/启动标志无法确定，转人工')
+} else mainExport = pkg.main
+if (typeof mainExport === 'string') {
+  let entryFile
+  try { entryFile = hasDotExport ? fileURLToPath(new URL(mainExport, pathToFileURL(`${dir}${path.sep}`))) : path.join(dir, mainExport) } catch {}
+  if (entryFile && existsSync(entryFile) && statSync(entryFile).isFile()) pass(`node half 入口存在: ${mainExport}`)
+  else fail(`exports["."].default / main 指向的文件不存在: ${mainExport}`)
+} else if (!hasDotExport && !invalidExports && !compositionOnly) fail(`exports["."].default / main 指向的文件不存在: ${String(mainExport)}`)
 
 // ══ §4 dsh.client + inject/external 对账 ══════════════════════════════════
 console.log('\n§ 4 dsh.client（inject/external 对账）')
-const clientDecl = pkg.dsh?.client
+const clientDeclRaw = pkg.dsh?.client
+const clientDecl = clientDeclRaw !== null && typeof clientDeclRaw === 'object' && !Array.isArray(clientDeclRaw) ? clientDeclRaw : undefined
+if (clientDeclRaw !== undefined && clientDecl === undefined) fail('dsh.client 必须是 object')
 const declaredExternal = new Set()
+const declaredExternalEntries = new Set()
 if (clientDecl === undefined) {
   na('无浏览器 half')
 } else {
@@ -666,7 +556,10 @@ if (clientDecl === undefined) {
     if (entry === pkg.name) fail('dsh.client.inject 声明了自身包名（自注入边）')
     const inHarness = clientPackages !== undefined && clientPackages.has(entry)
     const localManifest = readJsonSafe(path.join(dir, 'node_modules', entry, 'package.json'))
-    if (inHarness || localManifest?.dsh?.client !== undefined) {
+    const inPlatform = platform !== undefined && platform.baseline.some(spec => stripClientSuffix(spec) === stripClientSuffix(entry))
+    if (inPlatform) {
+      pass(`inject 目标由平台基线提供: ${entry}（共享实例无需 dsh.client 工厂）`)
+    } else if (inHarness || localManifest?.dsh?.client !== undefined) {
       pass(`inject 目标声明了 dsh.client: ${entry}${inHarness ? '（harness workspace）' : '（本地 node_modules）'}`)
     } else if (clientPackages === undefined) {
       unverifiable(`inject 目标 ${entry} 无法核验——harness workspace 包索引不可用（本地 node_modules 亦未见 dsh.client 声明）`)
@@ -687,7 +580,8 @@ if (clientDecl === undefined) {
         fail(`dsh.client.external 含非字符串项: ${JSON.stringify(entry)}`)
         continue
       }
-      declaredExternal.add(entry)
+      declaredExternal.add(stripClientSuffix(entry))
+      declaredExternalEntries.add(entry)
       if (entry === pkg.name || stripClientSuffix(entry) === pkg.name) {
         fail('dsh.client.external 声明了自身包名（harness 会抛错拒绝启动）')
       }
@@ -707,18 +601,21 @@ if (clientDecl !== undefined) {
     fail('声明了 dsh.client 但 exports["./client"] 缺失或非字符串 default')
   } else {
     const clientFile = path.join(dir, clientExport)
-    if (!existsSync(clientFile)) {
+    if (!existsSync(clientFile) || !statSync(clientFile).isFile()) {
       fail(`client 工件不存在: ${clientExport}（先构建）`)
     } else {
       pass(`client 工件存在: ${clientExport}`)
-      if (clientFile.endsWith('.cjs')) fail('工件后缀是 .cjs——registry 只认 exports 指向路径；"type":"module" 包需 outExtensions 强制 .js')
-      else pass('工件后缀 .js')
+      pass(`client 工件按 exports 路径读取（后缀 ${path.extname(clientFile) || '无'} 不单独判违约）`)
       artifactText = readFileSync(clientFile, 'utf8')
       const head = artifactText.slice(0, 4000)
       const tail = artifactText.slice(-2000)
       if (!head.includes('window.__ModuleLoader__.load(')) fail('banner 缺 __ModuleLoader__.load（非 closure-factory 工件）')
-      else if (!head.includes('var module = { exports: {} }')) fail('banner 缺 module/exports 构造（浏览器端会 exports is not defined）')
-      else pass('banner 契约完整（load + module/exports 构造）')
+      else if (!/\b(?:var|let|const)\s+module\s*=\s*\{\s*exports\s*:\s*\{\s*\}\s*\}/.test(stripJsComments(head))) fail('banner 缺 module/exports 构造（浏览器端会 exports is not defined）')
+      else pass('banner 契约完整（load + module/exports 构造；静态签名检查）')
+      const registrationId = stripJsComments(head).match(/window\.__ModuleLoader__\.load\(\s*\{\s*id\s*:\s*(["'])([^"']+)\1/)
+      if (registrationId === null) unverifiable('无法静态确认 client 工厂注册 id（复杂表达式/属性顺序转人工）')
+      else if (registrationId[2] !== pkg.name) fail(`client 工厂注册 id ${registrationId[2]} 与包名 ${pkg.name} 不一致`)
+      else pass(`client 工厂注册 id 与包名一致: ${pkg.name}`)
       if (!tail.includes('return module.exports;')) fail('footer 缺 return module.exports')
       else pass('footer 契约完整')
 
@@ -763,7 +660,7 @@ if (clientDecl !== undefined) {
       if (builtins.length > 0) {
         warn(`产物含 bare builtin require: ${[...new Set(builtins)].join(', ')}——若位于 inliner 的 try/catch 特征探测内则合法，须人工确认未被顶层依赖`)
       }
-      for (const entry of declaredExternal) {
+      for (const entry of declaredExternalEntries) {
         const normalized = stripClientSuffix(entry)
         const used = bare.some(spec => spec === entry || stripClientSuffix(spec) === normalized)
         if (!used) warn(`dsh.client.external "${entry}" 在产物中没有任何对应 require（冗余声明行，徒增 boot 图边）`)
@@ -794,7 +691,7 @@ if (clientDecl !== undefined && buildConfigFile !== undefined) {
     }
   }
   if (bodies.length === 0) {
-    warn(`构建配置 ${path.basename(buildConfigFile)} 未找到 externals 声明体（external/neverBundle 命名的 Set 或数组）——构建侧对账转人工`)
+    unverifiable(`构建配置 ${path.basename(buildConfigFile)} 未找到 externals 声明体（external/neverBundle 命名的 Set 或数组）——构建侧对账转人工`)
   } else {
     const unknown = [...configExternals].filter(spec =>
       !isBuiltin(spec)
@@ -830,11 +727,11 @@ if (harnessThemeDir !== undefined && existsSync(harnessThemeDir)) {
   unverifiable(`未找到 harness 主题声明目录 ${path.relative(harness.root, harnessThemeDir ?? '')}——主题变量对账不可用`)
 }
 
-const pluginFiles = listClientSourceFiles(dir)
+const pluginFiles = listClientSourceFiles()
 if (pluginFiles.length > 0) {
-  pass(`client 源扫描: ${pluginFiles.length} 文件（范围 src/client，扩展名 ts/tsx/js/mjs/jsx/css）`)
-} else {
-  warn('src/client 未发现 ts/tsx/js/mjs/jsx/css 源——其他源布局（如 lib/client）不在机械扫描范围：主题变量/文案/locale 检查未覆盖（不等于无违规），转人工')
+  pass(`client 源扫描: ${pluginFiles.length} 文件（范围 ${sourceRootNames.join(', ')}，扩展名 ts/tsx/js/mjs/cjs/jsx/css）`)
+} else if (clientDecl !== undefined || argv.clientRoots.length > 0) {
+  unverifiable(`client 源根 ${sourceRootNames.join(', ')} 未发现 ts/tsx/js/mjs/cjs/jsx/css 源——主题变量/文案/locale 检查未覆盖；其他布局请显式传 --client-root`)
 }
 const pluginDeclared = new Set()
 const pluginUsed = new Map()
@@ -849,7 +746,7 @@ for (const file of pluginFiles) {
 }
 if (pluginUsed.size === 0) {
   na('client 源未使用任何 var(--) 主题变量')
-} else if (!harnessAvailable || (harnessVars.size === 0 && harnessThemeDir !== undefined && !existsSync(harnessThemeDir))) {
+} else if (!harnessAvailable || harnessVars.size === 0) {
   unverifiable(`client 源使用了 ${pluginUsed.size} 个主题变量，但 harness 主题声明集不可用——无法对账`)
 } else {
   let okCount = 0
@@ -866,7 +763,7 @@ console.log('\n§ 7 文案与类型化 locale')
 const isExempt = (file) => {
   const base = path.basename(file)
   const relPath = rel(file)
-  return /(^|[/.])locales?[/.]/.test(relPath) || /locales\.(ts|tsx|js|mjs)$/.test(base) || /\.(spec|test)\./.test(base)
+  return /(^|[/.])locales?[/.]/.test(relPath) || /locales\.(ts|tsx|js|mjs|cjs)$/.test(base) || /\.(spec|test)\./.test(base)
 }
 const copyFiles = pluginFiles.filter(file => !isExempt(file))
 const cjkFiles = []
@@ -888,21 +785,18 @@ for (const { file, samples, count } of cjkFiles) {
 }
 
 // zh/en 词典平价（类型化 locale 所有权正向检查；按完整叶路径比较，不可静态解析形态转人工）
-const dictCandidates = [
-  path.join(dir, 'src', 'client', 'locales.ts'),
-  path.join(dir, 'src', 'client', 'locales.js'),
-  path.join(dir, 'src', 'client', 'locales', 'zh.ts'),
-  path.join(dir, 'src', 'client', 'locales', 'zh.js'),
-]
-const dictFile = dictCandidates.find(file => existsSync(file))
-if (dictFile !== undefined) {
+const dictFiles = sourceRoots.flatMap(root => [
+  ...['ts', 'js', 'mjs', 'cjs'].map(ext => path.join(root, `locales.${ext}`)),
+  ...['ts', 'js', 'mjs', 'cjs'].map(ext => path.join(root, 'locales', `zh.${ext}`)),
+]).filter(file => pluginFiles.includes(file))
+for (const dictFile of new Set(dictFiles)) {
   const zhParsed = parseDictPaths(readFileSync(dictFile, 'utf8'), 'zh')
   let enParsed
   if (/^locales\.[a-z]+$/.test(path.basename(dictFile))) {
     enParsed = parseDictPaths(readFileSync(dictFile, 'utf8'), 'en')
   } else {
     const enFile = path.join(path.dirname(dictFile), `en${path.extname(dictFile)}`)
-    enParsed = existsSync(enFile) ? parseDictPaths(readFileSync(enFile, 'utf8'), 'en') : undefined
+    enParsed = pluginFiles.includes(enFile) ? parseDictPaths(readFileSync(enFile, 'utf8'), 'en') : undefined
   }
   if (zhParsed === undefined || enParsed === undefined) {
     unverifiable(`locale 词典存在但未找到可解析的 zh/en 导出对象: ${rel(dictFile)}（转人工核对 en 是否对齐 zh 键集）`)
@@ -912,8 +806,8 @@ if (dictFile !== undefined) {
   } else {
     const zhKeys = zhParsed.paths
     const enKeys = enParsed.paths
-    const missingInEn = [...zhKeys].filter(key => !enKeys.has(key)).sort()
-    const extraInEn = [...enKeys].filter(key => !zhKeys.has(key)).sort()
+    const missingInEn = [...zhKeys].filter(key => !enKeys.has(key)).sort().map(displayDictPath)
+    const extraInEn = [...enKeys].filter(key => !zhKeys.has(key)).sort().map(displayDictPath)
     if (missingInEn.length > 0 || extraInEn.length > 0) {
       fail(`locale 词典 zh/en 键集不平价（完整叶路径）: en 缺 [${missingInEn.join(', ')}] en 多 [${extraInEn.join(', ')}]（en 必须对齐 zh 键集）`)
     } else {
@@ -972,17 +866,4 @@ if (docHits.length > 0) {
 }
 
 // ── 结论 ───────────────────────────────────────────────────────────────────
-console.log(`\n结论: ${fails} FAIL / ${warns} WARN / ${notVerified} NOT_VERIFIED${fails === 0 ? ' — §1 机械层通过' : ' — 修复后重跑'}`)
-console.log('人工续做: §2 事实溯源 / §3 契约清单 / §4 文档 / §5 候选绑定验收（见 SKILL.md）')
-
-if (argv.json) {
-  console.log(`__DSH_LINT_JSON__${JSON.stringify({
-    target: dir,
-    harness: harnessProvenance,
-    fails,
-    warns,
-    notVerified,
-    findings,
-  })}`)
-}
-process.exit(fails)
+finish()

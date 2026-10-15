@@ -1,5 +1,7 @@
 # DSH 插件开发规范（0.1.2-rc.1 基线，历史保留）
 
+> 历史快照：仅解释文中标注版本，不再作为当前开发默认。现行入口见 [官方开发路径](official-development-workflow.md) 与 [0.2.0-rc.2 事实](harness-facts-020rc2.md)；其中 external、静态 primitives、schema 与工件后缀等规则已有勘正。
+
 > 2026-09-29 起本文由 dsh-plugin-lint 并入本技能（dsh-plugin-dev），作为 0.1.2 期契约与坑清单的历史权威保留；0.1.7-rc.2 增量与差异见 host-plugin-essentials.md 与 harness-facts-017rc2.md。
 
 DeepSeek Harness（DSH）out-of-tree 插件的开发范式。事实核对于 **2026-09-04，对应 harness 0.1.2-rc.1（commit `76fda729`）**；0.1.0-rc.7 时期的历史结论单独标注。DSH 处于 rc 阶段——**升级后按 §参考文件索引 逐条复核**，不采信本文记忆。机械层核查可用本技能 `scripts/lint.mjs --harness-root <DSH 源码仓库>` 自动对账（版本、平台模块表、inject/external、主题变量均从当前源码声明读取）。

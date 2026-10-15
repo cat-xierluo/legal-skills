@@ -24,7 +24,7 @@
 | 并行分支各自测试数与合并后对不上 | 计数口径 | 同基线并行分支各只见自己的新增（83+11/+15/+18 三分支），合并后 main 为并集（127）——验收数字以**合并后 main 实测**为准 | PR #48 验收实证 |
 | 多插件共载时自检链误报 FAIL（单插件时全绿） | 自检断言是否全局独占 | 自检断言了「整个会话/全局恰 1 条记录」——共载时看到别的插件 selftest 记录。**自检只断言自身命名空间（按 businessId/key 过滤），别对全局独占做假设** | PR #37（四插件 snapshotLinks 同修） |
 | mock ctx（普通对象）全绿、真实宿主装载即抛 `cannot get property "X" without inject` | 可选服务的读取方式 | 真实 cordis ctx 是代理——**未声明 inject 的属性读取直接抛**，mock 普通对象不重现该纪律。可选缝必须 `ctx.get('X')`（mock 假体无 get 时回退属性读，两种 ctx 形态均可驱动）；已 grep 全插件排查同类 | PR #55→#58（headless lab V7 实测抓出） |
-| 功能在 mock 全绿、真后端上静默失效（如缓存永不落盘） | 写路径是否过真 schema + 有无 best-effort 吞错 | 域写边界的 `valueSchema.parse` 会拒绝缺字段的记录，而「缓存失败不阻断」的 try/catch 把拒绝**静默吞掉**——两者组合即静默数据丢失。编排器写路径必须有**过真实域校验**的回归用例（不能只用不校验的内存 mock） | PR #62 审查 B1（cachedAt 缺失实测） |
+| 功能在 mock 全绿、真后端上静默失效（如缓存永不落盘） | 写路径是否过真 schema + 有无 best-effort 吞错 | 写入/持久读回链路上的记录校验会拒绝缺字段的记录（当前 storageDomain 的 valueSchema.parse 位于 open 读回，put/update 本身不自动校验），而「缓存失败不阻断」的 try/catch 把拒绝**静默吞掉**——两者组合即静默数据丢失。编排器写路径必须有**过真实域校验**的回归用例（不能只用不校验的内存 mock） | PR #62 审查 B1（cachedAt 缺失实测） |
 | 门 A/B 串行流程里断言了 B 的结果，B 实际没被执行 | 前一道门是否先行短路 | 门序断言必须确认**前道门没有先行短路**：如 README 翻译的 already_zh 门（首尾中文检测）在授权门之前——fixture 文案混了中文就会在 already_zh 早退，授权门断言全假。fixture 与门序逐段对齐后再断言 | PR #66（driver 首版实测） |
 | 「零调用/零网络」证据来自运行时计数器，但复核发现计数恒 0 | 计数器是否真注入被测路径 | 构造了包装却没注入任何服务面的计数器是**死计数器**——恒 0 且不可证伪，比没证据更危险。零调用优先用**代码路径论证**（门在调用点之前 return + dump 佐证），计数器必须真注入 | PR #66 审查 B1 |
 | 证据文档说「X 落盘已证」，实际只生成了文件没有写入记录 | 域文件生成 ≠ 记录写入 | storageDomain open 即生成域文件（装载即 open），记录写入是另一回事——门在写入路径之前早退时文件照样在。表述区分「文件级（open）」与「记录级（put/命中读）」 | PR #66 审查 B3 |
@@ -76,7 +76,11 @@
 | 插件整体不激活（`1 entry did not activate`），headless RPC 全 404，含此前已验收的旧功能 | 辅助模块是否直接读 cordis `ctx` 的未 inject 属性 | **cordis ctx 是 Proxy：未在 inject 声明的属性「读取即抛」**（`cannot get property X without inject`）——`?.` 只防 null/undefined 不防 getter throw。辅助模块签名收 `{ host: ctx }`、模块内读 `host.sessionController` ⇒ apply() 抛错全灭。修复：inject 声明该服务（orchestrator 先例证明可注入）+ 调用点传**已解构纯对象**（不传裸 ctx） | 内容工厂 W7 真机（PR #259） |
 | 上述缺陷在单测全绿下漏网 | 测试假件是否模拟宿主语义 | 普通 fakeCtx 读未声明属性返回 undefined **永不抛**——Proxy 语义类缺陷（读取即抛）在普通对象假件下结构性不可见。回归门=**cordis Proxy 语义假件**（get trap 对白名单外属性抛错）+ 形状断言（禁止裸 ctx 下传） | 同上（W7 审查 F1 三重静默教训） |
 | 交付轮 PR 夹带「已修复」实为漏提交（同族二次） | 多文件同款修复是否逐文件入库 | 同款修复分散多测试文件时**逐文件 add**，交付前 `git status` 必须干净 + `git branch --show-current` 核对（防 detached/串树） | PR #260/#266 拦截记录 |
-| GUI 显示「Unknown client plugin」+ Renderer 30s boot health 超时 | **先对照已知显示伪影**（见 desktop-load-and-isolation「renderer 偶发 boot failed」条的 2026-09-29 静态归因） | 该文案是插件列表空时的**占位伪影**，真实含义=渲染器 30s 整体静默，与被测插件无关。W7 时段与系统代理（scutil --proxy 的 1082）瞬断吻合——三假设中「系统代理」假设的实证。**勿据伪影文案把静默归因为插件问题**（内容工厂 W7 曾误定性后勘正） | 内容工厂 W7（PR #274）+ desktop-load-and-isolation |
+| GUI 显示「Unknown client plugin」+ Renderer 30s boot health 超时 | **先对照已知显示伪影**（见 desktop-load-and-isolation「renderer 偶发 boot failed」条的 2026-09-29 静态归因） | 该文案是插件列表空时的**占位伪影**，当次证据指向渲染器 30s 整体静默；占位文案本身不能归罪或排除被测插件。W7 时段与系统代理（scutil --proxy 的 1082）瞬断吻合——三假设中「系统代理」假设的实证。**勿据伪影文案把静默归因为插件问题**（内容工厂 W7 曾误定性后勘正） | 内容工厂 W7（PR #274）+ desktop-load-and-isolation |
 | 真机取证（boot 日志/cookie 文件）入库含活凭证 | 入库前脱敏 | boot 日志的 `token=`、cookie 文件的 `v1.eyJ` 签名都是凭证。入库前正则脱敏（**正则须含 cookie 名下划线** `[A-Za-z0-9_]+`——曾漏匹配）；配套销毁隔离 home 的 credentials 使泄露 Cookie 失效 | 内容工厂 W7→PR #268 |
 | 多轮真机探针共用实例的结果被串轮污染 | 删除类探针是否破坏后续探针的夹具前提 | R18c 删 objB 批后 R11②④ 被「批不存在」污染——探针幂等重建夹具，或删除类探针放最后 | 内容工厂 W8 复跑 |
 | Web 页面路径验证通过 ≠ Desktop GUI 路径通过 | 两条 client 装配链分开验证 | client bundle 在 web server combo（外部 Chromium 连）与 desktop-shell Renderer（Electron 内置）是**两条装配链**——Web 多次通过、GUI 同代码可能「Unknown client plugin」（见上伪影条）。验收口径分开陈述 | 内容工厂 001b-001d |
+
+## 0.2.0 重核后的纠偏入口（2026-10-15）
+
+最新合同见[当前事实快照](harness-facts-020rc2.md)与[官方开发路径](official-development-workflow.md)。本表中的旧症状保留时点，不覆盖新合同：primitives 是平台静态模块；依赖按两面分类；schema 按消费者选择；同键投影是同版本引用计数而非替代。社区的文档/源码漂移实例见[样本研究](ecosystem-patterns.md)，诊断也应绑定同一候选与真实调用。

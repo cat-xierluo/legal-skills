@@ -1,87 +1,60 @@
 # DSH 插件质量意见报告
 
-**报告日期**：YYYY-MM-DD
-**审查对象**：`<插件路径>`
-**插件名称**：`<package-name>`
-**审查范围**：设计预检 / 快速审查 / 正式验收（发布前）
-**审查配置**：默认规则 / `config/harness-path.local.yaml`
-**候选 commit**：`<git rev-parse HEAD>`（正式验收必填）
+- 日期：YYYY-MM-DD
+- 对象/形态：<包路径、包名；Host服务/工具/client/组合包/静态库>
+- 范围：<设计预检/快速审查/正式验收；本次影响的行为>
+- 候选：<commit、是否存在未提交变更、构建工件/分发包摘要>
+- 结论：<通过本次范围 / 需修复 / NOT_VERIFIED>；理由：<最关键证据>
 
-## 一、总体意见
+## 版本与来源
 
-**结论**：可发布 / 需修复后复审 / 未验证（NOT_VERIFIED）
-
-**一句话理由**：`<最关键的一条>`
-
-## 二、harness 溯源（lint.mjs §0 输出）
-
-| 项 | 值 |
-|---|---|
-| harness 根 | `<路径>`（解析来源：--harness-root / DSH_HARNESS_ROOT / config） |
-| DSH 版本 | `<x.y.z-rc.n>`（官方 `dsh --version` 门 + 根 manifest 交叉） |
-| harness git commit | `<rev-parse HEAD>` |
-| 平台模块表 | `<N> 项（packages/client/web/src/platform.ts）` |
-
-> 本报告全部对账结论只对该版本 + commit 有效；harness 升级后须重跑 §1。
-
-## 三、§1 机械层（scripts/lint.mjs 输出摘要，退出码 = FAIL 数）
-
-| 检查 | 结果 |
-|---|---|
-| 声明一致性（bundle/client/exports） | PASS / FAIL |
-| DSH 依赖钉定版本 ↔ harness 版本 | PASS / WARN 清单 |
-| client 工件契约（banner/footer/后缀） | PASS / FAIL / NA |
-| 产物 bare require ↔ 模块表对账 | PASS / FAIL / WARN（builtin 待人工确认） |
-| 构建配置 external ↔ 基线 ∪ dsh.client.external | PASS / FAIL / WARN（声明体未识别转人工） |
-| dsh.client.inject 目标存在性 + devDep 双保险 | PASS / FAIL / WARN 清单 |
-| dsh.client.external（自引用/基线冗余/死行） | PASS / FAIL / WARN 清单 |
-| 主题变量声明集对账 | PASS / FAIL / NA |
-| 硬编码文案与 zh/en 词典平价 | PASS / FAIL / WARN 清单 |
-| 入口与脚本卫生 | PASS / WARN 清单 |
-| 当前态文档版本声明 | PASS / WARN 清单 |
-
-## 四、§2 事实层（引用 → 源码溯源）
-
-| 引用（事件/slot/API） | harness 源码位置 | 判定 |
+| 事实面 | 版本/身份 | 证据 |
 |---|---|---|
-| `agent/pre-step` | `packages/core/agent/src/runtime-types.ts` | PASS / FAIL |
+| Desktop、内嵌 runtime | | 安装 manifest |
+| 匹配源码 | tag / 完整 OID / dirty | 源码与实物对账 |
+| SDK / peer 范围 | | 范围声明不冒充运行验证 |
+| 实际加载候选 | | 代码/工件标记与候选绑定 |
+| 上游更新线索 | | 与安装基线分开，未采用不算已支持 |
 
-## 五、§3 契约层
+## 机械审查
 
-| # | 契约项 | 结果 | 备注 |
-|---|---|---|---|
-| 1 | lossless JSON（无 undefined 泄漏） | PASS / FAIL / NA | |
-| 2 | DSL 限制（无嵌套对象/as const） | | |
-| 3 | client 工件契约（含 externals 推导） | | |
-| 4 | client 纯度（无越界值导入） | | |
-| 5 | 子进程异步 + signal | | |
-| 6 | 显式传参（无静默默认依赖） | | |
-| 7 | fail-loud / 可选服务降级明示 | | |
-| 8 | 退码分类（域结果不 throw） | | |
-| 9 | 构建管线不吞退出码 | | |
-| 10 | HMR 边界已知（历史结论，按当前版本复核；更新需重启取证） | | |
-| 11 | 主题变量仅引用 harness 声明集 | | |
-| 12 | 产品文案走类型化 locale | | |
+记录命令、退出码、JSON status、FAIL/WARN/NOT_VERIFIED，以及 client-root 实际扫描范围。退出 0 不等于已验；FAIL数按255封顶。没有源码或事实源的检查不能写 PASS。
 
-## 六、§4 文档层
+| 项目 | 结果 | 证据/处置 |
+|---|---|---|
+| bundle patch（单文件/数组）、真实 insert 行 | | 组合包/子路径的非自引用由实际装配核验 |
+| Node ESM exports、实际文件 | | 条件顺序、null与import场景 |
+| client factory、id、实际exports路径 | | 不以.cjs后缀单独否决 |
+| inject包边、平台静态模块、external与产物请求 | | 服务DI与构建external分开 |
+| 指定源布局、主题、文案与词典 | | 未支持语法/跨文件展开保留未验 |
+| 版本与卫生 | | 警告逐项解释 |
 
-CHANGELOG / DECISIONS / ROADMAP / ARCHITECTURE 与实际改动同步情况：`<逐项>`
-当前态文档过期版本声明（lint.mjs §9 WARN 清单）：`<逐项>`
+## 官方合同与实际业务
 
-## 七、§5 候选绑定证据（正式验收）
+对引用的 API/事件/slot 给出匹配版本源码位置；区分正式公开 API、官方内部实现与项目选择。重点核 schema 消费面、owner、业务修订、取消、持久写链、无损 JSON、错误分类、依赖与资源释放。不能用旧版“DSL无嵌套”等笼统限制代替当前编译器与实际executor验证。
 
-| 证据 | 状态 |
-|---|---|
-| 候选 commit 记录 | |
-| 干净 profile 安装 + `--dump-config` 出层 | |
-| node half boot 无错 + tool 真实调用 | |
-| `__DSH_BOOT__` 含本包 + bundle 可下 | |
-| 浏览器渲染截图 | |
+## 适用性与运行证据
 
-## 八、需修复清单
+每项填写 PASS / FAIL / NOT_VERIFIED / NA。NA 必须解释该能力为什么不属于本插件；应该验证而环境不具备时写 NOT_VERIFIED。
 
-1. `<FAIL 项 + 修复建议>`
+| 验证层 | 适用/NA依据 | 候选绑定证据与实际结果 |
+|---|---|---|
+| 单元、合成消费者 | | |
+| 真实库消费者（未装配Host） | | |
+| 隔离profile经真实Loader装配 | | 激活标记之外还核实际贡献/结果 |
+| 工具/业务写入口 | | owner、参数、冲突、取消、输出与权威状态 |
+| dispose/依赖撤回/重装/恢复 | | 贡献消失、不重复、邻居可用、实际代码更新 |
+| 持久化与重开 | | 卸载前结算；重开读到完整结果 |
+| Web client | | 模块表、工件、请求与交互 |
+| Desktop GUI | | 尺寸/主题/焦点/迟到响应/代表性路径 |
+| 真实模型 | | 仅针对受影响能力，记录成本与终态 |
+| 最终包与安装路径 | | pack内容、干净隔离安装、入口身份 |
 
-## 九、NOT_VERIFIED 项
+Web通过不自动证明Desktop通过；纯Host服务没有UI/工具时不制造截图或付费调用。HTTP路由残留、UI自报live、文件存在都不能单独证明业务完成。
 
-`<无法确认的能力/未取得的证据，明示不推断>`
+## 发现与闭环
+
+| ID | 问题与影响 | 最小反例/合法对照 | 修正与复查结果 | 剩余项/owner |
+|---|---|---|---|---|
+
+记录首失败和重跑原因，不将改输入让测试通过写成机械勘误。任务源、受影响设计/架构/变更记录按项目现有机制同步。候选提交、本机采用、远端合入、分发发布分别记录；本报告不是自动部署或发布授权。

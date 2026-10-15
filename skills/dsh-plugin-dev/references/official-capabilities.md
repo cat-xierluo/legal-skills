@@ -1,82 +1,71 @@
-# 官方能力复用目录（official-capabilities）
+# 官方能力复用目录
 
-目的：**自建任何共享/公共层之前，先查官方 harness 是否已有该能力**——官方有的直接复用，查证结论沉淀在本目录，避免每次重新研究。本文件只收「可在插件里直接消费的官方能力」条目；每条锚定版本与证据出处，版本升级时按 [harness-facts](harness-facts-017rc2.md) 流程重核。
+2026-10-15 按安装 runtime **0.2.0-rc.2** 与对应源码 `639ed015397290b3745d163aafe02ffee4aa3f84` 重核。先找官方能力及消费者，再补有当前业务需求的能力。方法与样本见[官方开发路径](official-development-workflow.md)，版本边界见[事实快照](harness-facts-020rc2.md)。
 
-## 查证方法（怎么找官方能力）
+## 查证方法
 
-1. **版本锚定**：以 dsh-plugins `config/dsh-upstream.json` 钉定的 tag/commit 为准（npm `latest` = Desktop 内嵌运行时；`next` 是预发布线，不作为开发依据）。
-2. **本机读旧版源码**：本机 harness 检出（`maoscripts/参考项目/deepseek-harness`）可能停在任意版本，但对象库通常含历史 tag commit——`git worktree add --detach <临时路径> <commit>` 即可零污染地读任意旧版，读完 `git worktree remove`。临时路径放 `/tmp` 可接受（随时可能被并行会话清理，靠 commit/分支保全状态，勿存未提交工作）。
-3. **文档优先于 grep**：官方 `packages/<组>/README(.zh).md` 是逐包契约文档（含用法示例与刻意设计说明），`docs/subsystems/*.md` 是子系统文档，`.agents/notes/implemented/architecture/` 是实现决策笔记——先读再 grep，能少走弯路。
-4. **找官方消费者范例**：确认能力可用后，grep 官方自己的消费代码（如 `inject: ['llm']`、`ctx.llm.stream`）找最小可照抄范例——官方非会话消费者（session-title、compaction summarizer）是「一次性调用」类用法的现成模板。
-5. **结论写回两处**：证据全文进 dsh-plugins `docs/research/`（研究文档），复用结论进本目录（条目）；涉及取舍的记 dsh-plugins `docs/DECISIONS.md`。单一事实源：本目录不复制研究全文，只留结论 + 指针。
+1. 先读真实安装 manifest 和项目版本记录；npm channel、线上最新、SDK 与工作树 HEAD 分开记录。
+2. 从匹配 OID 的包 README、subsystems、用户开发教程查合同，再核实现和官方消费者。可用 `git show <OID>:<path>`；需要检出时遵循项目隔离/范围规则，不修改共享源码树。
+3. 类型可从匹配源码或内嵌 dsh-tool-cordis/lib/types/api-catalog.js 找到。包根导出不存在不等于整棵树没有类型；内部路径存在也不等于公开 API。
+4. 按“声明→实际实现→消费者→安装产物→运行证据”核查，缺一层就保留该层未验。社区实践不能改写宿主合同。
+5. 业务任务和原始证据归项目现有任务源；本目录只维护复用结论及出处，不要求使用者拥有某个私有项目或复制一套产品队列。
 
-## 目录条目
+## #1 模型调用：ctx.llm
 
-### #1 模型调用（一次性/任意场景）——`ctx.llm`（2026-09-29 核查，0.1.7-rc.2 实物）
+调用已有模型使用 `ctx.llm.stream(GenerateOptions)`；提供新 adapter 则依官方 adapter 合同。compaction-basic 是非会话一次性调用样本：传 provider/model/messages/purpose/signal，聚合流并检查唯一 terminal finish，区分成功/error/aborted。服务本身不重放请求，一次性调用的重试须另有预算与策略。
 
-- **结论：插件需要调用模型（含非会话一次性调用）时，`ctx.llm.stream(GenerateOptions)` 是唯一受支持的官方入口**（`@deepseek-ai/dsh-llm`，cordis 服务键 `'llm'`，`static inject = ['llm']` 标准注入）。不要自建模型调用共享层，不要绕过 adapter 直连 provider。
-- **可照抄范例**：官方 compaction 摘要器 `packages/compaction/compaction-basic/src/summarizer.ts`——`GenerateOptions{provider, model, messages, maxTokens, purpose, signal}` → `for await (chunk of ctx.llm.stream(o)) assembler.push(chunk)` → `BlockAssembler` 收块 → 从 `finish` chunk 判终态。
-- **关键语义**：
-  - 流必以唯一 terminal `finish` chunk 结束（`{kind:'error'|'aborted', failure}`），消费方按此统一处理成功/失败/取消。
-  - `messages` 支持非持久 `RequestUserInput`（无 id/source）——一次性调用无需先建持久消息；要留痕可重建的调用（如标题生成）才要求持久 `Message`。
-  - **服务自身从不重试**（官方 retry 包只挂 agent 失败步骤）；一次性调用的重试策略调用方自管。
-  - 稳定错误码按码路由不读文案：`NO_ADAPTER`/`MISSING_CREDENTIAL`/`INVALID_CREDENTIAL`/`AUTH`/`RATE_LIMIT`/`QUOTA`（provider 中立耗尽）/`ACCOUNT_QUOTA`（第一方账户余额）/`CONTEXT_WINDOW_EXCEEDED`。
-- **Provider 路由三形态**（`GenerateOptions.provider` 选路由）：
+按 NO_ADAPTER、MISSING_CREDENTIAL、INVALID_CREDENTIAL、AUTH、RATE_LIMIT、QUOTA、ACCOUNT_QUOTA、CONTEXT_WINDOW_EXCEEDED 等稳定码处理，先 listProviders/listModels 核实际激活路由。DeepSeek key/account、pi-ai 是不同 provider 路径；手工网关的 baseURL/apiKeyEnv/retryPolicy 不等于真实连通，凭据由宿主 seam 解析。registerModelDiscovery 等目录面可供有需求的 adapter 评估，不在没有消费者时预建。
 
-  | adapter | 认证 | 适用 |
-  |---|---|---|
-  | `dsh-llm-deepseek-api-key` | `apiKeyEnv` 凭据引用（密钥不进配置文件） | DeepSeek 官方路由，key 计费 |
-  | `dsh-llm-deepseek-account` | 账户 token | 第一方账户（`ACCOUNT_QUOTA`） |
-  | `dsh-llm-pi-ai` | 每路由 `apiKeyEnv` 或 pi-ai ambient 发现 | 多 provider：pi-ai 目录 + **手工声明网关** |
+依据：[LLM README][llm]；安装 dsh-compaction-basic/lib/index.js:304–357；dsh-tool-cordis/lib/types/api-catalog.js 的 llm 服务目录。
 
-- **第三方自有 key（如 GLM/OpenAI-compatible）**：pi-ai 的 `providers` 字典手工声明路由（`baseURL`/协议/模型目录/`retryPolicy`）；settings 变更下一请求即生效、无需重启；授权门 = 凭据引用存在性 + `MISSING_CREDENTIAL`/`QUOTA` 错误码的 UI 呈现。
-- **注意**：GUI 里供用户选择的模型要求 adapter 实现 `listModels` 并入目录；一次性调用直接指定 provider/model 字符串不受此限。实现时先 `ctx.llm.listProviders()` 探测宿主实际激活的路由（取决于 profile/设置，不能假设）。
-- 证据全文：dsh-plugins `docs/research/2026-09-29-dsh006-llm-call-entry.md`（DSH-006 关闭记录，含 NOT_VERIFIED 边界：宿主实际激活路由、GLM 网关连通性归实现验收）。
+## #2 会话内长任务：ctx.jobs
 
-### #2 会话内长任务——`ctx.jobs`（2026-09-30 核查，0.1.7-rc.2 实物）
+jobs 提供 owner=发起 agent Session 的任务注册、读取、等待与取消；任务结算可通过 tool-jobs 转为会话通知。jobs-local 的记录与有界输出在进程内，不保证跨重启或定时语义。启动所需 controller、输出消费游标和会话归档取消均按组合核验；进程在线不能当业务任务完成。
 
-- **结论**：agent 会话内的长任务注册表（`@deepseek-ai/dsh-jobs`，服务键 `'jobs'`）：`<kind>-N` 稳定 id，owner=发起 agent 会话（围栏是授权不是保密），可读输出/限时等待/请求取消；结算经事件流→`dsh-tool-jobs` 转会话内通知（免轮询）；输出进有界环形缓冲（stdout/stderr 到模型、log 仅观察者）。
-- **边界**：进程内存储（`jobs-local`），**不跨重启、无定时语义**；启动需 controller（组合须加载 tool-jobs）；适合「工具把长活挂后台、agent 继续干」——不适合定时调度。
-- 证据：dsh-plugins `docs/research/2026-09-30-dsh003-jobs-schedule-capability.md`。
+依据：[jobs-local][jobs]与 dsh-jobs/README.zh.md；api-catalog 的 jobs 服务目录。
 
-### #3 持久定时调度——`packages/schedule`（2026-09-30 核查，0.1.7-rc.2 实物）
+## #3 持久调度：schedule
 
-- **结论**：Host 拥有的持久提醒/定时任务（`ScheduleService`，Typert Remote）：六种时序选择器（`after_seconds`/`at`/`every_seconds`≥60s/`daily`/`weekly`/五字段 Vixie cron，显式 IANA 时区，cron 最小 1 分钟）；**跨 Host 重启持久化**（storage-domain 后端）；管理面完整（模型工具 schedule_create/list/update/delete + Remote catalog 跨会话巡检 + history 游标分页）。
-- **关键边界**：**交付 = 到期以 follow-up 消息投递进原会话触发 agent turn**——每火一次是一次模型成本；不是零模型定时作业。会话归档被活跃提醒阻止，停止即全删。update 是整记录 compare-and-set（`schedule_conflict` 冲突不覆盖）。
-- **组合前提**：`static inject = ['agents','sessions','tools','storageDomain','sessionController','sessionPersistence']`——**必须 Host Web 组合内挂载，headless/SDK-only 不能单挂**。
-- **消费者取舍模板**（星标 G06 先例）：定时「agent 任务」用 schedule + 专用会话（得编排/重试，有模型成本）；零模型定时拉取只能插件内 host 存活期 timer（不持久、host 退出即停）。两者语义不同，立项时按需选。
-- 证据：dsh-plugins `docs/research/2026-09-30-dsh003-jobs-schedule-capability.md`（DSH-003 缺口登记第 3 项判定：剩余空档仅「零模型持久定时作业」，出现再立项）。
+schedule 提供持久提醒、六种时序选择器、管理工具与 Remote catalog；依赖 agents/sessions/tools/storageDomain/sessionController/sessionPersistence。到期交付会向所属会话投递 follow-up 触发 agent turn，具有模型成本，不是零模型后台定时器。update 按 compare-and-set 防冲突；使用前核当前组合真的满足依赖，不把“headless”名称本身当成可用或不可用证明。
 
-### #4 模型工具注册——`ctx.tools.register`（2026-09-30 核查，0.1.7-rc.2 实物）
+需要零模型、跨重启任务时先明确现有正式入口是否覆盖；进程内 timer 与持久调度不可互称。依据：[schedule 实现][schedule]；安装 dsh-schedule 的 README/lib。
 
-- **结论**：插件给模型暴露工具走 `ctx.tools.register(definition)`（`inject` 加 `'tools'`；官方范例 `dsh-tool-todo`）。`defineTool()` 只是编译层：属性 map → 标准 JSON Schema + execute 参数校验包装；**registry 只做结构校验**（name 唯一/非保留、`output.render` 为函数、schema 属支持子集）——零依赖插件可手写编译后形态（根级 `required` 数组、属性内不放 required，类型用 type/properties/items/enum/additionalProperties/description），参数校验由 execute 内领域层自证（Pi 原实现同型，dsh-plugins PR #35 P09 实证）。
-- **exec 契约要点**：所属会话取 `exec.agent.session.id`（无 owner 会话即拒，todo 工具同款围栏）；**`exec.signal` 协作式取消是迟写防护的框架级替代**——turn 结束中止工具主体，execute 前置检查 `signal.aborted` 即可，不需要自维护 ended/retiredTurns 簿记（Pi→DSH 移植实证，PR #35）。
-- 取消语义：主体前取消 `ABORTED_BEFORE_DISPATCH`、主体后取消以 `ABORTED` 替换成功结果（dsh-tools README）。
+## #4 工具注册与执行：ctx.tools
 
-### #5 持久 KV 存储——`ctx.storageDomain.open`（2026-09-30 核查，0.1.7-rc.2 实物）
+优先 `ctx.tools.register(defineTool(...))`，声明 tools 服务依赖。defineTool/JSON Schema 编译面、registry 结构检查、实际 executor 的参数/输出合同是不同环节；若手写编译后形态，必须证明与当前消费者等价。工具名明确所属插件，UI、传输和领域错误分别表达。
 
-- **结论**：Host 侧持久、schema 校验的业务数据走 storageDomain（`inject` 加 `'storageDomain'`）：声明域 `{name, version, tables: {<表名>: {valueSchema}}}`（**name 仅匹配 `^[a-z][a-z0-9_]*$`——只允许下划线、不允许连字符**，真实后端 kv.open 强校验（harness `packages/storage/storage/src/backend.ts` 的 UNIT_NAME_RE）；version 非负整数）→ `const domain = await ctx.storageDomain.open(spec)` → `domain.table('<表名>')` 的 `get`（同步）/`put`/`delete`/`update`（写链上的原子读改写，fn 内 throw 即中止该写）/`entries`（快照迭代）→ `domain.close()`（挂 `ctx.effect` disposer；域声明与 `domainTable(schema) = {valueSchema}` 均可手写，不必 import 包）。
-- **schema 调用时机（零依赖姿势的关键）**：表记录 schema **只在 open 的持久读边界被 `valueSchema.parse(raw)` 调用**，写路径不重校验——duck-typed 校验对象 `{parse(v){…真校验…}}` 完全可行；`defineDomain` 的 load-time 检查只针对 `global.schema.safeParse(null)`（**不声明 global 即可绕开**，也就不需要 safeParse 方法）。
-- **语义**：每写先落盘后进内存再发 `domain/changed`（写序）；后端失败内存不动（读写不背离）。错误码：`already-open`/`missing-key`（update 不存在记录）/`invalid-record`（存储记录过不了 schema，open 即拒——真·fail-closed）/`closed`/`backend-not-found`。后端路由由宿主组合的 storage-domain 插件配置决定（GUI/Web 组合有后端；headless 组合可能没有——inject 硬依赖语义下插件会等待不激活，属正确行为）。
-- **迁移模式**（PR #35 P09 实证）：Pi 时代的单 blob settings（如 4 MiB 上限）改为每业务对象一条记录（key = 对象 id），加 per-key 写链串行与总量/体积护栏；损坏数据靠 open 边界 schema 校验 fail-closed，等价 Pi 的损坏 fail-closed。
-- 证据：dsh-plugins PR #35（`plugins/dsh-session-pilot/lib/dsh/board.mjs` + `boardStore.mjs` + tests/pilot-board.test.cjs）。
+所属会话取实际 `exec.agent.session`；没有所需 owner 就拒绝。传递并响应 exec.signal，同时在真实写入口核对象与 revision；取消不替代业务并发控制。官方 executor 会做无损 JSON 快照，undefined 等不应悄悄进入 canonical 输出；根据字段业务含义修正输出形状。主体前取消 ABORTED_BEFORE_DISPATCH、主体后 ABORTED 的边界须经对应执行路径验证。
 
-### #6 插件 Config 与 settings 表单机制（2026-09-30 核查，0.1.7-rc.2 实物）
+依据：[tool-todo][todo]、安装 dsh-tools/lib/index.js:2530、2575、3109–3116、3542；不要只测直接调用插件 execute 的捷径。
 
-- **结论**：插件设置项 = 模块**命名导出 `Config`**（cordis registry 读 `plugin.Config`；ESM function plugin `export const Config` 即可，与 `inject`/`name` 同型）。机制全链路：`resolveConfig` 走 `Config['~standard'].validate`（standard-schema v1 **同步**契约，异步结果直接抛 TypeError）→ 校验值为 fiber config → `apply(ctx, config)`。volatile 字段（schema `meta.volatile`）解析为 `{get()}` 活引用 + 注册符号 `Symbol.for('cosmokit.volatile.write')` 写协议；loader settings 编辑后 `_commitVolatile` 重跑 validate、把新值移植进旧引用并 emit `loader/volatile-update`——**编辑免重挂载**。
-- **零依赖 duck-typed 可行，但有三个暗门**（dsh-plugins PR #55 审查实证）：① loader `equalExceptVolatile` 按 `~standard.vendor === 'schemastery'` 门控免重挂载路径（0.1.7-rc.2 全 harness 唯一 vendor 分支）——手写 schema 须声明 `'schemastery'` **方言**（门后走树消费面 meta.volatile/type/dict/meta.default 全部供给），声明诚实 vendor 则编辑必走重挂载；② settings `volatileForm` 对 volatile **子节点**调 `plainSchema(child)` = `new z(child.toJSON())`——**子节点自身必须带 toJSON**（只有根级会令宿主 describe()/update() 当场 TypeError）；③ validate 需同步、缺省补 default、未知键丢弃。
-- **消费面**：dsh-settings 服务（ctx 键 `settings`）`describe()/update()` 的表单 ns = cordis.patch.yml 条目 id；活值经 cosmokit `isVolatile`（注册符号 in 判定）解包——duck-typed 引用跨副本互认。0.1.7 无已发布的 schema 自动设置页客户端（编辑面=原生配置编辑器）。
-- 证据：dsh-plugins `docs/research/2026-09-30-dsh-settings-mechanism.md`（全链路引证）+ PR #55（超能 engineUrl 接线，宿主级装载半已证）。
+## #5 持久业务数据：ctx.storageDomain
 
-### #7 存储域变更事件——`domain/changed`（2026-09-30 核查，0.1.7-rc.2 实物）
+域与表名均匹配 `^[a-z][a-z0-9_]*$`；version 为非负整数，compatibleVersions 的成员小于当前 version。open 的错误顺序包括 already-open、backend-not-found、facet-unsupported、version-mismatch/malformed-medium、invalid-record；按实际码保留诊断。
 
-- **结论**：storageDomain 每次耐久写后按写序 emit 一次 `domain/changed`（cordis 事件，`ctx.on('domain/changed', fn)`），载荷 `{domain, table, key, operation: 'put'|'deleted', value?}`——**携带新快照而非旧值**（差异化消费方自持前值）；监听者抛错被宿主兜底记 warn 不拒绝已耐久写。**进程内事件**：第二宿主进程不可见（跨进程推送是官方后续阶段）。
-- **用途**：把「轮询 + 手动 refresh」平移为事件驱动（dsh-plugins PR #68 SuitAgent S09 实证：订阅案件写域的 domain/changed 翻译为案件维度事件，人工/Agent/扫描/删除四类写入自动覆盖——不在 owner 侧另埋通知，不引入第三套事件真值）。
-- **坑**：表记录的 `revision` 若是内容哈希（canonical JSON 哈希），它**无先后序**——不能当递增修订号判陈旧；事件只作唤醒信号，消费方凭权威面重建，内容身份相同即跳过重拉（PR #68 实现期自查纠正）。
-- 证据：dsh-plugins PR #68（`plugins/dsh-suitagent/lib/dsh/caseChanges.mjs` + tests/suitagent-changes.test.cjs）。
+表记录的 valueSchema.parse 在 open 读回持久数据时调用；put/update 不自动重复 schema 校验。业务写入口校验字段和 revision，update 在写链中读改写；拒绝的后端写入不能提前改变内存。只有已核到确实仅需 parse 的接口才可采用 duck-typed 校验器；若声明 global，其 safeParse(null) 等合同也要满足。新增表或升 version 按真实后端迁移/兼容策略决定，不套用“升版本必坏”或“永不升版本”的历史经验。
 
-## 待查清单（已登记未核查的能力问号）
+关闭时先阻止新写并等待需完成的写链，再 close；不要把文件创建当记录已写。依据：[storage-domain][storage]；安装 dsh-storage/lib/index.js:80、dsh-storage-domain/lib/index.js:61–74、257–281、356–424。
 
-- ~~读取回执类语义~~（已收口 2026-09-30：SuitAgent 按业务 owner 责任自有实现 `suit_agent_read` 域；bizlink v1 固化时评估维持不公共化——单一消费者实例，第二消费者出现时重评，见 dsh-plugins docs/ARCHITECTURE.md 固化声明）。
+## #6 Config 与 settings
 
-- 读取回执类语义（「读过此案」READ_REQUIRED）：bizlink v1 无此概念，划业务 owner 责任，公共化待第二消费者需求（dsh-plugins DSH-003 公共缺口登记第 2 项）。
+模块 Config 经 standard-schema **同步** validate；异步结果不支持。正式 Schemastery 的 type/dict/meta/toJSON/volatile 合同会被 Loader 与 settings 继续消费，不能只补一个 parse 或虚假 vendor 字符串。volatile 路径有服务端校验，普通字段变化与 live 更新的重挂载行为分别测。
+
+当前已有 schema 驱动的 settings 客户端及分域页面，旧“只有原生配置编辑器”的限制不再作为当前前提。设置页存在不等于本插件表单已正常渲染，仍核默认值、校验、脱敏、revision、修改结果与重开。依据：[settings schema][settings-schema]、[settings-controller][controller]；安装 dsh-client-ui-settings/lib/client.js:1302、1469。
+
+## #7 存储变更：domain/changed
+
+成功写入后按写序更新内存并发事件，载荷含 domain/table/key/operation 和适用的新 value；监听者异常不应伪造持久写失败。事件是**进程内**能力，第二进程不会因此自动同步。storage-domain 的 invariant 伴生插件可检查事件与内存一致性；启用需核其实际组合，不以“官方有 invariant”代替本业务验证。
+
+依据：[storage-domain][storage]与同目录 src/invariant.ts；安装 dsh-storage-domain/lib/index.js:98、216–218、lib/invariant.js:19–32。
+
+## 后续能力检索
+
+页面、workspace、文件、预览与扩展点按当前需求从 api-catalog、slot catalog 与官方消费者寻找，不能仅据内嵌包名承诺可直接消费。读取回执、专业业务状态或跨产品结果仍归对应业务 owner；没有正式合同就保持未接入。当前静态能力重核不关闭任何项目的 Host/GUI/真实模型待验任务。
+
+[llm]: https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/llm/llm/README.zh.md
+[jobs]: https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/jobs/jobs-local/README.zh.md
+[schedule]: https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/schedule/schedule/src/index.ts
+[todo]: https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/todo/tool-todo/src/index.ts
+[storage]: https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/storage/storage-domain/README.zh.md
+[settings-schema]: https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/settings/settings/src/schema.ts
+[controller]: https://github.com/deepseek-ai/deepseek-harness/blob/639ed015397290b3745d163aafe02ffee4aa3f84/packages/api/settings-controller/src/index.ts

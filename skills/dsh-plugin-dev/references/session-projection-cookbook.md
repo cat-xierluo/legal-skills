@@ -1,6 +1,6 @@
-# 会话投影 Cookbook（0.1.7-rc.2 实测）
+# 会话投影 Cookbook（0.2.0-rc.2 重核）
 
-出处：dsh-session-projection/lib/index.js 源码核对 + dsh-plugins PR #11（含审查抓出的两个阻塞修复）与第五次装载实验。投影是替代轮询的会话状态消费正道（Pi 时代 desktop.invoke 轮询的全部替代面）。
+当前依据：匹配 0.2.0-rc.2 的源码与安装 dsh-session-projection/lib/index.js；2026-10-15 六项真实库合成消费者确认注册与释放语义。PR #11 与旧装载实验保留历史来源。投影消费已提交 Session 事件，不替代业务权威或覆盖所有查询需求。
 
 ## 服务接入
 
@@ -11,11 +11,11 @@
 
 | 字段 | 要求 | 踩坑 |
 |---|---|---|
-| `key` | string，全局唯一 | 同 key 二次注册走替代语义 |
+| `key` | 按业务命名空间稳定命名 | 同 key 同 stateVersion 共享一个定义并引用计数，不是替换；不同版本拒绝，最后一个注册者释放后移除 |
 | **`stateVersion`** | **必填非负整数**（`Number.isSafeInteger` 无条件校验，缺失/负数直接 throw） | **缺省 → 装载即抛 "stateVersion must be a non-negative integer, got undefined"，插件不激活**（PR #11 审查阻塞①） |
-| `stateSchema` | 有 `.parse(v)` 的 Schema 形对象（restore/materialize 路径调用） | 零依赖插件可用恒等 `{ parse: v => v }` |
+| `stateSchema` | 满足 restore/materialize 消费接口的 schema | 优先参考官方 Zod 消费者；恒等 parse 不验证数据，不能作为完成证据 |
 | `init(header, inheritedEventCount)` | 产初始 state | fork 继承语义的挂点 |
-| `apply(state, event)` | fold 一条事件 | **返回同引用 = 无变化 = 不通知**（Object.is 比较）；要通知必须返回新对象 |
+| `apply(state, event)` | fold 一条事件 | **返回同引用跳过后续变化计算**；新 state 还要使 wire 的原始 view 发生 Object.is 变化才通知 |
 | `wire` | `{ viewSchema, view }`——**通知只走 wire 路径**（drive 实现里 `changed && wire !== void 0` 才 notify） | **不声明 wire 则 onChanged 永远收不到本单元的通知** |
 
 ## 通知机制
@@ -26,7 +26,7 @@
 
 ## 事件形状（易错点）
 
-- **`turn/start` 的 `data.turn` 是数字**（dsh-agent-loop：`turn = phase.turn + 1`，从 1 起；invariant 种子 nextTurn:1）——**不是字符串**。守卫按 `typeof === 'string'` 写会让真实会话静默建不出任何东西（PR #11 审查阻塞②）。兼容写法：接受 number|string，runKey 里 `String()` 化。
+- **`turn/start` 的 `data.turn` 是数字**（dsh-agent-loop：`turn = phase.turn + 1`，从 1 起；invariant 种子 nextTurn:1）——**不是字符串**。守卫按 `typeof === 'string'` 写会让真实会话静默建不出任何东西（PR #11 审查阻塞②）。当前事件按 number 校验；确有旧来源时才显式兼容 string，并在生成业务键时规范化。
 - `turn/end` 带 `data.turn` 与 `data.reason`（dsh-session repair.js）——fold 不依赖也按实际形状记录。
 - 已知事件类型集：`KNOWN_SESSION_EVENT_TYPES`（dsh-session/lib/index.js:79）——turn/start、turn/end、step/*、tool/call、tool/result、approval/*、assistant/* 等；无关事件 fold 返回原引用即可零成本。
 
@@ -38,7 +38,7 @@
 
 1. **单元**：definition 直接测——init/apply 的 fold 语义（同引用断言）、schema parse、wire view。
 2. **集成**：mock registry（register/onChanged/手动 emit）+ 真实服务与消费者串接——用**数字 turn 样本**（贴宿主真实形态）+ 非法值防御用例。
-3. **宿主**：装载后看 `real session projection wired` 类日志；真实 turn 驱动需 GUI 交互/凭据产生事件（无人值守环境是自然停点）。
+3. **宿主**：经真实 Loader 装配后核 Session 事件、投影与消费者结果，日志只是佐证。无模型合成 Session 路径、真实 turn 和 GUI 分别取证；只有依赖该能力的验证才需要模型/窗口。注册库消费者不代替持久重放或 Host 装配。
 
 ## 反例记录（实测）
 

@@ -17,4 +17,7 @@ harness_root: "/path/to/deepseek-harness"
 
 # 可选：记录审查时参考的基线版本。与当前 harness 版本不一致时 lint 会出
 # WARN 提醒先复核规范再审查；不写此字段则不做该提醒。
-harness_baseline: "0.1.2-rc.1"
+harness_baseline: "0.2.0-rc.2"
+
+# 此值是本例基线，不是自动追随 latest；先读实际安装 runtime。
+# 严格对账可传 --expected-version <实际版本>；非标准源布局传 --client-root lib/client。

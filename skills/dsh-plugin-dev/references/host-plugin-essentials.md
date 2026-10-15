@@ -1,4 +1,4 @@
-# Host 插件要领与版本差异（0.1.7-rc.2 实测）
+# Host 插件要领与历史差异
 
 出处：dsh-plugins 仓 PR #5/#7/#9/#11 及五次装载实验（evidence/dsh-*-20260929）。0.1.2 期规范见本技能 [dsh-plugin-development-standards.md](dsh-plugin-development-standards.md)；本文只记增量与差异。
 
@@ -19,14 +19,16 @@
 
 - `ctx.provide(name, service)`：注册命名服务；消费者 `inject=['name']` 等待（服务缺失时消费者不激活、不失败）。
 - `ctx.logger.info/warn`：宿主日志（logs/host/dsh-<date>.log）。
-- `ctx.effect(() => () => dispose())`：**回调必须返回 disposer**；fiber 卸载自动执行——插件卸载清理由此承担，不手工簿记。
+- 额外资源使用 `ctx.effect` 并返回 disposer；`ctx.on`、`ctx.plugin` 和工具注册等本身已是 effect。异步 disposer 可并发；要求顺序的清理放在同一 disposer 中依次 await。
 - 多插件共存：同 profile 内先后 apply（日志毫秒级相邻），无顺序竞态；inject 的等待语义保证消费方晚于服务方。
 
-## 零依赖与 schema 策略
+## 依赖与 schema（2026-10-15 重核）
 
-- `@deepseek-ai/*` 全部视为宿主 external，不进 dependencies——本地 link 安装即零物化装载（官方 bundle 从安装锚点解析）。
-- 需要 Schema 形对象（如投影的 stateSchema/viewSchema，运行时只调 `.parse(v)`）时：duck-typed 恒等 `{ parse: (v) => v }` 可满足运行时（identitySchema 先例，PR #11）；正式化再换声明式（届时依赖策略需重议）。
-- 服务间不共享 JS 对象到 client——client 通道走官方 connection（RPC/SSE），见 contract-copilot src/host-api.ts 先例（0.1.2 形态，0.1.7 运行时面已核在）。
+按 [官方开发路径](official-development-workflow.md)区分 Host 共享实例的 peer/dev、普通库 dependencies 与 client 平台模块 external，不再使用“全部 @deepseek-ai external”默认。
+
+Config/settings 优先使用完整官方 schema；projection/wire 与 storage 只在已核消费接口上判断兼容。历史 identitySchema 只证明接口能调用，不能证明输入被校验。原 0.1.7 零物化 link 实验不代表所有插件都应零依赖。
+
+Host/client 数据经正式 connection/Remote 或已核同源路由传递；服务对象不直接跨到 client。当前版本与静态供给依据见 [0.2.0 快照](harness-facts-020rc2.md)。
 
 ## 类型查找路径（0.1.7 关键差异）
 
