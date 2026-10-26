@@ -21,6 +21,8 @@ templates/
 # 面向迭代者/交接者的内部上下文（TASKS / DECISIONS / HANDOFF / 迭代上下文 / 试跑评估）只留本地，不进远程
 **/DECISIONS.md
 **/TASKS.md
+!skills/magpie-optimizer/TASKS.md
+!skills/magpie-optimizer/DECISIONS.md
 **/HANDOFF*.md
 **/SESSION_HANDOFF*.md
 **/iteration-context.md
