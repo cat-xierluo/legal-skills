@@ -92,10 +92,13 @@
   state/                      # 私有层：观察、清单、回执、快照
   references/                 # 公开层
   scripts/                    # 公开层
+  TASKS.md                    # 维护者本地：原始任务台账，不入库
+  DECISIONS.md                # 维护者本地：原始决策记录，不入库
 ```
 
 - 私有层：`config/*.local.*` 与 `state/`。
 - 排除方式：`config/.gitignore` 用 `*.local.*` 通配排除本地配置；`state/.gitignore` 排除该目录下全部运行证据。仓库根 `.gitignore` 不含本 Skill 专用条目，不能替代 Skill 内规则。
+- 维护记录：原始 `TASKS.md`、`DECISIONS.md` 留在 Skill 根目录，由 `skills/magpie-optimizer/.gitignore` 排除；公开导出不包含这两份文件，也不另放摘要副本。
 - 公开层：只有 `*.example.*` 与 schema 定义；示例里只放 `example/...` 形态的占位模型与组。
 - `config/` 目录内的 `.gitignore` 本身属于公开层：它声明「哪些文件不进公开仓库」，这条信息本身就是公开信息，因此随 Skill 一起入库。
 - `config/.gitignore` 用通配排除全部 `*.local.*` 私有配置，另覆盖日志、运行态与密钥类后缀；**新增私有配置名无需逐名补规则**，新增公开配置仍必须是 example/schema。
@@ -112,6 +115,8 @@
 | 接入与账号示例 | 入库 | `config/integration.example.json` | provider、脱敏账号标签、额度窗口与插件的占位示例 |
 | ignore 规则 | 入库 | `config/.gitignore` | 排除私有层文件，以及日志、快照、回执与密钥类后缀 |
 | 本地配置 | 不入库 | `config/<name>.local.json` | 指向具体账号、组、模型的实际策略 |
+| 任务台账 | 不入库 | `TASKS.md` | 维护者的原始任务、证据与未验证边界 |
+| 决策记录 | 不入库 | `DECISIONS.md` | 维护者的原始取舍、理由与重新评估条件 |
 | 观测数据 | 不入库 | `state/observation-<date>.json` | 覆盖状态、聚合用量、脱敏会话标识 |
 | 清单与盘点 | 不入库 | `state/inventory-<date>.json` | 组、规则、可见性、已启用成员的只读快照 |
 | 计划与回执 | 不入库 | `state/plan-<date>.json`、`state/receipt-<date>.json` | 变更前态、哈希、执行结果 |
@@ -119,7 +124,7 @@
 | 公开文档 | 入库 | `references/<topic>.md`、`SKILL.md` | 通用方法、术语、无个人数据 |
 | 脚本 | 入库 | `scripts/*.py` | 只依赖标准库，不含凭证与真实 ID |
 
-`config/` 目录的 10 份 example/schema 文件（5 对）构成公开层的全部内容；它们之间的分工是：**schema 定义格式，example 文件给出符合该格式的占位样例**，两者必须成对维护——改 schema 不改 example，或只改 example 不改 schema，发布前检查都会失败。
+`config/` 目录的 10 份 example/schema 文件（5 对）构成公开配置层的全部内容；它们之间的分工是：**schema 定义格式，example 文件给出符合该格式的占位样例**，两者必须成对维护——改 schema 不改 example，或只改 example 不改 schema，发布前检查都会失败。`config/README.md` 说明各例子的用途、是否需要复制，以及推荐的起步顺序；`inventory` 是输出格式参考，通常不复制。
 
 ### 为什么放在 Skill 目录内
 
@@ -171,7 +176,7 @@
 ### 转公开的检查顺序
 
 1. **跑发布检查**：`python3 scripts/public_release_check.py`，确认当前工作树无敏感内容。
-2. **确认 tracked 文件集合**：核对将被导出的文件清单，确保其中只有公开层（`*.example.*`、schema、文档、脚本），不含 `config/*.local.*` 与 `state/` 下的任何文件；原始维护台账不进入公开导出，公开 `TASKS.md` / `DECISIONS.md` 如存在则必须是脱敏摘要；同时确认待发布内容里没有指向私有层文件（`config/*.local.*`、`state/`）或原始维护记录的残留引用。
+2. **确认 tracked 文件集合**：核对将被导出的文件清单，确保其中只有公开层（`*.example.*`、schema、文档、脚本），不含 `config/*.local.*`、`state/`、`TASKS.md` 与 `DECISIONS.md`；同时确认待发布内容里没有指向私有层文件、维护记录或摘要副本的残留引用。
 3. **导出清洁树**：从干净工作树导出待发布内容，只带公开层文件。
 4. **新建公开仓库**：在公开平台创建空仓库，不要从私有仓库继承历史。
 5. **再发布**：以单一初始提交推入，然后重复第 1 步的发布检查确认公开树内容一致。

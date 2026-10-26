@@ -56,8 +56,9 @@ metadata:
 - `config/*.local.*` 是本机私有层，由 `config/.gitignore` 的 `*.local.*` 通配排除，不进版本库。
 - `state/` 放运行产物：观察、盘点、计划、回执与快照，同样不进版本库。
 - 公开层只有 `config/*.example.*` 与 schema 定义。
+- 原始 `TASKS.md` 与 `DECISIONS.md` 放在同一 Skill 目录，由 Skill 内 `.gitignore` 排除；公开树不复制这两份维护记录。
 
-新增私有配置名无需逐名补 ignore 规则，通配已覆盖；新增公开配置仍必须是 `*.example.*` 或 schema。完整口径见[隐私与公开边界](references/privacy.md)。
+新增私有配置名无需逐名补 ignore 规则，通配已覆盖；新增公开配置仍必须是 `*.example.*` 或 schema。复制清单和最小路径见[配置样例](config/README.md)，完整隐私口径见[隐私与公开边界](references/privacy.md)。
 
 Skill 自包含：单独安装到任意路径即可用，配置、状态与脚本的相对关系不变，命令里的相对路径仍然成立，不需要另外维护仓库外的目录约定。
 

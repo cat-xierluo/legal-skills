@@ -975,6 +975,32 @@ class TaskDocumentPrivacyTests(unittest.TestCase):
         self.assertEqual(findings[0]["code"], "ABSOLUTE_HOME_PATH")
         self.assertEqual(findings[0]["severity"], "fail")
 
+    def test_tracked_maintenance_records_fail_the_manifest_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "skill"
+            root.mkdir()
+            (root / "SKILL.md").write_text(
+                "---\nname: magpie-optimizer\nmetadata:\n  version: 1.0.0\n---\n",
+                encoding="utf-8")
+            paths = ["TASKS.md", "DECISIONS.md", "references/notes.md"]
+            findings = release.check_private_maintenance(paths, root)
+            self.assertEqual(
+                {item["code"] for item in findings},
+                {"PRIVATE_MAINTENANCE_PUBLISHED"},
+            )
+            self.assertEqual(
+                {item["file"] for item in findings},
+                {"TASKS.md", "DECISIONS.md"},
+            )
+
+    def test_untracked_maintenance_records_do_not_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "SKILL.md").write_text(
+                "---\nname: magpie-optimizer\nmetadata:\n  version: 1.0.0\n---\n",
+                encoding="utf-8")
+            self.assertEqual(release.check_private_maintenance([], root), [])
+
 
 class ReturnForFixRegressionTests(unittest.TestCase):
     """Regressions for the review round that returned the candidate."""

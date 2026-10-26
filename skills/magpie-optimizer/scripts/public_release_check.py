@@ -930,6 +930,22 @@ def check_private_state(all_paths, root):
     return findings
 
 
+def check_private_maintenance(all_paths, root):
+    """Original task and decision records must remain untracked and local."""
+    findings = []
+    prefix, scoped = _skill_scope(root, all_paths)
+    skill_base = prefix + "/" if prefix else ""
+    for name in ("TASKS.md", "DECISIONS.md"):
+        rel = skill_base + name
+        if rel not in scoped:
+            continue
+        findings.append(_finding(
+            "PRIVATE_MAINTENANCE_PUBLISHED", "fail", rel, 0,
+            "原始维护记录进入了待发布清单；请保留本机原件并退出 Git 跟踪，"
+            "不要用脱敏摘要替代原件"))
+    return findings
+
+
 def resolve_skill_dir(root, preferred_name):
     """Find the Skill directory that owns SKILL.md / CHANGELOG.md."""
     if (root / "SKILL.md").is_file():
@@ -1013,6 +1029,7 @@ def build_report(root, manifest, all_paths, missing, unreadable, mode):
         findings.extend(check_json_samples(rel, text))
     findings.extend(check_local_config(all_paths, root))
     findings.extend(check_private_state(all_paths, root))
+    findings.extend(check_private_maintenance(all_paths, root))
     findings.extend(check_version_consistency(root, _skill_name()))
     if missing and mode == "git":
         if _is_single_skill_root(root):
