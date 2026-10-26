@@ -750,7 +750,8 @@ class RequiredModuleTests(unittest.TestCase):
                                  "check_markdown_links", "check_json_samples",
                                  "gitignore_covers", "latest_changelog_version",
                                  "skill_frontmatter_version",
-                                 "check_version_consistency"),
+                                 "check_version_consistency",
+                                 "check_private_maintenance"),
     }
 
     def test_every_required_module_imports(self):
