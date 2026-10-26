@@ -3,19 +3,21 @@
 ## [1.6.0] - 2026-10-26
 
 ### 修复
+- 将配置复制指南移入 references，移除 Skill 内 README；复制示例拒绝覆盖既有私有配置并使用 0600 权限。
+- 公开参考删除个人调用统计，保留核验方法；明确画像由 Agent 解释、盘点与设计校验不会自动生成嵌套路由。
 - 修正路由治理 §2.8 的代理探测与继承边界：双路失败不证明必须代理，空 choice 仍继承
   全局；账号与 CLI 子进程的显式 choice 优先，回环例外与系统透明转发另核。
 - 改为先验证必须代理的 provider，再切全局直连；回退绑定本次字段与预期后态，避免断路
   或覆盖并发修改。同步既有治理记录与历史观测证据边界，不改生产配置。
 - 原始 `TASKS.md`、`DECISIONS.md` 改为同目录本地维护记录，由 Skill 内 ignore 规则排除；
-  公开树不再发布摘要版。新增 `config/README.md`，列出五类 example 的私有副本、用途、
+  公开树不再发布摘要版。配置说明放入 `references/configuration.md`，列出五类 example 的私有副本、用途、
   schema 与最小复制/校验路径。
 
 ### 变更
 - 新增[智能路由设计](references/adaptive-routing-design.md)：按用户已配置的 provider、账号池、模型能力与任务角色生成个性化路由草案；沉淀角色分层、资源映射、意图规则、子 Agent/辅助调用边界与设计检查矩阵，不写入任何个人模型或账号。
 - 路由设计示例改为单一入口嵌套多个角色组：外层 `order + turn` 负责角色层编排，内层组负责同层成员回退；补充 compact、轻任务、普通任务、困难升级与项目级终审的规则顺序示例。
-- 从私有维护仓库迁入 legal-skills 公开目录；原始维护任务台账与决策记录保留在私仓，
-  公开侧提供脱敏 TASKS/DECISIONS 摘要，并保留通用入口、参考、脚本、示例/schema、许可证与变更记录。
+- 从私有维护仓库迁入 legal-skills 公开目录；原始任务与决策记录迁入 Skill 同目录本地维护并由 ignore 排除，
+  公开层保留通用入口、参考、脚本、示例/schema、许可证与变更记录。
 - 本机画像、集成信息、路由策略与可执行 policy 放在 `config/*.local.*` 私有层；
   观察、盘点、计划、回执与快照放在 `state/`，均由随包 ignore 规则排除。
 - 通用入口补公开主页；示例命令的网关端口改为 `<port>`，具体模型组示例改为泛化占位。
@@ -26,8 +28,7 @@
 - 子 Agent 指名覆盖观测（`references/subagent-override.md`）：记录 Codex 宿主上
   `spawn_agent(model=...)` 的普通请求几乎总被写到统一默认组、ChatGPT backend 封印是
   例外路径，以及 `subagent.to`/`subagent.kept` 的判读方法。统计口径区分组展开、
-  具体模型指名不一致和 provider 前缀差异，绑定 2026-10-22 与 10-23 至 10-25 的
-  读取截止时间。
+  具体模型指名不一致和 provider 前缀差异，要求本地证据绑定实际读取截止时间。
 - `references/subagent-models.md` 修正优先级口径：agent TOML 是持久指定入口；spawn 参数
   不能当可靠机制，模型敏感任务必须回执实际 served model。同步修正
   `references/inventory.md` 中「子 Agent 自动重入主入口意图分流」的相反口径。

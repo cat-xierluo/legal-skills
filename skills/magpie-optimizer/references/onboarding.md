@@ -188,7 +188,7 @@ stays：auto
 **命令**
 
 ```sh
-cp config/profile.example.json config/profile.local.json
+# 按 references/configuration.md 创建拒绝覆盖、权限 0600 的 profile.local.json
 ```
 
 **期望输出**
@@ -200,7 +200,7 @@ cp config/profile.example.json config/profile.local.json
 | 字段类型 | 填法 |
 |---|---|
 | 本机画像填法 | 填本机实际持有并授权使用的模型 ID，例如 `example/model-strong` |
-| 留空由扫描推荐 | 保持空白，候选由第 3 步的扫描结果推荐，不手写猜测值 |
+| 留空由扫描推荐 | 空数组表示待 Agent 结合第 3 步摘要、真实模型目录及验收补全；扫描脚本不推荐模型 |
 | provider 与 account | 填稳定的供应商标识与账号脱敏标签，不写账号名或邮箱 |
 | 成本边界 | 填本次已确认的边界，例如「某类资源可作兜底」；边界一旦确认不要中途改写 |
 | 网关地址与端口 | 填实际值，文档里以 `<gateway-url>`、`<port>` 形态出现 |

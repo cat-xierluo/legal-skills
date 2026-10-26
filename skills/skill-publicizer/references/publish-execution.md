@@ -7,7 +7,7 @@
 | 层 | 动作 | 授权要求 |
 |---|---|---|
 | 整理 | 分层、剥离、写文档、写测试、本地提交 | 任务授权即可 |
-| 交付候选 | push 分支、创建 Draft PR | 用户当轮明确授权；走 safe-push / safe-pr |
+| 交付候选 | push 分支、创建 Draft PR | 核会话已有明确授权；走 safe-push / safe-pr |
 | 采纳入库 | PR 转 Ready、合并、公仓采用 | 用户明确授权 + 独立 review + checks 通过 |
 | 公开发布 | tag/Release/平台上传/独立仓推送 | 用户明确授权；平台合同由 skill-publish-sync / release-workflow 维护 |
 | 后续运行 | 定时部署、生产安装 | 与发布分开授权；安装入口存在不等于实际可调用 |

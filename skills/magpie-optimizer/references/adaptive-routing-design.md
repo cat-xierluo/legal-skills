@@ -8,7 +8,8 @@
 
 | 输入 | 来源 | 用于 |
 |---|---|---|
-| 已启用 provider / model / account | `scripts/magpie_inventory.py scan` | 判断可用成员、来源数、账号归属 |
+| provider / account / group 摘要 | `scripts/magpie_inventory.py scan` | 识别现有资源与待核项；该输出只有计数，不能据它补模型 ID 或断言独立容量 |
+| 具体成员、能力与可见性 | 当前用户的 `magpie models <agent>`、`magpie group <id>` 与私有配置投影 | 由 Agent 核对可用模型与嵌套边界，结果留在私有层 |
 | 用户偏好与硬边界 | `config/profile.local.json` | 判断能力角色、成本边界、账号顺序、辅助调用 |
 | 实际任务样本 | usage / routing log / 交付验收 | 校准意图规则与能力档位 |
 
@@ -63,7 +64,7 @@ python3 scripts/magpie_route_design.py validate --design config/route-policy.loc
 
 映射规则：
 
-1. 每层至少两个可服务来源；无法满足时先合并相邻层，不把单来源伪装成独立层。
+1. 多来源是可用性建议，最低数量以用户画像为准。只有一个合格来源时可以保留单来源层并标记单点风险；不得为凑数量合并能力不等价的层或追加未授权资源。
 2. 同 provider 下多个账号若共享同一额度池，视为一个容量来源。
 3. 个人账号与团队账号的归属边界优先于模型能力相似性。
 4. 高成本模型默认不进自动回退链；确需进入时放末位并设置窄规则，接受“顺序不是硬闸门”的事实。
@@ -136,13 +137,13 @@ intent: project-wide kickoff, major direction reset, or final acceptance across 
 
 ## 4. 用户画像字段使用
 
-`config/profile.local.json` 是私有设计输入，不是 plan 输入。关键字段：
+`config/profile.local.json` 是由 Agent 读取的私有设计输入。`roles`、`constraints`、`account_priority` 由 Agent 在设计时解释，盘点脚本不会自动推荐模型或实施这些偏好；`plan/apply` 也不读取它们。检查器只校验设计结构。关键字段：
 
 | 字段 | 用法 |
 |---|---|
 | `roles.*.capability` | 写清任务定义与验收标准 |
-| `roles.*.models` | 留空表示由盘点推荐；显式值表示用户确认选择 |
-| `roles.*.sources_per_tier` | 每层最低来源数 |
+| `roles.*.models` | 留空表示待 Agent 根据当前模型目录和任务验收补全；显式值表示用户确认选择 |
+| `roles.*.sources_per_tier` | 用户期望的每层来源数，实际独立容量另核 |
 | `constraints.expensive_models_explicit_only` | 是否允许高成本模型进入自动链 |
 | `constraints.personal_account_before_team` | 账号归属优先级 |
 | `auxiliary_routes.*` | 辅助调用的独立目标 |
@@ -154,7 +155,7 @@ intent: project-wide kickoff, major direction reset, or final acceptance across 
 | 检查 | 通过标准 |
 |---|---|
 | 角色完整性 | 每层有任务定义、成员、验收标准 |
-| 来源容量 | 每层至少两个非共享容量来源 |
+| 来源容量 | 区分候选数与独立账号池；单来源风险已说明，满足用户确认的可用性要求 |
 | 成本边界 | 高成本成员的位置与规则符合画像约束 |
 | 账号归属 | 个人/团队/共享池边界清晰 |
 | 规则互斥 | intent 描述不含重叠大类；分类器可区分 |

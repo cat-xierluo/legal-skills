@@ -17,7 +17,7 @@
 可执行模板见 [`../config/policy.example.json`](../config/policy.example.json)，schema `magpie-route-policy.v1`，是 `plan` 的合法输入。使用时复制为本地副本并替换占位，命令一律指向这份副本：
 
 ```sh
-cp config/policy.example.json config/policy.local.json
+# 按 references/configuration.md 创建拒绝覆盖、权限 0600 的 policy.local.json
 python3 scripts/magpie_route.py plan --policy config/policy.local.json --output state/plan.json
 ```
 

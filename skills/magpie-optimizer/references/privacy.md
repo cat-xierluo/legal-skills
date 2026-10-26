@@ -27,7 +27,7 @@
 - **派生值同样算私密**。总用量、分组命中数、账号级并发与队列设置，虽然不是直接凭证，但足以反推个人工作规模与资源安排，公开时按额度类处理。
 - **只读不等于可公开**。能读到某字段不代表该字段适合出现在报告里；`magpie quota --json` 的 raw 含账号，只在进程内使用（见[CLI 与变更边界](cli-contract.md)）。
 - **示例值必须是明显占位**。本 Skill 公开文档统一用 `example/model-strong`、`example/provider-a` 这类写法；`config/policy.example.json` 里的 `example/strong`、`example/efficient` 同样是占位；`config/inventory.example.json` 里的 `example-agent-a`、`group/example-main` 与各处计数也是占位。两者都不会被误认为真实 provider 或模型。
-- **不写个人身份信息**。作者名、微信、邮箱等不进入本 Skill 的公开文档。
+- **个人身份与发布署名分开**。用户账号和业务联系人不进公开文件；项目已明确公开的 frontmatter 作者和 LICENSE 版权署名按项目发布配置保留。
 
 ## 2. 本 Skill 的处理原则
 
@@ -97,7 +97,7 @@
 ```
 
 - 私有层：`config/*.local.*` 与 `state/`。
-- 排除方式：`config/.gitignore` 用 `*.local.*` 通配排除本地配置；`state/.gitignore` 排除该目录下全部运行证据。仓库根 `.gitignore` 不含本 Skill 专用条目，不能替代 Skill 内规则。
+- 排除方式：`config/.gitignore` 用 `*.local.*` 通配排除本地配置；`state/.gitignore` 排除该目录下全部运行证据。仓库根忽略规则还可能影响 schema 等公开文件；核对实际 Git 决策，不能替代 Skill 内规则。
 - 维护记录：原始 `TASKS.md`、`DECISIONS.md` 留在 Skill 根目录，由 `skills/magpie-optimizer/.gitignore` 排除；公开导出不包含这两份文件，也不另放摘要副本。
 - 公开层：只有 `*.example.*` 与 schema 定义；示例里只放 `example/...` 形态的占位模型与组。
 - `config/` 目录内的 `.gitignore` 本身属于公开层：它声明「哪些文件不进公开仓库」，这条信息本身就是公开信息，因此随 Skill 一起入库。
@@ -124,7 +124,7 @@
 | 公开文档 | 入库 | `references/<topic>.md`、`SKILL.md` | 通用方法、术语、无个人数据 |
 | 脚本 | 入库 | `scripts/*.py` | 只依赖标准库，不含凭证与真实 ID |
 
-`config/` 目录的 10 份 example/schema 文件（5 对）构成公开配置层的全部内容；它们之间的分工是：**schema 定义格式，example 文件给出符合该格式的占位样例**，两者必须成对维护——改 schema 不改 example，或只改 example 不改 schema，发布前检查都会失败。`config/README.md` 说明各例子的用途、是否需要复制，以及推荐的起步顺序；`inventory` 是输出格式参考，通常不复制。
+`config/` 目录的 10 份 example/schema 文件（5 对）构成公开配置层的全部内容；它们之间的分工是：**schema 定义格式，example 文件给出符合该格式的占位样例**，两者必须成对维护——改 schema 不改 example，或只改 example 不改 schema，发布前检查都会失败。[配置样例](configuration.md)说明各例子的用途、是否需要复制，以及推荐的起步顺序；`inventory` 是输出格式参考，通常不复制。
 
 ### 为什么放在 Skill 目录内
 
@@ -138,11 +138,11 @@
 
 这是发布前的自动闸门，只读扫描待发布目录树，不联网、不写文件、不调用 Magpie 写操作：
 
-1. **敏感内容扫描**：凭证关键字、邮箱与手机号形态、本机绝对路径、真实账号标识与额度数值、代理与出口地址。
-2. **结构可解析**：`*.example.*` 文件可解析为预期结构，schema 字段与版本声明一致。
+1. **敏感内容扫描**：检测已实现的凭证、完整邮箱及部分家目录路径模式；个人统计、账号别名、provider 偏好、手机号与网络拓扑仍须语义审阅，脚本通过不证明无泄露。
+2. **结构可解析**：检查 example/schema 的 JSON 语法；另运行 `validate_examples.py` 检查配对、schema 支持范围和实例字段约束。
 3. **文档完整性**：Markdown 相对链接可达，引用的脚本与参考文件存在。
 4. **版本一致性**：SKILL.md 版本号、CHANGELOG 最新条目、公开文档中的版本声明三者一致。
-5. **ignore 覆盖**：私有层模式（`config/*.local.*`、`state/`）确实被 ignore 规则覆盖，且私有层文件不在待发布集合内。
+5. **私有文件清单**：拒绝进入清单的 `config/*.local.*`、运行 state 与根目录维护记录。ignore 规则正反例须用真实 Git 单独核对，且公开 schema/example 都须在导出树中。
 6. **退出码**：发现任一问题即非零退出，输出问题清单与所在文件位置；发布流程以退出码为准，不以人眼扫读为准。
 
 脚本之外的扫描只作补充，不替代它。发布顺序：先跑脚本，再看清单，再做历史检查（见第 5 节）。
@@ -176,7 +176,7 @@
 ### 转公开的检查顺序
 
 1. **跑发布检查**：`python3 scripts/public_release_check.py`，确认当前工作树无敏感内容。
-2. **确认 tracked 文件集合**：核对将被导出的文件清单，确保其中只有公开层（`*.example.*`、schema、文档、脚本），不含 `config/*.local.*`、`state/`、`TASKS.md` 与 `DECISIONS.md`；同时确认待发布内容里没有指向私有层文件、维护记录或摘要副本的残留引用。
+2. **确认 tracked 文件集合**：核对将被导出的文件清单，确保其中只有公开层（`*.example.*`、schema、文档、脚本），不含 `config/*.local.*`、`state/` 内证据、`TASKS.md` 与 `DECISIONS.md`（允许 `state/.gitignore`）；同时确认待发布内容里没有指向私有层文件、维护记录或摘要副本的残留引用。
 3. **导出清洁树**：从干净工作树导出待发布内容，只带公开层文件。
 4. **新建公开仓库**：在公开平台创建空仓库，不要从私有仓库继承历史。
 5. **再发布**：以单一初始提交推入，然后重复第 1 步的发布检查确认公开树内容一致。

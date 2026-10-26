@@ -76,6 +76,6 @@ Magpie 是观测和模型配置的主要接口；任务队列、成果文件与�
 
 ## 本轮依据
 
-- 本机 CLI 0.1.1237；请求接口真实返回约 6.47 秒，证据保存于私有 state。
+- 本机 CLI 0.1.1237；请求接口已做有界读取，具体读数与证据保存于私有 state。
 - 上一轮有限路由历史与会话缓存证实上下文分项和工具计数可读，但未宣称覆盖全量。
 - [Magpie Context 实现](https://github.com/yetone/magpie/blob/main/internal/gui/context.go) 供理解字段与估算边界；实时安装行为优先。
