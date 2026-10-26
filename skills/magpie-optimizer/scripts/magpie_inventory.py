@@ -70,8 +70,6 @@ NON_MODEL_VALUES = {
 EFFORT_NAMES = {"low", "medium", "high", "xhigh", "max", "ultra", "none", "auto", "on"}
 EFFORT_ORDER = ("low", "medium", "high", "xhigh", "max", "ultra")
 
-EMAIL_RE = re.compile(r"^([^@\s]+)@([^@\s]+)$")
-CREDENTIAL_RE = re.compile(r"^[A-Za-z0-9+/=_\-]+$")
 PATH_TAIL_RE = re.compile(
     r"\s+(~?/[^\s]*(?:\s[^\s]*)*\.(?:json|jsonc|toml|yaml|yml|ini|cfg|conf|txt|md))$")
 MODEL_ENTRY_RE = re.compile(r"^\s+(?P<id>[\w.\-]+/[\w.\-]+)(?:\s{2,}(?P<rest>.*))?$")
@@ -107,38 +105,18 @@ def load_json_file(path):
 # Pure functions (public contract; tests import these directly).
 # --------------------------------------------------------------------------
 
-def mask_account(value):
-    """Mask an account identifier.
-
-    - ``'sample-user@163.example'`` -> ``'s****r@163.example'``
-    - ``'sa****le@example.invalid'`` -> returned unchanged (already masked)
-    - ``'ZCode'`` / ``'猫大王'`` / ``'API key'`` -> returned unchanged
-    - a long hex/base64-looking credential -> ``'***redacted***'``
-
-    A mail address keeps its first and last character of the local part, the
-    rest of the local part is replaced by ``****`` and the domain is kept
-    verbatim, so the address stays recognisable but never complete.
-    """
+def mask_account(value, labels=None):
+    """Hide every identity; optional labels are local to one provider/scan."""
     if not isinstance(value, str):
         return ""
     text = value.strip()
     if not text:
         return ""
-    # A long hex/base64 blob is a credential, not a display name.
-    if len(text) > 64 and CREDENTIAL_RE.fullmatch(text):
+    if labels is None:
         return REDACTED
-    # Already masked by the upstream CLI: never mask twice.
-    if "****" in text:
-        return text
-    match = EMAIL_RE.match(text)
-    if match:
-        local, domain = match.group(1), match.group(2)
-        if len(local) > 1:
-            masked = local[0] + "****" + local[-1]
-        else:
-            masked = local + "****"
-        return masked + "@" + domain
-    return text
+    if text not in labels:
+        labels[text] = "account-" + str(len(labels) + 1)
+    return labels[text]
 
 
 def _source_count(member, servable, group_index, seen):
@@ -584,6 +562,7 @@ def build_providers(cli_path, providers_json, accounts_json, cli_rows, settings,
 
     account_labels = {}
     account_counts = {}
+    identity_labels = {}
     for entry in accounts_json or []:
         if not isinstance(entry, dict):
             continue
@@ -592,7 +571,7 @@ def build_providers(cli_path, providers_json, accounts_json, cli_rows, settings,
         if not isinstance(pid, str):
             continue
         account_counts[pid] = account_counts.get(pid, 0) + 1
-        label = mask_account(user if isinstance(user, str) else "")
+        label = mask_account(user, identity_labels.setdefault(pid, {}))
         if label:
             account_labels.setdefault(pid, [])
             if label not in account_labels[pid]:
@@ -610,7 +589,7 @@ def build_providers(cli_path, providers_json, accounts_json, cli_rows, settings,
         models = models if isinstance(models, list) else []
         labels = list(account_labels.get(pid, []))
         if not labels and cli_row.get("account"):
-            fallback = mask_account(cli_row["account"])
+            fallback = mask_account(cli_row["account"], identity_labels.setdefault(pid, {}))
             if fallback:
                 labels = [fallback]
         count = account_counts.get(pid, len(labels))

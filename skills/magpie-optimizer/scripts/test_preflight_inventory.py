@@ -178,42 +178,68 @@ TILDE_SAMPLE = _join(("~", "/Library/Application Support/example"))
 
 
 class MaskAccountTests(unittest.TestCase):
-    """Account identifiers must never appear in full in a report."""
+    """Neither account aliases nor email fragments belong in the report."""
 
     def test_mail_local_part_is_masked(self):
         value = _address("sampleuser", "163.example")
-        self.assertEqual(inventory.mask_account(value), "s****r@163.example")
+        self.assertEqual(inventory.mask_account(value), inventory.REDACTED)
 
     def test_short_local_part_is_masked(self):
-        # A one-character local part cannot keep a first and a last
-        # character, so the mask must not drop the character entirely.
-        self.assertEqual(inventory.mask_account(_address("a", "example.invalid")),
-                         "a****@example.invalid")
-        self.assertEqual(inventory.mask_account(_address("ab", "example.invalid")),
-                         "a****b@example.invalid")
+        for local in ("a", "ab"):
+            self.assertEqual(inventory.mask_account(_address(local, "example.invalid")),
+                             inventory.REDACTED)
 
-    def test_already_masked_address_is_unchanged(self):
-        self.assertEqual(inventory.mask_account(MASKED_MAIL), MASKED_MAIL)
+    def test_already_masked_address_hides_domain(self):
+        self.assertEqual(inventory.mask_account(MASKED_MAIL), inventory.REDACTED)
 
-    def test_display_name_is_unchanged(self):
-        self.assertEqual(inventory.mask_account("ZCode"), "ZCode")
+    def test_display_name_is_masked(self):
+        self.assertEqual(inventory.mask_account("Synthetic Alias"), inventory.REDACTED)
 
-    def test_non_ascii_display_name_is_unchanged(self):
-        self.assertEqual(inventory.mask_account("猫大王"), "猫大王")
-        self.assertEqual(inventory.mask_account("张 三"), "张 三")
-        self.assertEqual(inventory.mask_account("Team Account"), "Team Account")
+    def test_non_ascii_display_name_is_masked(self):
+        for alias in ("合成账号甲", "合成账号乙", "Team Account"):
+            self.assertEqual(inventory.mask_account(alias), inventory.REDACTED)
 
-    def test_api_key_label_is_unchanged(self):
-        self.assertEqual(inventory.mask_account("API key"), "API key")
+    def test_api_key_label_is_masked(self):
+        self.assertEqual(inventory.mask_account("API key"), inventory.REDACTED)
 
     def test_long_credential_blob_is_redacted(self):
         blob = "0123456789abcdef" * 5
-        self.assertGreater(len(blob), 64)
-        self.assertEqual(inventory.mask_account(blob), "***redacted***")
+        self.assertEqual(inventory.mask_account(blob), inventory.REDACTED)
 
     def test_empty_and_non_string_values_are_safe(self):
-        self.assertEqual(inventory.mask_account(""), "")
-        self.assertEqual(inventory.mask_account(None), "")
+        for value in ("", "  ", None, [], {}):
+            self.assertEqual(inventory.mask_account(value), "")
+
+    def test_scan_local_labels_preserve_distinct_accounts(self):
+        labels = {}
+        first = inventory.mask_account("Synthetic Alias A", labels)
+        second = inventory.mask_account("Synthetic Alias B", labels)
+        self.assertEqual(first, inventory.mask_account("Synthetic Alias A", labels))
+        self.assertNotEqual(first, second)
+        self.assertEqual([first, second], ["account-1", "account-2"])
+        self.assertEqual(inventory.mask_account("Another Alias", {}), "account-1")
+
+    def test_provider_report_hides_identity_but_keeps_counts(self):
+        alias = "SYNTHETIC_PRIVATE_ALIAS"
+        email = _address("synthetic-user", "private.example")
+        providers, _ = inventory.build_providers(
+            None, {"providers": [{"id": "example", "models": ["model"],
+                                   "key": "SYNTHETIC_CREDENTIAL"}]},
+            [{"agent": "example", "user": alias}, {"agent": "example", "user": email}],
+            [], {}, {}, [])
+        encoded = json.dumps(providers)
+        for private in (alias, email, "private.example", "SYNTHETIC_CREDENTIAL"):
+            self.assertNotIn(private, encoded)
+        self.assertEqual(providers[0]["accounts"], 2)
+        self.assertTrue(providers[0]["multi_account"])
+        self.assertEqual(providers[0]["account_labels"], ["account-1", "account-2"])
+
+    def test_cli_account_fallback_is_labeled(self):
+        providers, _ = inventory.build_providers(
+            None, {"providers": [{"id": "example", "models": []}]}, None,
+            [{"id": "example", "account": "SYNTHETIC_FALLBACK_ALIAS"}], {}, {}, [])
+        self.assertEqual(providers[0]["account_labels"], ["account-1"])
+        self.assertNotIn("SYNTHETIC_FALLBACK_ALIAS", json.dumps(providers))
 
 
 class SingleSourceTierTests(unittest.TestCase):

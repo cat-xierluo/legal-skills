@@ -2,10 +2,9 @@
 
 ## 结论
 
-在当次 Codex 宿主与配置中，`spawn_agent(model=...)` 的模型参数不能当作可靠的逐 worker
-模型指定机制。对能被网关承接的普通 spawn 请求，`subagent.to` 几乎总是统一默认组；
-例外主要是 ChatGPT backend 封印路径：`subagent.kept` 说明任务只能由 ChatGPT 账号打开，
-此时请求沿主会话的 Codex 出口执行。
+`spawn_agent(model=...)` 的模型参数不能单独证明实际服务模型。诊断普通 spawn 请求时，
+核对 `subagent.to` 是否指向统一默认组；遇 ChatGPT backend 封印路径时，另核
+`subagent.kept` 与实际出口。行为取决于宿主、安装版和配置，需逐项验证。
 
 `~/.codex/agents/<name>.toml` 仍是值得优先尝试的持久指定入口，但本页没有对它做运行时
 复测；不要把「agent TOML 可指定」和「spawn 参数可靠」混为同一层结论。

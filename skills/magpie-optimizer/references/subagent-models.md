@@ -1,6 +1,6 @@
 # 子 Agent 模型指定（Codex / DSH）
 
-按 2026-10-21 本机实物核对：magpie 0.1.1307、codex-cli 0.163.0-alpha.10.2、`@deepseek-ai/dsh-subagent` 0.2.0-rc.1（profiles/node_modules 实物）。先核安装版再套用。网关只看请求携带的模型名，不区分主/子 Agent 角色（`agents=` 规则按客户端匹配）；「给子 Agent 单独配模型」的持久配置都在各客户端侧，按任务意图的自动分流仍走 [smart-split](smart-split.md)。
+适用参考版本：Magpie 0.1.1307、codex-cli 0.163.0-alpha.10.2、`@deepseek-ai/dsh-subagent` 0.2.0-rc.1。先核安装版再套用。网关只看请求携带的模型名，不区分主/子 Agent 角色（`agents=` 规则按客户端匹配）；持久配置由各客户端管理，按任务意图的自动分流仍走 [smart-split](smart-split.md)。
 
 ## Codex
 
@@ -10,7 +10,7 @@
 2. 统一默认：`magpie codex subagent_model <模型>` / `magpie codex subagent_effort <档>`，实际写入 `~/.codex/config.toml` 的 `[agents] default_subagent_model` / `default_subagent_reasoning_effort`（Codex 官方 config 键；magpie 的 codex 字段表即含 subagent/subagent_model/subagent_effort）。键名带 default，即兜底语义，会被第 1 条覆盖。
 3. 都没设：继承主会话 `model`。
 
-> **实测修正（2026-10-22 至 10-25）**：lead 在 spawn 时传入的模型参数不能当作可靠机制。routing 中 `subagent.to` 几乎总是统一默认组；例外主要是 `subagent.kept` 标记的 ChatGPT backend 封印路径。10-22 具体模型指名归一化后仍不一致 2858/3032；10-23 至 10-25 为 7917/11600。裸 `req == served` 会把组展开和 provider 前缀差异混入，不能用作该结论的统计口径。详见 [subagent-override.md](subagent-override.md)。
+> **运行时核验**：lead 在 spawn 时传入的模型参数不能单独证明实际落点。须在授权日志的有界样本中核对请求指名、统一默认、`subagent.to`、`subagent.kept` 与最终 served；计数和观察窗口仅保存在私有 `state/`。裸 `req == served` 会混入组展开和 provider 前缀差异，诊断口径见 [subagent-override.md](subagent-override.md)。
 >
 > 另注：**子代理不会因为主会话使用意图入口而自动继承同一规则**。若需要子代理走意图入口，`default_subagent_model` 必须直接指向该入口，并另行验证 spawn 请求是否命中规则。
 
