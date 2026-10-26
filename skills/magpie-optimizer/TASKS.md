@@ -39,3 +39,12 @@
   - 既有 `public_release_check.py` 不能覆盖上述语义泄露，因此其通过不能证明维护记录可公开。
 - 处置：公开 `TASKS.md` 改为本摘要；公开 `DECISIONS.md` 仅保留脱敏决策。原始记录继续留在 private-skills，作为溯源与维护事实源。
 - 后续规则：公开维护文档不得写入本机绝对/家目录路径、个人用量数值、真实账号、代理地址、具体 provider 模型 ID 或个人组 ID；确需引用证据时使用路径占位、量级档位和通用角色。
+
+## MP-019 嵌套 smart-split 设计合同（2026-10-26）
+
+- 状态：通用设计合同与只读校验器已完成；未在其他用户真实配置上实测。
+- 输入：本机 `group/smart-split` 只读抽象：单一入口 `order + turn`，外层 7 个成员槽位含 4 个嵌套角色组，5 条规则按 compact、项目级终审、困难升级、轻任务、普通任务排序，另有独立子 Agent 执行组。
+- 交付：`route-policy.example.json` 改为单一入口嵌套 planning / implementation / light / free 角色组；新增 `magpie_route_design.py validate` 只读检查 schema、嵌套引用、循环/深度、规则目标、分类器、compact 顺序和 provider 前缀多样性。
+- 隐私：未复制真实 provider、模型、账号、组 ID 或用量读数；provider 前缀多样性只是容量线索，不代表账号池独立。
+- 验证：196 项离线测试通过（2 skip）、5 组 example/schema 通过、公开发布检查 52 文件 0 finding、quick_validate 通过。
+- NOT_VERIFIED：其他用户配置上的路由质量、真实请求 served 落点、账号池真实容量与平台发布效果。

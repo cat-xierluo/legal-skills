@@ -23,6 +23,14 @@ python3 scripts/magpie_route.py plan --policy config/policy.local.json --output 
 
 [`../config/route-policy.example.json`](../config/route-policy.example.json) 是更高层的设计示例，schema `magpie-route-design.v1`，列出分组角色、意图、分类器与账号顺序等字段，**只用于规划讨论，不能直接喂给 `plan`**：`plan` 只接受 `magpie-route-policy.v1` 且字段封闭。
 
+先用只读检查器核设计草案，再进入人工转换与原生实施：
+
+```sh
+python3 scripts/magpie_route_design.py validate --design config/route-policy.local.json --strict
+```
+
+检查范围：JSON schema、入口/嵌套组引用、自引用与循环、嵌套深度、规则目标在成员内、意图规则有分类器、compact 规则置首、意图描述含排除语，以及角色组是否有至少两个 provider 前缀。最后一条只是容量线索，不证明账号池独立；真实容量仍须按盘点与回读核对。
+
 ### plan 的执行边界（据 `scripts/magpie_route.py` 的校验）
 
 - **只新建**：组 ID 必须匹配 `mpr-` 加小写字母数字与连字符，且不与既有组的 ID 或名称冲突（冲突时报 `existing_group_collision`）。既有组不会被 plan 改动，既有组变更走下面的 `magpie_change.py`。

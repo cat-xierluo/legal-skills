@@ -23,6 +23,7 @@ metadata:
 | 怎样利用套餐和临期积分 | 诊断结合现有任务，读取[资源策略](references/token-strategy.md)，输出当前/稍后/待输入建议 |
 | 新建路由或改已有组 | 先按[智能路由设计](references/adaptive-routing-design.md)生成草案；再读[配置合同](references/cli-contract.md)和[操作入口](references/operations.md)，展示计划，按已有授权执行 |
 | 已有多个 provider，不知道怎么分层、哪些模型放同一层 | 读[智能路由设计](references/adaptive-routing-design.md)，先抽角色与硬边界，再映射到现有资源 |
+| 单一入口里嵌套多个能力组并配意图规则 | 读[智能路由设计](references/adaptive-routing-design.md)，用 `magpie_route_design.py validate` 先核结构，再按[操作入口](references/operations.md)生成/执行变更 |
 | 跨 harness 共用难易任务自动分流 | 读取[通用 smart-split](references/smart-split.md)，复用稳定组ID，核规则和有意回退 |
 | 只用一个组当统一入口、建组/拆组、组内分层与回退治理 | 读取[路由治理](references/routing-governance.md)，按坑位排障、成员分层、计点溢出、规则顺序、出口代理分层与可配置项落地 |
 | 给某 harness 的子 Agent 单独配模型、核优先级与坑 | 读取[子Agent模型指定](references/subagent-models.md)，先核安装版与该客户端可见模型列表 |

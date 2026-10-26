@@ -496,20 +496,25 @@ def profile_expensive_models(profile):
 def profile_aux_routes(profile):
     if not isinstance(profile, dict):
         return {}
-    for key in ("auxiliary_routes", "aux_routes", "auxRoutes", "auxiliary"):
-        value = profile.get(key)
-        if isinstance(value, dict):
-            return {k: v for k, v in value.items() if isinstance(v, str)}
+    # magpie-profile.v1 nests auxiliary targets under the top-level profile.
+    value = profile.get("auxiliary_routes")
+    if isinstance(value, dict):
+        return {k: v for k, v in value.items() if isinstance(v, str)}
     return {}
 
 
 def profile_main_group(profile):
     if not isinstance(profile, dict):
         return None
-    for key in ("main_group", "mainGroup", "entry_group", "entryGroup", "primary_group"):
-        value = profile.get(key)
-        if isinstance(value, str) and value:
-            return value
+    candidates = [profile]
+    entry = profile.get("entry")
+    if isinstance(entry, dict):
+        candidates.insert(0, entry)
+    for source in candidates:
+        for key in ("main_group", "mainGroup", "entry_group", "entryGroup", "primary_group"):
+            value = source.get(key)
+            if isinstance(value, str) and value:
+                return value
     return None
 
 

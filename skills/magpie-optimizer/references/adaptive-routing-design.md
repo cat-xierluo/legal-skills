@@ -22,6 +22,14 @@
 
 后续按[路由模板](routing-templates.md)选形状，按[操作入口](operations.md)生成可执行 plan；嵌套组、分类器、账号顺序等超出 plan 字段的部分用原生 CLI/GUI 单独实施并回读。
 
+设计草案可先复制 `config/route-policy.example.json` 为 `config/route-policy.local.json`，再用只读检查器核结构：
+
+```sh
+python3 scripts/magpie_route_design.py validate --design config/route-policy.local.json --strict
+```
+
+检查器不读取本机 Magpie 配置、不发起模型请求，也不输出真实成员 ID；它只核 schema、组引用、循环/深度、规则目标、分类器前置条件、compact 顺序和 provider 前缀多样性。provider 前缀多样性只是容量线索，不能替代账号池与真实可用性核对。
+
 ## 1. 先抽角色，不先选模型
 
 把用户的工作拆成能力层，而不是先列模型。常见起点：
@@ -62,6 +70,8 @@
 5. 免费层必须证明能力足够；价格优势不能替代任务验收。
 
 ## 3. 组结构与规则生成
+
+`config/route-policy.example.json` 采用同一结构：一个 `role=entry` 的外层入口按角色顺序引用多个 `group/<role>` 内层组；外层 `routing=order + stays=turn`，内层各组再按自己的成员顺序和规则承接失败回退。此形状来自可复用的 smart-split 实践，但示例 ID 全部为占位，不代表任何用户的真实资源。
 
 ### 3.1 外层入口
 
