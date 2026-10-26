@@ -21,7 +21,8 @@ metadata:
 | 接入新账号、导入供应商或安装插件 | 读[供应商与账号接入](references/provider-integration.md)与[插件与客户端接入](references/plugin-guide.md) |
 | 为什么消耗快，哪里值得优化 | 先采集、核覆盖，再诊断；必要时按会话深入 |
 | 怎样利用套餐和临期积分 | 诊断结合现有任务，读取[资源策略](references/token-strategy.md)，输出当前/稍后/待输入建议 |
-| 新建路由或改已有组 | 读取[配置合同](references/cli-contract.md)和[操作入口](references/operations.md)，展示计划，按已有授权执行 |
+| 新建路由或改已有组 | 先按[智能路由设计](references/adaptive-routing-design.md)生成草案；再读[配置合同](references/cli-contract.md)和[操作入口](references/operations.md)，展示计划，按已有授权执行 |
+| 已有多个 provider，不知道怎么分层、哪些模型放同一层 | 读[智能路由设计](references/adaptive-routing-design.md)，先抽角色与硬边界，再映射到现有资源 |
 | 跨 harness 共用难易任务自动分流 | 读取[通用 smart-split](references/smart-split.md)，复用稳定组ID，核规则和有意回退 |
 | 只用一个组当统一入口、建组/拆组、组内分层与回退治理 | 读取[路由治理](references/routing-governance.md)，按坑位排障、成员分层、计点溢出、规则顺序、出口代理分层与可配置项落地 |
 | 给某 harness 的子 Agent 单独配模型、核优先级与坑 | 读取[子Agent模型指定](references/subagent-models.md)，先核安装版与该客户端可见模型列表 |
@@ -40,8 +41,8 @@ metadata:
 | 2 | 跑体检，确认环境可读可用 | `python3 <skill-dir>/scripts/magpie_preflight.py check --output <skill-dir>/state/preflight.json` |
 | 3 | 盘点本机已有的 Agent、供应商、账号与组 | `python3 <skill-dir>/scripts/magpie_inventory.py scan --output <skill-dir>/state/inventory.json` |
 | 4 | 接入供应商与账号 | [供应商与账号接入](references/provider-integration.md) |
-| 5 | 决定一套走天下还是分层 | [路由模板](references/routing-templates.md) |
-| 6 | 生成本机画像 | 复制 `config/profile.example.json` 为 `config/profile.local.json` |
+| 5 | 决定一套走天下还是分层 | 复杂配置读[智能路由设计](references/adaptive-routing-design.md)，常规形状选[路由模板](references/routing-templates.md) |
+| 6 | 生成本机画像 | 复制 `config/profile.example.json` 为 `config/profile.local.json`，按[智能路由设计](references/adaptive-routing-design.md)标注角色、意图与硬边界 |
 | 7 | 生成变更计划并执行 | [操作入口](references/operations.md)与[CLI 与变更边界](references/cli-contract.md) |
 | 8 | 用真实请求验证落点 | 发一个代表性请求，读 usage 与路由日志 |
 
