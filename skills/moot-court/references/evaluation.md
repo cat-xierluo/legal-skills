@@ -25,7 +25,7 @@ python3 -B scripts/test_presubmit_check.py
 python3 -B scripts/test_prepare_runtime_candidate.py
 ```
 
-预检回归覆盖正常公开引用、私有编号与独有原文阻断、他方材料检测、快照错配、结构错误退出码和报告脱敏；公开引文与私有备忘的重合不能被机械判为泄露。`--run` 用例使用真实书记员 `init/dispatch`，覆盖清单不一致、materials 变更、错误 run、事件 hash 损坏、中间缺号与无待处理派发。JSON 和文本均须显示 `RUN_BOUND_PREFIX_ONLY` 或 `SNAPSHOT_ONLY`。
+预检回归覆盖正常公开引用、私有编号与独有原文阻断、他方材料检测、快照错配、结构错误退出码和报告脱敏；公开引文与私有备忘的重合不能被机械判为泄露。私有词项回归覆盖清单绑定、同方／跨方词项、合法公开概述、公开正文豁免、每组材料最多列示5条命中、重复键、未知或公开材料、坏类型、长度与重复词项，报告不得回显编号、词项、正文或策略路径。`--run` 用例使用真实书记员 `init/dispatch`，覆盖清单不一致、materials 变更、错误 run、事件 hash 损坏、中间缺号与无待处理派发。JSON 和文本均须显示 `RUN_BOUND_PREFIX_ONLY` 或 `SNAPSHOT_ONLY`。
 
 单独保留尾部截断反例：删除末尾 dispatch 可因无 active 被拒，但删除末尾 cancel／speech 或截断后续材料更新，可能恢复为仍有 active 的合法前缀并返回 0。结果必须显示 `VALIDATED_PREFIX`、`tail_anchor=NOT_AVAILABLE`，不能将其记为尾部丢失已检测；此限制沿[书记员协议](clerk-protocol.md)。完整清单只给主控，不能随测试便利送给角色。原文窗口只比较去空白后连续 10 字，不识别短片段、标点改写或语义转述；法条形态只作转交法官的机械提示，不认证法源。
 

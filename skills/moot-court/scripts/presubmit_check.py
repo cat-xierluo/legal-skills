@@ -9,6 +9,7 @@
 主控不得把报告粘贴到 cancel --reason、角色上下文或公开笔录。
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -16,6 +17,7 @@ from pathlib import Path
 
 PRIVATE_ID = "MC-PRIVATE-ID"
 PRIVATE_TEXT = "MC-PRIVATE-TEXT"
+PRIVATE_TERM = "MC-PRIVATE-TERM"
 PRIVATE_CITATION = "MC-PRIVATE-CITATION"
 LAW_UNCITED = "MC-LAW-UNCITED"
 
@@ -170,6 +172,71 @@ def compact(text):
     return re.sub(r"\s+", "", text)
 
 
+def load_private_terms(path, manifest, private_docs):
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate key")
+            result[key] = value
+        return result
+
+    try:
+        raw = Path(path).read_bytes()
+        policy = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
+    except (OSError, UnicodeError, ValueError, RecursionError):
+        fail("私有词项策略无法读取或 JSON 不合法")
+    if not isinstance(policy, dict) or set(policy) != {"schema", "manifest_sha256", "rules"}:
+        fail("私有词项策略顶层结构不合法")
+    if policy["schema"] != "moot-court-private-terms-v1":
+        fail("私有词项策略 schema 不合法")
+    manifest_bytes = json.dumps(manifest, ensure_ascii=False, sort_keys=True,
+                                separators=(",", ":")).encode("utf-8")
+    if policy["manifest_sha256"] != hashlib.sha256(manifest_bytes).hexdigest():
+        fail("私有词项策略清单摘要不匹配")
+    if not isinstance(policy["rules"], list):
+        fail("私有词项策略 rules 必须是数组")
+    private_index = {doc["id"]: index for index, doc in enumerate(private_docs, 1)}
+    seen_ids = set()
+    prepared = []
+    for rule in policy["rules"]:
+        if not isinstance(rule, dict) or set(rule) != {"material_id", "terms"}:
+            fail("私有词项策略规则结构不合法")
+        material_id, terms = rule["material_id"], rule["terms"]
+        if not isinstance(material_id, str) or material_id not in private_index:
+            fail("私有词项策略材料未知或非私有")
+        if material_id in seen_ids:
+            fail("私有词项策略材料重复")
+        seen_ids.add(material_id)
+        if not isinstance(terms, list) or not terms:
+            fail("私有词项策略 terms 必须是非空数组")
+        normalized = set()
+        for term in terms:
+            if not isinstance(term, str):
+                fail("私有词项策略词项类型不合法")
+            term = compact(term)
+            if not 4 <= len(term) <= 256 or term in normalized:
+                fail("私有词项策略词项长度或重复不合法")
+            normalized.add(term)
+        prepared.append((private_index[material_id], normalized))
+    return prepared, {"status": "MANIFEST_BOUND",
+                      "policy_sha256": hashlib.sha256(raw).hexdigest(),
+                      "rule_count": len(prepared)}
+
+
+def find_private_terms(body, rules, public_docs):
+    body = compact(body)
+    public_texts = [compact(doc["text"]) for doc in public_docs]
+    hits = []
+    for index, terms in rules:
+        rule_hits = []
+        for term in sorted(terms):
+            if term in body and not any(term in text for text in public_texts):
+                rule_hits.append({"doc_ref": f"private_doc_{index}", "matched_chars": len(term)})
+        hits.extend(rule_hits[:MAX_FINDINGS_PER_RULE])
+    return hits
+
+
 def shingles(text, size=SHINGLE):
     return {text[i:i + size] for i in range(max(0, len(text) - size + 1))}
 
@@ -235,6 +302,7 @@ def main(argv=None):
                         help="可选：只读校验书记员现存事件前缀，将完整清单与该前缀中的派发核对；"
                              "无独立尾部锚点，不能检测尾部删除或目录回滚")
     parser.add_argument("--submission", required=True, help="角色提交稿 JSON")
+    parser.add_argument("--private-terms", default=None, help="可选：主控私有词项策略 JSON")
     parser.add_argument("--json", action="store_true", help="只输出 JSON")
     args = parser.parse_args(argv)
 
@@ -255,6 +323,11 @@ def main(argv=None):
         bind_manifest(packet, manifest)
 
         public_docs, private_docs = split_visibility(manifest["documents"])
+        private_terms = []
+        private_terms_binding = {"status": "NOT_PROVIDED"}
+        if args.private_terms is not None:
+            private_terms, private_terms_binding = load_private_terms(
+                args.private_terms, manifest, private_docs)
         public_corpus = "\n".join(
             "\n".join((doc["text"], doc["title"], doc["locator"]))
             for doc in public_docs
@@ -281,6 +354,13 @@ def main(argv=None):
                 "detail": f"公开稿命中 {hit['doc_ref']} 的私有原文"
                           f"（至少 {hit['matched_chars']} 字）；原文不回显",
             })
+        for hit in find_private_terms(body, private_terms, public_docs):
+            findings.append({
+                "rule": PRIVATE_TERM,
+                "severity": "block",
+                "detail": f"公开稿命中 {hit['doc_ref']} 的登记词项"
+                          f"（{hit['matched_chars']} 字）；词项不回显",
+            })
         for hit in find_private_citations(submission.get("citations", []), public_ids):
             findings.append({
                 "rule": PRIVATE_CITATION,
@@ -291,7 +371,9 @@ def main(argv=None):
             findings.append({
                 "rule": LAW_UNCITED,
                 "severity": "warn",
-                "detail": f"法条编号「{token}」未见于任何公开材料，案卷内没有可核验的法源原文",
+                "detail": (f"法条编号「{token}」未见于任何公开材料，案卷内没有可核验的法源原文"
+                           if args.private_terms is None else
+                           "法条编号未见于任何公开材料，案卷内没有可核验的法源原文"),
             })
 
         blocked = [finding for finding in findings if finding["severity"] == "block"]
@@ -303,7 +385,10 @@ def main(argv=None):
             "private_docs_considered": len(private_docs),
             "findings": findings,
             "manifest_binding": manifest_binding,
+            "private_terms_binding": private_terms_binding,
             "note": "仅机械比对；不判断证明力、法条适用或观点强弱。"
+                    "登记词项仅逐字匹配，不代表全面语义检测；"
+                    "每组私有材料的词项命中最多列示5条，blocked按列示项计数；"
                     "未提供 --run 时清单仅为调用方快照，不能证明与书记员当前版本绑定；"
                     "提供 --run 时也只证明当前可见事件前缀，协议没有独立尾部锚点，"
                     "不能发现尾部事件整段删除或目录回滚；"
@@ -319,6 +404,10 @@ def main(argv=None):
             if manifest_binding.get("event_chain_scope"):
                 binding += f"（{manifest_binding['event_chain_scope']}）"
             print(f"清单绑定：{binding}")
+            print(f"私有词项策略：{private_terms_binding['status']}")
+            if args.private_terms is not None:
+                print(f"策略文件 SHA-256：{private_terms_binding['policy_sha256']}；"
+                      f"规则数量：{private_terms_binding['rule_count']}")
             if args.run:
                 print("绑定范围：仅本次读取到的事件前缀；无独立尾部锚点，不能检测尾部删除或目录回滚。")
             else:

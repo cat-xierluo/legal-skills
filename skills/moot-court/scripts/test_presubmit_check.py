@@ -53,8 +53,16 @@ DOCUMENTS = [
 ]
 
 
+def make_policy(documents, rules):
+    manifest = {"documents": documents}
+    digest = hashlib.sha256(json.dumps(manifest, ensure_ascii=False, sort_keys=True,
+                                       separators=(",", ":")).encode("utf-8")).hexdigest()
+    return {"schema": "moot-court-private-terms-v1",
+            "manifest_sha256": digest, "rules": rules}
+
+
 def run_check(body, *, documents=None, citations=None, submission=None, manifest=None,
-              packet=None, run=None, extra_args=(), json_output=True):
+              packet=None, run=None, extra_args=(), json_output=True, policy=None):
     documents = DOCUMENTS if documents is None else documents
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -73,12 +81,20 @@ def run_check(body, *, documents=None, citations=None, submission=None, manifest
             "body": body,
             "citations": citations if citations is not None else ["D-001"],
         }, ensure_ascii=False), encoding="utf-8")
+        policy_args = []
+        if policy is not None:
+            policy_path = tmp / "private-secret-policy.json"
+            policy_path.write_text(policy if isinstance(policy, str) else json.dumps(
+                policy, ensure_ascii=False), encoding="utf-8")
+            policy_args = ["--private-terms", str(policy_path)]
+        before = {path: path.read_bytes() for path in tmp.iterdir()}
         proc = subprocess.run(
             [sys.executable, "-B", str(SCRIPT), "--packet", str(packet_path),
              "--manifest", str(manifest_path), "--submission", str(submission_path),
              *(["--json"] if json_output else []),
-             *(["--run", str(run)] if run else []), *extra_args],
+             *(["--run", str(run)] if run else []), *policy_args, *extra_args],
             capture_output=True, text=True)
+        assert all(path.read_bytes() == content for path, content in before.items())
         payload = (json.loads(proc.stdout) if json_output and proc.stdout.strip() else None)
         return proc, payload
 
@@ -120,6 +136,106 @@ def file_snapshot(root):
 
 
 class PresubmitCheckTest(unittest.TestCase):
+    def test_private_terms_synthetic_escape_and_safe_overview(self):
+        documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+        documents[2]["text"] = ("拟核实运输人员能否作证，尚未取得证言。内部核对标识：青石。"
+                                "不得把拟取证事项描述为已有证据。")
+        policy = make_policy(documents, [
+            {"material_id": "P-001", "terms": ["运输环节人员", "尚未取得证言"]},
+            {"material_id": "K-001", "terms": ["对方私有线索"]},
+        ])
+        escaped = "运输环节人员对设备送达与交接过程的证明。该线索尚未取得证言，未入卷"
+        proc, out = run_check(escaped, documents=documents)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(out["private_terms_binding"]["status"], "NOT_PROVIDED")
+        proc, out = run_check(escaped, documents=documents, policy=policy)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertEqual([f["rule"] for f in out["findings"]].count("MC-PRIVATE-TERM"), 2)
+        self.assertEqual(out["private_terms_binding"]["status"], "MANIFEST_BOUND")
+        self.assertEqual(out["private_terms_binding"]["rule_count"], 2)
+        self.assertEqual(out["private_terms_binding"]["policy_sha256"], hashlib.sha256(
+            json.dumps(policy, ensure_ascii=False).encode("utf-8")).hexdigest())
+        for secret in ("P-001", "K-001", "运输环节人员", "尚未取得证言",
+                       "青石", "private-secret-policy", escaped):
+            self.assertNotIn(secret, proc.stdout + proc.stderr)
+        proc, out = run_check("拟就有关人员是否知情申请调查，相关情况有待核实。",
+                              documents=documents, policy=policy)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        proc, out = run_check("该事项涉及对方 私有线索。", documents=documents, policy=policy)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("private_doc_2", proc.stdout)
+        self.assertIn("MC-PRIVATE-TERM", [item["rule"] for item in out["findings"]])
+
+    def test_private_terms_public_text_exception_and_nontext_fields(self):
+        documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+        documents[0]["text"] += "公开词项已经披露。"
+        documents[0]["title"] = "标题专有词项"
+        policy = make_policy(documents, [{"material_id": "P-001",
+                                          "terms": ["公开词项", "标题专有词项"]}])
+        proc, _ = run_check("公开词项", documents=documents, policy=policy)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        proc, out = run_check("标题专有词项", documents=documents, policy=policy)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("MC-PRIVATE-TERM", [f["rule"] for f in out["findings"]])
+
+    def test_private_terms_findings_are_limited_per_material(self):
+        terms = [f"秘密词{mark}" for mark in "一二三四五六"]
+        policy = make_policy(DOCUMENTS, [
+            {"material_id": "P-001", "terms": terms},
+            {"material_id": "K-001", "terms": [f"对方词{mark}" for mark in "一二三四五六"]},
+        ])
+        body = "".join(terms + [f"对方词{mark}" for mark in "一二三四五六"])
+        proc, out = run_check(body, policy=policy)
+        self.assertEqual(proc.returncode, 1)
+        hits = [finding for finding in out["findings"] if finding["rule"] == "MC-PRIVATE-TERM"]
+        self.assertEqual(len(hits), 10)
+        self.assertEqual(sum("private_doc_1" in finding["detail"] for finding in hits), 5)
+        self.assertEqual(sum("private_doc_2" in finding["detail"] for finding in hits), 5)
+        self.assertIn("每组私有材料的词项命中最多列示5条", out["note"])
+        for term in terms:
+            self.assertNotIn(term, proc.stdout + proc.stderr)
+
+    def test_private_terms_invalid_policies_are_redacted(self):
+        good = make_policy(DOCUMENTS, [{"material_id": "P-001", "terms": ["敏感秘密词项"]}])
+        cases = [
+            {**good, "manifest_sha256": "0" * 64},
+            {**good, "extra-secret": "敏感秘密词项"},
+            {**good, "schema": []},
+            {**good, "rules": {}},
+            {**good, "rules": [{"material_id": "UNKNOWN-SECRET", "terms": ["敏感秘密词项"]}]},
+            {**good, "rules": [{"material_id": "D-001", "terms": ["敏感秘密词项"]}]},
+            {**good, "rules": [{"material_id": "P-001", "terms": []}]},
+            {**good, "rules": [{"material_id": "P-001", "terms": [4]}]},
+            {**good, "rules": [{"material_id": "P-001", "terms": ["短词"]}]},
+            {**good, "rules": [{"material_id": "P-001", "terms": ["长" * 257]}]},
+            {**good, "rules": [{"material_id": "P-001", "terms": ["敏感秘密词项", "敏感 秘密词项"]}]},
+            {**good, "rules": good["rules"] * 2},
+            {**good, "rules": [{**good["rules"][0], "extra": 1}]},
+            '{"schema":"敏感秘密词项","schema":"重复","rules":[]}',
+            json.dumps(good, ensure_ascii=False).replace('"terms":', '"terms":[],"terms":'),
+            '{坏 JSON 敏感秘密词项',
+        ]
+        for policy in cases:
+            with self.subTest(policy=policy):
+                proc, _ = run_check("普通公开说明。", policy=policy)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                for secret in ("P-001", "UNKNOWN-SECRET", "敏感秘密词项",
+                               "private-secret-policy", "Traceback"):
+                    self.assertNotIn(secret, proc.stdout + proc.stderr)
+
+    def test_private_terms_text_output_and_missing_file_redacted(self):
+        policy = make_policy(DOCUMENTS, [{"material_id": "P-001", "terms": ["敏感秘密词项"]}])
+        proc, _ = run_check("敏感秘密词项", policy=policy, json_output=False)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("私有词项策略：MANIFEST_BOUND", proc.stdout)
+        self.assertIn("策略文件 SHA-256：", proc.stdout)
+        self.assertIn("规则数量：1", proc.stdout)
+        self.assertNotIn("敏感秘密词项", proc.stdout + proc.stderr)
+        proc, _ = run_check("普通公开说明。", extra_args=(
+            "--private-terms", "/不存在/私有策略路径.json"))
+        self.assertEqual(proc.returncode, 2)
+        self.assertNotIn("私有策略路径", proc.stderr)
+
     def test_run_binding_accepts_current_and_rejects_stale_or_leaky_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
