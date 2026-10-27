@@ -59,7 +59,7 @@ python3 /path/to/moot-court/scripts/clerk.py --run /path/to/hearing dispatch --r
 
 脚本拒绝：未知字段、空正文、不同角色／运行／回合／版本／截止编号／必答集合、未知或未公开的引用编号。**正文有无真正回应、引用能否支持结论、事实强度是否越界，由原法官会话审查并记录。** 主控在送法官前先执行机械预检和保密复核；脚本不能识别转述或短片段，不得称为“改写泄露检测”。未通过审查时退回原角色，不由书记员或主控代写。
 
-一个 active assignment 只接受该角色的一份 submission。入卷前法官接受／退修回执保存在调用索引，绑定 turn_id、被审稿 SHA-256、法官 session ID、结果、时间与原文路径；不增改 submission 字段、不冒充 speech event。接受后先 commit 原角色稿，待 active 清空后再按需要 dispatch judge；正式法官审查记录可合并到既定主持／阶段归纳，引用已入卷发言编号。退修未入卷的稿件和回执保留在主控区，不进入共享 history。
+一个 active assignment 只接受该角色的一份 submission。入卷前法官接受／退修回执保存在 `review-receipts/`：Markdown 文件保留法官原始返回，`index.json` 为机器索引，绑定 turn_id、role、被审稿路径及完整64位SHA-256、法官 session ID、ACCEPT/RETURN 与回执路径；宿主提供可回查的原生调用定位时再追加该宿主定位字段；不增改 submission 字段、不冒充 speech event。索引可由主控在取得原生定位后补写，但不得改动法官返回或稿件原文。接受后先 commit 原角色稿，待 active 清空后再按需要 dispatch judge；正式法官审查记录可合并到既定主持／阶段归纳，引用已入卷发言编号。退修未入卷的稿件和回执保留在主控区，不进入共享 history。WorkBuddy固定角色归档可按[固定角色审计](fixed-role-hearing-audit.md)执行；其他宿主的等价机械审计按实际能力适配。
 
 同一回合同一内容再次 commit 返回原 `accepted_seq` 和 `duplicate: true`，不新增事件；已关闭运行也可重取这个同稿回执。同回合不同内容拒绝；更正必须另开回合引用原发言。回传自称“已提交”不构成入卷证据，以 commit 回执和正式事件为准。去重以仍完整保留的事件为前提：若已提交 speech 文件被删除，其完成信息也会丢失，不能保证再次提交被识别为重复。
 

@@ -47,6 +47,12 @@ python3 -B scripts/test_prepare_runtime_candidate.py
 
 WorkBuddy 旧冷启动运行可按[被动审计](workbuddy-trace-audit.md)复核原生 span、稿件与访问；它当前不支持重复 session 的续接归档，不能用旧审计器或旧 G5 替代固定会话实测。回归 `scripts/test_audit_workbuddy_trace.py` 的合成用例与真实日志用例分别报告，后者缺原件时记 skipped，不把它写成真实验证通过。
 
+```bash
+python3 -B scripts/test_audit_fixed_role_hearing.py
+```
+
+固定三角色归档使用[固定角色庭审审计](fixed-role-hearing-audit.md)：绑定书记员事件、三诉讼会话、支持会话、有序trace、外部预期root session、原生稿、正式稿、法官完整body/citations送审、完整SHA与回执原文。回归覆盖摘要送审、citations顺序改写、粗体或引号差异、接受稿不一致、未登记审查调用、trace定位/续接错绑、重复或重叠trace、跨trace toolcall与root绑定、中断/截断及真实旧运行非通过。真实旧运行需设置 `MC_FIXED_ROLE_REAL=1`，同时提供 `MC_FIXED_ROLE_HEARING`、JSON路径数组 `MC_FIXED_ROLE_TRACES` 与归档外取得的 `MC_FIXED_ROLE_ROOT_ID`；启用后缺输入视为测试失败。该反例只证明指定旧运行不满足新合同，不得回头改写旧件；公开测试不硬编码本机路径或原生会话身份。
+
 ## 盲评探针分包回归
 
 ```bash

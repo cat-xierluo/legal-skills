@@ -1,7 +1,7 @@
 ---
 name: moot-court
 description: 基于案卷自动组织多角色模拟庭审。本技能应在用户需要模拟法庭、庭审攻防、质证预演或庭前压力测试时使用：分派法官与民事原被告或刑事控辩角色，通过书记员记录交换发言，形成模拟庭审笔录、争点复盘和补强清单。支持用户加入指定角色。不要用于：裁判结果预测、正式法律意见或无案卷依据的戏剧创作。
-version: "1.2.8"
+version: "1.2.9"
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
 license: CC-BY-NC
@@ -54,7 +54,7 @@ python3 /path/to/moot-court/scripts/clerk.py --run /path/to/case/hearing-001 ini
 1. 主 Agent 使用 `dispatch` 固定角色、争点、阶段、材料版本、已读截止编号和必答发言，并把返回的 packet 按 `turn_id` 原样保存为派发快照。
 2. 用登记的原角色会话 ID 续接，提供本轮 `dispatch` 返回的 packet 快照；角色职责首次给出，必要时重申。核返回 ID 与原会话对应，地址误用或静默新建不能算续接成功。确需重建时，以角色备忘录和可见历史恢复并记录旧／新 ID、原因；用户明确要求固定会话时先报告局部阻塞，不静默降级。不要手工转写、压缩或改写 packet。
 3. 等待完整提交稿。主控先跑机械预检，再对照完整材料清单作保密检查，覆盖转述、短片段及仅有私有来源的细节；无法确认披露范围时退回原角色或停止该回合，不把预检为 0 当成安全证明。此步不判断观点、回应或证明力。只把通过检查的拟公开稿及公开材料送给原法官会话，不发送角色 packet 的私有部分、备忘录或全量清单。
-4. 双方稿件的完整 `body`、`citations` 和公开上下文原样送给原法官会话，不能用摘要或改写稿替代。法官审查实际回应、事实强度、来源桥梁与程序影响，返回接受／退修及理由。主控在调用索引绑定 turn_id、送审稿 SHA-256、法官会话与原始返回；入卷稿必须与被接受稿一致。只移除 JSON 外代码围栏，不整理正文引号、粗体或措辞。回执不是正式发言，不另开 clerk dispatch，也不得塞入双方 submission。法官自己的正式发言自查，不递归审批。
+4. 双方稿件的完整 `body`、`citations` 和公开上下文原样送给原法官会话，不能用摘要或改写稿替代。送审 prompt 必须逐字包含由原稿字段序列化的紧凑 JSON 对象 `{"review_request":{"turn_id":"…","role":"…","draft_sha256":"…"},"body":"…","citations":["…"]}`，不得改变 citations 顺序。法官审查实际回应、事实强度、来源桥梁与程序影响，按非正式 JSON 返回 `{"verdict":"ACCEPT|RETURN","reason":"…","required_fixes":[…]}`；主控保存原始返回。每次审查写入 `review-receipts/index.json`：turn_id、role、draft_path、完整64位draft SHA-256、法官原生session、verdict、receipt_path；宿主提供可回查的原生调用定位时再追加该宿主的定位字段，WorkBuddy用trace_index与trace_line，并把庭前准备、续接验证与支持任务等非发言调用逐条登记为辅助调用，使归档中每条调用都被归类。其他宿主无等价定位时保留可得调用标识并把专项机械审计记为`NOT_VERIFIED`，不因此降低完整原稿与原文保真要求。接受稿与入卷稿逐字一致。只移除角色稿件 JSON 外代码围栏，不整理正文引号、粗体或措辞。回执和索引不是正式发言，不另开 clerk dispatch，也不得塞入双方 submission。法官自己的正式发言自查，不递归审批。
 5. 法官接受后，主控按原稿 `commit` 本轮角色发言；退修则将意见送回原发言角色续接修正，保留首稿及退修记录，不代改正文。关键阶段的法官审查与争点记录在无待交稿时另开 `judge` 正式回合，可与既定主持／归纳合并，不为每个接受回执另占正式发言。后续角色只在前稿入卷后回应。
 
 <!-- skill-lint:constraint MC-SOURCE -->
@@ -118,4 +118,4 @@ python3 /path/to/moot-court/scripts/presubmit_check.py --run /path/to/case/heari
 
 脚本无第三方包、无网络请求、无自动安装，只读指定输入并写入指定演练目录；输出可能包含案卷和策略，按案件材料管理，不纳入公开发布。模型处理材料仍遵循所用宿主的数据策略，“记录脚本离线”不等于模型离线。
 
-开发验证命令：`python3 scripts/test_clerk.py`；入卷前机械预检的回归为 `python3 scripts/test_presubmit_check.py`。准备跨 Runtime 复测时先按[候选包准备](references/runtime-candidate.md)生成不带评测资产的候选与原始任务。核对 Claude 调用时使用 `scripts/index_claude_trace.py`；核对已归档的 WorkBuddy 冷启动运行时使用[原生会话与访问审计](references/workbuddy-trace-audit.md)及 `scripts/test_audit_workbuddy_trace.py`，均为被动取证，不启动代理或阻止其工具访问。索引与审计不单独证明 G5 或领域正确性。合成案例与前向评估入口见 [验证样例](references/evaluation.md)；验证角色输入不含预期答案时，用[盲评探针](references/blind-probe.md)及 `scripts/test_prepare_probe.py`。CLI 与预检只覆盖协议和部分机械边界，语义判断、固定会话与各 Runtime 行为分别实测。
+开发验证命令：`python3 scripts/test_clerk.py`；入卷前机械预检的回归为 `python3 scripts/test_presubmit_check.py`。准备跨 Runtime 复测时先按[候选包准备](references/runtime-candidate.md)生成不带评测资产的候选与原始任务。核对 Claude 调用时使用 `scripts/index_claude_trace.py`；核对已归档的 WorkBuddy 冷启动运行时使用[原生会话与访问审计](references/workbuddy-trace-audit.md)及 `scripts/test_audit_workbuddy_trace.py`；核对固定三角色运行时使用[固定角色庭审审计](references/fixed-role-hearing-audit.md)及 `scripts/test_audit_fixed_role_hearing.py`。以上均为被动取证，不启动代理或阻止其工具访问，索引与审计也不单独证明 G5 或领域正确性。合成案例与前向评估入口见 [验证样例](references/evaluation.md)；验证角色输入不含预期答案时，用[盲评探针](references/blind-probe.md)及 `scripts/test_prepare_probe.py`。CLI 与预检只覆盖协议和部分机械边界，语义判断、固定会话与各 Runtime 行为分别实测。

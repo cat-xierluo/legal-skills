@@ -1,5 +1,23 @@
 # 更新日志
 
+## [1.2.9] - 2026-10-27
+
+### 新增
+
+- WorkBuddy 固定三角色运行的专用被动审计器：复用书记员事件链校验，绑定有序原生 trace、三诉讼会话与显式支持会话，核对 resume/descriptor、原生稿、落盘稿、正式发言、法官完整送审、接受稿与回执原文。中断、截断或无法归属时保持 `NOT_VERIFIED`。
+- 新增 `review-receipts/index.json` 机器索引：登记双方稿每次法官审查的 turn_id、role、稿件路径、完整64位SHA-256、法官session、ACCEPT/RETURN、回执路径与trace定位。索引不是正式事件，不改变 submission schema。
+- 法官非正式审查返回标准化为 JSON `verdict`；主控送审必须携带由原稿 `turn_id/role/draft_sha256/body/citations` 序列化的紧凑 JSON 对象，摘要、删节、citations顺序改变、Markdown/引号规范化、接受稿与入卷稿不一致均无法通过审计；未登记的审查调用也会被反向发现。
+- 归档中每条观察到的 Agent 调用必须归类为正式稿、审查或显式辅助调用，未归类调用一律拒绝；`review_request` 标记跨全部登记会话扫描，非法官会话发起的审查不能隐身。辅助调用的 purpose 为自述标签，审计只证明覆盖完整。
+
+### 修复
+
+- 跨 trace 调用按 `(trace_index, toolcall_id)` 去重；拒绝重复文件与同traceId重叠归档，并要求独立传入预期root session，缺失或不一致只记`NOT_VERIFIED`，避免把不同宿主会话的日志拼接后误验。
+- 报告补充 role-sessions 摘要、事件数量与末事件hash，继续不输出正文或prompt，并以0600独占创建。
+
+### 验证边界
+
+- v1.2.8旧三角色运行保留原状，不补造索引或改写回执；旧运行因中断trace与新索引缺失只能作为问题证据。v1.2.9需在全新WorkBuddy完整庭审中生成索引并运行本审计器后，才可评估固定会话完整闭环。
+
 ## [1.2.8] - 2026-10-27
 
 ### 改进
