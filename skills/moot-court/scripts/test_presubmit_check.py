@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """presubmit_check.py 回归：真实阻断、误伤边界、输入错误与报告不泄露。"""
+import hashlib
 import json
 import subprocess
 import sys
@@ -53,7 +54,7 @@ DOCUMENTS = [
 
 
 def run_check(body, *, documents=None, citations=None, submission=None, manifest=None,
-              packet=None):
+              packet=None, run=None, extra_args=(), json_output=True):
     documents = DOCUMENTS if documents is None else documents
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -75,19 +76,278 @@ def run_check(body, *, documents=None, citations=None, submission=None, manifest
         proc = subprocess.run(
             [sys.executable, "-B", str(SCRIPT), "--packet", str(packet_path),
              "--manifest", str(manifest_path), "--submission", str(submission_path),
-             "--json"],
+             *(["--json"] if json_output else []),
+             *(["--run", str(run)] if run else []), *extra_args],
             capture_output=True, text=True)
-        payload = json.loads(proc.stdout) if proc.stdout.strip() else None
+        payload = (json.loads(proc.stdout) if json_output and proc.stdout.strip() else None)
         return proc, payload
 
 
+def make_run(tmp, documents, name="hearing"):
+    """通过真实书记员 CLI 初始化运行。"""
+    run = tmp / name
+    manifest = tmp / "materials.json"
+    manifest.write_text(json.dumps({"documents": documents}, ensure_ascii=False), encoding="utf-8")
+    clerk_json(run, "init", "--case-type", "civil", "--manifest", str(manifest),
+               "--max-turns", "4")
+    return run
+
+
+def clerk_json(run, *args):
+    proc = subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("clerk.py")),
+                           "--run", str(run), *args],
+                          capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+def dispatch(run):
+    return clerk_json(run, "dispatch", "--role", "plaintiff",
+                      "--issue", "合成", "--stage", "opening", "--prompt", "合成")
+
+
+def submission_for(packet, body, citations=None):
+    return {
+        **packet["submission_template"],
+        "body": body,
+        "citations": ["D-001"] if citations is None else citations,
+    }
+
+
+def file_snapshot(root):
+    return {str(path.relative_to(root)): (path.read_bytes(), path.stat().st_mtime_ns)
+            for path in root.rglob("*") if path.is_file()}
+
+
 class PresubmitCheckTest(unittest.TestCase):
+    def test_run_binding_accepts_current_and_rejects_stale_or_leaky_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+            run = make_run(tmp, documents)
+            packet = dispatch(run)
+            submission = submission_for(packet, "原告请求给付30万元，依据 D-001 的约定。")
+            proc, out = run_check("", documents=documents, packet=packet,
+                                  submission=submission, run=run)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue(out["ok"])
+            self.assertEqual(out["manifest_binding"]["status"], "RUN_BOUND_PREFIX_ONLY")
+            self.assertEqual(out["manifest_binding"]["event_chain_scope"], "VALIDATED_PREFIX")
+            self.assertEqual(out["manifest_binding"]["tail_anchor"], "NOT_AVAILABLE")
+            expected_sha = hashlib.sha256(json.dumps(
+                {"documents": documents}, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":")).encode("utf-8")).hexdigest()
+            self.assertEqual(out["manifest_binding"]["manifest_sha256"], expected_sha)
+            self.assertEqual(out["manifest_binding"]["observed_event_seq"], 2)
+            # 两种清单保持本角色可见子集相同，只改动或漏掉他方材料。
+            changed = json.loads(json.dumps(documents, ensure_ascii=False))
+            changed[3]["text"] = "已删除。"
+            for leaky in (changed, documents[:3] + documents[4:]):
+                with self.subTest(documents=len(leaky)):
+                    proc, _ = run_check("", documents=leaky, packet=packet,
+                                        submission=submission, run=run)
+                    self.assertEqual(proc.returncode, 2)
+                    self.assertIn("当前材料不一致", proc.stderr)
+                    self.assertNotIn("Traceback", proc.stderr)
+
+    def test_run_binding_rejects_after_materials_version_change(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+            run = make_run(tmp, documents)
+            updated = json.loads(json.dumps(documents, ensure_ascii=False))
+            updated[0]["text"] += "双方确认适用第159条。"
+            manifest = tmp / "materials-v2.json"
+            manifest.write_text(json.dumps({"documents": updated}, ensure_ascii=False),
+                                encoding="utf-8")
+            old_packet = dispatch(run)
+            old_submission = submission_for(old_packet, "原告请求。")
+            clerk_json(run, "cancel", "--reason", "合成回合结束，更新材料版本")
+            clerk_json(run, "materials", "--manifest", str(manifest))
+            new_packet = dispatch(run)
+            new_submission = submission_for(new_packet, "原告请求。")
+
+            proc, _ = run_check("", documents=documents, packet=old_packet,
+                                submission=old_submission, run=run)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("当前材料不一致", proc.stderr)
+            proc, _ = run_check("", documents=updated, packet=old_packet,
+                                submission=old_submission, run=run)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("当前派发不一致", proc.stderr)
+            proc, out = run_check(
+                "", documents=updated, packet=new_packet, submission=new_submission, run=run)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue(out["ok"])
+
+    def test_run_binding_rejects_packet_from_another_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+            first_run = make_run(tmp, documents, name="hearing-a")
+            second_run = make_run(tmp, documents, name="hearing-b")
+            first_packet = dispatch(first_run)
+            dispatch(second_run)
+            submission = submission_for(first_packet, "原告请求。")
+            proc, _ = run_check("", documents=documents, packet=first_packet,
+                                submission=submission, run=second_run)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("当前派发不一致", proc.stderr)
+
+    def test_run_binding_rejects_corrupt_event_chain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+            run = make_run(tmp, documents)
+            packet = dispatch(run)
+            submission = submission_for(packet, "原告请求。")
+            event_path = run / "events" / "000002.json"
+            event_path.write_text(event_path.read_text(encoding="utf-8").replace(
+                '"plaintiff"', '"defendant"'), encoding="utf-8")
+            proc, _ = run_check("", documents=documents, packet=packet,
+                                submission=submission, run=run)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("记录校验失败", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+
+    def test_run_binding_reports_missing_events_without_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            run = tmp / "broken"
+            run.mkdir()
+            proc, _ = run_check("原告请求。", run=run)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("庭审记录", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+            run2 = tmp / "empty-events"
+            (run2 / "events").mkdir(parents=True)
+            proc, _ = run_check("原告请求。", run=run2)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("init", proc.stderr)
+
+    def test_run_binding_rejects_deleted_tail_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+            run = make_run(tmp, documents)
+            packet = dispatch(run)
+            submission = submission_for(packet, "原告请求。")
+            (run / "events" / "000002.json").unlink()
+            proc, _ = run_check("", documents=documents, packet=packet,
+                                submission=submission, run=run)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("没有待处理派发", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+
+    def test_tail_truncation_limit_is_explicit(self):
+        for tail in ("cancel", "speech", "materials"):
+            with self.subTest(tail=tail), tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp)
+                documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+                run = make_run(tmp, documents)
+                packet = dispatch(run)
+                submission = submission_for(packet, "原告请求。")
+                if tail == "speech":
+                    path = tmp / "draft.json"
+                    path.write_text(json.dumps(submission), encoding="utf-8")
+                    clerk_json(run, "commit", "--submission", str(path))
+                else:
+                    clerk_json(run, "cancel", "--reason", "合成取消")
+                if tail == "materials":
+                    updated = json.loads(json.dumps(documents))
+                    updated[3]["text"] += "新版本合成事项。"
+                    path = tmp / "v2.json"
+                    path.write_text(json.dumps({"documents": updated}), encoding="utf-8")
+                    clerk_json(run, "materials", "--manifest", str(path))
+                    (run / "events" / "000004.json").unlink()
+                (run / "events" / "000003.json").unlink()
+                proc, out = run_check("", documents=documents, packet=packet,
+                                      submission=submission, run=run)
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                self.assertEqual(out["manifest_binding"]["status"], "RUN_BOUND_PREFIX_ONLY")
+                self.assertEqual(out["manifest_binding"]["tail_anchor"], "NOT_AVAILABLE")
+                self.assertIn("不能发现尾部事件", out["note"])
+
+    def test_cancelled_committed_and_closed_runs_reject_old_packet(self):
+        for terminal in ("cancel", "speech", "close"):
+            with self.subTest(terminal=terminal), tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp)
+                run = make_run(tmp, DOCUMENTS)
+                packet = dispatch(run)
+                submission = submission_for(packet, "原告请求。")
+                if terminal == "speech":
+                    path = tmp / "draft.json"
+                    path.write_text(json.dumps(submission), encoding="utf-8")
+                    clerk_json(run, "commit", "--submission", str(path))
+                else:
+                    clerk_json(run, "cancel", "--reason", "合成取消")
+                if terminal == "close":
+                    clerk_json(run, "close", "--incomplete", "--reason", "合成结束")
+                proc, _ = run_check("", packet=packet, submission=submission, run=run)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+
+    def test_missing_middle_event_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            run = make_run(tmp, DOCUMENTS)
+            dispatch(run)
+            clerk_json(run, "cancel", "--reason", "合成取消")
+            packet = dispatch(run)
+            (run / "events" / "000003.json").unlink()
+            proc, _ = run_check("", packet=packet,
+                                submission=submission_for(packet, "原告请求。"), run=run)
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("记录编号缺失", proc.stderr)
+
+    def test_run_binding_is_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            run = make_run(tmp, DOCUMENTS)
+            packet = dispatch(run)
+            before = file_snapshot(run)
+            submission = submission_for(packet, "原告请求。")
+            proc, _ = run_check("", packet=packet, submission=submission, run=run)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(file_snapshot(run), before)
+            submission = submission_for(packet, "原告依据 P-001 提出主张。")
+            proc, _ = run_check("", packet=packet, submission=submission, run=run)
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertEqual(file_snapshot(run), before)
+
+    def test_text_output_reports_binding_status(self):
+        proc, _ = run_check("原告请求给付30万元，依据 D-001 的约定。", json_output=False)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("清单绑定：SNAPSHOT_ONLY", proc.stdout)
+        proc, _ = run_check("原告依据 P-001 提出主张。", json_output=False)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("清单绑定：SNAPSHOT_ONLY", proc.stdout)
+        self.assertNotIn("P-001", proc.stdout)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+            run = make_run(tmp, documents)
+            packet = dispatch(run)
+            submission = submission_for(packet, "原告请求。")
+            proc, _ = run_check("", documents=documents, packet=packet,
+                                submission=submission, run=run, json_output=False)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("清单绑定：RUN_BOUND_PREFIX_ONLY（VALIDATED_PREFIX）", proc.stdout)
+            self.assertIn("不能检测尾部删除", proc.stdout)
+            submission["body"] = "原告依据 P-001 提出主张。"
+            proc, _ = run_check("", documents=documents, packet=packet,
+                                submission=submission, run=run, json_output=False)
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertIn("清单绑定：RUN_BOUND_PREFIX_ONLY", proc.stdout)
+            self.assertNotIn("P-001", proc.stdout)
+
     def test_clean_submission_passes(self):
         proc, out = run_check("原告请求给付30万元，依据 D-001 的约定。")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertTrue(out["ok"])
         self.assertEqual(out["findings"], [])
         self.assertEqual(out["private_docs_considered"], 3)
+        self.assertEqual(out["manifest_binding"], {"status": "SNAPSHOT_ONLY"})
 
     def test_own_private_id_and_text_block(self):
         proc, out = run_check("原告内部材料 P-001 显示：内部UAT清单42项通过，3项为非致命界面问题。")
@@ -196,6 +456,20 @@ class PresubmitCheckTest(unittest.TestCase):
         proc, out = run_check("按合同第三条及《民法典》第159条主张价款。")
         self.assertEqual(proc.returncode, 0)
         self.assertIn("MC-LAW-UNCITED", [f["rule"] for f in out["findings"]])
+
+    def test_public_document_locator_article_does_not_warn(self):
+        documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))
+        documents.append({
+            **documents[0],
+            "id": "D-003",
+            "title": "聊天摘录",
+            "locator": "聊天第3条",
+            "text": "“仓库小乙”回复：“东西先放仓库，等负责人来验收。”",
+        })
+        proc, out = run_check("按 D-001 定位“合同第3.1条”，另按 D-003 聊天第3条说明。",
+                              documents=documents, citations=["D-001", "D-003"])
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertNotIn("MC-LAW-UNCITED", [f["rule"] for f in out["findings"]])
 
     def test_public_id_prefix_does_not_match_private_id(self):
         documents = json.loads(json.dumps(DOCUMENTS, ensure_ascii=False))

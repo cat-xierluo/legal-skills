@@ -111,6 +111,48 @@ def bind_manifest(packet, manifest):
         fail("manifest 与本轮 packet 材料不一致；请使用派发时的完整材料快照")
 
 
+def load_run_state(run):
+    """复用书记员的只读事件校验与回放，避免在预检里另造一套协议解析。"""
+    # 该脚本可能由用户直接运行而不带 -B；禁止 import 在 Skill 源码树生成 pyc。
+    sys.dont_write_bytecode = True
+    try:
+        import clerk
+    except ImportError as exc:
+        fail(f"无法加载书记员模块：{type(exc).__name__}")
+    try:
+        events = clerk.load_events(run)
+        state = clerk.replay(events)
+        clerk.manifest_check(state["manifest"], state["roles"])
+    except clerk.ClerkError as exc:
+        fail(f"run 事件链校验失败：{exc}")
+    except (KeyError, TypeError, ValueError, OSError) as exc:
+        fail(f"run 事件或材料结构损坏：{type(exc).__name__}")
+    return clerk, state, events[-1]
+
+
+def bind_run(packet, manifest, run):
+    """绑定当前事件前缀、材料版本与当前派发；仅使用书记员的只读函数。"""
+    clerk, state, last_event = load_run_state(run)
+    if state.get("closed") is not None:
+        fail("run 已关闭；不能再进行入卷前预检")
+    if state.get("active") is None:
+        fail("run 当前没有待处理派发；packet 可能已取消、已入卷或已过期")
+    if clerk.canonical(manifest) != clerk.canonical(state["manifest"]):
+        fail("--manifest 与 run 事件链当前材料不一致；请使用派发时的完整快照")
+    if clerk.canonical(packet["assignment"]) != clerk.canonical(state["active"]):
+        fail("packet 与 run 当前派发不一致；请使用本 run 当前回合的原样 packet")
+    return {
+        "status": "RUN_BOUND_PREFIX_ONLY",
+        "run_id": state["run_id"],
+        "material_version": state["material_version"],
+        "manifest_sha256": clerk.digest(state["manifest"]),
+        "observed_event_seq": last_event["seq"],
+        "observed_event_sha256": last_event["hash"],
+        "event_chain_scope": "VALIDATED_PREFIX",
+        "tail_anchor": "NOT_AVAILABLE",
+    }
+
+
 def split_visibility(documents):
     """公开稿只以 visible_to == ["all"] 为可引用范围。
 
@@ -188,6 +230,9 @@ def main(argv=None):
     parser.add_argument("--packet", required=True, help="dispatch 返回的原样 packet JSON")
     parser.add_argument("--manifest", required=True,
                         help="本次运行当前完整材料清单；仅凭角色 packet 无法发现他方私有材料")
+    parser.add_argument("--run", default=None,
+                        help="可选：只读校验书记员现存事件前缀，将完整清单与该前缀中的派发核对；"
+                             "无独立尾部锚点，不能检测尾部删除或目录回滚")
     parser.add_argument("--submission", required=True, help="角色提交稿 JSON")
     parser.add_argument("--json", action="store_true", help="只输出 JSON")
     args = parser.parse_args(argv)
@@ -200,10 +245,20 @@ def main(argv=None):
         validate_manifest(manifest)
         validate_submission(submission)
         bind_packet_and_submission(packet, submission)
+        manifest_binding = {"status": "SNAPSHOT_ONLY"}
+        if args.run:
+            run_dir = Path(args.run).expanduser()
+            if not run_dir.is_dir():
+                fail(f"run 目录不存在：{run_dir}")
+            manifest_binding = bind_run(packet, manifest, run_dir)
         bind_manifest(packet, manifest)
 
         public_docs, private_docs = split_visibility(manifest["documents"])
-        public_compact = compact("\n".join(doc["text"] for doc in public_docs))
+        public_corpus = "\n".join(
+            "\n".join((doc["text"], doc["title"], doc["locator"]))
+            for doc in public_docs
+        )
+        public_compact = compact(public_corpus)
         public_shingles = set()
         for doc in public_docs:
             public_shingles.update(shingles(compact(doc["text"])))
@@ -246,7 +301,11 @@ def main(argv=None):
             "public_docs_considered": len(public_docs),
             "private_docs_considered": len(private_docs),
             "findings": findings,
+            "manifest_binding": manifest_binding,
             "note": "仅机械比对；不判断证明力、法条适用或观点强弱。"
+                    "未提供 --run 时清单仅为调用方快照，不能证明与书记员当前版本绑定；"
+                    "提供 --run 时也只证明当前可见事件前缀，协议没有独立尾部锚点，"
+                    "不能发现尾部事件整段删除或目录回滚；"
                     "报告已隐去私有编号与原文，不得粘贴进公开笔录、cancel 原因或角色上下文。",
         }
         if args.json:
@@ -255,6 +314,14 @@ def main(argv=None):
             for finding in findings:
                 mark = "阻断" if finding["severity"] == "block" else "提示"
                 print(f"[{mark}] {finding['rule']}：{finding['detail']}")
+            binding = manifest_binding["status"]
+            if manifest_binding.get("event_chain_scope"):
+                binding += f"（{manifest_binding['event_chain_scope']}）"
+            print(f"清单绑定：{binding}")
+            if args.run:
+                print("绑定范围：仅本次读取到的事件前缀；无独立尾部锚点，不能检测尾部删除或目录回滚。")
+            else:
+                print("绑定范围：仅调用方快照；未与书记员运行核对。")
             print("通过：未发现阻断项" if not blocked else f"未通过：{len(blocked)} 项阻断")
         return 1 if blocked else 0
     except SystemExit:

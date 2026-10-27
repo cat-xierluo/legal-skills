@@ -25,7 +25,9 @@ python3 -B scripts/test_presubmit_check.py
 python3 -B scripts/test_prepare_runtime_candidate.py
 ```
 
-预检回归覆盖正常公开引用、私有编号与独有原文阻断、他方材料检测、快照错配、结构错误退出码和报告脱敏；公开引文与私有备忘的重合不能被机械判为泄露。完整清单只给主控，不能随测试便利送给角色。原文窗口只比较去空白后连续 10 字，不识别短片段、标点改写或语义转述；法条形态只作提示，不认证法源。
+预检回归覆盖正常公开引用、私有编号与独有原文阻断、他方材料检测、快照错配、结构错误退出码和报告脱敏；公开引文与私有备忘的重合不能被机械判为泄露。`--run` 用例使用真实书记员 `init/dispatch`，覆盖清单不一致、materials 变更、错误 run、事件 hash 损坏、中间缺号与无待处理派发。JSON 和文本均须显示 `RUN_BOUND_PREFIX_ONLY` 或 `SNAPSHOT_ONLY`。
+
+单独保留尾部截断反例：删除末尾 dispatch 可因无 active 被拒，但删除末尾 cancel／speech 或截断后续材料更新，可能恢复为仍有 active 的合法前缀并返回 0。结果必须显示 `VALIDATED_PREFIX`、`tail_anchor=NOT_AVAILABLE`，不能将其记为尾部丢失已检测；此限制沿[书记员协议](clerk-protocol.md)。完整清单只给主控，不能随测试便利送给角色。原文窗口只比较去空白后连续 10 字，不识别短片段、标点改写或语义转述；法条形态只作提示，不认证法源。
 
 候选准备按[候选包流程](runtime-candidate.md)检查生成物、排除集、引用、输入摘要与路径拒绝，消费 bundle 内的 Skill 和案卷做真实书记员初始化。准备通过不能代替 G5。重复事件身份与原生乱序的支持合同仍沿索引器既有保守行为，不因覆盖输出新增而扩大接受范围。
 

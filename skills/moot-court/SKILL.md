@@ -1,7 +1,7 @@
 ---
 name: moot-court
 description: 基于案卷自动组织多角色模拟庭审。本技能应在用户需要模拟法庭、庭审攻防、质证预演或庭前压力测试时使用：分派法官与民事原被告或刑事控辩角色，通过书记员记录交换发言，形成模拟庭审笔录、争点复盘和补强清单。支持用户加入指定角色。不要用于：裁判结果预测、正式法律意见或无案卷依据的戏剧创作。
-version: "1.2.6"
+version: "1.2.7"
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
 license: CC-BY-NC
@@ -72,13 +72,15 @@ python3 /path/to/moot-court/scripts/clerk.py --run /path/to/case/hearing-001 ini
 
 主控也不代改角色正文。发现越界、漏答或来源不实时，一律退回原角色修稿，或按更正回合处理；不得以“只改一句话”“加个待核验说明”等技术性理由就地改写后入卷。确已改写入卷的，须在运行说明中记录改写范围与原因，交由独立复核评价。
 
-入卷前先跑机械预检。主控提供派发时的完整材料快照（包括各方私有材料），角色仍只接收自己的 packet：
+入卷前先跑机械预检。主控提供派发时的完整材料快照（包括各方私有材料），角色仍只接收自己的 packet。提供 `--run` 时，预检只读校验现存事件前缀，核对完整清单与该前缀中的运行和待处理派发；不提供时只核对调用方快照：
 
 ```bash
-python3 /path/to/moot-court/scripts/presubmit_check.py --packet /path/to/calls/T-0002-packet.json --manifest /path/to/materials-v1.json --submission /path/to/submission.json
+python3 /path/to/moot-court/scripts/presubmit_check.py --run /path/to/case/hearing-001 --packet /path/to/calls/T-0002-packet.json --manifest /path/to/materials-v1.json --submission /path/to/submission.json
 ```
 
-退出码 1 表示发现非公开编号／引用或原文匹配，须退回原角色修稿；2 表示输入或快照不一致，先修复输入；0 仅说明未发现机械阻断，法条条号另以提示报告。工具只识别编号和去空白后至少 10 字的原文窗口，不能识别转述、短片段或全部法源问题；法条提示仍须主控处理。预检报告不回显私有编号或原文，保留在主控私有记录；不得复制进公开笔录或取消原因。多方可见但未标为 `[all]` 的材料仍须先公开并重派。
+退出码 1 表示非公开编号／引用或原文匹配，退回原角色修稿；2 表示输入、事件链或快照不一致，先修复输入；0 仅表示未发现机械阻断。JSON 和文本均报告绑定状态：有 `--run` 时为 `RUN_BOUND_PREFIX_ONLY`，无 `--run` 时为 `SNAPSHOT_ONLY`。前者只验证本次读到的连续前缀；没有独立尾部锚点，不能检测整段尾部删除或目录回滚。主控串行执行预检与入卷；派发或材料变化后须重跑，`commit` 仍作入卷时校验。
+
+工具只识别编号和去空白后至少 10 字的私有独有原文窗口，不能识别转述、短片段或全部法源问题；法条条号提示仍须主控处理。报告不回显私有编号或原文，留在主控私有记录，不得复制进公开笔录或取消原因。多方可见但未标为 `[all]` 的材料仍须先公开并重派。
 
 一轮交流由具体主张／问题、指定回应和必要的追问／主持处理组成，可含多个正式发言。默认每争点最多两轮，有实质新问题可延长至四轮；默认总派发上限 40 次，预留双方总结与法官归纳空间。有限时间优先主要争点，未覆盖项目明确列出。用户可调整预算；不得无限研究、追问或自行追加运行预算。
 
