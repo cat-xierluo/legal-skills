@@ -1,5 +1,11 @@
 # Verification Gate Skill 变更记录
 
+## [Unreleased]
+
+### 兼容性
+
+- 将 `homepage`、`author`、`version` 从顶层 frontmatter 迁移到 `metadata`，对齐当前 Codex `quick_validate.py` 结构；触发描述和验证行为不变。
+
 ## [1.3.0] - 2026-09-05
 
 ### 新增
