@@ -4,7 +4,9 @@
     "lawyer-example": {
       "name": "示例律师",
       "mobile": null,
-      "id_last4": null
+      "id_last4": null,
+      "delivery_recipient": false,
+      "note": null
     }
   }
 }

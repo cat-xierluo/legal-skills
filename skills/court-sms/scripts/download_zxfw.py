@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
-from lawyer_config import DEFAULT_PATH, ProfileError, select_identity
+from lawyer_config import DEFAULT_PATH, ProfileError, load_profiles, select_identity
 
 
 API_ENDPOINT = "https://zxfw.court.gov.cn/yzw/yzw-zxfw-sdfw/api/v1/sdfw/getWsListBySdbhNew"
@@ -31,6 +31,7 @@ IDENTITY_GATE_ENDPOINT = API_ENDPOINT.rsplit("/", 1)[0] + "/getSfhyKg"
 IDENTITY_CHECK_ENDPOINT = API_ENDPOINT.rsplit("/", 1)[0] + "/checkSdryxx"
 REQUIRED_PARAMS = ("qdbh", "sdbh", "sdsin")
 ATTEMPTS = 3
+MAX_IDENTITY_ATTEMPTS = 2
 RETRY_DELAYS = (3.0, 8.0)
 REQUEST_TIMEOUT = 30.0
 DOWNLOAD_TIMEOUT = 60.0
@@ -144,7 +145,8 @@ def identity_gate(params, *, timeout, requester=None):
     return {"status": "unknown", "reason": "identity_gate_unconfirmed"}
 
 
-def verify_identity(params, *, timeout, config_path=DEFAULT_PATH, lawyer_id=None, method="sjhm", requester=None):
+def verify_identity(params, *, timeout, config_path=DEFAULT_PATH, lawyer_id=None, method="sjhm",
+                    requester=None, max_attempts=2):
     try:
         selected, last4 = select_identity(config_path, lawyer_id, method)
     except ProfileError as error:
@@ -160,6 +162,68 @@ def verify_identity(params, *, timeout, config_path=DEFAULT_PATH, lawyer_id=None
     if isinstance(response, dict) and response.get("code") == 200:
         return {"status": "verified", "lawyer_id": selected, "method": method}
     return {"status": "rejected", "reason": "identity_check_rejected", "lawyer_id": selected}
+
+
+def identity_candidates(path=DEFAULT_PATH, lawyer_id=None, method="sjhm"):
+    """List the identities a single delivery may legitimately be checked against."""
+    profiles = load_profiles(path)["lawyers"]
+    if lawyer_id is None:
+        # Enumerating configured lawyers would be guessing identities. A single
+        # confirmed recipient is the only case that may proceed without an ID.
+        recipients = [key for key, value in profiles.items() if value.get("delivery_recipient")]
+        if len(recipients) != 1:
+            raise ProfileError("lawyer_selection_required")
+        lawyer_id = recipients[0]
+    if lawyer_id not in profiles:
+        raise ProfileError("unknown_lawyer_id")
+    selected = [lawyer_id]
+    profile = profiles[lawyer_id]
+    if method == "sjhm" and not profile.get("mobile"):
+        return []
+    if method == "zjhm" and not profile.get("id_last4"):
+        return []
+    candidates = []
+    for key in selected:
+        profile = profiles[key]
+        if profile.get("mobile"):
+            candidates.append({"lawyer_id": key, "method": "sjhm"})
+        if profile.get("id_last4"):
+            candidates.append({"lawyer_id": key, "method": "zjhm"})
+    # A requested method is tried first; the other one stays as the fallback.
+    candidates.sort(key=lambda candidate: candidate["method"] != method)
+    return candidates
+
+
+def verify_identity_candidates(params, *, timeout, config_path=DEFAULT_PATH, lawyer_id=None,
+                               method="sjhm", requester=None, max_attempts=2, sleeper=time.sleep):
+    """Try only the identities configured for this delivery, with a bounded budget."""
+    max_attempts = min(MAX_IDENTITY_ATTEMPTS, max(1, int(max_attempts)))
+    try:
+        candidates = identity_candidates(config_path, lawyer_id, method)
+    except ProfileError as error:
+        return {"status": "needs_config", "reason": str(error)}
+    if not candidates:
+        return {"status": "needs_config", "reason": f"missing_{method}_credential"}
+    if len(candidates) > max_attempts:
+        return {"status": "needs_config", "reason": "too_many_identity_candidates", "candidates": len(candidates)}
+    attempts = []
+    for index, candidate in enumerate(candidates):
+        result = verify_identity(
+            params, timeout=timeout, config_path=config_path,
+            lawyer_id=candidate["lawyer_id"], method=candidate["method"], requester=requester,
+        )
+        attempts.append({"lawyer_id": candidate["lawyer_id"], "method": candidate["method"], "status": result["status"]})
+        if result["status"] == "verified":
+            return {"status": "verified", "lawyer_id": candidate["lawyer_id"],
+                    "method": candidate["method"], "attempts": attempts}
+        if result["status"] == "needs_config":
+            return {"status": result["status"], "reason": result.get("reason"), "attempts": attempts}
+        if result["status"] == "unknown":
+            # The request outcome is undetermined; do not spend another attempt.
+            return {"status": "unknown", "reason": result.get("reason"), "attempts": attempts}
+        if index + 1 < len(candidates):
+            sleeper(1.0)
+    return {"status": "rejected", "reason": "identity_check_rejected", "attempts": attempts}
 
 
 def fetch_documents(
@@ -313,6 +377,8 @@ def run(
     lawyer_id: Optional[str] = None,
     lawyers_config: Path = DEFAULT_PATH,
     identity_method: str = "sjhm",
+    identity_attempts: int = 2,
+    identity_only: bool = False,
     fetcher: Optional[Callable] = None,
     downloader: Optional[Callable] = None,
     receipt_sender: Optional[Callable] = None,
@@ -327,7 +393,7 @@ def run(
     downloader = downloader or download_file
     receipt_sender = receipt_sender or confirm_receipt
     gate_checker = gate_checker or identity_gate
-    identity_checker = identity_checker or verify_identity
+    identity_checker = identity_checker or verify_identity_candidates
     session = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def requester(*args, **kwargs):
@@ -352,10 +418,15 @@ def run(
             manifest["identity"] = identity_checker(
                 params, timeout=timeout, config_path=lawyers_config,
                 lawyer_id=lawyer_id, method=identity_method, requester=requester,
+                max_attempts=identity_attempts,
             )
         identity_status = manifest["identity"]["status"]
         if identity_status not in {"not_required", "verified"}:
             manifest["status"] = "needs_config" if identity_status == "needs_config" else "identity_blocked"
+            return manifest
+        if identity_only:
+            manifest["receipt"] = {"status": "not_requested", "reason": "identity_only_mode"}
+            manifest["status"] = "identity_checked"
             return manifest
         if receipt_authorized:
             manifest["receipt"] = receipt_sender(params, timeout=timeout, requester=requester)
@@ -415,18 +486,23 @@ def main() -> int:
     parser.add_argument("--lawyer-id", help="profile ID matching the delivery recipient")
     parser.add_argument("--lawyers-config", type=Path, default=DEFAULT_PATH, help="private lawyer configuration")
     parser.add_argument("--identity-method", choices=("sjhm", "zjhm"), default="sjhm", help="phone or document-number last four")
+    parser.add_argument("--identity-attempts", type=int, default=2, help="identity attempts per delivery, 1-2")
+    parser.add_argument("--identity-only", action="store_true",
+                        help="verify identity only; never send receipt or fetch the document list")
     args = parser.parse_args()
     try:
         manifest = run(
             args.url, args.output, timeout=args.timeout, download_timeout=args.download_timeout,
             attempts=args.attempts, receipt_authorized=args.confirm_receipt,
             lawyer_id=args.lawyer_id, lawyers_config=args.lawyers_config, identity_method=args.identity_method,
+            identity_attempts=args.identity_attempts,
+            identity_only=args.identity_only,
         )
     except (ValueError, OSError) as error:
         print(json.dumps({"status": "error", "reason": str(error)}, ensure_ascii=False))
         return 2
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
-    return 0 if manifest.get("status") == "downloaded" else 2
+    return 0 if manifest.get("status") in {"downloaded", "identity_checked"} else 2
 
 
 if __name__ == "__main__":

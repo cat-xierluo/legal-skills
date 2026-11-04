@@ -69,15 +69,20 @@ def select_identity(path=DEFAULT_PATH, lawyer_id=None, method="sjhm"):
 def save_profile(path, lawyer_id, name, updates):
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", lawyer_id) or not name.strip():
         raise ProfileError("invalid_lawyer_id_or_name")
-    if not isinstance(updates, dict) or set(updates) - {"mobile", "id_last4"}:
+    if not isinstance(updates, dict) or set(updates) - {"mobile", "id_last4", "delivery_recipient", "note"}:
         raise ProfileError("invalid_profile_fields")
-    cleaned = dict(updates)
+    # An explicit null clears nothing: keep the stored value.
+    cleaned = {key: value for key, value in updates.items() if value is not None}
     if "mobile" in cleaned and cleaned["mobile"] is not None:
         cleaned["mobile"] = normalize_mobile(cleaned["mobile"])
     if "id_last4" in cleaned and cleaned["id_last4"] is not None:
         value = cleaned["id_last4"]
         if not isinstance(value, str) or not re.fullmatch(r"[0-9a-zA-Z]{4}", value):
             raise ProfileError("invalid_id_last4")
+    if "delivery_recipient" in cleaned and not isinstance(cleaned["delivery_recipient"], bool):
+        raise ProfileError("invalid_delivery_recipient_flag")
+    if "note" in cleaned and cleaned["note"] is not None and not isinstance(cleaned["note"], str):
+        raise ProfileError("invalid_note")
     path = Path(path)
     if path.is_symlink():
         raise ProfileError("config_symlink_not_supported")
@@ -121,7 +126,11 @@ def main():
     getter = sub.add_parser("get")
     getter.add_argument("--lawyer-id")
     getter.add_argument("--method", choices=("sjhm", "zjhm"), default="sjhm")
+    getter.add_argument("--reveal", action="store_true", help="print the last four digits; off by default")
     sub.add_parser("list")
+    marker = sub.add_parser("mark")
+    marker.add_argument("--lawyer-id", required=True)
+    marker.add_argument("--delivery-recipient", choices=("true", "false"), required=True)
     args = parser.parse_args()
     try:
         if args.action == "set":
@@ -129,7 +138,19 @@ def main():
             result = save_profile(args.config, args.lawyer_id, args.name, updates)
         elif args.action == "get":
             lawyer_id, tail = select_identity(args.config, args.lawyer_id, args.method)
-            result = {"lawyer_id": lawyer_id, "method": args.method, "last4": tail}
+            result = {"lawyer_id": lawyer_id, "method": args.method}
+            if args.reveal:
+                result["last4"] = tail
+            else:
+                result["last4_available"] = True
+        elif args.action == "mark":
+            profiles = load_profiles(args.config)["lawyers"]
+            if args.lawyer_id not in profiles:
+                raise ProfileError("unknown_lawyer_id")
+            result = save_profile(
+                args.config, args.lawyer_id, profiles[args.lawyer_id]["name"],
+                {"delivery_recipient": args.delivery_recipient == "true"},
+            )
         else:
             result = {"lawyers": [
                 {"lawyer_id": key, "name": value["name"],

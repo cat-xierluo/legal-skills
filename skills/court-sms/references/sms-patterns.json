@@ -23,7 +23,9 @@
           "request_body": "原 qdbh/sdbh/sdsin 和可选 mm；核验另加 jylx=sjhm(手机号)/zjhm(证件) 与 jyz=对应后四位",
           "profiles_file": "config/lawyers.json",
           "setup_script": "scripts/lawyer_config.py",
-          "on_missing": "首次需要时询问该位律师的姓名和手机号并保存；多位律师须先确认本次受送达人，不轮流试",
+          "on_missing": "首次需要时询问该位受送达人的姓名和手机号并保存；多位候选须先确认本次受送达人",
+          "recipient_scope": "关卡核送达记录上的受送达人，可能是客户本人而非律师；配置delivery_recipient标记",
+          "retry_budget": "单次交付默认最多2次核验请求；允许同一人两种方式与已确认归属的另一位，禁止遍历号码",
           "on_rejected_or_unknown": "不继续签收/取列表，不自动猜测后四位；核对同一律师或实际页面",
           "reference": "references/lawyer-identity.md"
         },
