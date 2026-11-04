@@ -2,9 +2,9 @@
 name: court-sms
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.5.5"
+version: "1.6.0"
 license: MIT
-description: 本技能应在用户收到法院短信（文书送达、立案通知、开庭提醒等）时使用，自动提取案号、当事人、下载链接，下载文书并归档到对应案件目录。会落盘敏感诉讼数据到本地，请确认目标位置私密。
+description: 本技能应在用户收到法院短信（文书送达、立案通知、开庭提醒等）时使用，解析链接、处理手机号或证件后四位核验、下载文书并归档。支持本机私有的多律师手机号配置，首次缺失时询问并保存。会落盘敏感诉讼数据，请使用私密位置。
 ---
 
 # 法院短信识别与文书下载
@@ -15,6 +15,8 @@ description: 本技能应在用户收到法院短信（文书送达、立案通�
 
 - 下载的文书与归档记录会**落到本地文件系统**（案件目录 + skill 内部 `archive/`）。案件目录位置由 `config/workspace.json` 的 `case_root` 决定（未配置时用当前工作目录），请把它指向仅你本人可访问的私密路径，且勿提交到公开仓库或同步到第三方服务。
 - 处理 zxfw 链接会向短信中对应的法院送达平台发起 HTTPS 请求，并把返回文书下载到本机暂存目录；本 Skill 不向其他第三方发送案件数据。
+- zxfw 的签收确认会向法院写入查收记录。仅在用户已明确授权签收时使用 `--confirm-receipt`；一般下载请求先取列表，若页面要求签收再针对该操作取得授权。已有授权直接复用。
+- 新版身份核验所需律师手机号保存在 Skill 内部 `config/lawyers.json`；首次需要时询问该位律师并保存，以后按受送达人复用。完整手机号只存本机，发往核验接口的仅是后四位；证件方式只按需保存证件后四位，不收集完整身份证号。
 - 涉及登录凭证（账号、密码、验证码）的步骤，在你粘贴含相关信息的短信后默认自动代入，以实现无感下载。
 - 新建案件目录、写入内部归档记录均按流程自动执行，无需逐步确认。
 
@@ -84,7 +86,7 @@ https://zxfw.court.gov.cn/zxfw/#/pagesAjkj/app/wssd/index?qdbh=xxx&sdbh=xxx&sdsi
 
 | 平台 | 域名 | 下载方式 | 提取参数 |
 |------|------|----------|----------|
-| 全国法院统一送达平台 | `zxfw.court.gov.cn` | 标准库脚本 API 直连（慢响应重试）→ 浏览器降级 | qdbh, sdbh, sdsin |
+| 全国法院统一送达平台 | `zxfw.court.gov.cn` | 身份核验开关 → 按需后四位核验 → 已授权签收 → 列表下载；失败再浏览器 | qdbh, sdbh, sdsin；可选 mm |
 | 广东法院电子送达 | `sd.gdems.com` | 浏览器自动化 | 路径中的送达标识码 |
 | 集约送达平台 | `jysd.10102368.com` | 浏览器自动化 | key |
 | 湖北电子送达 | `dzsd.hbfy.gov.cn` | HTTP API（免账号）/ 浏览器自动化（账号模式） | 免账号：msg；账号模式：账号+密码从正文提取 |
@@ -138,12 +140,14 @@ https://zxfw.court.gov.cn/zxfw/#/pagesAjkj/app/wssd/index?qdbh=xxx&sdbh=xxx&sdsi
 
 ### 第三步：文书下载
 
+zxfw 新版核验与多律师配置先读 [律师身份核验](references/lawyer-identity.md)：需要核验时才准备资料，按本次受送达律师匹配 `lawyer_id`；配置缺失先询问姓名和手机号，保存后接续，不重复询问已有资料，也不轮流试其他律师的号码。
+
 > **平台判断**：根据第一步识别的链接域名，选择下载策略。
 > - `zxfw.court.gov.cn` → 方案一（API 直连）→ 方案二 → 方案三
 > - `sd.gdems.com` 或 `jysd.10102368.com` → 跳过方案一，直接方案二 → 方案三
 > - `dzsd.hbfy.gov.cn` → 湖北专属流程（见下方）
 > - `sfpt.cdfy12368.gov.cn`（含广西实例 `171.106.48.55:28083`）→ SFDW 专属流程（见下方）
-> - 未知域名但 URL 路径匹配已知平台特征 → 按路径识别平台（同构异域名支持）
+> - 未知域名但 URL 路径匹配已知平台特征 → 按路径识别平台类别；zxfw 下载器调用固定官方后端，不能仅凭路径认定任意别名实例与其数据互通
 > - 完全无法识别 → 提示用户提供链接信息
 >
 > **⛔ 降级铁律**：严格串行，禁止并行。当前方案成功即停止，绝不降级。禁止"双保险"并行尝试多个方案。
@@ -152,70 +156,55 @@ https://zxfw.court.gov.cn/zxfw/#/pagesAjkj/app/wssd/index?qdbh=xxx&sdbh=xxx&sdsi
 
 | 依赖 | 用途 | 适用方案 | 安装方式 |
 |------|------|----------|----------|
-| Python 3.8+ | 送达证据检查（标准库，无需 pip） | 期限核对前 | macOS/Linux 使用已有 `python3`；缺少时提示安装后重试期限核对 |
+| Python 3.8+ | zxfw 下载与送达证据检查（标准库，无需 pip） | 方案一及期限核对前 | 使用已有 `python3` |
 | `curl` | 其他平台 API 与诊断 | 多平台 | macOS/Linux 预装 |
 | `jq` | JSON 解析（可选） | 其他平台手工诊断 | `brew install jq` |
-| Playwright | 浏览器自动化 | 方案二/三 | 见下方 |
+| Playwright 或宿主已有浏览器工具 | 页面、网络监听和下载 | 方案二/三 | 优先复用当前环境已配置的能力 |
 
-**Playwright 安装指引**（仅方案二/三需要）：
+**浏览器依赖**：API 失败后先发现宿主实际提供的浏览器/MCP/CLI 能力；缺少时说明具体缺口，按用户环境已有授权处理安装，不假定某个固定 MCP 名称或全局安装已存在。
 
-```bash
-# 方案二: Playwright CLI
-npm install -g playwright
-npx playwright install chromium
-
-# 方案三: Playwright MCP（需在 Claude Code 设置中配置）
-# 在 settings.json 的 mcpServers 中添加：
-# "playwright": { "command": "npx", "args": ["@anthropic-ai/mcp-playwright"] }
-```
-
-> **⛔ 大多数情况下不需要 Playwright**：zxfw 平台方案一先用标准库脚本调用 API，无需浏览器。仅 gdems/jysd 平台或**方案一按新重试策略耗尽后**才需要方案二/三。禁止在方案一执行期间同时打开浏览器。
+> **zxfw 先走 API**：瞬态失败按下述策略重试；非 JSON、参数/业务错误、空列表等按实际原因处理，必要时再串行进入浏览器。不要在 API 下载尚未结束时同时打开同一送达页面。
 
 #### 方案一 — API 直连（优先）
 
-完全无头，无需浏览器。优先运行本 Skill 自带的标准库脚本；它会从 SPA fragment query 中提取参数、按新平台行为重试慢响应、下载文书并生成 `download-manifest.json`。
+使用 [标准库下载器](scripts/download_zxfw.py)，从 SPA fragment query 中提取参数，先检查身份核验开关，按需读取律师私有配置并在同一HTTP会话中提交后四位，再处理签收与下载。每次在 `--output` 下创建独立私密目录，结果的 `manifest_path` 指向本次清单。
 
-**API 信息**：
+**当前上游流程**（2026-11-04 核对，固定来源见 [归属声明](references/ATTRIBUTION.md)）：
 
-- 端点：`POST https://zxfw.court.gov.cn/yzw/yzw-zxfw-sdfw/api/v1/sdfw/getWsListBySdbhNew`
-- Content-Type：`application/json`
-- 请求体：`{ "qdbh": "xxx", "sdbh": "xxx", "sdsin": "xxx" }`（从短信 URL 提取）
-- 响应字段：`data[].c_wsmc`（文书名称）、`data[].wjlj`（OSS 签名下载链接）、`data[].c_fymc`（法院名称）；实测无 `dt_cjsj`，不得把生成/下载时间当送达时间
-- 每次列表请求最长等待 30 秒；新生成送达首次请求可能超过 30 秒，之后同参数请求会显著变快，因此只对网络/超时/5xx 等瞬态失败重试 3 次（间隔 3 秒、8 秒）
-- `code != 200` 是法院端最终业务答复，不重复打同一 API；核对错误信息后再决定是否走浏览器或提示链接失效
-- OSS 签名 URL 约一小时过期；获取后立即下载，manifest 不保存签名 URL，避免敏感凭证扩散
+- 同一基址 `https://zxfw.court.gov.cn/yzw/yzw-zxfw-sdfw/api/v1/sdfw/` 下，上游先调用 `updateSdxxBySdzt` 签收，再调用 `getWsListBySdbhNew` 取列表；两个接口仍用 `POST application/json` 及 `{qdbh,sdbh,sdsin}`。这不是列表接口改名。
+- 官网已新增 `getSfhyKg` 开关与 `checkSdryxx` 后四位核验，法穿当前下载器尚未包含这段。核验请求保留链接可选 `mm`，加 `jylx=sjhm/zjhm`、`jyz=后四位`；**本下载器先核验再进入原有签收→列表流程**。开关未知、资料缺失或核验拒绝时不绕过，不继续签收/列表。完整字段、配置录入与浏览器操作见上述参考。
+- 本下载器在显式 `--confirm-receipt` 时执行上述顺序；默认省略签收写入。签收只发送一次，响应丢失或无法解析记 `receipt.status=unknown`，明确非200业务码记 `unconfirmed`，均不自动重发，继续尝试取列表。业务成功记 `receipt.status=confirmed`，也不能直接填入法律送达日期或起算期限。
+- 列表仍返回 `c_wsmc`（名称）、`wjlj`（签名下载地址）、`c_fymc`（法院名称）等；不要求 `dt_cjsj`。上游报告新生成送达首次列表请求可能超过30秒：默认网络超时30秒，最多尝试3次，间隔3秒/8秒。超时是网络操作的超时设置，不是整次任务的硬性时限。
+- 网络/超时、HTTP 408/425/429/5xx 可重试；JSON 中 `code != 200` 或非 JSON 响应不机械重试。不据业务错误单独认定链接永久失效。
+- 获取 `wjlj` 后立即下载，不假定固定有效期。签名地址403等失败时保留成功文件，先刷新列表获取该文书的新地址，仍失败再进入浏览器，避免整批重复下载。
+- 下载器拒绝空文件、HTML错误页、已支持格式头不符及已知长度不符的响应，中断片段会清理。支持PDF、ZIP/OOXML/OFD、旧Office与常见图片的基础格式检查；JSON文书无法与通用错误响应可靠区分，记 `unverified_json_document`，未知格式记 `unsupported_file_format`，均交浏览器或人工核验。基础检查不替代后续打开文书、页数及完整性核验。
 
 ```bash
-# 输出目录必须是本机私密暂存目录；命令最长可能等待约 101 秒
+# 默认只取列表并下载，不写签收记录
 python3 scripts/download_zxfw.py \
   --url "{短信中的 zxfw 链接}" \
+  --lawyer-id "{已确认受送达律师的配置ID}" \
   --output /tmp/court-sms-staging/
 
-# status=confirmed 后读取 manifest，进入文书解析、送达证据核对与归档
-cat /tmp/court-sms-staging/download-manifest.json
+# 用户已经明确授权签收时，在同一命令中加 --confirm-receipt
 ```
 
-#### 方案二 — 无头浏览器（Playwright CLI）
+读取输出：`needs_config` 时补该位律师资料，`identity_blocked` 时核对同一人资料或服务状态；`downloaded` 才表示全部文件通过基础检查，`partial` 仅补失败项，`empty/error` 不算成功。`identity`、`receipt` 与下载状态分别处理；`manifest_path` 不固定在暂存根目录。身份核验、签收响应或下载成功均不自动确定法律送达日期。
 
-当方案一按重试策略耗尽（`status=error` 且 reason 为 `TransientDownloadError`）时，用 Playwright CLI 无头模式打开页面，拦截网络请求获取下载链接。不要把首次慢响应、5xx 或网络瞬断立即解释为“法院改版后不可下载”。
+#### 方案二 — 浏览器网络监听
 
-```bash
-# 需要先安装 playwright
-npx playwright install chromium 2>/dev/null
+列表瞬态失败耗尽（`reason=list_attempts_exhausted`）、非JSON或空列表时，先确认浏览器页面/会话实际可用，再**在导航前**注册 `getWsListBySdbhNew` 响应监听，打开原始链接并读取当前页面。只有 JSON `code=200` 且列表非空才提取文书。本 Skill 未附带通用浏览器下载脚本；使用已发现的实际工具，缺少时记录具体缺口。
 
-# 无头模式运行（脚本需自行编写，拦截 getWsListBySdbhNew API 响应）
-node scripts/download_court_docs.mjs --url "{短信链接}" --output /tmp/court-sms-staging/
-```
+浏览器打开送达页可能触发同一签收写入；进入会自动签收的页面或操作前沿用签收授权边界。遇到新路由、身份验证或验证码时按真实页面处理，保留经脱敏的端点/错误信息；不要猜测新的参数，也不要只因一次慢响应判断“法院改版后不可下载”。
 
 #### 方案三 — 交互式浏览器（Playwright MCP）
 
 当方案二不可用时（需要已配置 Playwright MCP）：
 
 ```text
-1. browser_navigate → 打开短信中的 zxfw URL
-2. 等待页面加载
-3. browser_evaluate → 直接调用 fetch API 获取文书列表
-4. browser_run_code → 下载 PDF 文件到 /tmp/court-sms-staging/
+1. 查看真实页面和文书列表，必要时进入 iframe
+2. 逐份触发下载，等待实际下载事件完成并保存文件
+3. 核对文件数、非空及格式；只补 API 阶段失败的文书
 ```
 
 如 API 调用未成功，改用页面交互：
@@ -299,6 +288,8 @@ done
 #### 失败兜底
 
 当三级均失败时：
+
+仅在手动访问符合用户当前授权时给出下面的兜底；若已知打开链接会自动签收，而用户要求暂不签收，不打开、不引导其打开，保留待处理状态，等待已下载文件或不触发签收的合法获取方式。
 
 ```text
 ⚠️ 自动下载失败，请手动访问以下链接下载：
@@ -572,13 +563,14 @@ http://dzsd.hbfy.gov.cn/hb/msg=XXXXXXX
 
 ## 配置
 
-三个配置文件，均改完即生效，不需要动脚本：
+配置改完即在下次执行生效：
 
 首次使用可把 `config/workspace.example.json` 复制为 `config/workspace.json`；不创建该文件时按当前工作目录回退。
 
 | 文件 | 管什么 | 关键字段 |
 | --- | --- | --- |
 | `config/workspace.json` | **文书归档到哪里** | `case_root`（归档根目录，`null`=用当前工作目录）、`search_depth`（递归匹配层数，默认 3）、`new_case_dir_template`（新案件目录命名） |
+| `config/lawyers.json` | **每位受送达律师的私有身份资料** | `lawyers.{lawyer_id}.name/mobile`；按需 `id_last4`。首次需要时询问并用配置脚本保存，之后复用，详见 [身份核验](references/lawyer-identity.md) |
 | `config/user-preferences.json` | PDF 后处理的合并与重命名 | `merge_strategy`、`rename` |
 | `references/sms-patterns.json` | 短信解析规则 | 平台域名、案号正则、文书标题映射 |
 

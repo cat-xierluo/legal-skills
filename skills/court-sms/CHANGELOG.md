@@ -2,22 +2,29 @@
 
 本项目的所有重要变更都将记录在此文件。
 
-## [1.5.5] - 2026-11-04
+## [1.6.0] - 2026-11-04
 
 ### 新增
-- **一张网慢响应重试下载器**：新增 `scripts/download_zxfw.py`，从 SPA fragment query 提取 `qdbh/sdbh/sdsin`，列表 API 每次最长等待30秒、瞬态失败重试3次（间隔3秒/8秒），成功后立即下载文书并生成不含 OSS 签名 URL 的 `download-manifest.json`。
-- 合成单元测试覆盖参数提取、瞬态重试、业务错误不重试、同名文书去重、部分失败与签名 URL 不落盘。
+- **新版后四位身份核验**：按法院当前公开脚本，先查询 `getSfhyKg`，开启时调用 `checkSdryxx`，支持手机号/证件号码后四位及链接可选 `mm`，同一次核验、签收和取列表复用HTTP会话。核验未知、资料缺失或拒绝时不绕过、不继续签收。
+- **每位律师独立的本机配置**：新增 `config/lawyers.example.json`、`scripts/lawyer_config.py`；真实 `config/lawyers.json` 首次需要时询问姓名与手机号并保存，后续按本次受送达人复用，多位律师必须明确选择。原子写入、文件0600、不入版本库；证件方式只保存后四位，不收集完整证件号码。
+- **一张网标准库下载器**：新增 `scripts/download_zxfw.py`，识别 fragment/query 中的 `qdbh/sdbh/sdsin`；列表网络超时默认30秒，瞬态失败最多尝试3次（间隔3秒/8秒），成功后立即下载。
+- 补齐上游现有 `updateSdxxBySdzt` 签收 → `getWsListBySdbhNew` 列表顺序。签收仅在显式 `--confirm-receipt` 时发送一次；默认不调用，响应未知单列记录，下载仍可继续。签收回执不自动确定法律送达日或期限。
+- 每次创建独立私密暂存目录，生成不含签名URL的清单，由 `manifest_path` 定位。`downloaded/partial/empty/error` 与 `receipt.status` 分开记录。
+- 合成回归覆盖网络/业务错误、文件实际落盘、空/HTML/截断响应、同名文书与清单冲突、失败片段清理；本地HTTP服务验证真实CLI的签收、列表、下载顺序及退出码。
 
 ### 修复
-- 法院新生成送达的首次列表请求可能超过30秒；旧指引将其快速判死并降级。现在仅网络/超时/5xx 等瞬态失败重试，`code != 200` 的业务错误不重复请求，重试耗尽后再串行走 Playwright API 拦截与页面点击。
-- `download-manifest.json` 不保存签名下载链接，避免约一小时有效的 OSS 凭证随归档材料扩散。
+- 按上游慢响应记录增加有界重试；JSON业务错误与非JSON响应不机械重试，失败按实际原因串行进入浏览器。
+- 删除指向未提供浏览器下载脚本的命令；浏览器回退先核页面可用，在导航前监听响应。
+- 基础文件检查拒绝空内容、HTML错误页、PDF/ZIP格式头不符及已知长度不符；成功文书不会被清单覆盖，失败保留已成功文件，重试参数传递到文件下载阶段。
 - 短信规则中的案号示例统一改为 `YYYY/XXXX` 占位符，保留格式示范同时避免公开文档出现可误判为真实案号的数字串。
 
 ### 引用
 - 上游已更新：[FachuanHybridSystem #582][fachuan-zxfw-robustness]（2026-10-27）新增一张网列表 API 重试、浏览器懒降级，并确认响应可不含 `dt_cjsj`。
-- 上游许可证已在 2026年5月14日切换为 Elastic License 2.0；本 Skill 仅参考行为并保留独立实现，同步修正归属声明。
+- 已核对2026-11-03主干固定提交及当前 `LICENSE`（PolyForm Noncommercial 1.0.0），未将历史切换提交当作现行许可；固定源码入口见 `references/ATTRIBUTION.md`。
+- 真实新版送达链接、登录/验证码及文书端到端仍为 `NOT_VERIFIED`，本次未对真实案件发送签收请求。
+- 官网当前送达共用脚本已确认后四位输入、方式切换和核验字段，法穿当前下载器尚未覆盖；来源与快照见 `references/lawyer-identity.md`。本轮未发布的v1.5.5修复候选一并纳入v1.6.0，不另造已发布记录。
 
-[fachuan-zxfw-robustness]: https://github.com/Lawyer-ray/FachuanHybridSystem/commit/6c49aa588a
+[fachuan-zxfw-robustness]: https://github.com/Lawyer-ray/FachuanHybridSystem/commit/6c49aa588a1d477a11dff56ae18d62d6a23fafb1
 
 ## [1.5.4] - 2026-10-18
 
