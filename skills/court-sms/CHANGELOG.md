@@ -2,6 +2,23 @@
 
 本项目的所有重要变更都将记录在此文件。
 
+## [1.5.5] - 2026-11-04
+
+### 新增
+- **一张网慢响应重试下载器**：新增 `scripts/download_zxfw.py`，从 SPA fragment query 提取 `qdbh/sdbh/sdsin`，列表 API 每次最长等待30秒、瞬态失败重试3次（间隔3秒/8秒），成功后立即下载文书并生成不含 OSS 签名 URL 的 `download-manifest.json`。
+- 合成单元测试覆盖参数提取、瞬态重试、业务错误不重试、同名文书去重、部分失败与签名 URL 不落盘。
+
+### 修复
+- 法院新生成送达的首次列表请求可能超过30秒；旧指引将其快速判死并降级。现在仅网络/超时/5xx 等瞬态失败重试，`code != 200` 的业务错误不重复请求，重试耗尽后再串行走 Playwright API 拦截与页面点击。
+- `download-manifest.json` 不保存签名下载链接，避免约一小时有效的 OSS 凭证随归档材料扩散。
+- 短信规则中的案号示例统一改为 `YYYY/XXXX` 占位符，保留格式示范同时避免公开文档出现可误判为真实案号的数字串。
+
+### 引用
+- 上游已更新：[FachuanHybridSystem #582][fachuan-zxfw-robustness]（2026-10-27）新增一张网列表 API 重试、浏览器懒降级，并确认响应可不含 `dt_cjsj`。
+- 上游许可证已在 2026年5月14日切换为 Elastic License 2.0；本 Skill 仅参考行为并保留独立实现，同步修正归属声明。
+
+[fachuan-zxfw-robustness]: https://github.com/Lawyer-ray/FachuanHybridSystem/commit/6c49aa588a
+
 ## [1.5.4] - 2026-10-18
 
 ### 新增

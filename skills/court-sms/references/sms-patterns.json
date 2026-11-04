@@ -13,6 +13,7 @@
         "method": "POST",
         "content_type": "application/json",
         "request_body": { "qdbh": "{全局编号}", "sdbh": "{送达编号}", "sdsin": "{送达签名}" },
+        "helper_script": "scripts/download_zxfw.py",
         "response_fields": {
           "court_name": "data[].c_fymc",
           "court_id": "data[].c_fybh",
@@ -21,8 +22,16 @@
           "download_url": "data[].wjlj",
           "file_format": "data[].c_wjgs"
         },
-        "download_method": "curl -sL -o \"{filename}\" \"{wjlj}\"",
-        "notes": "OSS 签名 URL 有过期时间（约1小时），获取后应尽快下载。无需浏览器，直接 curl 即可。实测该响应不含任何送达时间字段（曾记录的 dt_cjsj 并不存在），须核对与目标文书及受送达人绑定的送达凭证，不能用文书生成时间替代，见 sent_time_extraction。"
+        "download_method": "python3 scripts/download_zxfw.py --url \"{短信中的 zxfw 链接}\" --output \"{私密暂存目录}\"",
+        "retry_policy": {
+          "list_api_timeout_seconds": 30,
+          "attempts": 3,
+          "retry_delays_seconds": [3, 8],
+          "retry_only": ["network_failure", "timeout", "http_408", "http_425", "http_429", "http_5xx"],
+          "business_code_error": "code != 200 是最终业务答复，不重复请求同一参数；先核对错误再决定浏览器降级或提示链接失效"
+        },
+        "fallback_after_retries": "瞬态失败三次耗尽后，串行降级到 Playwright API 拦截，再页面点击；首次慢响应不代表链接失效",
+        "notes": "优先运行 helper_script。新生成送达的列表 API 首次请求可能超过30秒，之后同参数请求会变快。OSS 签名 URL 有过期时间（约1小时），获取后应尽快下载，manifest 不保存签名 URL。实测该响应不含任何送达时间字段（曾记录的 dt_cjsj 并不存在），须核对与目标文书及受送达人绑定的送达凭证，不能用文书生成时间替代，见 sent_time_extraction。"
       }
     },
     {
@@ -122,9 +131,9 @@
   ],
   "case_number_pattern": "[（(〔\\[]\\d{4}[）)\\]〕]\\s*[\\u4e00-\\u9fa5]{1,10}\\d+[\\u4e00-\\u9fa5]{1,5}\\d+号?",
   "case_number_examples": [
-    "（2025）苏0981民初1234号",
-    "(2024)粤0604执保5678号",
-    "〔2025〕京0105民初901号"
+    "（YYYY）苏XXXX民初XXXX号",
+    "(YYYY)粤XXXX执保XXXX号",
+    "〔YYYY〕京XXXX民初XXXX号"
   ],
   "sms_type_keywords": {
     "document_delivery": ["文书送达", "请查收", "查收文书", "下载文书", "送达文书", "案件文书", "受理通知书", "缴费通知书", "告知书", "廉政监督卡"],

@@ -7,7 +7,7 @@
 ### FachuanHybridSystem（法穿AI案件管理系统）
 
 - **项目地址**：https://github.com/Lawyer-ray/FachuanHybridSystem
-- **许可证**：PolyForm Noncommercial License 1.0.0 (附特别许可)
+- **许可证**：Elastic License 2.0（上游 2026年5月14日已从 PolyForm Noncommercial 1.0.0 切换）
 - **版权所有**：(C) 2025-2099 法穿
 
 ### 具体参考内容
@@ -38,6 +38,13 @@
    - 纯 Playwright 下载流程（TDHCryptoUtil 加密导致无法使用 HTTP API）
    - 验证码双模式策略：手机尾号后6位优先 + 短信验证码回退
    - Vue app.checkYzm() → wsList → downloadFile() 页面交互流程
+
+6. **一张网下载稳固性策略**（2026-10-27 上游更新）
+   - `_zxfw_direct_api_mixin.py`：列表接口 30 秒超时、三次尝试、3 秒/8 秒间隔；业务错误不重试
+   - `zxfw_scraper.py`：直接 API 失败后按需创建浏览器上下文，继续 API 拦截与页面点击降级
+   - `court_document_service.py`：确认 `getWsListBySdbhNew` 响应可不含 `dt_cjsj`
+
+   本仓库将上述行为改写为标准库脚本与 Agent 操作规则，不复制上游 Python/Django 实现。
 
 ### 实现差异
 

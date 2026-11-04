@@ -2,18 +2,19 @@
 name: court-sms
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.5.4"
+version: "1.5.5"
 license: MIT
 description: 本技能应在用户收到法院短信（文书送达、立案通知、开庭提醒等）时使用，自动提取案号、当事人、下载链接，下载文书并归档到对应案件目录。会落盘敏感诉讼数据到本地，请确认目标位置私密。
 ---
 
 # 法院短信识别与文书下载
 
-## 隐私与合规说明（透明告知，不阻挡执行）
+## 隐私、所需权限与安全说明（透明告知，不阻挡执行）
 
 本技能处理的是**法院诉讼文书与送达短信**，内容含案号、当事人、法院信息、送达时间等敏感诉讼数据，部分还可能涉及客户机密与个人隐私。使用即表示你授权本技能按以下方式处理：
 
 - 下载的文书与归档记录会**落到本地文件系统**（案件目录 + skill 内部 `archive/`）。案件目录位置由 `config/workspace.json` 的 `case_root` 决定（未配置时用当前工作目录），请把它指向仅你本人可访问的私密路径，且勿提交到公开仓库或同步到第三方服务。
+- 处理 zxfw 链接会向短信中对应的法院送达平台发起 HTTPS 请求，并把返回文书下载到本机暂存目录；本 Skill 不向其他第三方发送案件数据。
 - 涉及登录凭证（账号、密码、验证码）的步骤，在你粘贴含相关信息的短信后默认自动代入，以实现无感下载。
 - 新建案件目录、写入内部归档记录均按流程自动执行，无需逐步确认。
 
@@ -83,7 +84,7 @@ https://zxfw.court.gov.cn/zxfw/#/pagesAjkj/app/wssd/index?qdbh=xxx&sdbh=xxx&sdsi
 
 | 平台 | 域名 | 下载方式 | 提取参数 |
 |------|------|----------|----------|
-| 全国法院统一送达平台 | `zxfw.court.gov.cn` | curl API 直连 | qdbh, sdbh, sdsin |
+| 全国法院统一送达平台 | `zxfw.court.gov.cn` | 标准库脚本 API 直连（慢响应重试）→ 浏览器降级 | qdbh, sdbh, sdsin |
 | 广东法院电子送达 | `sd.gdems.com` | 浏览器自动化 | 路径中的送达标识码 |
 | 集约送达平台 | `jysd.10102368.com` | 浏览器自动化 | key |
 | 湖北电子送达 | `dzsd.hbfy.gov.cn` | HTTP API（免账号）/ 浏览器自动化（账号模式） | 免账号：msg；账号模式：账号+密码从正文提取 |
@@ -152,8 +153,8 @@ https://zxfw.court.gov.cn/zxfw/#/pagesAjkj/app/wssd/index?qdbh=xxx&sdbh=xxx&sdsi
 | 依赖 | 用途 | 适用方案 | 安装方式 |
 |------|------|----------|----------|
 | Python 3.8+ | 送达证据检查（标准库，无需 pip） | 期限核对前 | macOS/Linux 使用已有 `python3`；缺少时提示安装后重试期限核对 |
-| `curl` | API 下载 | 方案一 | macOS/Linux 预装 |
-| `jq` | JSON 解析（可选） | 方案一 | `brew install jq` |
+| `curl` | 其他平台 API 与诊断 | 多平台 | macOS/Linux 预装 |
+| `jq` | JSON 解析（可选） | 其他平台手工诊断 | `brew install jq` |
 | Playwright | 浏览器自动化 | 方案二/三 | 见下方 |
 
 **Playwright 安装指引**（仅方案二/三需要）：
@@ -168,44 +169,35 @@ npx playwright install chromium
 # "playwright": { "command": "npx", "args": ["@anthropic-ai/mcp-playwright"] }
 ```
 
-> **⛔ 大多数情况下不需要 Playwright**：zxfw 平台方案一直接 curl 调用 API，无需浏览器。仅 gdems/jysd 平台或**方案一失败后**才需要方案二/三。禁止在方案一执行期间同时打开浏览器。
+> **⛔ 大多数情况下不需要 Playwright**：zxfw 平台方案一先用标准库脚本调用 API，无需浏览器。仅 gdems/jysd 平台或**方案一按新重试策略耗尽后**才需要方案二/三。禁止在方案一执行期间同时打开浏览器。
 
 #### 方案一 — API 直连（优先）
 
-完全无头，无需浏览器。直接调用 zxfw 后端 API 获取文书下载链接，再用 curl 下载 PDF。
+完全无头，无需浏览器。优先运行本 Skill 自带的标准库脚本；它会从 SPA fragment query 中提取参数、按新平台行为重试慢响应、下载文书并生成 `download-manifest.json`。
 
 **API 信息**：
 
 - 端点：`POST https://zxfw.court.gov.cn/yzw/yzw-zxfw-sdfw/api/v1/sdfw/getWsListBySdbhNew`
 - Content-Type：`application/json`
 - 请求体：`{ "qdbh": "xxx", "sdbh": "xxx", "sdsin": "xxx" }`（从短信 URL 提取）
-- 响应字段：`data[].c_wsmc`（文书名称）、`data[].wjlj`（OSS 签名下载链接）、`data[].c_fymc`（法院名称）
-- 无需认证、无需浏览器
+- 响应字段：`data[].c_wsmc`（文书名称）、`data[].wjlj`（OSS 签名下载链接）、`data[].c_fymc`（法院名称）；实测无 `dt_cjsj`，不得把生成/下载时间当送达时间
+- 每次列表请求最长等待 30 秒；新生成送达首次请求可能超过 30 秒，之后同参数请求会显著变快，因此只对网络/超时/5xx 等瞬态失败重试 3 次（间隔 3 秒、8 秒）
+- `code != 200` 是法院端最终业务答复，不重复打同一 API；核对错误信息后再决定是否走浏览器或提示链接失效
+- OSS 签名 URL 约一小时过期；获取后立即下载，manifest 不保存签名 URL，避免敏感凭证扩散
 
 ```bash
-# 1. 从短信 URL 提取参数（示例）
-qdbh="DEMO_qdbh_value"
-sdbh="DEMO_sdbh_value"
-sdsin="DEMO_sdsin_value"
+# 输出目录必须是本机私密暂存目录；命令最长可能等待约 101 秒
+python3 scripts/download_zxfw.py \
+  --url "{短信中的 zxfw 链接}" \
+  --output /tmp/court-sms-staging/
 
-# 2. 调用 API 获取文书列表
-mkdir -p /tmp/court-sms-staging/
-resp=$(curl -s -X POST "https://zxfw.court.gov.cn/yzw/yzw-zxfw-sdfw/api/v1/sdfw/getWsListBySdbhNew" \
-  -H "Content-Type: application/json" \
-  -d "{\"qdbh\":\"$qdbh\",\"sdbh\":\"$sdbh\",\"sdsin\":\"$sdsin\"}")
-
-# 3. 解析文书列表，逐个下载 PDF
-echo "$resp" | jq -r '.data[] | "\(.c_wsmc)\t\(.wjlj)"' | while IFS=$'\t' read -r name url; do
-  curl -sL -o "/tmp/court-sms-staging/${name}.pdf" "$url"
-done
-
-# 4. 验证下载结果
-ls -lh /tmp/court-sms-staging/*.pdf
+# status=confirmed 后读取 manifest，进入文书解析、送达证据核对与归档
+cat /tmp/court-sms-staging/download-manifest.json
 ```
 
 #### 方案二 — 无头浏览器（Playwright CLI）
 
-当方案一 API 不可用或链接过期时，用 Playwright CLI 无头模式打开页面，拦截网络请求获取下载链接。
+当方案一按重试策略耗尽（`status=error` 且 reason 为 `TransientDownloadError`）时，用 Playwright CLI 无头模式打开页面，拦截网络请求获取下载链接。不要把首次慢响应、5xx 或网络瞬断立即解释为“法院改版后不可下载”。
 
 ```bash
 # 需要先安装 playwright
