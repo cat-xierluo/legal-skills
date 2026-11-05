@@ -2,9 +2,9 @@
 name: court-sms
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.6.1"
+version: "1.6.2"
 license: MIT
-description: 本技能应在用户收到法院短信（文书送达、立案通知、开庭提醒等）时使用，解析链接、处理手机号或证件后四位核验、下载文书并归档。支持本机私有的多律师手机号配置，首次缺失时询问并保存；客户短信或核验拒绝时询问实际接收手机号后四位并接续。会落盘敏感诉讼数据，请使用私密位置。
+description: 本技能应在用户收到法院短信（文书送达、立案通知、开庭提醒等）时使用，解析链接、处理手机号或证件后四位核验、下载文书并归档。先尝试API直连，成功不读取或询问手机号；确需核验才使用本机私有配置，核验拒绝后询问实际接收手机号后四位并接续。会落盘敏感诉讼数据，请使用私密位置。
 ---
 
 # 法院短信识别与文书下载
@@ -16,8 +16,8 @@ description: 本技能应在用户收到法院短信（文书送达、立案通�
 - 下载的文书与归档记录会**落到本地文件系统**（案件目录 + skill 内部 `archive/`）。案件目录位置由 `config/workspace.json` 的 `case_root` 决定（未配置时用当前工作目录），请把它指向仅你本人可访问的私密路径，且勿提交到公开仓库或同步到第三方服务。
 - 处理 zxfw 链接会向短信中对应的法院送达平台发起 HTTPS 请求，并把返回文书下载到本机暂存目录；本 Skill 不向其他第三方发送案件数据。
 - zxfw 的签收确认会向法院写入查收记录。仅在用户已明确授权签收时使用 `--confirm-receipt`；一般下载请求先取列表，若页面要求签收再针对该操作取得授权。已有授权直接复用。
-- 本机律师手机号保存在本 Skill 内 `config/lawyers.json`（0600，已被 `.gitignore` 排除）；首次需要时询问并保存，以后复用。客户短信所需后四位默认只用于本次核验，不覆盖律师配置；用户明确要求才长期保存。发往法院的仅是后四位，不收集完整身份证号。
-- 核验凭据应匹配该条链接在法院的登记，短信称呼不能单独证明绑定的是客户还是律师号码。客户短信缺凭据或本机号码被拒绝时，按 [身份核验与失败问答](references/lawyer-identity.md) 询问实际接收手机号后四位。
+- 默认先进行只读API探测，成功时不读取或询问手机号。确需核验才读取本机律师配置 `config/lawyers.json`（0600，已被 `.gitignore` 排除）；缺资料时询问保存，以后复用。客户短信所需后四位默认只用于本次核验，不覆盖律师配置；用户明确要求才长期保存。发往法院的仅是后四位，不收集完整身份证号。
+- 核验凭据应匹配该条链接在法院的登记，短信称呼不能单独证明绑定的是客户还是律师号码。API明确要求核验后，客户短信缺凭据或本机号码被拒绝时，按 [身份核验与失败问答](references/lawyer-identity.md) 询问实际接收手机号后四位。
 - 涉及登录凭证（账号、密码、验证码）的步骤，在你粘贴含相关信息的短信后默认自动代入，以实现无感下载。
 - 新建案件目录、写入内部归档记录均按流程自动执行，无需逐步确认。
 
@@ -87,7 +87,7 @@ https://zxfw.court.gov.cn/zxfw/#/pagesAjkj/app/wssd/index?qdbh=xxx&sdbh=xxx&sdsi
 
 | 平台 | 域名 | 下载方式 | 提取参数 |
 |------|------|----------|----------|
-| 全国法院统一送达平台 | `zxfw.court.gov.cn` | 身份核验开关 → 按需后四位核验 → 已授权签收 → 列表下载；失败再浏览器 | qdbh, sdbh, sdsin；可选 mm |
+| 全国法院统一送达平台 | `zxfw.court.gov.cn` | API匿名探测优先；确需核验才读配置/问答，已授权才签收并正式取列表下载 | qdbh, sdbh, sdsin；可选 mm |
 | 广东法院电子送达 | `sd.gdems.com` | 浏览器自动化 | 路径中的送达标识码 |
 | 集约送达平台 | `jysd.10102368.com` | 浏览器自动化 | key |
 | 湖北电子送达 | `dzsd.hbfy.gov.cn` | HTTP API（免账号）/ 浏览器自动化（账号模式） | 免账号：msg；账号模式：账号+密码从正文提取 |
@@ -141,12 +141,13 @@ https://zxfw.court.gov.cn/zxfw/#/pagesAjkj/app/wssd/index?qdbh=xxx&sdbh=xxx&sdsi
 
 ### 第三步：文书下载
 
-zxfw 新版核验先读 [本机手机号与身份核验](references/lawyer-identity.md)：
+zxfw 先按 [API优先与按需核验](references/lawyer-identity.md) 执行：
 
-- **本机配置**：本人/本机律师首次使用且缺资料时，询问姓名和手机号，用配置脚本保存；已有资料直接按当前律师的稳定 `lawyer_id` 复用。
-- **客户短信**：已知登记客户手机号且后四位未知时直接询问，不先尝试自己的号码；后四位默认仅用于本次任务。
-- **拒绝后必须 AskUserQuestion**：`identity.next_action=ask_recipient_mobile_last4` 时停止请求，询问「请提供该短信实际接收手机号的后四位（4位数字）」并等待真实回答。使用可用的自由文本问答工具；工具不适用时普通提问并等待，不能把空回答当成凭据。
-- **回答后接续**：通过 `--identity-stdin` 传入答案，并用 `--retry-identity-from "{失败清单路径}"` 续跑原下载任务，沿用已获得的签收授权；不覆盖本机手机号，不自动尝试证件方式，不重复建立签收确认点。第二次被拒绝时停止。具体命令与状态见上述参考。
+1. **先直接运行下载器**：只提供原始链接和暂存目录；不要先读手机号配置、运行配置列表、询问手机号或用 `--identity-only` 探路。上下文已匹配的 `--lawyer-id` 可沿用，但配置只在确需核验时读取。
+2. **API可读就下载**：匿名列表成功时不查询网页核验开关、不提交后四位。默认不签收；已有签收授权时，匿名探测后发送一次签收，再正式取列表下载。
+3. **确需核验才补资料**：只有下载API明确要求身份核验，才查询核验开关并读取匹配的本机配置。配置已有就复用；缺失时才问询保存。已知登记客户手机号且无凭据时，只询问实际接收手机号后四位。网页开关为true本身不代表API不可读；网络、空列表或普通业务错误不触发收集手机号。
+4. **拒绝后必须问答**：`identity.next_action=ask_recipient_mobile_last4` 时停止后续请求，询问「请提供该短信实际接收手机号的后四位（4位数字）」并等待真实回答。使用可用的自由文本问答工具；工具不适用时普通提问并等待。
+5. **回答后接续**：核验拒绝后用 `--identity-stdin` 传入答案，带 `--retry-identity-from "{该清单路径}"` 先核验再接续；仅缺配置且尚未提交凭据时可改带已匹配的 `--lawyer-id`。均不重新匿名试探，沿用原签收授权和清单状态；此前已发签收（包括未知回执）不重发。客户输入不覆盖本机手机号，两次核验用尽后停止。
 
 > **平台判断**：根据第一步识别的链接域名，选择下载策略。
 > - `zxfw.court.gov.cn` → 方案一（API 直连）→ 方案二 → 方案三
@@ -173,16 +174,16 @@ zxfw 新版核验先读 [本机手机号与身份核验](references/lawyer-ident
 
 #### 方案一 — API 直连（优先）
 
-使用 [标准库下载器](scripts/download_zxfw.py)，从 SPA fragment query 中提取参数，先检查身份核验开关，按需读取律师私有配置并在同一HTTP会话中提交后四位，再处理签收与下载。每次在 `--output` 下创建独立私密目录，结果的 `manifest_path` 指向本次清单。
+使用 [标准库下载器](scripts/download_zxfw.py)，从 SPA fragment query 中提取参数，先只读探测列表；可读时直接进入下载，确需核验时才在同一HTTP会话中读取配置并提交后四位，再处理已授权签收与下载。每次在 `--output` 下创建独立私密目录，结果的 `manifest_path` 指向本次清单。
 
 **当前上游流程**（2026-11-04 核对，固定来源见 [归属声明](references/ATTRIBUTION.md)）：
 
 - 同一基址 `https://zxfw.court.gov.cn/yzw/yzw-zxfw-sdfw/api/v1/sdfw/` 下，上游先调用 `updateSdxxBySdzt` 签收，再调用 `getWsListBySdbhNew` 取列表；两个接口仍用 `POST application/json` 及 `{qdbh,sdbh,sdsin}`。这不是列表接口改名。
-- 官网已新增 `getSfhyKg` 开关与 `checkSdryxx` 后四位核验，法穿当前下载器尚未包含这段。核验请求保留链接可选 `mm`，加 `jylx=sjhm/zjhm`、`jyz=后四位`；**本下载器先核验再进入原有签收→列表流程**。开关未知、资料缺失或核验拒绝时不绕过，不继续签收/列表。完整字段、配置录入与浏览器操作见上述参考。
-- **两条链路的签收顺序不同**：API 链路是「核验 → 已授权签收 → 取列表」，默认省略签收；官网页面在核验并取得列表后自动签收，未授权时不能用网页兜底。接口回执不自动确定法律送达日。
+- 官网已新增 `getSfhyKg` 开关与 `checkSdryxx` 后四位核验，法穿当前下载器尚未包含这段。核验请求保留链接可选 `mm`，加 `jylx=sjhm/zjhm`、`jyz=后四位`；**本下载器先尝试匿名列表，只有API明确要求身份核验才进入核验流程**。进入核验后，开关未知、资料缺失或核验拒绝时停止后续请求，不再匿名试探。完整字段、配置录入与浏览器操作见上述参考。
+- API先进行无签收副作用的匿名列表探测。已有签收授权时，仍在正式列表/下载前发送一次签收；需要核验则先核验。未授权默认省略签收；官网页面在核验并取得列表后自动签收，未授权时不能用网页兜底。接口回执不自动确定法律送达日。
 - 每次运行只提交一个凭据；号码明确被拒绝即交回用户问答，不自动换人或换证件方式。失败清单续跑累计最多2次核验，同一失败记录及其副本只能接续一次；网络或未知响应不当作号码错误。
-- 用户指定或当前业务已确认由本机律师接收时可复用其号码；短信称呼为客户也可能登记代理律师手机号，不能仅凭称呼排除。已知登记客户号码时直接询问客户后四位。
-- 本下载器在显式 `--confirm-receipt` 时执行上述顺序；默认省略签收写入。签收只发送一次，响应丢失或无法解析记 `receipt.status=unknown`，明确非200业务码记 `unconfirmed`，均不自动重发，继续尝试取列表。业务成功记 `receipt.status=confirmed`，也不能直接填入法律送达日期或起算期限。
+- API确需核验后，用户指定或当前业务已确认由本机律师接收时可复用其号码；短信称呼为客户也可能登记代理律师手机号，不能仅凭称呼排除。已知登记客户号码时才询问客户后四位。
+- 本下载器只在显式 `--confirm-receipt` 时写入签收；匿名探测本身不签收。签收只发送一次，响应丢失或无法解析记 `receipt.status=unknown`，明确非200业务码记 `unconfirmed`，均不自动重发，继续尝试取列表。业务成功记 `receipt.status=confirmed`，也不能直接填入法律送达日期或起算期限。
 - 列表仍返回 `c_wsmc`（名称）、`wjlj`（签名下载地址）、`c_fymc`（法院名称）等；不要求 `dt_cjsj`。上游报告新生成送达首次列表请求可能超过30秒：默认网络超时30秒，最多尝试3次，间隔3秒/8秒。超时是网络操作的超时设置，不是整次任务的硬性时限。
 - 网络/超时、HTTP 408/425/429/5xx 可重试；JSON 中 `code != 200` 或非 JSON 响应不机械重试。不据业务错误单独认定链接永久失效。
 - 获取 `wjlj` 后立即下载，不假定固定有效期。签名地址403等失败时保留成功文件，先刷新列表获取该文书的新地址，仍失败再进入浏览器，避免整批重复下载。
@@ -192,13 +193,12 @@ zxfw 新版核验先读 [本机手机号与身份核验](references/lawyer-ident
 # 默认只取列表并下载，不写签收记录
 python3 scripts/download_zxfw.py \
   --url "{短信中的 zxfw 链接}" \
-  --lawyer-id "{已确认受送达律师的配置ID}" \
   --output /tmp/court-sms-staging/
 
 # 用户已经明确授权签收时，在同一命令中加 --confirm-receipt
 ```
 
-读取输出：`needs_config` 时按本人/客户场景补资料；`identity.next_action=ask_recipient_mobile_last4` 时必须问答并等待；`check_delivery_registration` 时停止重试，其他 `unknown` 检查服务状态；`downloaded` 才表示全部文件通过基础检查，`partial` 仅补失败项，`empty/error` 不算成功。`identity`、`receipt` 与下载状态分别处理；`manifest_path` 不固定在暂存根目录。身份核验、签收响应或下载成功均不自动确定法律送达日期。
+读取输出：`identity.status=not_requested` 且 `direct_api.status=accessible` 表示API可读、未使用手机号；`needs_config` 时先匹配已有本机资料，缺失才按本人/客户场景补资料；`identity.next_action=ask_recipient_mobile_last4` 时必须问答并等待；`check_delivery_registration` 时停止重试，其他 `unknown` 检查服务状态；`downloaded` 才表示全部文件通过基础检查，`partial` 仅补失败项，`empty/error` 不算成功。`identity`、`receipt` 与下载状态分别处理；`manifest_path` 不固定在暂存根目录。身份核验、签收响应或下载成功均不自动确定法律送达日期。
 
 #### 方案二 — 浏览器网络监听
 
@@ -582,7 +582,7 @@ http://dzsd.hbfy.gov.cn/hb/msg=XXXXXXX
 | 文件 | 管什么 | 关键字段 |
 | --- | --- | --- |
 | `config/workspace.json` | **文书归档到哪里** | `case_root`（归档根目录，`null`=用当前工作目录）、`search_depth`（递归匹配层数，默认 3）、`new_case_dir_template`（新案件目录命名） |
-| `config/lawyers.json` | **本机律师的私有手机号配置** | `lawyers.{lawyer_id}.name/mobile`；按需 `id_last4`，明确要求长期保存的后四位用 `mobile_last4`。首次询问并保存、以后复用；真实配置/锁/临时文件被 `.gitignore` 排除，详见 [身份核验](references/lawyer-identity.md) |
+| `config/lawyers.json` | **本机律师的私有手机号配置** | `lawyers.{lawyer_id}.name/mobile`；按需 `id_last4`，明确要求长期保存的后四位用 `mobile_last4`。仅API确需核验才读取，首次缺资料时询问保存、以后复用；真实配置/锁/临时文件被 `.gitignore` 排除，详见 [身份核验](references/lawyer-identity.md) |
 | `config/user-preferences.json` | PDF 后处理的合并与重命名 | `merge_strategy`、`rename` |
 | `references/sms-patterns.json` | 短信解析规则 | 平台域名、案号正则、文书标题映射 |
 

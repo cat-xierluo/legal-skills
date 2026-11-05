@@ -118,7 +118,8 @@ class IdentityTests(unittest.TestCase):
 
     def test_required_gate_missing_profile_stops_before_receipt_or_list(self):
         with tempfile.TemporaryDirectory() as temporary:
-            receipt, fetcher = mock.Mock(), mock.Mock()
+            receipt = mock.Mock()
+            fetcher = mock.Mock(side_effect=download.IdentityRequiredApiError())
             result = download.run(
                 URL, Path(temporary) / "staging", lawyers_config=Path(temporary) / "absent.json",
                 receipt_authorized=True, receipt_sender=receipt, fetcher=fetcher,
@@ -127,13 +128,13 @@ class IdentityTests(unittest.TestCase):
             self.assertEqual(result["status"], "needs_config")
             self.assertEqual(result["identity"]["reason"], "lawyer_selection_required")
             receipt.assert_not_called()
-            fetcher.assert_not_called()
+            fetcher.assert_called_once()
 
     def test_unknown_gate_is_not_ignored(self):
         with tempfile.TemporaryDirectory() as temporary:
             fetcher = mock.Mock()
             result = download.run(
-                URL, Path(temporary), fetcher=fetcher,
+                URL, Path(temporary), fetcher=fetcher, identity_only=True,
                 gate_checker=lambda *a, **k: {"status": "unknown"},
             )
             self.assertEqual(result["status"], "identity_blocked")
@@ -203,6 +204,7 @@ class IdentityTests(unittest.TestCase):
                 PARAMS, timeout=1, config_path=path, lawyer_id="demo", method="zjhm", requester=requester,
             )
             self.assertEqual(result["reason"], "missing_zjhm_credential")
+            self.assertEqual(result["next_action"], "configure_selected_profile")
             requester.assert_not_called()
 
     def test_more_candidates_than_budget_stops_without_requests(self):
@@ -335,11 +337,19 @@ class CliIdentityTests(unittest.TestCase):
             f"sys.path.insert(0, {str(Path(__file__).parent)!r})\n"
             "import download_zxfw as helper\n"
             "calls = []\n"
+            "verified = False\n"
             f"responses = {responses!r}\n"
             "def stub(url, **kwargs):\n"
+            "    global verified\n"
             "    name = url.rsplit('/', 1)[-1]\n"
             "    calls.append(name)\n"
-            "    return responses.get(name, {'code': 200, 'data': []})\n"
+            "    if (name == 'getWsListBySdbhNew' and name not in responses and not verified\n"
+            "        and responses.get('getSfhyKg', {}).get('data') is True):\n"
+            "        return {'code': 401, 'msg': '请先进行身份核验'}\n"
+            "    result = responses.get(name, {'code': 200, 'data': []})\n"
+            "    if name == 'checkSdryxx' and result.get('code') == 200:\n"
+            "        verified = True\n"
+            "    return result\n"
             "helper.request_json = stub\n"
             "helper.download_file = lambda url, path, **kwargs: path.write_bytes(b'%PDF-1.4 demo')\n"
             "code = helper.main()\n"
@@ -432,7 +442,7 @@ class CliIdentityTests(unittest.TestCase):
             self.assertEqual(payload["status"], "identity_blocked")
             self.assertEqual(payload["identity"]["next_action"], "ask_recipient_mobile_last4")
             self.assertNotIn("updateSdxxBySdzt", calls)
-            self.assertNotIn("getWsListBySdbhNew", calls)
+            self.assertEqual(calls.count("getWsListBySdbhNew"), 1)
 
     def test_set_tail_command_accepts_the_answered_tail_from_stdin(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -492,7 +502,7 @@ class CliIdentityTests(unittest.TestCase):
             code, blocked, calls = self.run_cli(
                 temporary, ["--lawyer-id", "demo", "--confirm-receipt"], rejected, path)
             self.assertEqual(code, 2)
-            self.assertEqual(calls, ["getSfhyKg", "checkSdryxx"])
+            self.assertEqual(calls, ["getWsListBySdbhNew", "getSfhyKg", "checkSdryxx"])
             self.assertEqual(blocked["identity"]["next_action"], "ask_recipient_mobile_last4")
             success = {
                 "getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 200},

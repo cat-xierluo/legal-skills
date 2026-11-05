@@ -51,6 +51,34 @@ class PermanentApiError(RuntimeError):
     """A final API answer; retrying the same request will not help."""
 
 
+class IdentityRequiredApiError(PermanentApiError):
+    """The list API explicitly asks for identity verification."""
+
+    def __init__(self, attempts=1):
+        super().__init__("api_requires_identity_verification")
+        self.attempts = attempts
+
+
+def api_requires_identity(response):
+    if not isinstance(response, dict) or type(response.get("code")) is not int:
+        return False
+    if response["code"] not in {400, 401, 403, 500}:
+        return False
+    message = response.get("msg") or response.get("message")
+    if not isinstance(message, str) or any(
+        word in message for word in ("服务", "系统", "接口", "超时", "繁忙", "异常", "不可用", "网络", "稍后")
+    ):
+        return False
+    return re.search(
+        r"(?:请|需要|须|尚未|未完成|未进行|未通过).{0,12}身份(?:核验|验证|校验)"
+        r"|(?:请|需要|须).{0,12}(?:核验|验证|校验)身份"
+        r"|身份(?:核验|验证|校验).{0,8}(?:未通过|不通过|未完成)"
+        r"|(?:请输入|请填写|请核对).{0,24}(?:手机号|手机号码|证件号码|身份证号码).{0,4}后四位"
+        r"|(?:手机号|手机号码|证件号码|身份证号码).{0,4}后四位.{0,8}(?:不匹配|有误|错误|不通过)",
+        message,
+    ) is not None
+
+
 def extract_url_params(raw_url: str) -> Dict[str, str]:
     parsed = urllib.parse.urlsplit(raw_url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
@@ -224,7 +252,7 @@ def verify_identity_candidates(params, *, timeout, config_path=DEFAULT_PATH, law
         return {"status": "needs_config", "reason": str(error)}
     if not candidates:
         return {"status": "needs_config", "reason": f"missing_{method}_credential",
-                "next_action": "ask_recipient_mobile_last4" if method == "sjhm" else "ask_recipient_id_last4"}
+                "next_action": "configure_selected_profile"}
     result = verify_identity(params, timeout=timeout, config_path=config_path,
                              lawyer_id=candidates[0]["lawyer_id"], method=method, requester=requester)
     result["attempts"] = ([] if result["status"] == "needs_config" else
@@ -240,10 +268,13 @@ def identity_retry_progress(path, fingerprint):
         used, limit = identity["attempts_used"], identity["attempts_limit"]
         valid = (
             previous["platform"] == "zxfw" and previous["delivery_fingerprint"] == fingerprint
-            and previous["status"] == "identity_blocked" and identity["status"] == "rejected"
-            and previous["receipt"]["status"] == "not_requested" and previous["documents"] == []
+            and previous["status"] in {"identity_blocked", "needs_config"}
+            and identity["status"] in {"rejected", "needs_config"}
+            and previous["receipt"]["status"] in {"not_requested", "confirmed", "unconfirmed", "unknown"}
+            and previous["documents"] == []
             and type(used) is int and type(limit) is int
-            and 1 <= used <= limit <= MAX_IDENTITY_ATTEMPTS
+            and 0 <= used <= limit <= MAX_IDENTITY_ATTEMPTS
+            and (used > 0 or identity["status"] == "needs_config")
         )
         canonical = Path(previous["manifest_path"]).resolve()
         valid = valid and canonical.name == "download-manifest.json"
@@ -253,7 +284,10 @@ def identity_retry_progress(path, fingerprint):
         raise ValueError("invalid_identity_retry_manifest") from None
     if not valid:
         raise ValueError("invalid_identity_retry_manifest")
-    return used, limit, canonical
+    receipt = {"status": previous["receipt"]["status"]}
+    if previous["receipt"].get("reason") in {"receipt_response_unknown", "receipt_business_error"}:
+        receipt["reason"] = previous["receipt"]["reason"]
+    return used, limit, canonical, receipt, identity["status"]
 
 
 def fetch_documents(
@@ -271,6 +305,8 @@ def fetch_documents(
                 timeout=timeout,
                 extra_headers=API_HEADERS,
             )
+            if api_requires_identity(response):
+                raise IdentityRequiredApiError(attempts=attempt)
             if not isinstance(response, dict) or response.get("code") != 200:
                 code = response.get("code") if isinstance(response, dict) else None
                 safe_code = str(code) if isinstance(code, int) else "unknown"
@@ -425,8 +461,6 @@ def run(
         normalize_mobile_last4(recipient_mobile_last4)
         if lawyer_id is not None or identity_method != "sjhm":
             raise ValueError("recipient_input_cannot_select_a_lawyer_or_id_method")
-    elif identity_retry_from is not None:
-        raise ValueError("retry_requires_recipient_input")
     fetcher = fetcher or fetch_documents
     downloader = downloader or download_file
     receipt_sender = receipt_sender or confirm_receipt
@@ -442,9 +476,15 @@ def run(
     used = 0
     limit = min(MAX_IDENTITY_ATTEMPTS, max(1, int(identity_attempts)))
     retry_manifest = None
+    previous_receipt = {"status": "not_requested"}
     if identity_retry_from is not None:
-        used, previous_limit, retry_manifest = identity_retry_progress(identity_retry_from, fingerprint)
+        used, previous_limit, retry_manifest, previous_receipt, prior_identity = identity_retry_progress(
+            identity_retry_from, fingerprint)
         limit = min(limit, previous_limit)
+        if recipient_mobile_last4 is None and not (
+            prior_identity == "needs_config" and used == 0 and lawyer_id is not None
+        ):
+            raise ValueError("retry_requires_recipient_input")
     output_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     output_dir = Path(tempfile.mkdtemp(prefix="zxfw-", dir=output_dir))
     manifest_path = output_dir / "download-manifest.json"
@@ -454,10 +494,35 @@ def run(
         "status": "downloading",
         "output_dir": str(output_dir.resolve()),
         "manifest_path": str(manifest_path.resolve()),
-        "receipt": {"status": "not_requested"},
+        "receipt": previous_receipt,
         "identity": {"status": "not_checked"},
         "documents": [],
     }
+
+    def authenticate(*, api_required):
+        nonlocal used
+        manifest["identity"] = gate_checker(params, timeout=timeout, requester=requester)
+        # The UI flag cannot overrule an explicit denial from the list API.
+        if api_required and manifest["identity"]["status"] in {"required", "not_required"}:
+            manifest["identity"] = {"status": "required", "reason": "api_requires_identity"}
+        if manifest["identity"]["status"] == "required":
+            extra_identity = ({} if recipient_mobile_last4 is None else
+                              {"recipient_mobile_last4": recipient_mobile_last4})
+            manifest["identity"] = identity_checker(
+                params, timeout=timeout, config_path=lawyers_config,
+                lawyer_id=lawyer_id, method=identity_method, requester=requester,
+                max_attempts=limit - used, **extra_identity,
+            )
+            used += len(manifest["identity"].get("attempts", []))
+        manifest["identity"].update({"attempts_used": used, "attempts_limit": limit})
+        status = manifest["identity"]["status"]
+        if status not in {"not_required", "verified"}:
+            if status == "rejected" and used >= limit:
+                manifest["identity"]["next_action"] = "check_delivery_registration"
+            manifest["status"] = "needs_config" if status == "needs_config" else "identity_blocked"
+            return False
+        return True
+
     try:
         if used >= limit:
             manifest["identity"] = {
@@ -478,30 +543,47 @@ def run(
                 manifest["identity"] = {"status": "unknown", "reason": "identity_retry_already_used"}
                 manifest["status"] = "identity_blocked"
                 return manifest
-        manifest["identity"] = gate_checker(params, timeout=timeout, requester=requester)
-        if manifest["identity"]["status"] == "required":
-            extra_identity = ({} if recipient_mobile_last4 is None else
-                              {"recipient_mobile_last4": recipient_mobile_last4})
-            manifest["identity"] = identity_checker(
-                params, timeout=timeout, config_path=lawyers_config,
-                lawyer_id=lawyer_id, method=identity_method, requester=requester,
-                max_attempts=limit - used, **extra_identity,
-            )
-            used += len(manifest["identity"].get("attempts", []))
-        manifest["identity"].update({"attempts_used": used, "attempts_limit": limit})
-        identity_status = manifest["identity"]["status"]
-        if identity_status not in {"not_required", "verified"}:
-            if identity_status == "rejected" and used >= limit:
-                manifest["identity"]["next_action"] = "check_delivery_registration"
-            manifest["status"] = "needs_config" if identity_status == "needs_config" else "identity_blocked"
-            return manifest
-        if identity_only:
-            manifest["receipt"] = {"status": "not_requested", "reason": "identity_only_mode"}
-            manifest["status"] = "identity_checked"
-            return manifest
-        if receipt_authorized:
+        documents = None
+        attempts_used = 0
+        if identity_only or identity_retry_from is not None:
+            # A rejected identity must be corrected before any further list read.
+            if not authenticate(api_required=identity_retry_from is not None):
+                return manifest
+            if identity_only:
+                if manifest["receipt"]["status"] == "not_requested":
+                    manifest["receipt"]["reason"] = "identity_only_mode"
+                manifest["status"] = "identity_checked"
+                return manifest
+        else:
+            try:
+                documents, attempts_used = fetcher(
+                    params, timeout=timeout, attempts=attempts, requester=requester)
+                manifest["direct_api"] = {"status": "accessible", "attempts": attempts_used}
+                manifest["identity"] = {
+                    "status": "not_requested", "reason": "direct_api_accessible",
+                    "attempts_used": used, "attempts_limit": limit,
+                }
+            except IdentityRequiredApiError as error:
+                manifest["direct_api"] = {"status": "identity_required", "attempts": error.attempts}
+                if not authenticate(api_required=True):
+                    return manifest
+
+        receipt_sent = False
+        if receipt_authorized and manifest["receipt"]["status"] == "not_requested":
             manifest["receipt"] = receipt_sender(params, timeout=timeout, requester=requester)
-        documents, attempts_used = fetcher(params, timeout=timeout, attempts=attempts, requester=requester)
+            receipt_sent = True
+        if documents is None or receipt_sent:
+            # After a read-only probe, preserve receipt -> fresh list -> download.
+            try:
+                documents, attempts_used = fetcher(
+                    params, timeout=timeout, attempts=attempts, requester=requester)
+            except IdentityRequiredApiError:
+                if manifest["identity"]["status"] == "verified":
+                    raise PermanentApiError("identity_not_accepted_by_list") from None
+                if not authenticate(api_required=True):
+                    return manifest
+                documents, attempts_used = fetcher(
+                    params, timeout=timeout, attempts=attempts, requester=requester)
         manifest["api_attempts"] = attempts_used
         used_paths: set = {manifest_path}
         failures = []
@@ -564,7 +646,7 @@ def main() -> int:
     parser.add_argument("--identity-only", action="store_true",
                         help="verify identity only; never send receipt or fetch the document list")
     parser.add_argument("--retry-identity-from", type=Path,
-                        help="failed manifest from this delivery; carry the remaining identity budget")
+                        help="rejected/needs-config manifest from this delivery; preserve budget and receipt")
     args = parser.parse_args()
     try:
         recipient_tail = None

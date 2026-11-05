@@ -194,7 +194,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(default["receipt"]["status"], "not_requested")
             receipt.assert_not_called()
             result = self.run_fixture(temporary, fetcher=fetch, receipt_sender=receipt, receipt_authorized=True)
-        self.assertEqual(events, ["receipt", "list"])
+        self.assertEqual(events, ["list", "receipt", "list"])
         self.assertEqual(result["receipt"]["status"], "confirmed")
 
     def test_unknown_receipt_does_not_repeat_or_block_download(self):
@@ -277,12 +277,15 @@ class CliIntegrationTests(unittest.TestCase):
                 if self.path == "/gate":
                     body = {"code": 200, "data": payload["qdbh"] == "IDENTITY"}
                 elif self.path == "/verify":
-                    if self.headers.get("Cookie") != "session=DEMO_COOKIE":
+                    if "session=DEMO_COOKIE" not in self.headers.get("Cookie", ""):
                         body = {"code": 403}
                     else:
                         body = {"code": 200 if payload.get("jylx") == "sjhm" and payload.get("jyz") == "0123" else 403}
                 elif self.path == "/receipt":
                     body = {"code": 200}
+                elif (payload["qdbh"] == "IDENTITY"
+                      and "identity_verified=YES" not in self.headers.get("Cookie", "")):
+                    body = {"code": 401, "msg": "请先进行身份核验"}
                 elif payload["qdbh"] == "FAIL":
                     body = {"code": 400, "msg": "synthetic invalid signature"}
                 else:
@@ -294,6 +297,8 @@ class CliIntegrationTests(unittest.TestCase):
                 self.send_response(200)
                 if self.path == "/gate":
                     self.send_header("Set-Cookie", "session=DEMO_COOKIE; Path=/")
+                elif self.path == "/verify" and body["code"] == 200:
+                    self.send_header("Set-Cookie", "identity_verified=YES; Path=/")
                 self.send_header("Content-Length", str(len(encoded)))
                 self.end_headers()
                 self.wfile.write(encoded)
@@ -327,7 +332,7 @@ class CliIntegrationTests(unittest.TestCase):
                 success = subprocess.run(command, capture_output=True, text=True, env=env, timeout=10)
                 self.assertEqual(success.returncode, 0, success.stderr)
                 result = json.loads(success.stdout)
-                self.assertEqual(events, ["/gate", "/receipt", "/list", "/file"])
+                self.assertEqual(events, ["/list", "/receipt", "/list", "/file"])
                 self.assertEqual(Path(result["documents"][0]["file"]).read_bytes(), PDF)
                 events.clear()
                 command[command.index(DELIVERY_URL)] = DELIVERY_URL.replace("qdbh=Q", "qdbh=FAIL")
@@ -335,7 +340,7 @@ class CliIntegrationTests(unittest.TestCase):
                 failure = subprocess.run(command, capture_output=True, text=True, env=env, timeout=10)
                 self.assertEqual(failure.returncode, 2, failure.stderr)
                 self.assertEqual(json.loads(failure.stdout)["reason"], "api_code_400")
-                self.assertEqual(events, ["/gate", "/list"])
+                self.assertEqual(events, ["/list"])
                 events.clear()
                 config = Path(temporary) / "lawyers.json"
                 lawyer_config.save_profile(
@@ -345,7 +350,7 @@ class CliIntegrationTests(unittest.TestCase):
                 command.extend(["--lawyer-id", "demo-lawyer", "--lawyers-config", str(config), "--confirm-receipt"])
                 verified = subprocess.run(command, capture_output=True, text=True, env=env, timeout=10)
                 self.assertEqual(verified.returncode, 0, verified.stderr + verified.stdout)
-                self.assertEqual(events, ["/gate", "/verify", "/receipt", "/list", "/file"])
+                self.assertEqual(events, ["/list", "/gate", "/verify", "/receipt", "/list", "/file"])
                 verified_result = json.loads(verified.stdout)
                 self.assertEqual(verified_result["identity"]["status"], "verified")
                 self.assertNotIn("0123", Path(verified_result["manifest_path"]).read_text())

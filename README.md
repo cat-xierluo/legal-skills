@@ -34,7 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-05 | 更新 | [court-sms](skills/court-sms/) | v1.6.1 | 本机手机号首次询问并私有保存；核验拒绝后询问实际接收手机号后四位，单次输入接续下载，保留原签收授权。 |
+| 2026-11-05 | 更新 | [court-sms](skills/court-sms/) | v1.6.2 | API直连优先，成功不读取或询问手机号；明确需要核验才使用本机配置，拒绝后问答恢复，保留签收授权及单次发送。 |
 | 2026-10-27 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.4 | README 回写区分源码版本与真实 ZIP 版本，支持部分热补、首次发布与幂等重跑；法律套件在根索引中排前。 |
 | 2026-10-27 | 新上传 | [self-evolve](skills/self-evolve/) | v1.28.0 | 从本机多 Runtime 会话生成证据化复盘与个人画像，沉淀 Skill 建议、采用账本和七页本地报告。 |
 | 2026-10-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.11 | 新增固定三角色庭审审计与 WorkBuddy 原生 trace 审计；主控私有词项预检和法官保密复核约束公开概述，交付缺陷按四分类处理。 |
@@ -209,9 +209,9 @@
 <td>通用·案件管理</td>
 <td style="word-break:break-word">法院短信识别与文书下载技能，自动解析法院短信（文书送达、立案通知、开庭提醒等），提取案号、当事人、下载链接，下载文书并归档到对应案件目录</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.6.1</td>
+<td style="text-align:center">v1.6.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/court-sms-1.5.1.zip">已发布 v1.5.1</a></td>
-<td>参考自 <a href="https://github.com/Lawyer-ray/FachuanHybridSystem">法穿</a>；所属套件：[法律材料与证据处理](expert-suites/legal-material-evidence/)、[诉讼案件前期研判](expert-suites/litigation-assessment/)、[诉讼文书与案件推进](expert-suites/litigation-documents-operations/)；源码 v1.6.1 待发布</td></tr>
+<td>参考自 <a href="https://github.com/Lawyer-ray/FachuanHybridSystem">法穿</a>；所属套件：[法律材料与证据处理](expert-suites/legal-material-evidence/)、[诉讼案件前期研判](expert-suites/litigation-assessment/)、[诉讼文书与案件推进](expert-suites/litigation-documents-operations/)；源码 v1.6.2 待发布</td></tr>
 <tr>
 <td><a href="skills/new-case/"><strong>new-case</strong></a></td>
 <td>通用·案件管理</td>
