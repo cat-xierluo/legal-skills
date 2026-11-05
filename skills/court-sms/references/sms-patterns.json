@@ -23,11 +23,17 @@
           "request_body": "原 qdbh/sdbh/sdsin 和可选 mm；核验另加 jylx=sjhm(手机号)/zjhm(证件) 与 jyz=对应后四位",
           "profiles_file": "config/lawyers.json",
           "setup_script": "scripts/lawyer_config.py",
-          "on_missing": "首次需要时询问该位受送达人的姓名和手机号并保存；多位候选须先确认本次受送达人",
-          "recipient_scope": "关卡核送达记录上的受送达人，可能是客户本人而非律师；配置delivery_recipient标记",
-          "retry_budget": "单次交付默认最多2次核验请求；允许同一人两种方式与已确认归属的另一位，禁止遍历号码",
-          "on_rejected_or_unknown": "不继续签收/取列表，不自动猜测后四位；核对同一律师或实际页面",
-          "reference": "references/lawyer-identity.md"
+          "on_missing": "本机律师缺配置时询问姓名和手机号并私有保存；已知客户短信时直接问实际接收手机号后四位，默认仅用于本次任务",
+          "recipient_scope": "凭据匹配法院对该链接的登记；不能仅凭短信称呼排除律师手机号，delivery_recipient标记须结合本次事实",
+          "retry_budget": "每次运行只提交一个凭据；失败清单续跑累计最多2次，同一记录的副本共享一次性标记",
+          "on_rejected_or_unknown": "明确不匹配时返回ask_recipient_mobile_last4并等待答案；未知/服务异常停止，不当作号码错误",
+          "on_rejected": {
+            "status": "identity_blocked",
+            "next_action": "ask_recipient_mobile_last4"
+          },
+          "reference": "references/lawyer-identity.md",
+          "one_time_input": "--identity-stdin 通过stdin接收mobile_last4，不覆盖律师配置",
+          "resume": "--retry-identity-from 使用上次失败manifest_path，沿用原下载和已获签收授权"
         },
         "receipt_confirmation": {
           "endpoint": "https://zxfw.court.gov.cn/yzw/yzw-zxfw-sdfw/api/v1/sdfw/updateSdxxBySdzt",

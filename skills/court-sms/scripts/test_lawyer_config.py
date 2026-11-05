@@ -54,6 +54,39 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual(result["status"], "needs_config")
             requester.assert_not_called()
 
+    def test_mobile_tail_only_profile_is_valid_and_selected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "lawyers.json"
+            config.save_profile(path, "recipient", "Recipient", {"mobile_last4": "0456"})
+            self.assertEqual(config.select_identity(path, "recipient"), ("recipient", "0456"))
+            profile = config.load_profiles(path)["lawyers"]["recipient"]
+            self.assertEqual(profile["mobile_last4"], "0456")
+            self.assertNotIn("mobile", profile)
+
+    def test_mobile_tail_must_match_a_full_mobile_when_both_are_present(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "lawyers.json"
+            config.save_profile(path, "demo", "Demo", {"mobile": MOBILE, "mobile_last4": "0123"})
+            self.assertEqual(config.select_identity(path, "demo"), ("demo", "0123"))
+            before = path.read_bytes()
+            with self.assertRaisesRegex(config.ProfileError, "mobile_tail_conflict"):
+                config.save_profile(path, "demo", "Demo", {"mobile_last4": "9999"})
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_invalid_tail_and_corrupt_saved_tail_never_reach_the_court(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "lawyers.json"
+            for tail in ("123", "12345", "12a4", "１２３４", 1234, "", None):
+                with self.subTest(tail=tail), self.assertRaises(config.ProfileError):
+                    config.normalize_mobile_last4(tail)
+            path.write_text(json.dumps({"schema_version": 1, "lawyers": {
+                "demo": {"name": "Demo", "mobile_last4": "12a4"}}}))
+            requester = mock.Mock()
+            result = download.verify_identity_candidates(
+                PARAMS, timeout=1, config_path=path, lawyer_id="demo", requester=requester)
+            self.assertEqual(result["status"], "needs_config")
+            requester.assert_not_called()
+
     def test_cli_reads_secret_from_stdin_and_list_does_not_echo_it(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "lawyers.json"
@@ -110,7 +143,7 @@ class IdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "lawyers.json"
             config.save_profile(path, "demo", "Demo", {"mobile": MOBILE})
-            requester = mock.Mock(return_value={"code": 403, "msg": "incorrect"})
+            requester = mock.Mock(return_value={"code": 403, "msg": "手机号后四位不匹配"})
             result = download.verify_identity(
                 PARAMS, timeout=1, config_path=path, lawyer_id="demo", requester=requester,
             )
@@ -120,11 +153,12 @@ class IdentityTests(unittest.TestCase):
             self.assertEqual(payload, {**PARAMS, "jylx": "sjhm", "jyz": "0123"})
             self.assertNotIn(MOBILE, json.dumps(result))
             self.assertNotIn("0123", json.dumps(result))
+            self.assertEqual(result["next_action"], "ask_recipient_mobile_last4")
 
     def test_optional_mm_parameter_is_preserved(self):
         self.assertEqual(download.extract_url_params(URL), PARAMS)
 
-    def test_same_lawyer_two_methods_are_tried_within_budget(self):
+    def test_rejected_mobile_returns_to_user_without_trying_saved_id(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "lawyers.json"
             config.save_profile(path, "demo", "Demo", {"mobile": MOBILE, "id_last4": "00aX"})
@@ -133,16 +167,16 @@ class IdentityTests(unittest.TestCase):
             def requester(url, **kwargs):
                 seen.append(kwargs["payload"]["jyz"])
                 if kwargs["payload"]["jylx"] == "sjhm":
-                    return {"code": 403}
+                    return {"code": 403, "msg": "手机号后四位不匹配"}
                 return {"code": 200}
 
             result = download.verify_identity_candidates(
                 PARAMS, timeout=1, config_path=path, lawyer_id="demo",
                 requester=requester, sleeper=lambda delay: None,
             )
-            self.assertEqual(result["status"], "verified")
-            self.assertEqual(seen, ["0123", "00aX"])
-            self.assertEqual(result["method"], "zjhm")
+            self.assertEqual(result["status"], "rejected")
+            self.assertEqual(seen, ["0123"])
+            self.assertEqual(result["next_action"], "ask_recipient_mobile_last4")
 
     def test_requested_method_is_tried_first(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -152,13 +186,13 @@ class IdentityTests(unittest.TestCase):
 
             def requester(url, **kwargs):
                 seen.append(kwargs["payload"]["jylx"])
-                return {"code": 403}
+                return {"code": 403, "msg": "手机号后四位不匹配"}
 
             download.verify_identity_candidates(
                 PARAMS, timeout=1, config_path=path, lawyer_id="demo", method="zjhm",
                 requester=requester, sleeper=lambda delay: None,
             )
-            self.assertEqual(seen, ["zjhm", "sjhm"])
+            self.assertEqual(seen, ["zjhm"])
 
     def test_missing_credential_for_the_requested_method_is_distinguishable(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -202,7 +236,7 @@ class IdentityTests(unittest.TestCase):
             path = Path(temporary) / "lawyers.json"
             config.save_profile(path, "lawyer-a", "A", {"mobile": MOBILE})
             config.save_profile(path, "lawyer-b", "B", {"mobile": MOBILE})
-            requester = mock.Mock(return_value={"code": 403})
+            requester = mock.Mock(return_value={"code": 403, "msg": "手机号后四位不匹配"})
             result = download.verify_identity_candidates(
                 PARAMS, timeout=1, config_path=path, lawyer_id="lawyer-a",
                 requester=requester, sleeper=lambda delay: None,
@@ -218,6 +252,18 @@ class IdentityTests(unittest.TestCase):
             self.assertTrue(profile["delivery_recipient"])
             with self.assertRaises(config.ProfileError):
                 config.save_profile(path, "demo", "Demo", {"delivery_recipient": "yes"})
+
+    def test_tail_only_recipient_is_sent_as_mobile_credential(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "lawyers.json"
+            config.save_profile(path, "recipient", "Recipient", {"mobile_last4": "0456"})
+            requester = mock.Mock(return_value={"code": 200})
+            result = download.verify_identity_candidates(
+                PARAMS, timeout=1, config_path=path, lawyer_id="recipient", requester=requester,
+            )
+            self.assertEqual(result["status"], "verified")
+            self.assertEqual(requester.call_args.kwargs["payload"]["jyz"], "0456")
+            self.assertEqual(requester.call_args.kwargs["payload"]["jylx"], "sjhm")
 
     def test_identity_only_mode_skips_receipt_and_list(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -235,11 +281,54 @@ class IdentityTests(unittest.TestCase):
             receipt.assert_not_called()
             fetcher.assert_not_called()
 
+    def test_one_time_answer_overrides_profile_without_loading_or_saving_it(self):
+        requester = mock.Mock(return_value={"code": 200})
+        with mock.patch.object(download, "load_profiles", side_effect=AssertionError("must not load profile")):
+            result = download.verify_identity_candidates(
+                PARAMS, timeout=1, recipient_mobile_last4="0456", requester=requester)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["source"], "user_input")
+        self.assertNotIn("lawyer_id", result)
+        self.assertEqual(requester.call_args.kwargs["payload"], {
+            **PARAMS, "jylx": "sjhm", "jyz": "0456"})
+        self.assertNotIn("0456", json.dumps(result))
+
+    def test_unknown_or_service_failure_does_not_prompt_for_new_personal_data(self):
+        for response in (None, [], {}, {"code": "403"}, {"code": 201}, {"code": 401}, {"code": 403}, {"code": 404}, {"code": 429}, {"code": 503}, {"code": 600}):
+            with self.subTest(response=response):
+                result = download.verify_identity_candidates(
+                    PARAMS, timeout=1, recipient_mobile_last4="0456",
+                    requester=lambda *a, **k: response)
+                self.assertEqual(result["status"], "unknown")
+                self.assertNotIn("next_action", result)
+
+    def test_service_failure_with_identity_wording_is_not_a_recipient_rejection(self):
+        for response in (
+            {"code": 500, "msg": "身份核验服务错误"},
+            {"code": 500, "msg": "手机号核验失败，系统异常"},
+            {"code": 503, "msg": "手机号后四位不匹配"},
+            {"code": 500, "msg": "身份核验失败，请稍后重试"},
+            {"code": 600, "msg": "手机号后四位不匹配"},
+        ):
+            with self.subTest(response=response):
+                result = download.verify_identity_candidates(
+                    PARAMS, timeout=1, recipient_mobile_last4="0456",
+                    requester=lambda *a, **k: response)
+                self.assertEqual(result["status"], "unknown")
+                self.assertNotIn("next_action", result)
+
+    def test_business_500_requires_an_explicit_credential_mismatch_message(self):
+        result = download.verify_identity_candidates(
+            PARAMS, timeout=1, recipient_mobile_last4="0456",
+            requester=lambda *a, **k: {"code": 500, "msg": "手机号后四位不匹配"})
+        self.assertEqual(result["status"], "rejected")
+        self.assertEqual(result["next_action"], "ask_recipient_mobile_last4")
+
 
 class CliIdentityTests(unittest.TestCase):
     """End-to-end CLI checks with the HTTP layer replaced by a local stub."""
 
-    def run_cli(self, temporary, extra_args, responses, config=None):
+    def run_cli(self, temporary, extra_args, responses, config=None, input_text=None):
         launcher = Path(temporary) / "cli_stub.py"
         launcher.write_text(
             "import sys, json\n"
@@ -261,7 +350,7 @@ class CliIdentityTests(unittest.TestCase):
         if config:
             command += ["--lawyers-config", str(config)]
         process = subprocess.run(
-            command, capture_output=True, text=True,
+            command, capture_output=True, text=True, input=input_text,
             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, timeout=20,
         )
         calls = []
@@ -272,6 +361,11 @@ class CliIdentityTests(unittest.TestCase):
             elif payload_text or line.startswith("{"):
                 payload_text.append(line)
         payload = json.loads("\n".join(payload_text))
+        if input_text:
+            submitted = json.loads(input_text)
+            for secret in submitted.values() if isinstance(submitted, dict) else []:
+                if isinstance(secret, str) and secret:
+                    self.assertNotIn(secret, process.stdout + process.stderr)
         return process.returncode, payload, calls
 
     def test_identity_only_cli_never_receipts_or_lists(self):
@@ -318,25 +412,55 @@ class CliIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             config_path = Path(temporary) / "lawyers.json"
             config.save_profile(config_path, "demo", "Demo", {"mobile": MOBILE, "id_last4": "00aX"})
-            responses = {"getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 403}}
+            responses = {"getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 403, "msg": "手机号后四位不匹配"}}
             code, payload, calls = self.run_cli(
                 temporary, ["--identity-only", "--lawyer-id", "demo", "--identity-attempts", "99"], responses, config_path,
             )
             self.assertEqual(code, 2)
-            self.assertEqual(calls.count("checkSdryxx"), 2)
+            self.assertEqual(calls.count("checkSdryxx"), 1)
+            self.assertEqual(payload["identity"]["attempts_limit"], 2)
 
     def test_rejected_identity_blocks_receipt_and_list(self):
         with tempfile.TemporaryDirectory() as temporary:
             config_path = Path(temporary) / "lawyers.json"
             config.save_profile(config_path, "demo", "Demo", {"mobile": MOBILE})
-            responses = {"getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 403}}
+            responses = {"getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 403, "msg": "手机号后四位不匹配"}}
             code, payload, calls = self.run_cli(
                 temporary, ["--lawyer-id", "demo", "--confirm-receipt"], responses, config_path,
             )
             self.assertEqual(code, 2)
             self.assertEqual(payload["status"], "identity_blocked")
+            self.assertEqual(payload["identity"]["next_action"], "ask_recipient_mobile_last4")
             self.assertNotIn("updateSdxxBySdzt", calls)
             self.assertNotIn("getWsListBySdbhNew", calls)
+
+    def test_set_tail_command_accepts_the_answered_tail_from_stdin(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "lawyers.json"
+            script = Path(__file__).with_name("lawyer_config.py")
+            process = subprocess.run(
+                [sys.executable, str(script), "--config", str(path), "set-tail",
+                 "--lawyer-id", "client", "--name", "Client", "--stdin"],
+                input=json.dumps({"mobile_last4": "0456"}), text=True, capture_output=True,
+            )
+            self.assertEqual(process.returncode, 0, process.stderr)
+            self.assertNotIn("0456", process.stdout + process.stderr)
+            profile = config.load_profiles(path)["lawyers"]["client"]
+            self.assertEqual(profile["mobile_last4"], "0456")
+            self.assertEqual(config.select_identity(path, "client"), ("client", "0456"))
+
+    def test_null_tail_cannot_be_saved_as_a_successful_answer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "lawyers.json"
+            config.save_profile(path, "demo", "Demo", {"mobile": MOBILE})
+            before = path.read_bytes()
+            process = subprocess.run(
+                [sys.executable, str(Path(__file__).with_name("lawyer_config.py")),
+                 "--config", str(path), "set-tail", "--lawyer-id", "demo", "--name", "Demo", "--stdin"],
+                input=json.dumps({"mobile_last4": None}), text=True, capture_output=True)
+            self.assertEqual(process.returncode, 2)
+            self.assertEqual(json.loads(process.stdout)["reason"], "invalid_mobile_last4")
+            self.assertEqual(path.read_bytes(), before)
 
     def test_get_command_hides_the_last_four_digits_by_default(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -358,6 +482,112 @@ class CliIdentityTests(unittest.TestCase):
             config.save_profile(path, "demo", "Demo", {"mobile": MOBILE})
             config.save_profile(path, "demo", "Demo", {"mobile": None})
             self.assertEqual(config.load_profiles(path)["lawyers"]["demo"]["mobile"], MOBILE)
+
+    def test_reject_ask_answer_then_download_preserves_local_phone_and_authorization(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "lawyers.json"
+            config.save_profile(path, "demo", "Demo", {"mobile": MOBILE, "id_last4": "00aX"})
+            before = path.read_bytes()
+            rejected = {"getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 403, "msg": "手机号后四位不匹配"}}
+            code, blocked, calls = self.run_cli(
+                temporary, ["--lawyer-id", "demo", "--confirm-receipt"], rejected, path)
+            self.assertEqual(code, 2)
+            self.assertEqual(calls, ["getSfhyKg", "checkSdryxx"])
+            self.assertEqual(blocked["identity"]["next_action"], "ask_recipient_mobile_last4")
+            success = {
+                "getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 200},
+                "getWsListBySdbhNew": {"code": 200, "data": [
+                    {"c_wsmc": "notice", "c_wjgs": "pdf", "wjlj": "https://signed.example/1"}]},
+            }
+            args = ["--identity-stdin", "--retry-identity-from", blocked["manifest_path"], "--confirm-receipt"]
+            code, result, calls = self.run_cli(
+                temporary, args, success, path, input_text=json.dumps({"mobile_last4": "0456"}))
+            self.assertEqual(code, 0, result)
+            self.assertEqual(result["status"], "downloaded")
+            self.assertEqual(result["identity"]["source"], "user_input")
+            self.assertEqual(result["identity"]["attempts_used"], 2)
+            self.assertEqual(result["receipt"]["status"], "confirmed")
+            self.assertEqual(calls, ["getSfhyKg", "checkSdryxx", "updateSdxxBySdzt", "getWsListBySdbhNew"])
+            self.assertTrue(Path(result["documents"][0]["file"]).read_bytes().startswith(b"%PDF-"))
+            self.assertEqual(path.read_bytes(), before)
+            self.assertNotIn("0456", Path(result["manifest_path"]).read_text())
+
+    def test_second_rejection_stops_and_cannot_replay_failed_manifest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            responses = {"getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 403, "msg": "手机号后四位不匹配"}}
+            answer = json.dumps({"mobile_last4": "0456"})
+            code, first, calls = self.run_cli(temporary, ["--identity-stdin"], responses, input_text=answer)
+            args = ["--identity-stdin", "--retry-identity-from", first["manifest_path"]]
+            code, second, calls = self.run_cli(temporary, args, responses, input_text=answer)
+            self.assertEqual(code, 2)
+            self.assertEqual(calls, ["getSfhyKg", "checkSdryxx"])
+            self.assertEqual(second["identity"]["next_action"], "check_delivery_registration")
+            code, replay, calls = self.run_cli(temporary, args, responses, input_text=answer)
+            self.assertEqual(calls, [])
+            self.assertEqual(replay["identity"]["reason"], "identity_retry_already_used")
+            exhausted = ["--identity-stdin", "--retry-identity-from", second["manifest_path"]]
+            code, exhausted, calls = self.run_cli(temporary, exhausted, responses, input_text=answer)
+            self.assertEqual(calls, [])
+            self.assertEqual(exhausted["identity"]["reason"], "identity_attempt_budget_exhausted")
+
+    def test_client_input_can_download_without_creating_any_profile_or_receipt(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "absent.json"
+            responses = {
+                "getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 200},
+                "getWsListBySdbhNew": {"code": 200, "data": [
+                    {"c_wsmc": "notice", "c_wjgs": "pdf", "wjlj": "https://signed.example/1"}]},
+            }
+            code, result, calls = self.run_cli(
+                temporary, ["--identity-stdin"], responses, path,
+                input_text=json.dumps({"mobile_last4": "0456"}))
+            self.assertEqual(code, 0)
+            self.assertEqual(result["receipt"]["status"], "not_requested")
+            self.assertNotIn("updateSdxxBySdzt", calls)
+            self.assertFalse(path.exists())
+
+    def test_bad_one_time_inputs_stop_before_any_request(self):
+        for value in ({"mobile_last4": "12a4"}, {"mobile_last4": 1234}, {"mobile": MOBILE}, []):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as temporary:
+                code, result, calls = self.run_cli(
+                    temporary, ["--identity-stdin"], {}, input_text=json.dumps(value))
+                self.assertEqual(code, 2)
+                self.assertEqual(result["status"], "error")
+                self.assertEqual(calls, [])
+
+    def test_retry_manifest_from_another_delivery_is_refused(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            responses = {"getSfhyKg": {"code": 200, "data": True}, "checkSdryxx": {"code": 403, "msg": "手机号后四位不匹配"}}
+            answer = json.dumps({"mobile_last4": "0456"})
+            _, first, _ = self.run_cli(temporary, ["--identity-stdin"], responses, input_text=answer)
+            wrong = Path(first["manifest_path"])
+            data = json.loads(wrong.read_text())
+            data["delivery_fingerprint"] = "wrong-delivery"
+            wrong.write_text(json.dumps(data))
+            code, result, calls = self.run_cli(
+                temporary, ["--identity-stdin", "--retry-identity-from", str(wrong)],
+                responses, input_text=answer)
+            self.assertEqual(code, 2)
+            self.assertEqual(result["reason"], "invalid_identity_retry_manifest")
+            self.assertEqual(calls, [])
+
+    def test_copy_of_consumed_manifest_cannot_start_another_retry(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            responses = {"getSfhyKg": {"code": 200, "data": True},
+                         "checkSdryxx": {"code": 403, "msg": "手机号后四位不匹配"}}
+            answer = json.dumps({"mobile_last4": "0456"})
+            _, first, _ = self.run_cli(temporary, ["--identity-stdin"], responses, input_text=answer)
+            copied = Path(temporary) / "copy.json"
+            copied.write_bytes(Path(first["manifest_path"]).read_bytes())
+            self.run_cli(
+                temporary, ["--identity-stdin", "--retry-identity-from", first["manifest_path"]],
+                responses, input_text=answer)
+            code, result, calls = self.run_cli(
+                temporary, ["--identity-stdin", "--retry-identity-from", str(copied)],
+                responses, input_text=answer)
+            self.assertEqual(code, 2)
+            self.assertEqual(calls, [])
+            self.assertEqual(result["identity"]["reason"], "identity_retry_already_used")
 
 
 if __name__ == "__main__":

@@ -8,12 +8,14 @@ Business-error responses are not retried because they are final API answers.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.cookiejar
 import http.client
 import json
 import math
 import os
 import re
+import sys
 import tempfile
 import time
 import unicodedata
@@ -22,7 +24,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
-from lawyer_config import DEFAULT_PATH, ProfileError, load_profiles, select_identity
+from lawyer_config import DEFAULT_PATH, ProfileError, load_profiles, normalize_mobile_last4, select_identity
 
 
 API_ENDPOINT = "https://zxfw.court.gov.cn/yzw/yzw-zxfw-sdfw/api/v1/sdfw/getWsListBySdbhNew"
@@ -146,11 +148,17 @@ def identity_gate(params, *, timeout, requester=None):
 
 
 def verify_identity(params, *, timeout, config_path=DEFAULT_PATH, lawyer_id=None, method="sjhm",
-                    requester=None, max_attempts=2):
-    try:
-        selected, last4 = select_identity(config_path, lawyer_id, method)
-    except ProfileError as error:
-        return {"status": "needs_config", "reason": str(error)}
+                    requester=None, recipient_mobile_last4=None):
+    if recipient_mobile_last4 is None:
+        try:
+            selected, last4 = select_identity(config_path, lawyer_id, method)
+        except ProfileError as error:
+            return {"status": "needs_config", "reason": str(error)}
+        metadata = {"lawyer_id": selected, "method": method, "source": "local_profile"}
+    else:
+        last4 = normalize_mobile_last4(recipient_mobile_last4)
+        method = "sjhm"
+        metadata = {"method": method, "source": "user_input"}
     try:
         response = (requester or request_json)(
             IDENTITY_CHECK_ENDPOINT, method="POST",
@@ -158,10 +166,24 @@ def verify_identity(params, *, timeout, config_path=DEFAULT_PATH, lawyer_id=None
             timeout=timeout, extra_headers=API_HEADERS,
         )
     except (PermanentApiError, TransientDownloadError):
-        return {"status": "unknown", "reason": "identity_response_unknown", "lawyer_id": selected}
+        return {"status": "unknown", "reason": "identity_response_unknown", **metadata}
     if isinstance(response, dict) and response.get("code") == 200:
-        return {"status": "verified", "lawyer_id": selected, "method": method}
-    return {"status": "rejected", "reason": "identity_check_rejected", "lawyer_id": selected}
+        return {"status": "verified", **metadata}
+    code = response.get("code") if isinstance(response, dict) else None
+    message = (response.get("msg") or response.get("message")) if isinstance(response, dict) else None
+    mismatch = (
+        isinstance(message, str)
+        and not any(word in message for word in ("服务", "系统", "接口", "超时", "繁忙", "异常", "不可用", "网络"))
+        and re.search(
+            r"(?:手机号(?:码)?|手机号码|证件(?:号码)?|身份证(?:号码)?|后四位)"
+            r"[^，。；\n]{0,24}(?:有误|错误|不符|不匹配|不一致|不正确|未通过|不通过|校验失败|验证失败|核验失败)",
+            message,
+        ) is not None
+    )
+    if type(code) is not int or code not in {400, 403, 500} or not mismatch:
+        return {"status": "unknown", "reason": "identity_response_unknown", **metadata}
+    return {"status": "rejected", "reason": "identity_check_rejected",
+            "next_action": "ask_recipient_mobile_last4", **metadata}
 
 
 def identity_candidates(path=DEFAULT_PATH, lawyer_id=None, method="sjhm"):
@@ -176,54 +198,62 @@ def identity_candidates(path=DEFAULT_PATH, lawyer_id=None, method="sjhm"):
         lawyer_id = recipients[0]
     if lawyer_id not in profiles:
         raise ProfileError("unknown_lawyer_id")
-    selected = [lawyer_id]
     profile = profiles[lawyer_id]
-    if method == "sjhm" and not profile.get("mobile"):
+    if method == "sjhm" and not (profile.get("mobile") or profile.get("mobile_last4")):
         return []
     if method == "zjhm" and not profile.get("id_last4"):
         return []
-    candidates = []
-    for key in selected:
-        profile = profiles[key]
-        if profile.get("mobile"):
-            candidates.append({"lawyer_id": key, "method": "sjhm"})
-        if profile.get("id_last4"):
-            candidates.append({"lawyer_id": key, "method": "zjhm"})
-    # A requested method is tried first; the other one stays as the fallback.
-    candidates.sort(key=lambda candidate: candidate["method"] != method)
-    return candidates
+    return [{"lawyer_id": lawyer_id, "method": method}]
 
 
 def verify_identity_candidates(params, *, timeout, config_path=DEFAULT_PATH, lawyer_id=None,
-                               method="sjhm", requester=None, max_attempts=2, sleeper=time.sleep):
-    """Try only the identities configured for this delivery, with a bounded budget."""
-    max_attempts = min(MAX_IDENTITY_ATTEMPTS, max(1, int(max_attempts)))
+                               method="sjhm", requester=None, max_attempts=2, sleeper=time.sleep,
+                               recipient_mobile_last4=None):
+    """Submit one credential, then return control to the agent on rejection."""
+    if max_attempts < 1:
+        return {"status": "rejected", "reason": "identity_attempt_budget_exhausted",
+                "next_action": "check_delivery_registration", "attempts": []}
+    if recipient_mobile_last4 is not None:
+        result = verify_identity(params, timeout=timeout, requester=requester,
+                                 recipient_mobile_last4=recipient_mobile_last4)
+        result["attempts"] = [{key: result[key] for key in ("source", "method", "status")}]
+        return result
     try:
         candidates = identity_candidates(config_path, lawyer_id, method)
     except ProfileError as error:
         return {"status": "needs_config", "reason": str(error)}
     if not candidates:
-        return {"status": "needs_config", "reason": f"missing_{method}_credential"}
-    if len(candidates) > max_attempts:
-        return {"status": "needs_config", "reason": "too_many_identity_candidates", "candidates": len(candidates)}
-    attempts = []
-    for index, candidate in enumerate(candidates):
-        result = verify_identity(
-            params, timeout=timeout, config_path=config_path,
-            lawyer_id=candidate["lawyer_id"], method=candidate["method"], requester=requester,
+        return {"status": "needs_config", "reason": f"missing_{method}_credential",
+                "next_action": "ask_recipient_mobile_last4" if method == "sjhm" else "ask_recipient_id_last4"}
+    result = verify_identity(params, timeout=timeout, config_path=config_path,
+                             lawyer_id=candidates[0]["lawyer_id"], method=method, requester=requester)
+    result["attempts"] = ([] if result["status"] == "needs_config" else
+                          [{key: result[key] for key in ("lawyer_id", "method", "status")}])
+    return result
+
+
+def identity_retry_progress(path, fingerprint):
+    """Read a failed run's non-secret retry count and bind it to this delivery."""
+    try:
+        previous = json.loads(Path(path).read_text(encoding="utf-8"))
+        identity = previous["identity"]
+        used, limit = identity["attempts_used"], identity["attempts_limit"]
+        valid = (
+            previous["platform"] == "zxfw" and previous["delivery_fingerprint"] == fingerprint
+            and previous["status"] == "identity_blocked" and identity["status"] == "rejected"
+            and previous["receipt"]["status"] == "not_requested" and previous["documents"] == []
+            and type(used) is int and type(limit) is int
+            and 1 <= used <= limit <= MAX_IDENTITY_ATTEMPTS
         )
-        attempts.append({"lawyer_id": candidate["lawyer_id"], "method": candidate["method"], "status": result["status"]})
-        if result["status"] == "verified":
-            return {"status": "verified", "lawyer_id": candidate["lawyer_id"],
-                    "method": candidate["method"], "attempts": attempts}
-        if result["status"] == "needs_config":
-            return {"status": result["status"], "reason": result.get("reason"), "attempts": attempts}
-        if result["status"] == "unknown":
-            # The request outcome is undetermined; do not spend another attempt.
-            return {"status": "unknown", "reason": result.get("reason"), "attempts": attempts}
-        if index + 1 < len(candidates):
-            sleeper(1.0)
-    return {"status": "rejected", "reason": "identity_check_rejected", "attempts": attempts}
+        canonical = Path(previous["manifest_path"]).resolve()
+        valid = valid and canonical.name == "download-manifest.json"
+        valid = valid and canonical.parent == Path(previous["output_dir"]).resolve()
+        valid = valid and json.loads(canonical.read_text(encoding="utf-8")) == previous
+    except (OSError, ValueError, KeyError, TypeError):
+        raise ValueError("invalid_identity_retry_manifest") from None
+    if not valid:
+        raise ValueError("invalid_identity_retry_manifest")
+    return used, limit, canonical
 
 
 def fetch_documents(
@@ -379,6 +409,8 @@ def run(
     identity_method: str = "sjhm",
     identity_attempts: int = 2,
     identity_only: bool = False,
+    recipient_mobile_last4: Optional[str] = None,
+    identity_retry_from: Optional[Path] = None,
     fetcher: Optional[Callable] = None,
     downloader: Optional[Callable] = None,
     receipt_sender: Optional[Callable] = None,
@@ -389,6 +421,12 @@ def run(
         raise ValueError("attempts_must_be_between_1_and_3")
     if not all(math.isfinite(value) and value > 0 for value in (timeout, download_timeout)):
         raise ValueError("timeouts_must_be_positive_and_finite")
+    if recipient_mobile_last4 is not None:
+        normalize_mobile_last4(recipient_mobile_last4)
+        if lawyer_id is not None or identity_method != "sjhm":
+            raise ValueError("recipient_input_cannot_select_a_lawyer_or_id_method")
+    elif identity_retry_from is not None:
+        raise ValueError("retry_requires_recipient_input")
     fetcher = fetcher or fetch_documents
     downloader = downloader or download_file
     receipt_sender = receipt_sender or confirm_receipt
@@ -400,11 +438,19 @@ def run(
         return request_json(*args, **kwargs, opener=session)
 
     params = extract_url_params(raw_url)
+    fingerprint = hashlib.sha256(json.dumps(params, sort_keys=True).encode("utf-8")).hexdigest()
+    used = 0
+    limit = min(MAX_IDENTITY_ATTEMPTS, max(1, int(identity_attempts)))
+    retry_manifest = None
+    if identity_retry_from is not None:
+        used, previous_limit, retry_manifest = identity_retry_progress(identity_retry_from, fingerprint)
+        limit = min(limit, previous_limit)
     output_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     output_dir = Path(tempfile.mkdtemp(prefix="zxfw-", dir=output_dir))
     manifest_path = output_dir / "download-manifest.json"
     manifest: Dict[str, Any] = {
         "platform": "zxfw",
+        "delivery_fingerprint": fingerprint,
         "status": "downloading",
         "output_dir": str(output_dir.resolve()),
         "manifest_path": str(manifest_path.resolve()),
@@ -413,15 +459,40 @@ def run(
         "documents": [],
     }
     try:
+        if used >= limit:
+            manifest["identity"] = {
+                "status": "rejected", "reason": "identity_attempt_budget_exhausted",
+                "next_action": "check_delivery_registration",
+                "attempts_used": used, "attempts_limit": limit, "attempts": [],
+            }
+            manifest["status"] = "identity_blocked"
+            return manifest
+        if identity_retry_from is not None:
+            # Consume this continuation once, including an uncertain network result.
+            marker = Path(str(retry_manifest) + ".retry-used")
+            try:
+                with marker.open("x", encoding="utf-8") as stream:
+                    os.chmod(marker, 0o600)
+                    stream.write("identity retry started\n")
+            except FileExistsError:
+                manifest["identity"] = {"status": "unknown", "reason": "identity_retry_already_used"}
+                manifest["status"] = "identity_blocked"
+                return manifest
         manifest["identity"] = gate_checker(params, timeout=timeout, requester=requester)
         if manifest["identity"]["status"] == "required":
+            extra_identity = ({} if recipient_mobile_last4 is None else
+                              {"recipient_mobile_last4": recipient_mobile_last4})
             manifest["identity"] = identity_checker(
                 params, timeout=timeout, config_path=lawyers_config,
                 lawyer_id=lawyer_id, method=identity_method, requester=requester,
-                max_attempts=identity_attempts,
+                max_attempts=limit - used, **extra_identity,
             )
+            used += len(manifest["identity"].get("attempts", []))
+        manifest["identity"].update({"attempts_used": used, "attempts_limit": limit})
         identity_status = manifest["identity"]["status"]
         if identity_status not in {"not_required", "verified"}:
+            if identity_status == "rejected" and used >= limit:
+                manifest["identity"]["next_action"] = "check_delivery_registration"
             manifest["status"] = "needs_config" if identity_status == "needs_config" else "identity_blocked"
             return manifest
         if identity_only:
@@ -483,20 +554,35 @@ def main() -> int:
     parser.add_argument("--download-timeout", type=float, default=DOWNLOAD_TIMEOUT, help="file network timeout in seconds")
     parser.add_argument("--attempts", type=int, default=ATTEMPTS, help="list/file attempts, 1-3; receipt is sent once")
     parser.add_argument("--confirm-receipt", action="store_true", help="explicitly authorize writing a court receipt before listing")
-    parser.add_argument("--lawyer-id", help="profile ID matching the delivery recipient")
+    identity_source = parser.add_mutually_exclusive_group()
+    identity_source.add_argument("--lawyer-id", help="selected local lawyer/recipient profile")
+    identity_source.add_argument("--identity-stdin", action="store_true",
+                                 help="read a one-time recipient mobile_last4 JSON from stdin; never save it")
     parser.add_argument("--lawyers-config", type=Path, default=DEFAULT_PATH, help="private lawyer configuration")
     parser.add_argument("--identity-method", choices=("sjhm", "zjhm"), default="sjhm", help="phone or document-number last four")
     parser.add_argument("--identity-attempts", type=int, default=2, help="identity attempts per delivery, 1-2")
     parser.add_argument("--identity-only", action="store_true",
                         help="verify identity only; never send receipt or fetch the document list")
+    parser.add_argument("--retry-identity-from", type=Path,
+                        help="failed manifest from this delivery; carry the remaining identity budget")
     args = parser.parse_args()
     try:
+        recipient_tail = None
+        if args.identity_stdin:
+            try:
+                value = json.load(sys.stdin)
+            except (ValueError, UnicodeError):
+                raise ValueError("invalid_recipient_mobile_last4_input") from None
+            if not isinstance(value, dict) or set(value) != {"mobile_last4"}:
+                raise ValueError("invalid_recipient_mobile_last4_input")
+            recipient_tail = normalize_mobile_last4(value["mobile_last4"])
         manifest = run(
             args.url, args.output, timeout=args.timeout, download_timeout=args.download_timeout,
             attempts=args.attempts, receipt_authorized=args.confirm_receipt,
             lawyer_id=args.lawyer_id, lawyers_config=args.lawyers_config, identity_method=args.identity_method,
             identity_attempts=args.identity_attempts,
             identity_only=args.identity_only,
+            recipient_mobile_last4=recipient_tail, identity_retry_from=args.retry_identity_from,
         )
     except (ValueError, OSError) as error:
         print(json.dumps({"status": "error", "reason": str(error)}, ensure_ascii=False))
