@@ -34,7 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-02 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.2.1 | 统一宽度，提供五档画幅，由 AI 按同屏关系、标签与运动空间选择；兼顾手机字号与高图展示，尚未打包新ZIP。 |
+| 2026-11-10 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.2.2 | 先确定关键关系的画法，以代表图实测和同宽对照决定是否扩展；技术示例不作默认母版。尚未打包新 ZIP。 |
 | 2026-10-29 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.7 | 发布驱动改为临时目录构建、成功后整批替换，失败不破坏上一批产物；修复资产数输出的变量解析问题，并拒绝符号链接与同名目录目标；补 Bash 实际执行回归。 |
 | 2026-10-29 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.6 | 专家套件发布 staging 兼容 macOS Info-ZIP 未标记 UTF-8 的中文文件名，避免成员清单误报不匹配。 |
 | 2026-10-29 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.5 | 专家套件成员表支持技能改名后的旧名历史包作为公开下载入口，未声明映射的 slug 不得借用他人资产。 |
@@ -505,9 +505,9 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">默认输出3–5秒的解释性SMIL动态文章配图，校验与发布默认拒绝静态；静态仅作逐图说明并可显式放行的例外。提供时间轴编译、布局预览与保留原生SMIL的本地交接导出，保留PNG路径</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.1</td>
+<td style="text-align:center">v1.2.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.10.29/svg-article-illustrator-1.0.5.zip">已发布 v1.0.5</a></td>
-<td>源码 v1.2.1：统一宽度的五档画幅，按内容选择高度，检查手机字号与高图展示；保留逐图取舍与3–5秒原生SMIL默认。尚未打包，下载仍为 v1.0.5。</td>
+<td>源码 v1.2.2：从内容关系推导构图，代表图先实测与同宽对照；五档画幅与原生 SMIL 保留。尚未打包，下载仍为 v1.0.5。</td>
 </tr>
 <tr>
 <td><a href="skills/handdrawn-article-illustrator/"><strong>handdrawn-article-illustrator</strong></a></td>
