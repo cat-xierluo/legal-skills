@@ -2,9 +2,9 @@
 name: legal-case-analysis
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.1.2"
+version: "1.2.0"
 license: CC-BY-NC
-description: 综合案件研判。本技能应在用户需要整合案件、咨询、合同、证据、庭审笔录或检索材料，判断请求与抗辩、组织法律检索、评估风险并制定诉讼或非诉策略时使用，包括起诉状证据初评、庭审复盘和上诉再审综合研判。仅解读一份判决书用 judgment-analysis；纯检索或仅将已有结论成文分别交检索、文档技能。
+description: 综合案件研判。本技能应在用户需要整合案件、咨询、合同、证据、庭审笔录或检索材料，判断请求与抗辩、组织法律检索、评估风险并制定诉讼或非诉策略时使用，包括起诉状证据初评、可视化首轮阅卷与沟通、庭审复盘和上诉再审综合研判。仅解读一份判决书用 judgment-analysis；纯检索或仅将已有结论成文分别交检索、文档技能。
 ---
 
 # 综合案件研判
@@ -23,6 +23,8 @@ description: 综合案件研判。本技能应在用户需要整合案件、咨�
 |---|---|
 | 读懂这份判决、拆解裁判理由和文内疑点 | `judgment-analysis`；它无需本 Skill 前置 |
 | 整合起诉状、证据、庭审、判决等材料，判断请求/抗辩或完整上诉再审路径 | 本 Skill；按目标补足事实与法源 |
+| 收件后的首轮阅卷与沟通 HTML，需要呈现权利、行为和可定位证据 | 本 Skill，按 [首轮阅卷 HTML](references/first-pass-review-html.md) 组织 |
+| 根据当前审理阶段准备庭前提纲、出庭及质证 | `litigation-preparation`，可沿用本 Skill 的证据定位与研判 |
 | 围绕明确命题仅查法条或类案 | 当前可用法律检索 Skill；需要适用分析再回本 Skill |
 | 已有研判结论，组织成服务方案或汇报 | `legal-proposal-generator` |
 
@@ -56,6 +58,8 @@ description: 综合案件研判。本技能应在用户需要整合案件、咨�
 ## 输出
 
 默认输出 Markdown。是否生成正式报告取决于用户目标；很多场景只需要分析底稿、咨询答复或供其他 Skill 使用的分析结论。
+
+用户要求首轮分析展示、可点证据的阅卷或首次沟通页面时，优先交付离线 HTML。先读 [首轮阅卷 HTML](references/first-pass-review-html.md)，按案型抽取权利、主张、主体行为、证据和判断，再选关系图、时间轴、金额图或原件对照。用户明确指定其他格式时沿用其格式。
 
 ### 脱敏输出模式（场景化可选）
 
@@ -93,6 +97,7 @@ description: 综合案件研判。本技能应在用户需要整合案件、咨�
 - `references/criminal-case-analysis.md`：刑事案件分析法（**不法—有责二阶层为主干**，审查起诉骨架 + 辩护对抗检验），用于刑事案件研判、审查起诉/审查逮捕底稿、定性与量刑分析；先客观不法后主观有责，层层递进、任一层不过即出罪。
 - `references/fact-evidence-extraction.md`：事实与证据抽取规则。
 - `references/complaint-evidence-extraction.md`：起诉状与证据初评，按需进入综合研判。
+- `references/first-pass-review-html.md`：首轮 HTML 的提取与排布、证据图与预览、商标专项和交接。
 - `references/hearing-transcript-extraction.md`：庭审复盘、质证情况与庭后待办；不把法官提问当作裁判结论。
 - `references/civil-commercial-analysis-workflow.md`：复杂民商事案件法律分析步骤。
 - `references/issue-spotting.md`：法律问题识别和问题树拆解规则，含权利束型案由的权项穷尽规则（人身权项/财产权项分列）、程序路径（主/并行/后续）识别规则与管辖分析衔接。
