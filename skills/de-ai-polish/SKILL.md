@@ -1,11 +1,11 @@
 ---
 name: de-ai-polish
 license: MIT
-description: 检测并修订中文文章正文中的模板腔、姿态腔、隐藏排比、分析型例证同构、重复语义骨架、假排名、固定节拍和其他 AI 化表达，同时保护作者事实、既有标题层级、必要功能性列举、法律术语、Markdown 图片与既有声音。文章完成初稿后、用户要求“去 AI 腔/更像真人/按作者样本改写/检查排比或口吻”时必须使用；无作者样本时只做最小清理，不得凭空注入第一人称、比喻、短句金句或经历，也不得借去 AI 之名重做文章结构。
+description: 检测并修订中文文章正文中的模板腔、姿态腔、隐藏排比、分析型例证同构、重复语义骨架、假排名、固定节拍、段落信息空转和其他 AI 化表达，同时保护作者事实、既有标题层级、必要功能性列举、法律术语、Markdown 图片与既有声音。文章完成初稿后、用户要求“去 AI 腔/更像真人/按作者样本改写/检查排比或口吻”时必须使用；无作者样本时只做最小清理，不得凭空注入第一人称、比喻、短句金句或经历，也不得借去 AI 之名重做文章结构。
 metadata:
   author: 杨卫薪律师（微信ywxlaw）
   homepage: https://github.com/cat-xierluo/legal-skills
-  version: "3.2.6"
+  version: "3.2.7"
 ---
 
 # De AI Polish
@@ -46,7 +46,7 @@ metadata:
 
 - 扫描污染模式：读取 `references/pollution-patterns.md`。
 - 决定删、合并、恢复列举或重建句子：读取 `references/expression-transformations.md`。
-- 处理连续短段、隐藏列表和功能性排比：读取 `references/sentence-rhythm-guide.md`。
+- 检查段落让读者多知道了什么，或处理连续短段、隐藏列表和功能性排比：读取 `references/sentence-rhythm-guide.md`。
 - 使用作者样本或本机私有 anchor：读取 `references/personal-style-guide.md`。
 - 选择本机私有 anchor：先读取 `assets/local-voice-anchors/config.json`；用户明确给出 ID 时使用该 ID，否则只在用户已经选择 `local_anchor` 时读取 `default_voice_anchor_id`。随后读取同目录下 `<voice_anchor_id>.md`。整个目录只存本机材料，并由项目 `.gitignore` 排除。
 - 交付评分：读取 `references/quality-scoring.md`。
@@ -180,7 +180,7 @@ python3 scripts/delivery_gate.py snapshot \
 
 #### 结构与段落层
 
-独立扫描：
+按[段落信息检查](references/sentence-rhythm-guide.md#3-读完这一段多知道了什么)，逐段参照前文，用一句话复述读者新增的认识或这段必要的阅读功能。复述仍只有“留材料、记结果”一类笼统动作时，检查具体对象、条件或变化。再独立扫描：
 
 - 连续相同虚词、疑问词、被动式和短段；
 - 每两三段固定出现的短句金句；
@@ -271,6 +271,7 @@ python3 scripts/voice_anchor_copy_gate.py \
 
 - 是否把清楚列表改成假排名或隐藏列表；
 - 是否从旧禁词逃到新口癖；
+- 对压缩或合句后的段落重新复述，核对读者能从改后正文说出什么，尤其要查原有空泛动作是否仅被合成长句；
 - 是否强加第一人称、比喻、口语或短句金句；
 - 是否编造作者经历、感受、讨论或判断变化；
 - 是否复制 voice anchor 原句、高辨识短语或事实；
@@ -347,7 +348,7 @@ python3 scripts/delivery_gate.py verify \
 python3 scripts/style_regression_gate.py <最终文件.md>
 ```
 
-只有图片保护、标题保护、交付绑定以及假排名、编辑过程泄漏、框架启动语和压缩金句逃逸回归门禁均退出 0；启用 voice 时新增重合门禁退出 0；语义骨架复检和人工关系层复扫没有未处理项，才可交付。
+只有图片保护、标题保护、交付绑定以及假排名、编辑过程泄漏、框架启动语和压缩金句逃逸回归门禁均退出 0；启用 voice 时新增重合门禁退出 0；语义骨架复检、段落信息检查和人工关系层复扫没有未处理项，才可交付。
 
 ## Detect 输出格式
 
@@ -362,7 +363,7 @@ python3 scripts/style_regression_gate.py <最终文件.md>
 处理：删除 / 合并 / 直接陈述 / 补足 / 恢复结构 / 作者补料
 ```
 
-不要只报“命中某词”。保留项写明功能和理由。
+逐段信息检查发现问题时，指出读者读完仍答不出哪个具体问题，以及材料是否支持补足。保留项写明功能和理由。
 
 ## 完成边界
 
