@@ -7,6 +7,7 @@ import os
 from collections.abc import Callable
 from contextlib import ExitStack
 from functools import partial
+from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -41,6 +42,7 @@ BAND_ANGLE_TOLERANCE_DEG = 1.2
 MAX_RESIDUAL_TILT_DEG = 5.0
 COLUMN_ANGLE_TOLERANCE_DEG = 0.6
 QUAD_EDGE_NAMES = ("top", "right", "bottom", "left")
+ID_CARD_MM = (85.60, 53.98)
 
 
 def load_photo(path: str | Path) -> Image.Image:
@@ -446,6 +448,168 @@ def detect_document_quad(image: Image.Image) -> np.ndarray | None:
     """Detect the document quadrilateral, including a bounded edge completion."""
     points, _ = _detect_document_quad(image)
     return points
+
+
+def _card_line_candidates(lab: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    short_edge = min(lab.shape[:2])
+    detector = cv2.createLineSegmentDetector(cv2.LSD_REFINE_STD)
+    segments = []
+    for channel, blur in ((0, 3), (0, 7), (0, 19), (1, 5), (2, 5)):
+        plane = cv2.GaussianBlur(lab[:, :, channel], (blur, blur), 0)
+        lines = detector.detect(plane)[0]
+        if lines is not None:
+            segments.extend(lines.reshape(-1, 2, 2))
+    if not segments:
+        empty = np.empty((0, 2, 2), dtype=np.float32)
+        return empty, empty
+    segments = np.asarray(segments)
+    lengths = np.linalg.norm(segments[:, 1] - segments[:, 0], axis=1)
+    fragments = segments[lengths >= 0.025 * short_edge]
+    candidates, normals = [], []
+    for index in np.argsort(-lengths, kind="stable"):
+        length = lengths[index]
+        if length < 0.065 * short_edge or len(candidates) >= 32:
+            break
+        segment = segments[index]
+        dx, dy = (segment[1] - segment[0]) / length
+        normal = np.array((-dy, dx))
+        if any(
+            abs(other_normal @ normal) > 0.998
+            and np.max(np.abs((segment - other.mean(axis=0)) @ other_normal)) < 0.008 * short_edge
+            for other, other_normal in zip(candidates, normals)
+        ):
+            continue
+        candidates.append(segment)
+        normals.append(normal)
+    return np.asarray(candidates).reshape(-1, 2, 2), fragments
+
+
+def _card_quads(segments: np.ndarray, short_edge: int):
+    vectors = segments[:, 1] - segments[:, 0]
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    normals = vectors[:, ::-1] * (-1, 1)
+    midpoints = segments.mean(axis=1)
+    offsets = np.sum(midpoints * normals, axis=1)
+    separation = np.abs(midpoints @ normals.T - offsets)
+    alignment = np.abs(normals @ normals.T)
+    pairs = np.argwhere(np.triu(
+        (alignment >= 0.91) & (np.minimum(separation, separation.T) >= 0.16 * short_edge),
+        k=1,
+    ))
+    lines = np.column_stack((normals, -offsets))
+    for first, second in combinations(pairs, 2):
+        if np.max(alignment[np.ix_(first, second)]) > 0.65:
+            continue
+        crossings = np.cross(lines[first[[0, 1, 1, 0]]], lines[second[[0, 0, 1, 1]]])
+        yield _order_quad_clockwise(crossings[:, :2] / crossings[:, 2, None])
+
+
+def _card_edge_evidence(
+    lab: np.ndarray, fragments: np.ndarray, start: np.ndarray, end: np.ndarray,
+) -> float:
+    short_edge = min(lab.shape[:2])
+    vector = end - start
+    length = np.linalg.norm(vector)
+    tangent = vector / length
+    inward = tangent[::-1] * (-1, 1)
+    radius = max(2.0, 0.006 * short_edge)
+    distance = (fragments - start) @ inward
+    along = ((fragments - start) @ tangent) / length
+    support = along[
+        (np.abs(distance).max(axis=1) <= radius)
+        & (along.max(axis=1) >= 0.07)
+        & (along.min(axis=1) <= 0.93)
+    ]
+    probes = np.linspace(0.06, 0.94, 71)
+    covered = np.any(
+        (probes >= support.min(axis=1, keepdims=True))
+        & (probes <= support.max(axis=1, keepdims=True)), axis=0,
+    )
+    positions = start + probes[:, None] * vector
+    inside = positions + inward * (radius + 2)
+    outside = positions - inward * (radius + 2)
+    xy = np.rint(np.stack((inside, outside))).astype(int)
+    bounds = np.array(lab.shape[1::-1]) - 1
+    valid = ((xy >= 0) & (xy <= bounds)).all(axis=(0, 2))
+    x, y = np.clip(xy, 0, bounds).transpose(2, 0, 1)
+    inner, outer = lab[y, x].astype(np.float32)
+    # Contrast on the two sides can change sign at a reflection.
+    visible = valid & (
+        (np.abs(inner[:, 0] - outer[:, 0]) >= 18)
+        | (np.linalg.norm(inner[:, 1:] - outer[:, 1:], axis=1) >= 11)
+    )
+    supported = covered & visible
+    if not supported.any() or np.ptp(probes[supported]) < 0.32:
+        return 0.0
+    return float(np.mean(supported))
+
+
+def _refine_card_quad(quad: np.ndarray, fragments: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    """Refit each selected line across all nearby, aligned fragments."""
+    radius = max(2.0, 0.012 * min(size))
+    segments = _polygon_segments(quad)
+    for segment in segments:
+        start, end = segment
+        vector = end - start
+        length = np.linalg.norm(vector)
+        tangent = vector / length
+        normal = tangent[::-1] * (-1, 1)
+        along = (fragments - start) @ tangent
+        across = (fragments - start) @ normal
+        keep = (np.abs(across).max(axis=1) <= radius) & (
+            np.abs(np.diff(across, axis=1)[:, 0]) <= 0.12 * np.abs(np.diff(along, axis=1)[:, 0])
+        )
+        keep &= (along.min(axis=1) >= 0.03 * length) & (along.max(axis=1) <= 0.97 * length)
+        points = fragments[keep].reshape(-1, 2)
+        if len(points) < 4 or np.ptp((points - start) @ tangent) < 0.45 * length:
+            continue
+        dx, dy, x, y = cv2.fitLine(points, cv2.DIST_WELSCH, 0, 0.01, 0.01).ravel()
+        origin = np.array((x, y))
+        direction = np.array((dx, dy))
+        refined = origin + ((segment - origin) @ direction)[:, None] * direction
+        if np.abs((refined - segment) @ normal).max() <= radius:
+            segment[:] = refined
+    refined_quad = _intersect_edge_lines(segments)
+    if refined_quad is None or np.any(refined_quad < 0) or np.any(refined_quad >= np.array(size)):
+        return quad
+    return refined_quad
+
+
+def detect_id_card_quad(image: Image.Image) -> np.ndarray | None:
+    """Fit a card from independent line segments, including fragmented edges."""
+    size = _contained_size(image.size, (1200, 1200)) if max(image.size) > 1200 else image.size
+    resized = cv2.resize(np.asarray(image), size, interpolation=cv2.INTER_AREA)
+    lab = cv2.cvtColor(resized, cv2.COLOR_RGB2LAB)
+    candidates, fragments = _card_line_candidates(lab)
+    matches = []
+    for quad in _card_quads(candidates, min(size)):
+        if np.any(quad < 0) or np.any(quad >= np.array(size)) or not _quad_is_convex(quad):
+            continue
+        area_ratio = cv2.contourArea(quad) / (size[0] * size[1])
+        width, height = _quad_dimensions(quad)
+        ratio = max(width, height) / max(1, min(width, height))
+        if not 0.08 <= area_ratio <= 0.96 or not 1.17 <= ratio <= 2.25:
+            continue
+        coverage = sorted(
+            _card_edge_evidence(lab, fragments, start, end)
+            for start, end in _polygon_segments(quad)
+        )
+        if coverage[0] < 0.15 or coverage[1] < 0.5:
+            continue
+        matches.append((sum(coverage), quad))
+    if not matches:
+        return None
+    best_score, best_quad = max(matches, key=lambda item: item[0])
+    best_area = cv2.contourArea(best_quad)
+    for score, other in matches:
+        if score < best_score - 0.12 or other is best_quad:
+            continue
+        intersection, _ = cv2.intersectConvexConvex(best_quad, other)
+        union = best_area + cv2.contourArea(other) - intersection
+        if intersection < 0.82 * union:
+            return None
+    best_quad = _refine_card_quad(best_quad, fragments, size)
+    return cv2.perspectiveTransform(best_quad[None], _resize_matrix(size, image.size))[0]
 
 
 def _text_line_components(image: Image.Image) -> list[dict[str, int]]:
@@ -1681,6 +1845,35 @@ def detect_auto_rotation(image: Image.Image) -> tuple[int, str]:
         return 0, f"osd_failed:{type(exc).__name__}"
 
 
+def detect_card_rotation(image: Image.Image) -> tuple[int, str]:
+    """Check the two landscape orientations using local OCR and card labels."""
+    try:
+        import pytesseract
+    except ImportError:
+        return 0, "id_card_orientation_unverified:ocr_unavailable"
+
+    labels = (
+        "姓名", "性别", "民族", "出生", "住址", "公民身份号码",
+        "中华人民共和国", "居民身份证", "签发机关", "有效期限",
+    )
+    preview = image.copy()
+    preview.thumbnail((1200, 1200))
+    scores = {}
+    try:
+        for angle in (0, 180):
+            recognized = pytesseract.image_to_string(
+                _rotate_clockwise(preview, angle), lang="chi_sim", config="--psm 11", timeout=8,
+            )
+            text = "".join(recognized.split())
+            scores[angle] = sum(len(label) for label in labels if label in text)
+    except (OSError, RuntimeError) as exc:
+        return 0, f"id_card_orientation_unverified:{type(exc).__name__}"
+    best = max(scores, key=scores.get)
+    if scores[best] < 4 or scores[best] - scores[180 - best] < 3:
+        return 0, "id_card_orientation_unverified:labels"
+    return best, "id_card_labels"
+
+
 def resolve_page_size(
     image_size: tuple[int, int],
     page_size: str,
@@ -1768,6 +1961,7 @@ def normalize_photo_pdf(
     dpi: int = 300,
     jpeg_quality: int = 90,
     page_size: str = DEFAULT_PAGE_SIZE,
+    document_type: str = "paper",
     rotation: str = "auto",
     illumination_strength: float = 0.78,
     contrast_strength: float = DEFAULT_CONTRAST_STRENGTH,
@@ -1788,6 +1982,9 @@ def normalize_photo_pdf(
         if destination is not None
     ])
     manual_thresholds = _manual_binarize_thresholds(binarize_high, binarize_low)
+    if document_type not in ("paper", "id-card"):
+        raise ValueError(f"不支持的拍照件类型: {document_type}")
+    is_card = document_type == "id-card"
 
     photo = load_photo(source_path)
     content_subject = None
@@ -1795,6 +1992,9 @@ def normalize_photo_pdf(
     if quad is not None:
         detected_quad = _manual_quad(quad, photo.size)
         quad_source = "manual"
+    elif is_card:
+        detected_quad = detect_id_card_quad(photo)
+        quad_source = "id_card_edges" if detected_quad is not None else "full_image"
     else:
         detected_quad, completed_edge = _detect_document_quad(photo)
         if completed_edge is not None:
@@ -1808,6 +2008,14 @@ def normalize_photo_pdf(
                 detected_quad = content_subject["quad"]
                 quad_source = "content_subject"
     paper_matrix, paper_size, quad_meta = _paper_projection(photo.size, detected_quad)
+    card_projected = is_card and quad_meta["quad_detected"]
+    if card_projected:
+        if paper_size[0] < paper_size[1]:
+            detected_quad = np.roll(detected_quad, -1, axis=0)
+        width = max(paper_size)
+        paper_size = (width, max(2, round(width * ID_CARD_MM[1] / ID_CARD_MM[0])))
+        paper_matrix = cv2.getPerspectiveTransform(detected_quad, _image_corners(paper_size))
+        quad_meta.update(quad=detected_quad.round(2).tolist(), detected_size=paper_size)
     quad_meta["source"] = quad_source
     if completed_edge is not None:
         quad_meta["completed_edges"] = [completed_edge]
@@ -1822,13 +2030,21 @@ def normalize_photo_pdf(
     preview_matrix = _resize_matrix(paper_size, preview_size) @ paper_matrix
     preview = Image.fromarray(_warp_image(photo, preview_matrix, preview_size))
 
-    if rotation == "auto":
+    if rotation == "auto" and is_card:
+        clockwise, rotation_reason = (
+            detect_card_rotation(preview) if card_projected
+            else (0, "id_card_orientation_unverified:edges")
+        )
+    elif rotation == "auto":
         clockwise, rotation_reason = detect_auto_rotation(preview)
     else:
         clockwise = int(rotation)
         rotation_reason = "explicit"
 
-    if quad_meta["quad_detected"]:
+    if is_card:
+        refinement_matrix, refined_preview_size = np.eye(3), preview_size
+        table_report = text_report = {"status": "id_card_profile"}
+    elif quad_meta["quad_detected"]:
         refinement_matrix, refined_preview_size, table_report, text_report = (
             _refine_page_geometry(preview, clockwise)
         )
@@ -1842,10 +2058,18 @@ def normalize_photo_pdf(
     )
     swaps_axes = clockwise in (90, 270)
     oriented_size = corrected_size[::-1] if swaps_axes else corrected_size
-    final_size, resolved_page_size = resolve_page_size(oriented_size, page_size, dpi)
+    card_mm = ID_CARD_MM[::-1] if swaps_axes else ID_CARD_MM
+    if card_projected and page_size in ("auto", "original"):
+        final_size = tuple(round(mm * dpi / 25.4) for mm in card_mm)
+        resolved_page_size = "id_card"
+    else:
+        final_size, resolved_page_size = resolve_page_size(oriented_size, page_size, dpi)
     if completed_edge is not None and resolved_page_size == "original":
         final_size = paper_size[::-1] if swaps_axes else paper_size
-    if has_paper_quad and resolved_page_size in ("a4", "auto_a4"):
+    fills_canvas = resolved_page_size == "id_card" or (
+        has_paper_quad and not is_card and resolved_page_size in ("a4", "auto_a4")
+    )
+    if fills_canvas:
         content_size = final_size
     else:
         content_size = _contained_size(oriented_size, final_size)
@@ -1859,6 +2083,8 @@ def normalize_photo_pdf(
 
     if binarize:
         enhanced, (used_high, used_low) = _binarize_with_thresholds(oriented, manual_thresholds)
+    elif is_card:
+        enhanced = oriented
     else:
         enhanced = normalize_illumination(
             oriented,
@@ -1889,22 +2115,28 @@ def normalize_photo_pdf(
                 debug_array,
                 [np.round(detected_quad).astype(np.int32)],
                 True,
-                (255, 0, 0) if has_paper_quad else (0, 160, 0),
+                (255, 0, 0) if has_paper_quad or card_projected else (0, 160, 0),
                 max(1, round(max(photo.size) / 600)),
             )
         outputs.append((debug_path, partial(Image.fromarray(debug_array).save, quality=95)))
 
-    dimensions_mm = _paper_dimensions_mm(resolved_page_size, final_size)
+    dimensions_mm = (
+        card_mm if resolved_page_size == "id_card"
+        else _paper_dimensions_mm(resolved_page_size, final_size)
+    )
     physical_dpi = (
         tuple(pixels * 25.4 / mm for pixels, mm in zip(final_size, dimensions_mm))
         if dimensions_mm else (dpi, dpi)
     )
-    illumination_report = {
-        "strength": illumination_strength,
-        "contrast_strength": contrast_strength,
-        "before_shadow_score": _shadow_score(oriented),
-        "after_shadow_score": _shadow_score(enhanced),
-    }
+    illumination_report = (
+        {"status": "id_card_original_color"} if is_card and not binarize
+        else {"strength": illumination_strength, "contrast_strength": contrast_strength}
+    )
+    before_shadow = _shadow_score(oriented)
+    illumination_report.update(
+        before_shadow_score=before_shadow,
+        after_shadow_score=before_shadow if enhanced is oriented else _shadow_score(enhanced),
+    )
     if binarize:
         illumination_report["status"] = "binarized"
     report = {
@@ -1929,6 +2161,8 @@ def normalize_photo_pdf(
             "high": used_high,
             "low": used_low,
         }
+    if is_card:
+        report["document_type"] = document_type
     if report_path is not None:
         report_text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         outputs.append((report_path, lambda path: path.write_text(report_text, encoding="utf-8")))
@@ -1952,10 +2186,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="默认 A4，可靠纸面铺满页框。auto 按纸面比例选尺寸，original 保留纸面比例",
     )
     parser.add_argument(
+        "--document-type", choices=["paper", "id-card"], default="paper",
+        help="拍照件类型。纸张用 paper，直接拍摄的中国居民身份证用 id-card",
+    )
+    parser.add_argument(
         "--rotate",
         choices=["auto", "0", "90", "180", "270"],
         default="auto",
-        help="粗方向；auto 使用 Tesseract OSD，输入 EXIF 方向会先自动转正",
+        help="粗方向；auto 使用本地 OCR，输入 EXIF 方向会先自动转正",
     )
     parser.add_argument(
         "--illumination-strength",
@@ -2025,6 +2263,7 @@ def main() -> int:
             dpi=args.dpi,
             jpeg_quality=args.jpeg_quality,
             page_size=args.page_size,
+            document_type=args.document_type,
             rotation=args.rotate,
             illumination_strength=args.illumination_strength,
             contrast_strength=args.contrast_strength,
@@ -2040,13 +2279,15 @@ def main() -> int:
     print("拍照件规整完成")
     print(f"EXIF 转正尺寸: {report['exif_transposed_size'][0]}×{report['exif_transposed_size'][1]}")
     quad_source = report["quad"]["source"]
-    print(
-        "纸面四角: 手动指定" if quad_source == "manual"
-        else "纸面四边检测: 失败；内容主体 fallback: 成功" if quad_source == "content_subject"
-        else "纸面四角: 根据三条可见纸边补全" if quad_source == "paper_edges_extrapolated"
-        else "纸面四边检测: 成功" if quad_source == "paper_edges"
-        else "纸面四边检测: 失败，保留整幅图像"
-    )
+    subject = "身份证" if args.document_type == "id-card" else "纸面"
+    quad_message = {
+        "manual": f"{subject}四角: 手动指定",
+        "content_subject": "纸面四边检测: 失败；内容主体 fallback: 成功",
+        "paper_edges_extrapolated": "纸面四角: 根据三条可见纸边补全",
+        "paper_edges": "纸面四边检测: 成功",
+        "id_card_edges": "身份证四边检测: 成功",
+    }
+    print(quad_message.get(quad_source, f"{subject}四边检测: 失败，保留整幅图像"))
     print(f"粗方向旋转: {report['rotation_clockwise']}°（{report['rotation_reason']}）")
     print(f"表框校正: {report['table_alignment']['status']}")
     text_report = report["text_deskew"]

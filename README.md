@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.6（源码） | 支持手机直拍的身份证自动定位卡边、校正透视、裁成矩形，并把正反面合成 PDF。 |
 | 2026-11-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.3.1（源码） | 自有内容结合品牌配置与排版定色，同篇统一同类组件，构图和动作随段落变化。源码待发布。 |
 | 2026-11-25 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.2（源码） | 修复目标分支前进后创建 PR 与 squash 的隐私预检误拒，改用唯一共同祖先确定扫描范围。源码待发布。 |
 | 2026-11-25 | 更新 | [new-case](skills/new-case/) | v1.7.0（源码） | 分开判断案件类型和委托阶段，涉诉咨询按需启用正式目录，受托后复用接洽档案。 |
@@ -41,7 +42,6 @@
 | 2026-11-21 | 更新 | [magpie-optimizer](skills/magpie-optimizer/) | v1.8.1（源码） | 新增跨设备同步方案：划分数据域，比较 WebDAV/S3/GitHub/一次性备份，明确登录态、凭据与恢复边界。源码待发布。 |
 | 2026-11-21 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.0（源码） | 单个可读文件与混合材料统一先入库；整理时读取并优先沿用当前案件目录结构，不强制交接 new-case。 |
 | 2026-11-21 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.3.1（源码） | 只消费已整理可读材料，新增证据立场、证明力、事实贡献和风险信号的法律语义标签。 |
-| 2026-11-20 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.17.2（源码） | 拍照件有明确栏间空隙时分别测量两栏倾角，修复错行双栏误旋正。源码待发布。 |
 
 </details>
 
@@ -441,9 +441,9 @@
 <td>工具·PDF处理</td>
 <td style="word-break:break-word">PDF 处理工具，支持拍照件单张或批量规整合并、扫描件预处理、OCR 双层 PDF 生成、页码添加、PDF 合并、解密、水印去除和压缩</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.17.2</td>
+<td style="text-align:center">v2.18.6（源码）</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/pdf-processor-2.13.0.zip">已发布 v2.13.0</a></td>
-<td>源码 v2.17.2 待发布。所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
+<td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
 <td><a href="skills/img2pdf/"><strong>img2pdf</strong></a></td>

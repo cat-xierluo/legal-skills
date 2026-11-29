@@ -2,7 +2,7 @@
 name: pdf-processor
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.18.4"
+version: "2.18.6"
 description: PDF 处理工具，支持扫描件预处理、拍照件单张或批量规整合并、OCR 双层 PDF、页码添加、PDF 合并、解密、水印去除和压缩。本技能应在用户需要一键处理、优化或整理 PDF 文档时使用。不要用于：纯文本 PDF 内容编辑、PDF 阅读与批注、电子签名、非压缩目的的格式转换。
 license: MIT
 ---
@@ -103,6 +103,17 @@ python3 scripts/pdf-photo-batch.py \
 ```
 
 目录内 JPG/PNG/TIFF/BMP/WebP 逐张进入单页规整流程后合并；也可显式传入多个文件或目录，顺序为参数顺序加目录内自然文件名排序。任一张失败即停止，不输出缺页 PDF。
+
+直接拍摄的中国居民身份证使用 `--document-type id-card`。每张照片自动定位卡边、校正透视并裁成矩形，正反面按传入顺序各占一页。拍摄的是印在 A4 上的身份证复印件时，沿用纸张模式。
+
+```bash
+python3 scripts/pdf-photo-batch.py \
+  --input id-front.jpg id-back.jpg \
+  --document-type id-card --page-size original \
+  --output id-card.pdf --report /tmp/id-card-report.json
+```
+
+单张规整入口也支持 `--document-type id-card`。检查报告中的 `quad.source` 和 `rotation_reason`。边界证据不足时保留整幅照片，方向证据不足时标记待复核。 [身份证模式的尺寸和方向规则](references/pdf-workflows.md#身份证拍照件)
 
 纸面四边检测不可靠时（纸边贴画面、深色桌面上有黑色物件、缺角），用 `--quad` 直接指定四角，坐标为 0–1 归一化值、相对 EXIF 转正后的画面，顺序任意。批量入口用 `--quad-file` 传 JSON，键为照片文件名，值为 4 个 `[x, y]` 点；未列出的照片继续走自动检测。指定四角后仍会执行表框与正文投影纠斜，选用 A4 时与完整纸边一样铺满页框。照片大致正拍（相对正放约 45° 以内）时左上角取最靠近画面左上方的角；接近 45° 时按竖版比例选定。侧拍超过约 45° 时上方向有几何歧义，成品可能横竖颠倒，用 `--rotate 90/270` 纠正。
 

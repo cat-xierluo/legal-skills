@@ -82,6 +82,7 @@ python3 scripts/pdf-photo-batch.py \
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
+| `--document-type` | `paper` | 直接拍摄的中国居民身份证用 `id-card`，据卡边校正透视并保留卡面色彩 |
 | `--page-size` | `a4` | A4 页框为 210 × 297 mm，横纵随纸面方向。纸边通过检测时，校正后的纸面铺满 A4。`auto` 按纸面比例选页，选中 A4 时采用同样规则。`letter` 等比居中，`original` 保留校正后的纸面估计比例 |
 | `--rotate` | `auto` | 应用 EXIF 方向后，使用可用的 Tesseract OSD 检查 90° 倍数方向。也可指定顺时针角度 |
 | `--illumination-strength` | `0.78` | 亮度阴影归一强度，取值 0–1 |
@@ -118,6 +119,14 @@ python3 scripts/pdf-photo-batch.py \
 2.17.2 起，检测到栏间空隙，且空隙两侧在至少两个对应分段均有足够字符时，正文旋正改用两栏各自的倾角。两栏角差超过 0.6° 或在需要旋正时方向冲突，保留原方向。可用时在 `text_deskew.column_angles_deg` 记录两栏角度。未检测到可靠栏间空隙的页面沿用上中下分段决策。
 
 单张入口一次处理一张单帧照片。多页 TIFF 或其他多帧图像须先拆为单页再处理。批量入口可传多个文件或目录，目录内按自然文件名排序；每张生成一页，全部成功后才写出合并 PDF。PDF 和报告均须指向尚不存在的新文件，已有文件请另选文件名重试。
+
+### 身份证拍照件
+
+`--document-type id-card` 适用于每张照片里有一张中国居民身份证的实物卡面。用正面、反面的顺序传入两个文件，可得到各占一页的 PDF。
+
+- 先把独立的可见边缘片段拟合为四条边，求交后按固定卡片长宽比校正透视。允许一条卡边局部被反光打断。边缘证据不足或出现多个难以区分的候选时，保留整张照片并记为 `quad.source: full_image`。定位成功记为 `id_card_edges`。
+- `--page-size original` 和 `auto` 输出 85.60 × 53.98 mm 的矩形卡片页，四角保留投影后的照片像素。指定 A4 或 Letter 时卡片等比居中。卡片模式默认保留原有色彩，跳过纸张用的表框、正文纠斜和亮度增强。
+- `--rotate auto` 在透视校正后，使用本机 Tesseract 的简体中文语言包（`chi_sim`）和 Python `pytesseract` 比较两个横向方向上的身份证固定字段。成功记为 `rotation_reason: id_card_labels`。OCR 不可用或字段证据不足时保留几何对齐后的方向，报告记为 `id_card_orientation_unverified:…`。裁边和透视校正可独立运行。
 
 ## OCR 参数
 
