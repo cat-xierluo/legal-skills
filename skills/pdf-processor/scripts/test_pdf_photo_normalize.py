@@ -298,6 +298,97 @@ class PhotoNormalizeTest(unittest.TestCase):
 
         self.assertIsNone(quad)
 
+    def test_detects_complete_paper_when_desk_glare_joins_its_contour(self):
+        photo = Image.new("RGB", (920, 1210), (110, 40, 21))
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((120, 120, 759, 1025), fill="white")
+        draw.ellipse((730, 140, 980, 345), fill=(220, 215, 207))
+
+        quad, completed_edge = photo_normalize._detect_document_quad(photo)
+
+        self.assertIsNotNone(quad)
+        self.assertIsNone(completed_edge)
+        np.testing.assert_allclose(
+            quad, [[120, 120], [759, 120], [759, 1025], [120, 1025]], atol=7,
+        )
+
+    def test_extrapolates_top_and_left_edges_in_the_photo_pipeline(self):
+        original = Image.new("RGB", (920, 1210), "steelblue")
+        corners = ((125, 126), (758, 95), (769, 1000), (120, 1030))
+        draw = ImageDraw.Draw(original)
+        draw.polygon(corners, fill="white")
+        draw.rectangle((385, 580, 475, 650), fill="black")
+        with tempfile.TemporaryDirectory() as tempdir:
+            directory = Path(tempdir)
+            for edge, crop in (("top", (0, 160)), ("left", (175, 0))):
+                source = directory / f"{edge}.png"
+                original.crop((*crop, *original.size)).save(source)
+                for policy in ("a4", "original"):
+                    with self.subTest(edge=edge, policy=policy):
+                        output = directory / f"{edge}-{policy}.pdf"
+                        report = photo_normalize.normalize_photo_pdf(
+                            source, output, dpi=90, page_size=policy, rotation="0",
+                        )
+                        quad_meta = report["quad"]
+                        self.assertEqual(quad_meta["source"], "paper_edges_extrapolated")
+                        self.assertEqual(quad_meta["completed_edges"], [edge])
+                        points = np.array(quad_meta["quad"])
+                        np.testing.assert_allclose(points, np.array(corners) - crop, atol=25)
+                        with fitz.open(output) as pdf:
+                            rect = pdf[0].rect
+                            if policy == "a4":
+                                self.assertEqual(report["content_size"], report["output_size"])
+                                self.assertAlmostEqual(rect.width * 25.4 / 72, 210, places=3)
+                                self.assertAlmostEqual(rect.height * 25.4 / 72, 297, places=3)
+                            else:
+                                width, height = quad_meta["detected_size"]
+                                self.assertAlmostEqual(rect.width / rect.height, width / height, places=4)
+                            rendered = pdf[0].get_pixmap(dpi=90)
+                            pixels = np.frombuffer(rendered.samples, dtype=np.uint8).reshape(
+                                rendered.height, rendered.width, 3,
+                            )
+                        missing_area = pixels[0] if edge == "top" else pixels[:, 0]
+                        self.assertTrue(np.all(missing_area >= 245))
+                        self.assertGreater(np.count_nonzero(np.all(pixels < 90, axis=2)), 200)
+
+    def test_cropped_photo_with_two_corners_and_short_sides_falls_back(self):
+        photo = Image.new("RGB", (920, 590), "steelblue")
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((120, 0, 759, 500), fill="white")
+        for top in range(85, 410, 35):
+            draw.rectangle((175, top, 700, top + 8), fill="black")
+        with tempfile.TemporaryDirectory() as tempdir:
+            source = Path(tempdir) / "two-corners.png"
+            photo.save(source)
+            report = photo_normalize.normalize_photo_pdf(
+                source, source.with_suffix(".pdf"), rotation="0", dpi=80,
+            )
+        self.assertIn(report["quad"]["source"], ("content_subject", "full_image"))
+        self.assertNotIn("completed_edges", report["quad"])
+
+    def test_frame_cut_with_inconsistent_visible_paper_is_rejected(self):
+        photo = Image.new("RGB", (920, 1040), "steelblue")
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((120, 0, 759, 850), fill="white")
+        draw.polygon(((120, 300), (225, 429), (120, 558)), fill="steelblue")
+
+        self.assertIsNone(photo_normalize.detect_document_quad(photo))
+
+    def test_exterior_corner_cleanup_keeps_disconnected_colored_ink(self):
+        desk = (110, 40, 21)
+        photo = Image.new("RGB", (640, 820), desk)
+        draw = ImageDraw.Draw(photo)
+        draw.polygon(((116, 100), (540, 100), (540, 720), (100, 720), (100, 120)), fill="white")
+        draw.rectangle((110, 115, 116, 121), fill=desk)
+        quad = np.float32([[100, 100], [540, 100], [540, 720], [100, 720]])
+        matrix, size, _ = photo_normalize._paper_projection(photo.size, quad)
+        raster = photo_normalize._warp_image(photo, matrix, size)
+
+        photo_normalize._mask_colored_exterior_corners(photo, quad, matrix, raster)
+
+        np.testing.assert_array_equal(raster[2, 2], (255, 255, 255))
+        np.testing.assert_array_equal(raster[17, 13], desk)
+
     def test_detects_content_subject_without_full_paper_edges(self):
         subject = photo_normalize.detect_content_subject(make_partial_document_photo())
 
@@ -453,7 +544,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             captured = photo_normalize._warp_image(page, camera, page.size)
             Image.fromarray(captured).save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None):
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)):
                 metadata = photo_normalize.normalize_photo_pdf(
                     source,
                     target,
@@ -612,7 +703,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             report_target = Path(tempdir) / "partial.json"
             make_partial_document_photo().save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None):
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)):
                 metadata = photo_normalize.normalize_photo_pdf(
                     source,
                     target,
@@ -641,7 +732,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             target = Path(tempdir) / "partial-with-stamp.pdf"
             make_partial_document_photo_with_stamp().save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None):
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)):
                 metadata = photo_normalize.normalize_photo_pdf(
                     source, target, rotation="0", dpi=110
                 )
@@ -666,7 +757,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             target = Path(tempdir) / "distant-stamp.pdf"
             make_partial_document_photo_with_distant_stamp().save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None):
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)):
                 metadata = photo_normalize.normalize_photo_pdf(
                     source, target, rotation="0", dpi=110
                 )
@@ -967,7 +1058,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             target = Path(tempdir) / "output.pdf"
             make_document_photo().save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None), \
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)), \
                     patch.object(photo_normalize, "detect_content_subject", return_value=None):
                 report = photo_normalize.normalize_photo_pdf(
                     source,
