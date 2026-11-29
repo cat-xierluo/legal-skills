@@ -124,9 +124,9 @@ python3 scripts/pdf-photo-batch.py \
 
 `--document-type id-card` 适用于每张照片里有一张中国居民身份证的实物卡面。用正面、反面的顺序传入两个文件，可得到各占一页的 PDF。
 
-- 先把独立的可见边缘片段拟合为四条边，求交后按固定卡片长宽比校正透视。允许一条卡边局部被反光打断。边缘证据不足或出现多个难以区分的候选时，保留整张照片并记为 `quad.source: full_image`。定位成功记为 `id_card_edges`。
+- 先把独立的可见边缘片段拟合为四条边，并复核精调后的边缘支持。允许一条卡边局部被反光打断。边缘证据不足、多个候选难以区分，或候选外另有三条可见边支持更大的出画轮廓时，保留整张照片并记为 `quad.source: full_image`。定位成功记为 `id_card_edges`。
 - `--page-size original` 和 `auto` 输出 85.60 × 53.98 mm 的矩形卡片页，四角保留投影后的照片像素。指定 A4 或 Letter 时卡片等比居中。卡片模式默认保留原有色彩，跳过纸张用的表框、正文纠斜和亮度增强。
-- `--rotate auto` 在透视校正后，使用本机 Tesseract 的简体中文语言包（`chi_sim`）和 Python `pytesseract` 比较两个横向方向上的身份证固定字段。成功记为 `rotation_reason: id_card_labels`。OCR 不可用或字段证据不足时保留几何对齐后的方向，报告记为 `id_card_orientation_unverified:…`。裁边和透视校正可独立运行。
+- `--rotate auto` 使用本机 Tesseract 的简体中文语言包（`chi_sim`）和 Python `pytesseract`，按卡片比例预览两种长短轴及各自的正反方向，依据身份证固定字段决定最终的透视映射。成功记为 `rotation_reason: id_card_labels`。OCR 不可用或字段证据不足时保留几何对齐后的方向，报告记为 `id_card_orientation_unverified:…`。也可指定顺时针角度，90° 或 270° 会在透视校正时交换长短轴，成品仍是横向卡片比例。
 
 ## OCR 参数
 
