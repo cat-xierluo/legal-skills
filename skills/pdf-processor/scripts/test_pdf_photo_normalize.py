@@ -4,10 +4,12 @@
 import importlib.util
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import numpy as np
 import fitz
@@ -251,7 +253,146 @@ def make_partial_document_photo_with_faded_stamp() -> Image.Image:
     return image
 
 
+def make_card_photo() -> tuple[Image.Image, np.ndarray]:
+    size = (860, 1080)
+    corners = np.float32([[105, 310], [755, 241], [803, 698], [88, 775]])
+    card = Image.new("RGB", (640, 404), "#c3d3dc")
+    draw = ImageDraw.Draw(card)
+    draw.rectangle((410, 80, 580, 280), fill="#626873")
+    for y in (70, 117, 163, 312):
+        draw.rectangle((62, y, 350, y + 9), fill="#323b48")
+    alpha = Image.new("L", card.size)
+    ImageDraw.Draw(alpha).rounded_rectangle((0, 0, 639, 403), radius=25, fill=255)
+    transform = cv2.getPerspectiveTransform(photo_normalize._image_corners(card.size), corners)
+    projected = cv2.warpPerspective(np.array(card), transform, size)
+    mask = cv2.warpPerspective(np.array(alpha), transform, size).astype(np.float32) / 255
+    image = mask[:, :, None] * projected + (1 - mask[:, :, None]) * np.array((81, 48, 30))
+    y, x = np.ogrid[:size[1], :size[0]]
+    glare = np.exp(-(((x - 84) / 36) ** 2 + ((y - 553) / 90) ** 2))
+    image = image * (1 - glare[:, :, None]) + 248 * glare[:, :, None]
+    return Image.fromarray(image.astype(np.uint8)), corners
+
+
 class PhotoNormalizeTest(unittest.TestCase):
+    def test_id_card_perspective_uses_supported_edges_through_glare(self):
+        photo, expected = make_card_photo()
+        with tempfile.TemporaryDirectory() as tempdir:
+            root = Path(tempdir)
+            photo.save(root / "card.png")
+            output = root / "card.pdf"
+            report = photo_normalize.normalize_photo_pdf(
+                root / "card.png", output, document_type="id-card",
+                page_size="original", rotation="0",
+            )
+            self.assertEqual(report["quad"]["source"], "id_card_edges")
+            measured = np.asarray(report["quad"]["quad"])
+            np.testing.assert_allclose(measured, expected, atol=7)
+            self.assertEqual(report["illumination"]["status"], "id_card_original_color")
+            with fitz.open(output) as document:
+                self.assertAlmostEqual(document[0].rect.width * 25.4 / 72, 85.60, places=2)
+                self.assertAlmostEqual(document[0].rect.height * 25.4 / 72, 53.98, places=2)
+                raster = document[0].get_pixmap(dpi=150)
+                self.assertLess(max(raster.pixel(2, 2)), 125)
+
+    def test_id_card_falls_back_to_whole_photo_when_edge_is_outside_frame(self):
+        photo, _ = make_card_photo()
+        clipped = photo.crop((165, 0, photo.width, photo.height))
+        with tempfile.TemporaryDirectory() as tempdir:
+            root = Path(tempdir)
+            clipped.save(root / "card.png")
+            report = photo_normalize.normalize_photo_pdf(
+                root / "card.png", root / "card.pdf",
+                document_type="id-card", page_size="original",
+            )
+        self.assertEqual(report["quad"]["source"], "full_image")
+        self.assertEqual(report["rotation_reason"], "id_card_orientation_unverified:edges")
+        self.assertEqual(report["output_size"], clipped.size)
+
+    def test_id_card_rejects_two_indistinguishable_rectangles(self):
+        photo = Image.new("RGB", (860, 1080), "#39241c")
+        draw = ImageDraw.Draw(photo)
+        draw.rounded_rectangle((110, 70, 750, 474), radius=25, fill="#c3d3dc")
+        draw.rounded_rectangle((110, 580, 750, 984), radius=25, fill="#c3d3dc")
+        self.assertIsNone(photo_normalize.detect_id_card_quad(photo))
+
+    def test_id_card_rejects_an_interior_box_when_outer_edges_reach_the_frame(self):
+        photo = Image.new("RGB", (860, 850), (65, 45, 35))
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((-100, 200, 660, 680), fill=(195, 211, 220))
+        draw.rectangle((100, 300, 550, 550), fill=(35, 36, 38))
+        with tempfile.TemporaryDirectory() as tempdir:
+            root = Path(tempdir)
+            photo.save(root / "clipped.png")
+            report = photo_normalize.normalize_photo_pdf(
+                root / "clipped.png", root / "clipped.pdf",
+                document_type="id-card", page_size="original",
+            )
+        self.assertEqual(report["quad"]["source"], "full_image")
+        self.assertEqual(report["output_size"], photo.size)
+
+    def test_id_card_keeps_the_outer_edge_when_refinement_loses_support(self):
+        photo = Image.new("RGB", (860, 850), (65, 45, 35))
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((100, 200, 760, 620), fill=(195, 211, 220))
+        rng = np.random.default_rng(5)
+        for _ in range(12):
+            x, y = int(rng.integers(115, 680)), int(rng.integers(202, 211))
+            end_x = min(745, x + int(rng.integers(35, 160)))
+            draw.line((x, y, end_x, y), fill=(70, 70, 70), width=int(rng.integers(1, 3)))
+        quad = photo_normalize.detect_id_card_quad(photo)
+        self.assertIsNotNone(quad)
+        np.testing.assert_allclose(quad, [[100, 200], [760, 200], [760, 620], [100, 620]], atol=2)
+
+    def test_id_card_local_ocr_uses_labels_and_reports_missing_evidence(self):
+        ocr = Mock(side_effect=["无关", "签 发 机 关\n有 效 期 限", "", "", *(["姓名"] * 4)])
+        preview = Image.new("RGB", (640, 404), "white")
+        quad = photo_normalize._image_corners(preview.size)
+        with patch.dict(sys.modules, {"pytesseract": SimpleNamespace(image_to_string=ocr)}):
+            self.assertEqual(
+                photo_normalize.detect_card_rotation(preview, quad, preview.size),
+                (180, "id_card_labels"),
+            )
+            self.assertEqual(
+                photo_normalize.detect_card_rotation(preview, quad, preview.size),
+                (0, "id_card_orientation_unverified:labels"),
+            )
+
+    def test_id_card_recovers_the_long_axis_before_stretching_a_foreshortened_photo(self):
+        card = Image.new("RGB", (640, 404), "#c3d3dc")
+        ImageDraw.Draw(card).rectangle((40, 39, 105, 95), fill="#c51e21")
+        corners = np.float32([[328, 218], [744, 246], [770, 818], [348, 854]])
+        transform = cv2.getPerspectiveTransform(photo_normalize._image_corners(card.size), corners)
+        photo = Image.fromarray(cv2.warpPerspective(
+            np.array(card), transform, (1060, 1080), borderValue=(65, 45, 35),
+        ))
+
+        def recognizes_upright(preview, **_kwargs):
+            red, _, blue = preview.getpixel((round(preview.width * 0.12), round(preview.height * 0.16)))
+            return "姓名 民族 出生" if red > blue + 100 else ""
+
+        with tempfile.TemporaryDirectory() as tempdir:
+            root = Path(tempdir)
+            photo.save(root / "oblique.png")
+            ocr = SimpleNamespace(image_to_string=recognizes_upright)
+            with patch.dict(sys.modules, {"pytesseract": ocr}):
+                for rotation in ("auto", "90"):
+                    with self.subTest(rotation=rotation):
+                        output = root / f"{rotation}.pdf"
+                        report = photo_normalize.normalize_photo_pdf(
+                            root / "oblique.png", output,
+                            document_type="id-card", page_size="original", rotation=rotation,
+                        )
+                        self.assertEqual(report["quad"]["source"], "id_card_edges")
+                        self.assertEqual(report["rotation_clockwise"], 90)
+                        self.assertEqual(report["rotation_reason"], "id_card_labels" if rotation == "auto" else "explicit")
+                        np.testing.assert_allclose(report["quad"]["quad"], corners, atol=2)
+                        with fitz.open(output) as document:
+                            page = document[0]
+                            self.assertAlmostEqual(page.rect.width * 25.4 / 72, 85.60, places=2)
+                            raster = page.get_pixmap(dpi=150)
+                            red, _, blue = raster.pixel(round(raster.width * 0.12), round(raster.height * 0.16))
+                            self.assertGreater(red, blue + 100)
+
     def test_load_photo_bakes_exif_orientation(self):
         image = make_document_photo()
         exif = image.getexif()

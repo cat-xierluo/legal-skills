@@ -92,6 +92,7 @@ def normalize_photo_batch(
     dpi: int = 300,
     jpeg_quality: int = 90,
     page_size: str = "a4",
+    document_type: str = "paper",
     rotation: str = "auto",
     illumination_strength: float = 0.78,
     contrast_strength: float = 0.7,
@@ -134,6 +135,7 @@ def normalize_photo_batch(
                 dpi=dpi,
                 jpeg_quality=jpeg_quality,
                 page_size=page_size,
+                document_type=document_type,
                 rotation=rotation,
                 illumination_strength=illumination_strength,
                 contrast_strength=contrast_strength,
@@ -230,8 +232,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="默认 A4；完整纸边可铺满 A4，内容主体按可见比例等比排版",
     )
     parser.add_argument(
+        "--document-type", choices=["paper", "id-card"], default="paper",
+        help="拍照件类型。纸张用 paper，直接拍摄的中国居民身份证用 id-card",
+    )
+    parser.add_argument(
         "--rotate", choices=["auto", "0", "90", "180", "270"], default="auto",
-        help="粗方向；auto 使用 Tesseract OSD",
+        help="粗方向；auto 使用本地 OCR",
     )
     parser.add_argument("--illumination-strength", type=float, default=0.78)
     parser.add_argument("--contrast-strength", type=float, default=0.7)
@@ -274,6 +280,7 @@ def main() -> int:
             dpi=args.dpi,
             jpeg_quality=args.jpeg_quality,
             page_size=args.page_size,
+            document_type=args.document_type,
             rotation=args.rotate,
             illumination_strength=args.illumination_strength,
             contrast_strength=args.contrast_strength,
