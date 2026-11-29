@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import numpy as np
 import fitz
+import cv2
 from PIL import Image, ImageDraw
 
 SCRIPT_DIR = Path(__file__).parent
@@ -47,6 +48,39 @@ def make_document_photo(
         shadow_array += gradient[None, :, None]
         image = Image.fromarray(np.clip(shadow_array, 0, 255).astype(np.uint8))
     return image
+
+
+def make_wood_desk_photo(seed: int = 3) -> Image.Image:
+    """A bright page on glossy dark red-brown wood with specular patches and shadow.
+
+    Varnished wood reflects a lamp as broad, high-contrast patches: dark red between
+    the reflections, near-white inside them. Those patches are dark enough and locally
+    contrasty enough to look like ink to a grayscale detector, but they are saturated
+    red rather than neutral black.
+    """
+    rng = np.random.default_rng(seed)
+    height, width = 1200, 900
+    fine = cv2.GaussianBlur(rng.normal(0.0, 1.0, size=(height, width)), (3, 3), 0)
+    fine = (fine - fine.min()) / max(1e-6, float(np.ptp(fine)))
+    patches = np.zeros((height, width), dtype=np.float32)
+    for _ in range(9):
+        cx, cy = rng.uniform(0, width), rng.uniform(0, height)
+        rx, ry = rng.uniform(60, 160), rng.uniform(40, 120)
+        patches += np.exp(-(((np.arange(width)[None, :] - cx) / rx) ** 2
+                            + ((np.arange(height)[:, None] - cy) / ry) ** 2))
+    patches = np.clip(patches, 0, 1)
+    shade = 0.45 + 0.25 * fine + 6.5 * patches
+    base = np.array([96, 30, 20], dtype=np.float32)
+    wood = np.clip(base[None, None, :] * shade[..., None], 0, 255).astype(np.uint8)
+    image = Image.fromarray(wood)
+    draw = ImageDraw.Draw(image)
+    draw.polygon(((170, 120), (800, 180), (740, 1080), (110, 1010)), fill="white")
+    for offset, y in enumerate((300, 370, 440, 510)):
+        draw.rectangle((240, y + offset * 4, 660, y + 22 + offset * 4), fill="black")
+    shadow_array = np.asarray(image).astype(np.int16)
+    gradient = np.linspace(-90, 0, num=image.width, dtype=np.int16)
+    shadow_array += gradient[None, :, None]
+    return Image.fromarray(np.clip(shadow_array, 0, 255).astype(np.uint8))
 
 
 def make_partial_document_photo() -> Image.Image:
@@ -236,6 +270,33 @@ class PhotoNormalizeTest(unittest.TestCase):
         self.assertIsNotNone(quad)
         self.assertEqual(quad.shape, (4, 2))
         self.assertTrue(photo_normalize._quad_is_convex(photo_normalize._order_quad(quad)))
+
+    def test_detects_paper_edges_over_dark_wood_grain(self):
+        for seed in (3, 11):
+            with self.subTest(seed=seed):
+                photo = make_wood_desk_photo(seed)
+
+                quad = photo_normalize.detect_document_quad(photo)
+
+                self.assertIsNotNone(quad)
+                points = photo_normalize._order_quad(quad)
+                self.assertTrue(photo_normalize._quad_is_convex(points))
+                # The wood grain is dark and locally high-contrast, but it is red-brown
+                # rather than neutral black; it must not be mistaken for content that
+                # sits outside the paper.
+                self.assertLess(abs(points[0][0] - 170), 30)
+                self.assertLess(abs(points[0][1] - 120), 30)
+
+    def test_exterior_neutral_ink_still_rejects_candidate(self):
+        photo = make_wood_desk_photo(5)
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((20, 420, 130, 440), fill="black")
+        draw.rectangle((20, 470, 130, 490), fill="black")
+        draw.rectangle((20, 520, 130, 540), fill="black")
+
+        quad = photo_normalize.detect_document_quad(photo)
+
+        self.assertIsNone(quad)
 
     def test_detects_content_subject_without_full_paper_edges(self):
         subject = photo_normalize.detect_content_subject(make_partial_document_photo())

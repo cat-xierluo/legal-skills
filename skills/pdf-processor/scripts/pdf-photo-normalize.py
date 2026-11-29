@@ -157,8 +157,17 @@ def _has_document_edges(gray: np.ndarray, quad: np.ndarray) -> bool:
     return supported_edges >= 3
 
 
-def _has_exterior_ink(gray: np.ndarray, quad: np.ndarray) -> bool:
-    """Treat concentrated dark marks beyond the candidate as possible content."""
+def _has_exterior_ink(
+    gray: np.ndarray, quad: np.ndarray, saturation: np.ndarray | None = None
+) -> bool:
+    """Treat concentrated dark marks beyond the candidate as possible content.
+
+    Ink, cables and dark print are close to neutral grey. Varnished wood and other
+    tinted surfaces can be just as dark and locally contrasty under a lamp, so when a
+    saturation plane is supplied the exterior marks are split: a window only counts
+    as ink when a meaningful share of its marks is neutral, not when they are almost
+    all a single tinted surface.
+    """
     short_edge = min(gray.shape)
     paper_mask = np.zeros_like(gray)
     cv2.fillConvexPoly(paper_mask, np.rint(quad).astype(np.int32), 255)
@@ -172,11 +181,26 @@ def _has_exterior_ink(gray: np.ndarray, quad: np.ndarray) -> bool:
         gray, cv2.MORPH_BLACKHAT,
         np.ones((background_span, background_span), dtype=np.uint8),
     )
-    marks = ((paper_mask == 0) & (gray <= 100) & (local_contrast >= 35)).astype(np.float32)
+    marks = (paper_mask == 0) & (gray <= 100) & (local_contrast >= 35)
     window = max(7, round(0.07 * short_edge))
-    ink_counts = cv2.boxFilter(
-        marks, -1, (window, window), normalize=False, borderType=cv2.BORDER_CONSTANT
-    )
+    if saturation is not None:
+        neutral = marks & (saturation <= 40)
+        window_marks = cv2.boxFilter(
+            marks.astype(np.float32), -1, (window, window), normalize=False,
+            borderType=cv2.BORDER_CONSTANT,
+        )
+        window_neutral = cv2.boxFilter(
+            neutral.astype(np.float32), -1, (window, window), normalize=False,
+            borderType=cv2.BORDER_CONSTANT,
+        )
+        ink_counts = np.where(
+            window_neutral >= 0.25 * np.maximum(window_marks, 1.0), window_neutral, 0.0
+        )
+    else:
+        ink_counts = cv2.boxFilter(
+            marks.astype(np.float32), -1, (window, window), normalize=False,
+            borderType=cv2.BORDER_CONSTANT,
+        )
     return bool(ink_counts.max() >= max(12, 0.045 * window ** 2))
 
 
@@ -220,7 +244,9 @@ def detect_document_quad(image: Image.Image) -> np.ndarray | None:
         return None
     _, _, best_points = max(candidates, key=lambda item: item[0])
     gray = cv2.cvtColor(resized, cv2.COLOR_RGB2GRAY)
-    if not _has_document_edges(gray, best_points) or _has_exterior_ink(gray, best_points):
+    if not _has_document_edges(gray, best_points) or _has_exterior_ink(
+        gray, best_points, saturation
+    ):
         return None
     return best_points / scale
 
