@@ -60,6 +60,7 @@ class MotionAuditTests(unittest.TestCase):
             codes = {p["code"] for p in report["problems"]}
             self.assertIn("TOO_FEW_REAL_MOTION", codes)
             self.assertIn("TOO_MANY_PURE_FADE", codes)
+            self.assertEqual(report["summary"]["pure_fade_indices"], [1, 2, 3, 4])
 
     def test_single_motion_kind_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -80,7 +81,7 @@ class MotionAuditTests(unittest.TestCase):
 
     def test_constant_transform_is_not_real_motion(self):
         with tempfile.TemporaryDirectory() as tmp:
-            still = ('<animateTransform attributeName="transform" type="translate" values="0 0;0 0" '
+            still = ('<animateTransform attributeName="transform" type="translate" values="0 0;0.0,0;0e0 0" '
                      'keyTimes="0;.5;1" dur="4.8s"/>')
             paths = [write(tmp, f"{i}.svg", [FADE, still]) for i in range(4)]
             result, report = self.run_audit(*paths)
@@ -92,9 +93,9 @@ class MotionAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             plan = pathlib.Path(tmp) / "plan.md"
             plan.write_text(
-                "# 计划\n\n| # | 画法 | 主动作 |\n|---|---|---|\n"
-                "| 1 | 时间轴 \\| 数据条 | 交接 / 分流 |\n"
-                "| 02 | 界面节选、时间轴 | 累积 |\n", encoding="utf-8")
+                "# 计划\n\n| # | 阅读任务 | 画法 | 主动作 |\n|---|---|---|---|\n"
+                "| 1 | 交接与界面节选 | 时间轴 \\| 数据条 | 交接 / 分流 |\n"
+                "| 02 | 替换与结构示意 | 界面节选、时间轴 | 累积 |\n", encoding="utf-8")
             import importlib.util
             spec = importlib.util.spec_from_file_location("motion_audit", SCRIPT)
             module = importlib.util.module_from_spec(spec)

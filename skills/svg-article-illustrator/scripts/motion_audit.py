@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""统计同一篇文章配图的动效多样性并对照下限；不足即失败。
+"""报告同一篇文章各图的动画轨道构成，辅助定位需复核的图。
 
-  python3 scripts/motion_audit.py article.md
+  python3 scripts/motion_audit.py article.md --report-only
   python3 scripts/motion_audit.py figures/ --json
 
-只读输入。统计真动作占比、纯淡入淡出的图占比、主动作种数与画法种数。
-主动作与画法无法从 SVG 可靠推断，需要计划文件提供；未提供时只报告可推断的两项。
+只读输入。统计非透明度轨道、仅透明度图及计划中的主动作与画法。
+轨道属性无法证明动作对理解有无帮助。正式配图使用 --report-only，
+自定义测试仍可用阈值返回非零退出码。
 """
 
 import argparse
+from decimal import Decimal, InvalidOperation
 import json
 import pathlib
 import re
@@ -30,7 +32,11 @@ def constant(attrs):
     if not values:
         return False
     parts = [part.strip() for part in values[1].split(";")]
-    return len(set(parts)) == 1
+    try:
+        numeric_parts = [tuple(Decimal(v) for v in re.split(r"[\s,]+", part)) for part in parts]
+        return all(part == numeric_parts[0] for part in numeric_parts)
+    except InvalidOperation:
+        return len(set(parts)) == 1
 
 
 def classify(svg):
@@ -58,27 +64,33 @@ def style_hints(svg):
 
 
 def read_plan(plan_path):
-    """从配图计划里读每张图的主动作与画法。单元格内可含多个词，图号归一为两位。"""
-    if not plan_path:
-        return {}, {}
+    """仅从配图计划的具名列读取，避免位置或任务描述覆盖主动作。"""
     motions, styles = {}, {}
+    if not plan_path:
+        return motions, styles
     text = plan_path.read_text(encoding="utf-8").replace("\\|", "\u0001")
+    columns = {}
     for line in text.splitlines():
-        if not line.strip().startswith("|"):
+        line = line.strip()
+        if not line.startswith("|"):
+            columns = {}
             continue
-        cells = [cell.strip().replace("\u0001", "|") for cell in line.strip().strip("|").split("|")]
-        if not cells or not re.fullmatch(r"\d+", cells[0]):
+        cells = [cell.strip().replace("\u0001", "|") for cell in line.strip("|").split("|")]
+        if not re.fullmatch(r"\d+", cells[0]):
+            if "主动作" in cells or "画法" in cells:
+                columns = {label: cells.index(label) for label in ("主动作", "画法") if label in cells}
             continue
         number = cells[0].zfill(2)
-        for cell in cells[1:]:
-            # 按单元格里的出现位置取最先的词，多个词时结果稳定。
-            hits = sorted((cell.find(word), word) for word in MOTION_WORDS if word in cell)
-            if hits:
-                motions.setdefault(number, hits[0][1])
+        for label, words, result in (
+            ("主动作", MOTION_WORDS, motions), ("画法", STYLE_WORDS, styles)
+        ):
+            index = columns.get(label)
+            if index is None or index >= len(cells):
                 continue
-            hits = sorted((cell.find(word), word) for word in STYLE_WORDS if word in cell)
-            if hits:
-                styles.setdefault(number, hits[0][1])
+            value = cells[index]
+            if value:
+                hits = sorted((value.find(word), word) for word in words if word in value)
+                result[number] = hits[0][1] if hits else value
     return motions, styles
 
 
@@ -118,13 +130,11 @@ def main():
     if not svgs:
         raise SystemExit("没有找到 SVG 图块")
 
-    real = fade = pure = 0
-    for svg in svgs:
-        r, f = classify(svg)
-        real += r
-        fade += f
-        if r == 0 and f > 0:
-            pure += 1
+    counts = [classify(svg) for svg in svgs]
+    real = sum(r for r, f in counts)
+    fade = sum(f for r, f in counts)
+    pure_fade_indices = [i for i, (r, f) in enumerate(counts, 1) if r == 0 and f > 0]
+    pure = len(pure_fade_indices)
     total = real + fade
     motions, styles = read_plan(pathlib.Path(args.plan) if args.plan else None)
 
@@ -135,6 +145,7 @@ def main():
         "fade": fade,
         "real_share": round(real / total, 2) if total else 0,
         "pure_fade_figures": pure,
+        "pure_fade_indices": pure_fade_indices,
         "pure_fade_share": round(pure / len(svgs), 2),
         "motion_kinds": len(set(motions.values())),
         "motions": motions,
@@ -148,10 +159,10 @@ def main():
     pure_share = pure / len(svgs)
     if real_share < args.min_real:
         problems.append({"code": "TOO_FEW_REAL_MOTION",
-                         "detail": f'真动作 {real}/{total}，占 {real_share:.1%}，下限 {args.min_real:.0%}'})
+                         "detail": f'非透明度轨道 {real}/{total}，占 {real_share:.1%}，下限 {args.min_real:.0%}'})
     if pure_share > args.max_pure_fade:
         problems.append({"code": "TOO_MANY_PURE_FADE",
-                         "detail": f'纯淡入图 {pure}/{len(svgs)}，占 {pure_share:.1%}，上限 {args.max_pure_fade:.0%}'})
+                         "detail": f'仅透明度图 {pure}/{len(svgs)}，占 {pure_share:.1%}，上限 {args.max_pure_fade:.0%}'})
     if motions and summary["motion_kinds"] < args.min_motions:
         problems.append({"code": "TOO_FEW_MOTION_KINDS",
                          "detail": f'主动作 {summary["motion_kinds"]} 种，下限 {args.min_motions}'})
@@ -166,11 +177,14 @@ def main():
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        print(f'图 {summary["figures"]} 张  轨道 {total}  真动作 {real} ({summary["real_share"]:.0%})  '
-              f'纯淡入图 {pure}/{summary["figures"]}')
+        print(f'图 {summary["figures"]} 张  轨道 {total}  非透明度轨道 {real} ({summary["real_share"]:.0%})  '
+              f'仅透明度图 {pure}/{summary["figures"]} {pure_fade_indices}')
         print(f'主动作 {summary["motion_kinds"]} 种 {sorted(set(motions.values()))}  '
               f'画法 {summary["style_kinds"]} 种 {sorted(set(styles.values()))}')
-        print("MOTION_OK" if not problems else "MOTION_FAIL")
+        status = "MOTION_OK"
+        if problems:
+            status = "MOTION_WARN" if args.report_only else "MOTION_FAIL"
+        print(status)
         for problem in problems:
             print(f'  {problem["code"]}: {problem["detail"]}')
         for note in notes:

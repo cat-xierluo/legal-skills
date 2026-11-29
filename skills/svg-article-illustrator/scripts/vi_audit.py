@@ -197,7 +197,10 @@ def main():
         print(f'图 {summary["figures"]} 张  底色 {summary["background_families"]} 族  明度跨度 {summary["background_lightness_spread"]}')
         print(f'逐图主色 {summary["dominant_histogram"]}  一致率 {summary["dominant_top_share"]:.0%}')
         print(f'圆角带 {summary["radius_bands"]}  线宽带 {summary["stroke_bands"]}  字号层级 {summary["font_tiers"]}')
-        print("VI_OK" if not problems else "VI_FAIL")
+        status = "VI_OK"
+        if problems:
+            status = "VI_WARN" if args.report_only else "VI_FAIL"
+        print(status)
         for problem in problems:
             print(f'  {problem["code"]}: {problem["detail"]}')
     return 0 if (not problems or args.report_only) else 1
