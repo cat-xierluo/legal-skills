@@ -17,13 +17,9 @@ import sys
 import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
 
+from inline_svg import figures_of
 
-SVG = re.compile(r"<svg\b.*?</svg>", re.S)
 
-
-def figures_of(path):
-    text = path.read_text(encoding="utf-8")
-    return [text] if path.suffix.lower() == ".svg" else SVG.findall(text)
 
 
 def constant(values):

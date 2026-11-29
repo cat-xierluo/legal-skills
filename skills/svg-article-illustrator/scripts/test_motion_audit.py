@@ -90,6 +90,18 @@ class MotionAuditTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(report["summary"]["figures"], 1)
 
+    def test_markdown_nested_svg_keeps_outer_figure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            md = pathlib.Path(tmp) / "article.md"
+            svg = SVG.format(anim="<svg>" + FADE + "</svg><!-- </svg> -->" + MOVE)
+            md.write_text("# 标题\n\n" + svg + "\n\n" + SVG.format(anim=FADE), encoding="utf-8")
+            result, report = self.run_audit(md, extra=("--report-only",))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(report["summary"]["figures"], 2)
+            self.assertEqual(report["summary"]["real"], 1)
+            self.assertEqual(report["summary"]["fade"], 2)
+            self.assertEqual(report["summary"]["pure_fade_indices"], [2])
+
     def test_constant_transform_is_not_real_motion(self):
         with tempfile.TemporaryDirectory() as tmp:
             still = ('<animateTransform attributeName="transform" type="translate" values="0 0;0.0,0;0e0 0" '

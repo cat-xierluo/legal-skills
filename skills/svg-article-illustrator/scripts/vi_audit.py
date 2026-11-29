@@ -18,9 +18,10 @@ import pathlib
 import re
 import sys
 
+from inline_svg import figures_of
+
 
 HEX = re.compile(r"#[0-9A-Fa-f]{6}")
-SVG = re.compile(r"<svg\b.*?</svg>", re.S)
 
 
 def hsl(color):
@@ -51,13 +52,6 @@ def background_bucket(color):
     if saturation < 0.12:
         return f"neutral/{round(lightness * 4) / 4}"
     return f"{int(hue // 30) * 30}/{round(lightness * 4) / 4}"
-
-
-def figures_of(path):
-    text = path.read_text(encoding="utf-8")
-    if path.suffix.lower() == ".svg":
-        return [text]
-    return SVG.findall(text)
 
 
 def canvas_fill(svg):
