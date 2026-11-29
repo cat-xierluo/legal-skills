@@ -18,9 +18,10 @@ import pathlib
 import re
 import sys
 
+from inline_svg import figures_of
+
 
 HEX = re.compile(r"#[0-9A-Fa-f]{6}")
-SVG = re.compile(r"<svg\b.*?</svg>", re.S)
 
 
 def hsl(color):
@@ -51,13 +52,6 @@ def background_bucket(color):
     if saturation < 0.12:
         return f"neutral/{round(lightness * 4) / 4}"
     return f"{int(hue // 30) * 30}/{round(lightness * 4) / 4}"
-
-
-def figures_of(path):
-    text = path.read_text(encoding="utf-8")
-    if path.suffix.lower() == ".svg":
-        return [text]
-    return SVG.findall(text)
 
 
 def canvas_fill(svg):
@@ -197,7 +191,10 @@ def main():
         print(f'图 {summary["figures"]} 张  底色 {summary["background_families"]} 族  明度跨度 {summary["background_lightness_spread"]}')
         print(f'逐图主色 {summary["dominant_histogram"]}  一致率 {summary["dominant_top_share"]:.0%}')
         print(f'圆角带 {summary["radius_bands"]}  线宽带 {summary["stroke_bands"]}  字号层级 {summary["font_tiers"]}')
-        print("VI_OK" if not problems else "VI_FAIL")
+        status = "VI_OK"
+        if problems:
+            status = "VI_WARN" if args.report_only else "VI_FAIL"
+        print(status)
         for problem in problems:
             print(f'  {problem["code"]}: {problem["detail"]}')
     return 0 if (not problems or args.report_only) else 1

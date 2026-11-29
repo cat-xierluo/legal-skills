@@ -34,7 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.3.0（源码） | 同篇统一 VI：色板、圆角、线宽、字号与形状语言；动效按家族选择，不逐图套模子。源码待发布。 |
+| 2026-11-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.3.1（源码） | 自有内容结合品牌配置与排版定色，同篇统一同类组件，构图和动作随段落变化。源码待发布。 |
 | 2026-11-25 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.2（源码） | 修复目标分支前进后创建 PR 与 squash 的隐私预检误拒，改用唯一共同祖先确定扫描范围。源码待发布。 |
 | 2026-11-25 | 更新 | [new-case](skills/new-case/) | v1.7.0（源码） | 分开判断案件类型和委托阶段，涉诉咨询按需启用正式目录，受托后复用接洽档案。 |
 | 2026-11-23 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.0（源码） | 诉讼方案按委托阶段组织正文，可用简短指令精简已有方案。Word 支持选择附页。 |
@@ -513,9 +513,9 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">默认输出3–5秒的解释性SMIL动态文章配图，校验与发布默认拒绝静态；静态仅作逐图说明并可显式放行的例外。提供时间轴编译、布局预览与保留原生SMIL的本地交接导出，保留PNG路径</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.3.0</td>
+<td style="text-align:center">v1.3.1</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/svg-article-illustrator-1.2.0.zip">已发布 v1.2.0</a></td>
-<td>源码 v1.3.0 待发布：整篇按密度规划，同篇统一色板、圆角、线宽、字号与动效家族。下载包仍为 v1.2.0。</td>
+<td>源码 v1.3.1 待发布：同篇统一色彩角色和同类组件，按段落选择构图与动效。下载包为 v1.2.0。</td>
 </tr>
 <tr>
 <td><a href="skills/handdrawn-article-illustrator/"><strong>handdrawn-article-illustrator</strong></a></td>
