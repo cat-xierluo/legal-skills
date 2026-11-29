@@ -1300,7 +1300,10 @@ class PhotoNormalizeTest(unittest.TestCase):
                 source, target, rotation="0", page_size="original", dpi=110, binarize=True,
             )
 
-            self.assertEqual(report["binarization"], {"status": "applied", "high": 235.0, "low": 195.0})
+            binarization = report["binarization"]
+            self.assertEqual(binarization["status"], "applied")
+            self.assertEqual(binarization["mode"], "auto")
+            self.assertTrue(150 < binarization["low"] < binarization["high"] <= 235)
             self.assertEqual(report["illumination"]["status"], "binarized")
             with fitz.open(target) as document:
                 raster = document[0].get_pixmap(dpi=110, colorspace=fitz.csGRAY)
@@ -1308,6 +1311,55 @@ class PhotoNormalizeTest(unittest.TestCase):
             midtones = np.count_nonzero((pixels > 70) & (pixels < 190))
             self.assertLess(midtones / pixels.size, 0.02)
             self.assertGreater(np.count_nonzero(pixels < 60), 200)
+
+    def test_manual_binarize_thresholds_are_reported(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            source = Path(tempdir) / "photo.png"
+            target = Path(tempdir) / "output.pdf"
+            make_document_photo().save(source)
+
+            report = photo_normalize.normalize_photo_pdf(
+                source, target, rotation="0", page_size="original", dpi=110,
+                binarize=True, binarize_high=212, binarize_low=185,
+            )
+
+            self.assertEqual(
+                report["binarization"],
+                {"status": "applied", "mode": "manual", "high": 212.0, "low": 185.0},
+            )
+
+    def test_auto_binarize_clears_shadow_and_keeps_text(self):
+        photo = Image.new("RGB", (760, 1040), "steelblue")
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((80, 80, 680, 960), fill="white")
+        for top in range(180, 861, 44):
+            draw.rectangle((110, top, 650, top + 12), fill="black")
+        shadow_array = np.asarray(photo).astype(np.int16)
+        shadow_array[:, :380] = (shadow_array[:, :380] * 0.72).astype(np.int16)
+        photo = Image.fromarray(np.clip(shadow_array, 0, 255).astype(np.uint8))
+        with tempfile.TemporaryDirectory() as tempdir:
+            source = Path(tempdir) / "shadow.png"
+            target = Path(tempdir) / "output.pdf"
+            photo.save(source)
+
+            report = photo_normalize.normalize_photo_pdf(
+                source, target, rotation="0", page_size="original", dpi=110, binarize=True,
+            )
+
+            self.assertEqual(report["quad"]["source"], "paper_edges")
+            self.assertEqual(report["binarization"]["mode"], "auto")
+            with fitz.open(target) as document:
+                raster = document[0].get_pixmap(dpi=110, colorspace=fitz.csGRAY)
+                pixels = np.frombuffer(raster.samples, dtype=np.uint8).reshape(
+                    raster.height, raster.width,
+                )
+        height, width = pixels.shape
+        shadow_blank = pixels[
+            round(height * 0.015):round(height * 0.09),
+            round(width * 0.03):round(width * 0.25),
+        ]
+        self.assertGreater(float((shadow_blank >= 250).mean()), 0.98)
+        self.assertGreater(np.count_nonzero(pixels < 60), 200)
 
     def test_binarize_rejects_inverted_thresholds(self):
         with tempfile.TemporaryDirectory() as tempdir:

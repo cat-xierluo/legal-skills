@@ -1572,13 +1572,8 @@ def normalize_illumination(
     return Image.fromarray(cv2.cvtColor(enhanced_lab, cv2.COLOR_LAB2RGB))
 
 
-def binarize_page(
-    image: Image.Image,
-    *,
-    high: float = DEFAULT_BINARIZE_HIGH,
-    low: float = DEFAULT_BINARIZE_LOW,
-) -> Image.Image:
-    """Flatten the paper background and map ink to black, keeping stroke edges."""
+def _normalized_page_gray(image: Image.Image) -> np.ndarray:
+    """Divide out the local paper background so paper sits near white."""
     gray = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2GRAY)
     short_edge = min(gray.shape)
     kernel_size = max(15, int(round(short_edge * 0.025)) | 1)
@@ -1586,10 +1581,66 @@ def binarize_page(
     background = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, kernel)
     background = cv2.GaussianBlur(background, (0, 0), kernel_size / 3.4)
     normalized = cv2.divide(gray, np.maximum(background, 1), scale=255)
+    return normalized
+
+
+def _auto_binarize_thresholds(normalized: np.ndarray) -> tuple[float, float]:
+    """Estimate per-page black/white thresholds from the flattened page.
+
+    Otsu separates ink from paper but leaves shadow haze in the upper midtones.
+    The paper peak tells us where clean paper starts, so the white point is
+    placed just below it and the black point a contrast-scaled band lower.
+    """
+    otsu, _ = cv2.threshold(
+        np.clip(normalized, 0, 255).astype(np.uint8), 0, 255,
+        cv2.THRESH_BINARY + cv2.THRESH_OTSU,
+    )
+    paper = float(np.percentile(normalized, 99.5))
+    contrast = paper - float(otsu)
+    if contrast < 12:
+        return DEFAULT_BINARIZE_HIGH, DEFAULT_BINARIZE_LOW
+    high = min(max(float(otsu) + 0.25 * contrast, paper - 45.0), DEFAULT_BINARIZE_HIGH)
+    band = float(np.clip(0.35 * contrast, 20.0, 35.0))
+    return round(high, 1), round(max(high - band, 1.0), 1)
+
+
+def _manual_binarize_thresholds(
+    high: float | None, low: float | None,
+) -> tuple[float, float] | None:
+    if high is None and low is None:
+        return None
+    high = DEFAULT_BINARIZE_HIGH if high is None else high
+    low = DEFAULT_BINARIZE_LOW if low is None else low
+    if not 0 <= low < high <= 255:
+        raise ValueError("黑白化阈值必须满足 0 <= 下阈值 < 上阈值 <= 255")
+    return high, low
+
+
+def _binarize_with_thresholds(
+    image: Image.Image, thresholds: tuple[float, float] | None,
+) -> tuple[Image.Image, tuple[float, float]]:
+    normalized = _normalized_page_gray(image)
+    high, low = thresholds if thresholds is not None else _auto_binarize_thresholds(normalized)
     ink = np.clip(
         (high - normalized.astype(np.float32)) / (high - low), 0.0, 1.0
     )
-    return Image.fromarray((255 * (1.0 - ink)).astype(np.uint8)).convert("RGB")
+    result = Image.fromarray((255 * (1.0 - ink)).astype(np.uint8)).convert("RGB")
+    return result, (high, low)
+
+
+def binarize_page(
+    image: Image.Image,
+    *,
+    high: float | None = None,
+    low: float | None = None,
+) -> Image.Image:
+    """Flatten the paper background and map ink to black, keeping stroke edges.
+
+    Without explicit thresholds the white and black points are estimated from
+    this page, so heavy shadows and clean scans each get their own cutoffs.
+    """
+    result, _ = _binarize_with_thresholds(image, _manual_binarize_thresholds(high, low))
+    return result
 
 
 def _rotate_clockwise(image: Image.Image, angle: int) -> Image.Image:
@@ -1722,8 +1773,8 @@ def normalize_photo_pdf(
     contrast_strength: float = DEFAULT_CONTRAST_STRENGTH,
     quad: list[list[float]] | None = None,
     binarize: bool = False,
-    binarize_high: float = DEFAULT_BINARIZE_HIGH,
-    binarize_low: float = DEFAULT_BINARIZE_LOW,
+    binarize_high: float | None = None,
+    binarize_low: float | None = None,
     debug_image: str | Path | None = None,
     report_file: str | Path | None = None,
 ) -> dict:
@@ -1736,8 +1787,7 @@ def normalize_photo_pdf(
         destination for destination in (target_path, debug_path, report_path)
         if destination is not None
     ])
-    if not 0 <= binarize_low < binarize_high <= 255:
-        raise ValueError("黑白化阈值必须满足 0 <= 下阈值 < 上阈值 <= 255")
+    manual_thresholds = _manual_binarize_thresholds(binarize_high, binarize_low)
 
     photo = load_photo(source_path)
     content_subject = None
@@ -1808,7 +1858,7 @@ def normalize_photo_pdf(
     oriented = _rotate_clockwise(Image.fromarray(raster), clockwise)
 
     if binarize:
-        enhanced = binarize_page(oriented, high=binarize_high, low=binarize_low)
+        enhanced, (used_high, used_low) = _binarize_with_thresholds(oriented, manual_thresholds)
     else:
         enhanced = normalize_illumination(
             oriented,
@@ -1875,8 +1925,9 @@ def normalize_photo_pdf(
     if binarize:
         report["binarization"] = {
             "status": "applied",
-            "high": binarize_high,
-            "low": binarize_low,
+            "mode": "manual" if manual_thresholds is not None else "auto",
+            "high": used_high,
+            "low": used_low,
         }
     if report_path is not None:
         report_text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
@@ -1935,14 +1986,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--bw-high",
         type=float,
-        default=DEFAULT_BINARIZE_HIGH,
-        help="黑白化上阈值，高于该值视为纸面，默认 235",
+        default=None,
+        help="黑白化上阈值，高于该值视为纸面；留空则按页自动估计",
     )
     parser.add_argument(
         "--bw-low",
         type=float,
-        default=DEFAULT_BINARIZE_LOW,
-        help="黑白化下阈值，低于该值视为墨迹，默认 195",
+        default=None,
+        help="黑白化下阈值，低于该值视为墨迹；留空则按页自动估计",
     )
     parser.add_argument("--debug-image", help="另存检测边框调试图")
     parser.add_argument("--report", help="以 JSON 保存处理报告")
@@ -1960,8 +2011,6 @@ def main() -> int:
         raise ValueError("阴影归一化强度必须在 0-1")
     if not 0 <= args.contrast_strength <= 1:
         raise ValueError("对比度增强强度必须在 0-1")
-    if not 0 <= args.bw_low < args.bw_high <= 255:
-        parser.error("黑白化阈值必须满足 0 <= 下阈值 < 上阈值 <= 255")
     manual_quad = None
     if args.quad:
         try:

@@ -2,7 +2,7 @@
 name: pdf-processor
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.18.3"
+version: "2.18.4"
 description: PDF 处理工具，支持扫描件预处理、拍照件单张或批量规整合并、OCR 双层 PDF、页码添加、PDF 合并、解密、水印去除和压缩。本技能应在用户需要一键处理、优化或整理 PDF 文档时使用。不要用于：纯文本 PDF 内容编辑、PDF 阅读与批注、电子签名、非压缩目的的格式转换。
 license: MIT
 ---
@@ -116,7 +116,7 @@ python3 scripts/pdf-photo-batch.py \
   --quad-file /tmp/quads.json --bw
 ```
 
-`--bw` 把输出转为黑白：先用形态学闭运算估计纸面背景并做除法归一，再按 `--bw-high`（默认 235，高于该值视为纸面）与 `--bw-low`（默认 195，低于该值视为墨迹）做柔和二值化，笔画边缘保留灰阶过渡，签名与印章不丢失。黑白页面直接跳过阴影归一与对比度曲线。
+`--bw` 把输出转为黑白：先用形态学闭运算估计纸面背景并做除法归一，再按页自动估计黑白阈值做柔和二值化，笔画边缘保留灰阶过渡，签名与印章不丢失。自动阈值用 Otsu 分界和纸面亮度峰值推导，重阴影页与干净扫描页各取所需，大块阴影和纸面脏感被压成纯白。报告 `binarization.mode` 为 `auto` 并记录实际使用的 `high`、`low`；用 `--bw-high`、`--bw-low` 固定阈值时 `mode` 为 `manual`。黑白页面直接跳过阴影归一与对比度曲线。
 
 ### 4. 只做 OCR 文字层
 
