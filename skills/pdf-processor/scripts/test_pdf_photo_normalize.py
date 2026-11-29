@@ -1378,6 +1378,18 @@ class PhotoNormalizeTest(unittest.TestCase):
                 )
             self.assertFalse(target.exists())
 
+    def test_binarize_rejects_partial_manual_thresholds(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            source = Path(tempdir) / "photo.png"
+            target = Path(tempdir) / "output.pdf"
+            make_document_photo().save(source)
+            with self.assertRaisesRegex(ValueError, "须同时提供"):
+                photo_normalize.normalize_photo_pdf(
+                    source, target, rotation="0", dpi=110,
+                    binarize=True, binarize_high=212,
+                )
+            self.assertFalse(target.exists())
+
     def test_default_report_keeps_2_17_2_shape(self):
         with tempfile.TemporaryDirectory() as tempdir:
             source = Path(tempdir) / "photo.png"

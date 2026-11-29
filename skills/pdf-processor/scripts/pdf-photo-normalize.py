@@ -1609,8 +1609,8 @@ def _manual_binarize_thresholds(
 ) -> tuple[float, float] | None:
     if high is None and low is None:
         return None
-    high = DEFAULT_BINARIZE_HIGH if high is None else high
-    low = DEFAULT_BINARIZE_LOW if low is None else low
+    if high is None or low is None:
+        raise ValueError("黑白化阈值须同时提供上阈值和下阈值")
     if not 0 <= low < high <= 255:
         raise ValueError("黑白化阈值必须满足 0 <= 下阈值 < 上阈值 <= 255")
     return high, low
