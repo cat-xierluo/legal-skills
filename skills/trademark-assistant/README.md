@@ -103,16 +103,11 @@ uv run --with openpyxl python scripts/script.py --input goods.json --output 星�
 
 本作品采用 [CC BY-NC 4.0](./LICENSE.txt) 许可证。商用授权联系方式以 [LICENSE.txt](./LICENSE.txt) 为准。
 
-## 关于作者 / 咨询与交流
+## 关于作者
 
-杨卫薪律师（微信 ywxlaw）
+杨卫薪律师。
 
-如需就商标申请、类别规划、可注册性初筛、复杂商标问题、企业内部落地或商用授权进一步沟通，欢迎添加微信（请注明来意）。
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/cat-xierluo/legal-skills/main/docs/wechat-qr.jpg" width="200" alt="微信二维码"/>
-  <p><em>微信：ywxlaw</em></p>
-</div>
+本技能输出为初步研判，不构成正式法律意见，也不当然形成律师委托关系；正式法律服务请另行委托执业律师或备案商标代理机构。
 
 ## 关联项目
 
