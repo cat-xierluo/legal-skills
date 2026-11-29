@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import numpy as np
 import fitz
+import cv2
 from PIL import Image, ImageDraw
 
 SCRIPT_DIR = Path(__file__).parent
@@ -47,6 +48,39 @@ def make_document_photo(
         shadow_array += gradient[None, :, None]
         image = Image.fromarray(np.clip(shadow_array, 0, 255).astype(np.uint8))
     return image
+
+
+def make_wood_desk_photo(seed: int = 3) -> Image.Image:
+    """A bright page on glossy dark red-brown wood with specular patches and shadow.
+
+    Varnished wood reflects a lamp as broad, high-contrast patches: dark red between
+    the reflections, near-white inside them. Those patches are dark enough and locally
+    contrasty enough to look like ink to a grayscale detector, but they are saturated
+    red rather than neutral black.
+    """
+    rng = np.random.default_rng(seed)
+    height, width = 1200, 900
+    fine = cv2.GaussianBlur(rng.normal(0.0, 1.0, size=(height, width)), (3, 3), 0)
+    fine = (fine - fine.min()) / max(1e-6, float(np.ptp(fine)))
+    patches = np.zeros((height, width), dtype=np.float32)
+    for _ in range(9):
+        cx, cy = rng.uniform(0, width), rng.uniform(0, height)
+        rx, ry = rng.uniform(60, 160), rng.uniform(40, 120)
+        patches += np.exp(-(((np.arange(width)[None, :] - cx) / rx) ** 2
+                            + ((np.arange(height)[:, None] - cy) / ry) ** 2))
+    patches = np.clip(patches, 0, 1)
+    shade = 0.45 + 0.25 * fine + 6.5 * patches
+    base = np.array([96, 30, 20], dtype=np.float32)
+    wood = np.clip(base[None, None, :] * shade[..., None], 0, 255).astype(np.uint8)
+    image = Image.fromarray(wood)
+    draw = ImageDraw.Draw(image)
+    draw.polygon(((170, 120), (800, 180), (740, 1080), (110, 1010)), fill="white")
+    for offset, y in enumerate((300, 370, 440, 510)):
+        draw.rectangle((240, y + offset * 4, 660, y + 22 + offset * 4), fill="black")
+    shadow_array = np.asarray(image).astype(np.int16)
+    gradient = np.linspace(-90, 0, num=image.width, dtype=np.int16)
+    shadow_array += gradient[None, :, None]
+    return Image.fromarray(np.clip(shadow_array, 0, 255).astype(np.uint8))
 
 
 def make_partial_document_photo() -> Image.Image:
@@ -237,6 +271,124 @@ class PhotoNormalizeTest(unittest.TestCase):
         self.assertEqual(quad.shape, (4, 2))
         self.assertTrue(photo_normalize._quad_is_convex(photo_normalize._order_quad(quad)))
 
+    def test_detects_paper_edges_over_dark_wood_grain(self):
+        for seed in (3, 11):
+            with self.subTest(seed=seed):
+                photo = make_wood_desk_photo(seed)
+
+                quad = photo_normalize.detect_document_quad(photo)
+
+                self.assertIsNotNone(quad)
+                points = photo_normalize._order_quad(quad)
+                self.assertTrue(photo_normalize._quad_is_convex(points))
+                # The wood grain is dark and locally high-contrast, but it is red-brown
+                # rather than neutral black; it must not be mistaken for content that
+                # sits outside the paper.
+                self.assertLess(abs(points[0][0] - 170), 30)
+                self.assertLess(abs(points[0][1] - 120), 30)
+
+    def test_exterior_neutral_ink_still_rejects_candidate(self):
+        photo = make_wood_desk_photo(5)
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((20, 420, 130, 440), fill="black")
+        draw.rectangle((20, 470, 130, 490), fill="black")
+        draw.rectangle((20, 520, 130, 540), fill="black")
+
+        quad = photo_normalize.detect_document_quad(photo)
+
+        self.assertIsNone(quad)
+
+    def test_detects_complete_paper_when_desk_glare_joins_its_contour(self):
+        photo = Image.new("RGB", (920, 1210), (110, 40, 21))
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((120, 120, 759, 1025), fill="white")
+        draw.ellipse((730, 140, 980, 345), fill=(220, 215, 207))
+
+        quad, completed_edge = photo_normalize._detect_document_quad(photo)
+
+        self.assertIsNotNone(quad)
+        self.assertIsNone(completed_edge)
+        np.testing.assert_allclose(
+            quad, [[120, 120], [759, 120], [759, 1025], [120, 1025]], atol=7,
+        )
+
+    def test_extrapolates_top_and_left_edges_in_the_photo_pipeline(self):
+        original = Image.new("RGB", (920, 1210), "steelblue")
+        corners = ((125, 126), (758, 95), (769, 1000), (120, 1030))
+        draw = ImageDraw.Draw(original)
+        draw.polygon(corners, fill="white")
+        draw.rectangle((385, 580, 475, 650), fill="black")
+        with tempfile.TemporaryDirectory() as tempdir:
+            directory = Path(tempdir)
+            for edge, crop in (("top", (0, 160)), ("left", (175, 0))):
+                source = directory / f"{edge}.png"
+                original.crop((*crop, *original.size)).save(source)
+                for policy in ("a4", "original"):
+                    with self.subTest(edge=edge, policy=policy):
+                        output = directory / f"{edge}-{policy}.pdf"
+                        report = photo_normalize.normalize_photo_pdf(
+                            source, output, dpi=90, page_size=policy, rotation="0",
+                        )
+                        quad_meta = report["quad"]
+                        self.assertEqual(quad_meta["source"], "paper_edges_extrapolated")
+                        self.assertEqual(quad_meta["completed_edges"], [edge])
+                        points = np.array(quad_meta["quad"])
+                        np.testing.assert_allclose(points, np.array(corners) - crop, atol=25)
+                        with fitz.open(output) as pdf:
+                            rect = pdf[0].rect
+                            if policy == "a4":
+                                self.assertEqual(report["content_size"], report["output_size"])
+                                self.assertAlmostEqual(rect.width * 25.4 / 72, 210, places=3)
+                                self.assertAlmostEqual(rect.height * 25.4 / 72, 297, places=3)
+                            else:
+                                width, height = quad_meta["detected_size"]
+                                self.assertAlmostEqual(rect.width / rect.height, width / height, places=4)
+                            rendered = pdf[0].get_pixmap(dpi=90)
+                            pixels = np.frombuffer(rendered.samples, dtype=np.uint8).reshape(
+                                rendered.height, rendered.width, 3,
+                            )
+                        missing_area = pixels[0] if edge == "top" else pixels[:, 0]
+                        self.assertTrue(np.all(missing_area >= 245))
+                        self.assertGreater(np.count_nonzero(np.all(pixels < 90, axis=2)), 200)
+
+    def test_cropped_photo_with_two_corners_and_short_sides_falls_back(self):
+        photo = Image.new("RGB", (920, 590), "steelblue")
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((120, 0, 759, 500), fill="white")
+        for top in range(85, 410, 35):
+            draw.rectangle((175, top, 700, top + 8), fill="black")
+        with tempfile.TemporaryDirectory() as tempdir:
+            source = Path(tempdir) / "two-corners.png"
+            photo.save(source)
+            report = photo_normalize.normalize_photo_pdf(
+                source, source.with_suffix(".pdf"), rotation="0", dpi=80,
+            )
+        self.assertIn(report["quad"]["source"], ("content_subject", "full_image"))
+        self.assertNotIn("completed_edges", report["quad"])
+
+    def test_frame_cut_with_inconsistent_visible_paper_is_rejected(self):
+        photo = Image.new("RGB", (920, 1040), "steelblue")
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((120, 0, 759, 850), fill="white")
+        draw.polygon(((120, 300), (225, 429), (120, 558)), fill="steelblue")
+
+        self.assertIsNone(photo_normalize.detect_document_quad(photo))
+
+    def test_exterior_corner_cleanup_keeps_disconnected_colored_ink(self):
+        desk = (110, 40, 21)
+        photo = Image.new("RGB", (640, 820), desk)
+        draw = ImageDraw.Draw(photo)
+        draw.polygon(((116, 100), (540, 100), (540, 720), (100, 720), (100, 120)), fill="white")
+        draw.rectangle((110, 115, 116, 121), fill=desk)
+        quad = np.float32([[100, 100], [540, 100], [540, 720], [100, 720]])
+        matrix, size, _ = photo_normalize._paper_projection(photo.size, quad)
+        raster = photo_normalize._warp_image(photo, matrix, size)
+
+        photo_normalize._mask_colored_exterior_corners(photo, quad, matrix, raster)
+
+        np.testing.assert_array_equal(raster[2, 2], (255, 255, 255))
+        np.testing.assert_array_equal(raster[17, 13], desk)
+
     def test_detects_content_subject_without_full_paper_edges(self):
         subject = photo_normalize.detect_content_subject(make_partial_document_photo())
 
@@ -392,7 +544,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             captured = photo_normalize._warp_image(page, camera, page.size)
             Image.fromarray(captured).save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None):
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)):
                 metadata = photo_normalize.normalize_photo_pdf(
                     source,
                     target,
@@ -551,7 +703,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             report_target = Path(tempdir) / "partial.json"
             make_partial_document_photo().save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None):
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)):
                 metadata = photo_normalize.normalize_photo_pdf(
                     source,
                     target,
@@ -580,7 +732,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             target = Path(tempdir) / "partial-with-stamp.pdf"
             make_partial_document_photo_with_stamp().save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None):
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)):
                 metadata = photo_normalize.normalize_photo_pdf(
                     source, target, rotation="0", dpi=110
                 )
@@ -605,7 +757,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             target = Path(tempdir) / "distant-stamp.pdf"
             make_partial_document_photo_with_distant_stamp().save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None):
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)):
                 metadata = photo_normalize.normalize_photo_pdf(
                     source, target, rotation="0", dpi=110
                 )
@@ -906,7 +1058,7 @@ class PhotoNormalizeTest(unittest.TestCase):
             target = Path(tempdir) / "output.pdf"
             make_document_photo().save(source)
 
-            with patch.object(photo_normalize, "detect_document_quad", return_value=None), \
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)), \
                     patch.object(photo_normalize, "detect_content_subject", return_value=None):
                 report = photo_normalize.normalize_photo_pdf(
                     source,
@@ -1148,7 +1300,10 @@ class PhotoNormalizeTest(unittest.TestCase):
                 source, target, rotation="0", page_size="original", dpi=110, binarize=True,
             )
 
-            self.assertEqual(report["binarization"], {"status": "applied", "high": 235.0, "low": 195.0})
+            binarization = report["binarization"]
+            self.assertEqual(binarization["status"], "applied")
+            self.assertEqual(binarization["mode"], "auto")
+            self.assertTrue(150 < binarization["low"] < binarization["high"] <= 235)
             self.assertEqual(report["illumination"]["status"], "binarized")
             with fitz.open(target) as document:
                 raster = document[0].get_pixmap(dpi=110, colorspace=fitz.csGRAY)
@@ -1156,6 +1311,55 @@ class PhotoNormalizeTest(unittest.TestCase):
             midtones = np.count_nonzero((pixels > 70) & (pixels < 190))
             self.assertLess(midtones / pixels.size, 0.02)
             self.assertGreater(np.count_nonzero(pixels < 60), 200)
+
+    def test_manual_binarize_thresholds_are_reported(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            source = Path(tempdir) / "photo.png"
+            target = Path(tempdir) / "output.pdf"
+            make_document_photo().save(source)
+
+            report = photo_normalize.normalize_photo_pdf(
+                source, target, rotation="0", page_size="original", dpi=110,
+                binarize=True, binarize_high=212, binarize_low=185,
+            )
+
+            self.assertEqual(
+                report["binarization"],
+                {"status": "applied", "mode": "manual", "high": 212.0, "low": 185.0},
+            )
+
+    def test_auto_binarize_clears_shadow_and_keeps_text(self):
+        photo = Image.new("RGB", (760, 1040), "steelblue")
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((80, 80, 680, 960), fill="white")
+        for top in range(180, 861, 44):
+            draw.rectangle((110, top, 650, top + 12), fill="black")
+        shadow_array = np.asarray(photo).astype(np.int16)
+        shadow_array[:, :380] = (shadow_array[:, :380] * 0.72).astype(np.int16)
+        photo = Image.fromarray(np.clip(shadow_array, 0, 255).astype(np.uint8))
+        with tempfile.TemporaryDirectory() as tempdir:
+            source = Path(tempdir) / "shadow.png"
+            target = Path(tempdir) / "output.pdf"
+            photo.save(source)
+
+            report = photo_normalize.normalize_photo_pdf(
+                source, target, rotation="0", page_size="original", dpi=110, binarize=True,
+            )
+
+            self.assertEqual(report["quad"]["source"], "paper_edges")
+            self.assertEqual(report["binarization"]["mode"], "auto")
+            with fitz.open(target) as document:
+                raster = document[0].get_pixmap(dpi=110, colorspace=fitz.csGRAY)
+                pixels = np.frombuffer(raster.samples, dtype=np.uint8).reshape(
+                    raster.height, raster.width,
+                )
+        height, width = pixels.shape
+        shadow_blank = pixels[
+            round(height * 0.015):round(height * 0.09),
+            round(width * 0.03):round(width * 0.25),
+        ]
+        self.assertGreater(float((shadow_blank >= 250).mean()), 0.98)
+        self.assertGreater(np.count_nonzero(pixels < 60), 200)
 
     def test_binarize_rejects_inverted_thresholds(self):
         with tempfile.TemporaryDirectory() as tempdir:
@@ -1171,6 +1375,18 @@ class PhotoNormalizeTest(unittest.TestCase):
                     binarize=True,
                     binarize_high=180,
                     binarize_low=200,
+                )
+            self.assertFalse(target.exists())
+
+    def test_binarize_rejects_partial_manual_thresholds(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            source = Path(tempdir) / "photo.png"
+            target = Path(tempdir) / "output.pdf"
+            make_document_photo().save(source)
+            with self.assertRaisesRegex(ValueError, "须同时提供"):
+                photo_normalize.normalize_photo_pdf(
+                    source, target, rotation="0", dpi=110,
+                    binarize=True, binarize_high=212,
                 )
             self.assertFalse(target.exists())
 

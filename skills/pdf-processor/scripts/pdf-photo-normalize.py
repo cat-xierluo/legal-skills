@@ -40,6 +40,7 @@ TEXT_TILT_TOLERANCE_DEG = 0.3
 BAND_ANGLE_TOLERANCE_DEG = 1.2
 MAX_RESIDUAL_TILT_DEG = 5.0
 COLUMN_ANGLE_TOLERANCE_DEG = 0.6
+QUAD_EDGE_NAMES = ("top", "right", "bottom", "left")
 
 
 def load_photo(path: str | Path) -> Image.Image:
@@ -133,32 +134,162 @@ def _manual_quad(
     return ordered
 
 
-def _has_document_edges(gray: np.ndarray, quad: np.ndarray) -> bool:
-    """Require visible transitions from the paper to a darker exterior."""
+def _supports_document_edge(gray: np.ndarray, start: np.ndarray, end: np.ndarray) -> bool:
+    """Test whether a segment separates the paper from a darker exterior."""
     height, width = gray.shape
     fractions = np.linspace(0.14, 0.86, 25)[:, None]
     distance = max(3, 0.018 * min(height, width))
     bounds = np.array([width, height])
-    supported_edges = 0
-    for start, end in zip(quad, np.roll(quad, -1, axis=0)):
-        direction = end - start
-        inward = np.array([-direction[1], direction[0]]) / np.linalg.norm(direction)
-        edge_points = start + fractions * direction
-        inside = np.rint(edge_points + distance * inward).astype(int)
-        outside = np.rint(edge_points - distance * inward).astype(int)
-        valid = np.all((inside >= 0) & (inside < bounds), axis=1)
-        valid &= np.all((outside >= 0) & (outside < bounds), axis=1)
-        if np.count_nonzero(valid) < 12:
+    direction = end - start
+    inward = np.array([-direction[1], direction[0]]) / np.linalg.norm(direction)
+    edge_points = start + fractions * direction
+    inside = np.rint(edge_points + distance * inward).astype(int)
+    outside = np.rint(edge_points - distance * inward).astype(int)
+    valid = np.all((inside >= 0) & (inside < bounds), axis=1)
+    valid &= np.all((outside >= 0) & (outside < bounds), axis=1)
+    if np.count_nonzero(valid) < 12:
+        return False
+    paper = gray[inside[valid, 1], inside[valid, 0]].astype(np.int16)
+    surround = gray[outside[valid, 1], outside[valid, 0]].astype(np.int16)
+    return bool(np.mean((paper - surround >= 16) & (surround <= 175)) >= 0.52)
+
+
+def _polygon_segments(points: np.ndarray) -> np.ndarray:
+    return np.stack((points, np.roll(points, -1, axis=0)), axis=1)
+
+
+def _frame_edge(segment: np.ndarray, shape: tuple[int, int]) -> tuple[int, int, int] | None:
+    """Return the axis, coordinate and inward sign of a frame-aligned segment."""
+    height, width = shape
+    for axis, boundary, inward in ((0, 0, 1), (1, 0, 1), (0, width - 1, -1), (1, height - 1, -1)):
+        if np.all(np.abs(segment[:, axis] - boundary) <= 1):
+            return axis, boundary, inward
+    return None
+
+
+def _intersect_edge_lines(segments: np.ndarray) -> np.ndarray | None:
+    homogeneous = np.concatenate((segments, np.ones((4, 2, 1))), axis=2)
+    lines = np.cross(homogeneous[:, 0], homogeneous[:, 1])
+    corners = np.cross(np.roll(lines, 1, axis=0), lines)
+    if np.any(np.abs(corners[:, 2]) < 1e-6):
+        return None
+    quad = (corners[:, :2] / corners[:, 2:]).astype(np.float32)
+    if _quad_is_convex(quad) and cv2.contourArea(quad, oriented=True) > 0:
+        return quad
+    return None
+
+
+def _complete_frame_edge(
+    segments: np.ndarray, shape: tuple[int, int], frame: tuple[int, int, int]
+) -> np.ndarray | None:
+    """Complete one frame cut with a bounded, weak-perspective A-series prior.
+
+    Segment zero is the frame cut. The other three stay on their observed lines.
+    An unobserved edge has no independently measurable direction or distance.
+    """
+    visible = _intersect_edge_lines(segments)
+    if visible is None:
+        return None
+    height, width = shape
+    bounds = np.array((width - 1, height - 1))
+    if np.any(visible[2:] <= 1) or np.any(visible[2:] >= bounds - 1):
+        return None
+    axis, boundary, inward = frame
+    if np.any(visible[:2, 1 - axis] <= 1) or np.any(visible[:2, 1 - axis] >= bounds[1 - axis] - 1):
+        return None
+    observed_lengths = np.linalg.norm(segments[1:, 1] - segments[1:, 0], axis=1)
+    visible_lengths = np.linalg.norm(np.roll(visible, -1, axis=0) - visible, axis=1)
+    if np.any(observed_lengths < 0.70 * visible_lengths[1:]):
+        return None
+    opposite = segments[2]
+    vector = visible[3] - visible[2]
+    span = float(np.linalg.norm(vector))
+    normal = np.array((-vector[1], vector[0])) / span
+    visible_depth = (visible[:2] - visible[2]) @ normal
+    # The adjacent edges must be broadly perpendicular to the opposite edge.
+    adjacent = visible[:2] - visible[[3, 2]]
+    if np.any(visible_depth < 0.90 * np.linalg.norm(adjacent, axis=1)):
+        return None
+    for depth in (span * (210 / 297), span * (297 / 210)):
+        extension = depth - visible_depth
+        if extension.min() <= 1 or extension.max() > 0.18 * min(span, depth):
             continue
-        paper = gray[inside[valid, 1], inside[valid, 0]].astype(np.int16)
-        surround = gray[outside[valid, 1], outside[valid, 0]].astype(np.int16)
-        if np.mean((paper - surround >= 16) & (surround <= 175)) >= 0.52:
-            supported_edges += 1
-    return supported_edges >= 3
+        completed = segments.copy()
+        completed[0] = opposite[::-1] + depth * normal
+        quad = _intersect_edge_lines(completed)
+        if quad is None or np.any((quad[:2, axis] - boundary) * inward >= -1):
+            continue
+        cross_axis = quad[:2, 1 - axis]
+        if np.all((cross_axis > 1) & (cross_axis < bounds[1 - axis] - 1)):
+            return quad
+    return None
 
 
-def _has_exterior_ink(gray: np.ndarray, quad: np.ndarray) -> bool:
-    """Treat concentrated dark marks beyond the candidate as possible content."""
+def _recover_contour_quad(
+    gray: np.ndarray, contour: np.ndarray
+) -> tuple[np.ndarray, str | None] | None:
+    """Recover long paper edges when the contour includes glare or one frame cut."""
+    perimeter = cv2.arcLength(contour, True)
+    outline = cv2.approxPolyDP(contour, 0.004 * perimeter, True).reshape(-1, 2).astype(np.float32)
+    if cv2.contourArea(outline, oriented=True) < 0:
+        outline = outline[::-1]
+    segments = []
+    frame_cuts = []
+    for segment in _polygon_segments(outline):
+        start, end = segment
+        if np.linalg.norm(end - start) < 0.18 * min(gray.shape):
+            continue
+        frame = _frame_edge(segment, gray.shape)
+        if frame is not None:
+            frame_cuts.append((len(segments), frame))
+        elif not _supports_document_edge(gray, start, end):
+            continue
+        segments.append(segment)
+    frame_indices = {index for index, _ in frame_cuts}
+    visible_segments = [segment for index, segment in enumerate(segments) if index not in frame_indices]
+    missing_start = None
+    if len(visible_segments) == 4:
+        quad = _intersect_edge_lines(np.array(visible_segments))
+        if quad is not None:
+            height, width = gray.shape
+            margin = 0.035 * min(gray.shape)
+            if np.any(quad < -margin) or np.any(quad > np.array((width - 1, height - 1)) + margin):
+                return None
+    elif len(visible_segments) == 3 and len(frame_cuts) == 1:
+        index, frame = frame_cuts[0]
+        quad = _complete_frame_edge(np.roll(np.array(segments), -index, axis=0), gray.shape, frame)
+        if quad is not None:
+            missing_start = quad[0]
+    else:
+        return None
+    if quad is None:
+        return None
+
+    observed = np.zeros_like(gray)
+    cv2.drawContours(observed, [contour], -1, 1, cv2.FILLED)
+    projected = np.zeros_like(gray)
+    cv2.fillConvexPoly(projected, np.rint(quad).astype(np.int32), 1)
+    overlap = np.count_nonzero(observed & projected) / np.count_nonzero(observed | projected)
+    if overlap < (0.96 if missing_start is not None else 0.90):
+        return None
+    quad = _order_quad_clockwise(quad)
+    edge = None
+    if missing_start is not None:
+        edge = QUAD_EDGE_NAMES[np.argmin(np.linalg.norm(quad - missing_start, axis=1))]
+    return quad, edge
+
+
+def _has_exterior_ink(
+    gray: np.ndarray, quad: np.ndarray, saturation: np.ndarray | None = None
+) -> bool:
+    """Treat concentrated dark marks beyond the candidate as possible content.
+
+    Ink, cables and dark print are close to neutral grey. Varnished wood and other
+    tinted surfaces can be just as dark and locally contrasty under a lamp, so when a
+    saturation plane is supplied the exterior marks are split: a window only counts
+    as ink when a meaningful share of its marks is neutral, not when they are almost
+    all a single tinted surface.
+    """
     short_edge = min(gray.shape)
     paper_mask = np.zeros_like(gray)
     cv2.fillConvexPoly(paper_mask, np.rint(quad).astype(np.int32), 255)
@@ -172,16 +303,86 @@ def _has_exterior_ink(gray: np.ndarray, quad: np.ndarray) -> bool:
         gray, cv2.MORPH_BLACKHAT,
         np.ones((background_span, background_span), dtype=np.uint8),
     )
-    marks = ((paper_mask == 0) & (gray <= 100) & (local_contrast >= 35)).astype(np.float32)
+    marks = (paper_mask == 0) & (gray <= 100) & (local_contrast >= 35)
     window = max(7, round(0.07 * short_edge))
-    ink_counts = cv2.boxFilter(
-        marks, -1, (window, window), normalize=False, borderType=cv2.BORDER_CONSTANT
-    )
+    if saturation is not None:
+        neutral = marks & (saturation <= 40)
+        window_marks = cv2.boxFilter(
+            marks.astype(np.float32), -1, (window, window), normalize=False,
+            borderType=cv2.BORDER_CONSTANT,
+        )
+        window_neutral = cv2.boxFilter(
+            neutral.astype(np.float32), -1, (window, window), normalize=False,
+            borderType=cv2.BORDER_CONSTANT,
+        )
+        ink_counts = np.where(
+            window_neutral >= 0.25 * np.maximum(window_marks, 1.0), window_neutral, 0.0
+        )
+    else:
+        ink_counts = cv2.boxFilter(
+            marks.astype(np.float32), -1, (window, window), normalize=False,
+            borderType=cv2.BORDER_CONSTANT,
+        )
     return bool(ink_counts.max() >= max(12, 0.045 * window ** 2))
 
 
-def detect_document_quad(image: Image.Image) -> np.ndarray | None:
-    """Detect the dominant bright, low-saturation document quadrilateral."""
+def _tighten_document_quad(
+    gray: np.ndarray, saturation: np.ndarray, quad: np.ndarray, completed_edge: str | None = None,
+) -> np.ndarray:
+    """Fit the near-contour transitions and trim narrow exterior strips."""
+    height, width = gray.shape
+    radius = max(3, round(0.04 * min(gray.shape)))
+    offsets = np.arange(-radius, radius + 1)
+    fractions = np.linspace(0.025, 0.975, 49)
+    segments = _polygon_segments(quad)
+    fitted = segments.copy()
+    bounds = np.array((width - 1, height - 1))
+    for index, (start, end) in enumerate(segments):
+        if QUAD_EDGE_NAMES[index] == completed_edge:
+            continue
+        vector = end - start
+        normal = np.array((-vector[1], vector[0])) / np.linalg.norm(vector)
+        probes = start + fractions[:, None, None] * vector + offsets[None, :, None] * normal
+        inside = np.rint(probes + 3 * normal).astype(int)
+        outside = np.rint(probes - 3 * normal).astype(int)
+        valid = np.all((inside >= 0) & (inside <= bounds), axis=2)
+        valid &= np.all((outside >= 0) & (outside <= bounds), axis=2)
+        ix, iy = np.clip(inside, 0, bounds).transpose(2, 0, 1)
+        ox, oy = np.clip(outside, 0, bounds).transpose(2, 0, 1)
+        paper, surround = gray[iy, ix].astype(np.int16), gray[oy, ox].astype(np.int16)
+        paper_sat, surround_sat = saturation[iy, ix].astype(np.int16), saturation[oy, ox]
+        gray_step, color_step = paper - surround, surround_sat - paper_sat
+        valid &= (paper >= 70) & (paper_sat <= 45)
+        valid &= ((gray_step >= 16) & (surround <= 175)) | ((color_step >= 24) & (surround_sat >= 50))
+        score = np.where(valid, np.maximum(gray_step / 16, color_step / 24), -1)
+        supported = valid.any(axis=1)
+        if min(np.count_nonzero(band) for band in np.array_split(supported, 3)) < 10:
+            continue
+        positions = fractions[supported]
+        transitions = offsets[np.argmax(score[supported], axis=1)]
+        slope, intercept = np.polyfit(positions, transitions, 1)
+        residuals = transitions - (slope * positions + intercept)
+        # The straight crop stays just inside slight curls in a paper edge.
+        inset = np.quantile(residuals, 0.98) + 1
+        shift = np.array((intercept + inset, intercept + inset + slope))
+        if np.max(np.abs(shift)) <= 0.026 * min(gray.shape):
+            fitted[index] += shift[:, None] * normal
+    tightened = _intersect_edge_lines(fitted)
+    if tightened is None or _has_exterior_ink(gray, tightened, saturation):
+        return quad
+    if completed_edge is not None:
+        index = QUAD_EDGE_NAMES.index(completed_edge)
+        original = segments[index]
+        updated = tightened[[index, (index + 1) % 4]]
+        outside_before = (original < 0).all(axis=0), (original > bounds).all(axis=0)
+        outside_after = (updated < 0).all(axis=0), (updated > bounds).all(axis=0)
+        if not np.any(np.logical_and(outside_before, outside_after)):
+            return quad
+    return tightened
+
+
+def _detect_document_quad(image: Image.Image) -> tuple[np.ndarray | None, str | None]:
+    """Return all paper corners and the name of a completed edge, if any."""
     image_array = np.asarray(image)
     max_detection_size = 1200
     scale = min(1.0, max_detection_size / max(image.size))
@@ -195,12 +396,16 @@ def detect_document_quad(image: Image.Image) -> np.ndarray | None:
     value_floor = max(70.0, float(np.percentile(value, 10)))
 
     candidates = []
+    largest_contours = []
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (21, 21))
     for saturation_threshold in (20, 30, 40):
         mask = ((saturation <= saturation_threshold) & (value >= value_floor)).astype(np.uint8) * 255
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
         contours, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+        if not contours:
+            continue
+        largest_contours.append(max(contours, key=cv2.contourArea))
         for contour in contours:
             area_ratio = cv2.contourArea(contour) / mask.size
             if not 0.12 <= area_ratio <= 0.96:
@@ -216,13 +421,31 @@ def detect_document_quad(image: Image.Image) -> np.ndarray | None:
                 candidates.append((area_ratio, epsilon_ratio, points))
                 break
 
-    if not candidates:
-        return None
-    _, _, best_points = max(candidates, key=lambda item: item[0])
     gray = cv2.cvtColor(resized, cv2.COLOR_RGB2GRAY)
-    if not _has_document_edges(gray, best_points) or _has_exterior_ink(gray, best_points):
-        return None
-    return best_points / scale
+    if candidates:
+        _, _, best_points = max(candidates, key=lambda item: item[0])
+        segments = _polygon_segments(best_points)
+        if (not any(_frame_edge(segment, gray.shape) for segment in segments)
+                and sum(_supports_document_edge(gray, *segment) for segment in segments) >= 3
+                and not _has_exterior_ink(gray, best_points, saturation)):
+            return _tighten_document_quad(gray, saturation, best_points) / scale, None
+
+    for contour in sorted(largest_contours, key=cv2.contourArea, reverse=True):
+        if cv2.contourArea(contour) / gray.size < 0.12:
+            continue
+        recovered = _recover_contour_quad(gray, contour)
+        if recovered is None:
+            continue
+        points, edge = recovered
+        if not _has_exterior_ink(gray, points, saturation):
+            return _tighten_document_quad(gray, saturation, points, edge) / scale, edge
+    return None, None
+
+
+def detect_document_quad(image: Image.Image) -> np.ndarray | None:
+    """Detect the document quadrilateral, including a bounded edge completion."""
+    points, _ = _detect_document_quad(image)
+    return points
 
 
 def _text_line_components(image: Image.Image) -> list[dict[str, int]]:
@@ -754,6 +977,35 @@ def _warp_image(image: Image.Image, transform: np.ndarray, size: tuple[int, int]
         borderMode=cv2.BORDER_CONSTANT,
         borderValue=(255, 255, 255),
     )
+
+
+def _mask_colored_exterior_corners(
+    photo: Image.Image, quad: np.ndarray, transform: np.ndarray, raster: np.ndarray,
+) -> None:
+    """White out small colored wedges that continue out of a curled paper corner."""
+    sample_size = _contained_size(photo.size, (1200, 1200)) if max(photo.size) > 1200 else photo.size
+    sampled = cv2.resize(np.asarray(photo), sample_size, interpolation=cv2.INTER_AREA)
+    saturation = cv2.cvtColor(sampled, cv2.COLOR_RGB2HSV)[:, :, 1]
+    sample_matrix = _resize_matrix(photo.size, sample_size)
+    points = cv2.perspectiveTransform(quad[None], sample_matrix)[0].round().astype(np.int32)
+    paper = np.zeros_like(saturation)
+    cv2.fillConvexPoly(paper, points, 1)
+    _, labels = cv2.connectedComponents((saturation >= 85).astype(np.uint8), connectivity=8)
+    exterior_counts = np.bincount(labels[paper == 0], minlength=int(labels.max()) + 1)
+    radius = max(3, round(0.04 * min(sample_size)))
+    exterior = exterior_counts >= radius ** 2
+    exterior[0] = False
+    corners = np.zeros_like(paper)
+    for point in points:
+        cv2.circle(corners, point, radius, 1, cv2.FILLED)
+    wedges = corners & paper & exterior[labels]
+    if np.any(wedges):
+        wedges = cv2.dilate(wedges, np.ones((3, 3), dtype=np.uint8))
+        output_mask = cv2.warpPerspective(
+            wedges, transform @ np.linalg.inv(sample_matrix), raster.shape[1::-1],
+            flags=cv2.INTER_NEAREST,
+        )
+        raster[output_mask != 0] = 255
 
 
 def _expand_projected_canvas(
@@ -1320,13 +1572,8 @@ def normalize_illumination(
     return Image.fromarray(cv2.cvtColor(enhanced_lab, cv2.COLOR_LAB2RGB))
 
 
-def binarize_page(
-    image: Image.Image,
-    *,
-    high: float = DEFAULT_BINARIZE_HIGH,
-    low: float = DEFAULT_BINARIZE_LOW,
-) -> Image.Image:
-    """Flatten the paper background and map ink to black, keeping stroke edges."""
+def _normalized_page_gray(image: Image.Image) -> np.ndarray:
+    """Divide out the local paper background so paper sits near white."""
     gray = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2GRAY)
     short_edge = min(gray.shape)
     kernel_size = max(15, int(round(short_edge * 0.025)) | 1)
@@ -1334,10 +1581,66 @@ def binarize_page(
     background = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, kernel)
     background = cv2.GaussianBlur(background, (0, 0), kernel_size / 3.4)
     normalized = cv2.divide(gray, np.maximum(background, 1), scale=255)
+    return normalized
+
+
+def _auto_binarize_thresholds(normalized: np.ndarray) -> tuple[float, float]:
+    """Estimate per-page black/white thresholds from the flattened page.
+
+    Otsu separates ink from paper but leaves shadow haze in the upper midtones.
+    The paper peak tells us where clean paper starts, so the white point is
+    placed just below it and the black point a contrast-scaled band lower.
+    """
+    otsu, _ = cv2.threshold(
+        np.clip(normalized, 0, 255).astype(np.uint8), 0, 255,
+        cv2.THRESH_BINARY + cv2.THRESH_OTSU,
+    )
+    paper = float(np.percentile(normalized, 99.5))
+    contrast = paper - float(otsu)
+    if contrast < 12:
+        return DEFAULT_BINARIZE_HIGH, DEFAULT_BINARIZE_LOW
+    high = min(max(float(otsu) + 0.25 * contrast, paper - 45.0), DEFAULT_BINARIZE_HIGH)
+    band = float(np.clip(0.35 * contrast, 20.0, 35.0))
+    return round(high, 1), round(max(high - band, 1.0), 1)
+
+
+def _manual_binarize_thresholds(
+    high: float | None, low: float | None,
+) -> tuple[float, float] | None:
+    if high is None and low is None:
+        return None
+    if high is None or low is None:
+        raise ValueError("黑白化阈值须同时提供上阈值和下阈值")
+    if not 0 <= low < high <= 255:
+        raise ValueError("黑白化阈值必须满足 0 <= 下阈值 < 上阈值 <= 255")
+    return high, low
+
+
+def _binarize_with_thresholds(
+    image: Image.Image, thresholds: tuple[float, float] | None,
+) -> tuple[Image.Image, tuple[float, float]]:
+    normalized = _normalized_page_gray(image)
+    high, low = thresholds if thresholds is not None else _auto_binarize_thresholds(normalized)
     ink = np.clip(
         (high - normalized.astype(np.float32)) / (high - low), 0.0, 1.0
     )
-    return Image.fromarray((255 * (1.0 - ink)).astype(np.uint8)).convert("RGB")
+    result = Image.fromarray((255 * (1.0 - ink)).astype(np.uint8)).convert("RGB")
+    return result, (high, low)
+
+
+def binarize_page(
+    image: Image.Image,
+    *,
+    high: float | None = None,
+    low: float | None = None,
+) -> Image.Image:
+    """Flatten the paper background and map ink to black, keeping stroke edges.
+
+    Without explicit thresholds the white and black points are estimated from
+    this page, so heavy shadows and clean scans each get their own cutoffs.
+    """
+    result, _ = _binarize_with_thresholds(image, _manual_binarize_thresholds(high, low))
+    return result
 
 
 def _rotate_clockwise(image: Image.Image, angle: int) -> Image.Image:
@@ -1470,8 +1773,8 @@ def normalize_photo_pdf(
     contrast_strength: float = DEFAULT_CONTRAST_STRENGTH,
     quad: list[list[float]] | None = None,
     binarize: bool = False,
-    binarize_high: float = DEFAULT_BINARIZE_HIGH,
-    binarize_low: float = DEFAULT_BINARIZE_LOW,
+    binarize_high: float | None = None,
+    binarize_low: float | None = None,
     debug_image: str | Path | None = None,
     report_file: str | Path | None = None,
 ) -> dict:
@@ -1484,24 +1787,31 @@ def normalize_photo_pdf(
         destination for destination in (target_path, debug_path, report_path)
         if destination is not None
     ])
-    if not 0 <= binarize_low < binarize_high <= 255:
-        raise ValueError("黑白化阈值必须满足 0 <= 下阈值 < 上阈值 <= 255")
+    manual_thresholds = _manual_binarize_thresholds(binarize_high, binarize_low)
 
     photo = load_photo(source_path)
     content_subject = None
+    completed_edge = None
     if quad is not None:
         detected_quad = _manual_quad(quad, photo.size)
         quad_source = "manual"
     else:
-        detected_quad = detect_document_quad(photo)
-        quad_source = "paper_edges" if detected_quad is not None else "full_image"
-        if detected_quad is None:
+        detected_quad, completed_edge = _detect_document_quad(photo)
+        if completed_edge is not None:
+            quad_source = "paper_edges_extrapolated"
+        elif detected_quad is not None:
+            quad_source = "paper_edges"
+        else:
+            quad_source = "full_image"
             content_subject = detect_content_subject(photo)
             if content_subject is not None:
                 detected_quad = content_subject["quad"]
                 quad_source = "content_subject"
     paper_matrix, paper_size, quad_meta = _paper_projection(photo.size, detected_quad)
     quad_meta["source"] = quad_source
+    if completed_edge is not None:
+        quad_meta["completed_edges"] = [completed_edge]
+    has_paper_quad = quad_source in ("paper_edges", "paper_edges_extrapolated", "manual")
     if content_subject is not None:
         quad_meta["content_subject"] = {
             key: value for key, value in content_subject.items() if key != "quad"
@@ -1533,17 +1843,22 @@ def normalize_photo_pdf(
     swaps_axes = clockwise in (90, 270)
     oriented_size = corrected_size[::-1] if swaps_axes else corrected_size
     final_size, resolved_page_size = resolve_page_size(oriented_size, page_size, dpi)
-    if quad_source in ("paper_edges", "manual") and resolved_page_size in ("a4", "auto_a4"):
+    if completed_edge is not None and resolved_page_size == "original":
+        final_size = paper_size[::-1] if swaps_axes else paper_size
+    if has_paper_quad and resolved_page_size in ("a4", "auto_a4"):
         content_size = final_size
     else:
         content_size = _contained_size(oriented_size, final_size)
     render_size = content_size[::-1] if swaps_axes else content_size
     composed = _resize_matrix(refined_preview_size, render_size) @ refinement_matrix
-    raster = _warp_image(photo, composed @ preview_matrix, render_size)
+    final_matrix = composed @ preview_matrix
+    raster = _warp_image(photo, final_matrix, render_size)
+    if quad_source in ("paper_edges", "paper_edges_extrapolated"):
+        _mask_colored_exterior_corners(photo, detected_quad, final_matrix, raster)
     oriented = _rotate_clockwise(Image.fromarray(raster), clockwise)
 
     if binarize:
-        enhanced = binarize_page(oriented, high=binarize_high, low=binarize_low)
+        enhanced, (used_high, used_low) = _binarize_with_thresholds(oriented, manual_thresholds)
     else:
         enhanced = normalize_illumination(
             oriented,
@@ -1574,7 +1889,7 @@ def normalize_photo_pdf(
                 debug_array,
                 [np.round(detected_quad).astype(np.int32)],
                 True,
-                (255, 0, 0) if quad_source in ("paper_edges", "manual") else (0, 160, 0),
+                (255, 0, 0) if has_paper_quad else (0, 160, 0),
                 max(1, round(max(photo.size) / 600)),
             )
         outputs.append((debug_path, partial(Image.fromarray(debug_array).save, quality=95)))
@@ -1610,8 +1925,9 @@ def normalize_photo_pdf(
     if binarize:
         report["binarization"] = {
             "status": "applied",
-            "high": binarize_high,
-            "low": binarize_low,
+            "mode": "manual" if manual_thresholds is not None else "auto",
+            "high": used_high,
+            "low": used_low,
         }
     if report_path is not None:
         report_text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
@@ -1670,14 +1986,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--bw-high",
         type=float,
-        default=DEFAULT_BINARIZE_HIGH,
-        help="黑白化上阈值，高于该值视为纸面，默认 235",
+        default=None,
+        help="黑白化上阈值，高于该值视为纸面；留空则按页自动估计",
     )
     parser.add_argument(
         "--bw-low",
         type=float,
-        default=DEFAULT_BINARIZE_LOW,
-        help="黑白化下阈值，低于该值视为墨迹，默认 195",
+        default=None,
+        help="黑白化下阈值，低于该值视为墨迹；留空则按页自动估计",
     )
     parser.add_argument("--debug-image", help="另存检测边框调试图")
     parser.add_argument("--report", help="以 JSON 保存处理报告")
@@ -1695,8 +2011,6 @@ def main() -> int:
         raise ValueError("阴影归一化强度必须在 0-1")
     if not 0 <= args.contrast_strength <= 1:
         raise ValueError("对比度增强强度必须在 0-1")
-    if not 0 <= args.bw_low < args.bw_high <= 255:
-        parser.error("黑白化阈值必须满足 0 <= 下阈值 < 上阈值 <= 255")
     manual_quad = None
     if args.quad:
         try:
@@ -1729,6 +2043,7 @@ def main() -> int:
     print(
         "纸面四角: 手动指定" if quad_source == "manual"
         else "纸面四边检测: 失败；内容主体 fallback: 成功" if quad_source == "content_subject"
+        else "纸面四角: 根据三条可见纸边补全" if quad_source == "paper_edges_extrapolated"
         else "纸面四边检测: 成功" if quad_source == "paper_edges"
         else "纸面四边检测: 失败，保留整幅图像"
     )

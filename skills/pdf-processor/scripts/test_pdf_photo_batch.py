@@ -197,7 +197,8 @@ class PhotoBatchTest(unittest.TestCase):
             )
 
             self.assertTrue(all(
-                item["binarization"] == {"status": "applied", "high": 230.0, "low": 200.0}
+                item["binarization"]
+                == {"status": "applied", "mode": "manual", "high": 230.0, "low": 200.0}
                 for item in report["photos"]
             ))
             with fitz.open(output) as document:

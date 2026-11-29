@@ -97,8 +97,8 @@ def normalize_photo_batch(
     contrast_strength: float = 0.7,
     quad_file: str | Path | None = None,
     binarize: bool = False,
-    binarize_high: float = 235.0,
-    binarize_low: float = 195.0,
+    binarize_high: float | None = None,
+    binarize_low: float | None = None,
     report_file: str | Path | None = None,
 ) -> dict:
     """Normalize each photo, preserve natural filename order, and merge one PDF."""
@@ -113,8 +113,7 @@ def normalize_photo_batch(
         raise ValueError(f"输出目录不存在: {output.parent}")
     if report_path is not None and not report_path.parent.is_dir():
         raise ValueError(f"报告目录不存在: {report_path.parent}")
-    if not 0 <= binarize_low < binarize_high <= 255:
-        raise ValueError("黑白化阈值必须满足 0 <= 下阈值 < 上阈值 <= 255")
+    normalizer._manual_binarize_thresholds(binarize_high, binarize_low)
 
     photos = collect_photo_paths([*inputs])
     quads = load_quad_overrides(quad_path, photos) if quad_path is not None else {}
@@ -245,12 +244,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="输出黑白页面：背景归一后把墨迹映射为纯黑，保留签名与印章边缘",
     )
     parser.add_argument(
-        "--bw-high", type=float, default=235.0,
-        help="黑白化上阈值，高于该值视为纸面，默认 235",
+        "--bw-high", type=float, default=None,
+        help="黑白化上阈值，高于该值视为纸面；留空则按页自动估计",
     )
     parser.add_argument(
-        "--bw-low", type=float, default=195.0,
-        help="黑白化下阈值，低于该值视为墨迹，默认 195",
+        "--bw-low", type=float, default=None,
+        help="黑白化下阈值，低于该值视为墨迹；留空则按页自动估计",
     )
     parser.add_argument("--report", help="保存逐页和合并 JSON 报告")
     return parser
@@ -267,8 +266,6 @@ def main() -> int:
         parser.error("阴影归一化强度必须在 0-1")
     if not 0 <= args.contrast_strength <= 1:
         parser.error("对比度增强强度必须在 0-1")
-    if not 0 <= args.bw_low < args.bw_high <= 255:
-        parser.error("黑白化阈值必须满足 0 <= 下阈值 < 上阈值 <= 255")
 
     try:
         report = normalize_photo_batch(
