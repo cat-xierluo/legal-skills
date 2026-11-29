@@ -10,15 +10,15 @@
 """
 
 import argparse
-from decimal import Decimal, InvalidOperation
 import json
 import pathlib
 import re
 import sys
+import xml.etree.ElementTree as ET
+from decimal import Decimal, InvalidOperation
 
 
 SVG = re.compile(r"<svg\b.*?</svg>", re.S)
-ANIM = re.compile(r"<(animate|animateTransform)\b([^>]*)>")
 
 
 def figures_of(path):
@@ -26,12 +26,11 @@ def figures_of(path):
     return [text] if path.suffix.lower() == ".svg" else SVG.findall(text)
 
 
-def constant(attrs):
+def constant(values):
     """整条轨道取值不变的不算动作。"""
-    values = re.search(r'values="([^"]+)"', attrs)
     if not values:
         return False
-    parts = [part.strip() for part in values[1].split(";")]
+    parts = [part.strip() for part in values.split(";")]
     try:
         numeric_parts = [tuple(Decimal(v) for v in re.split(r"[\s,]+", part)) for part in parts]
         return all(part == numeric_parts[0] for part in numeric_parts)
@@ -41,11 +40,12 @@ def constant(attrs):
 
 def classify(svg):
     real, fade = 0, 0
-    for tag, attrs in ANIM.findall(svg):
-        if constant(attrs):
+    for animation in ET.fromstring(svg).iter():
+        if animation.tag.rsplit("}", 1)[-1] not in ("animate", "animateTransform"):
             continue
-        name = re.search(r'attributeName="([^"]+)"', attrs)
-        if name and name[1] == "opacity":
+        if constant(animation.get("values")):
+            continue
+        if animation.get("attributeName") == "opacity":
             fade += 1
         else:
             real += 1
@@ -130,7 +130,12 @@ def main():
     if not svgs:
         raise SystemExit("没有找到 SVG 图块")
 
-    counts = [classify(svg) for svg in svgs]
+    counts = []
+    for number, svg in enumerate(svgs, 1):
+        try:
+            counts.append(classify(svg))
+        except ET.ParseError as error:
+            parser.error(f"第 {number} 张 SVG XML 解析失败：{error}")
     real = sum(r for r, f in counts)
     fade = sum(f for r, f in counts)
     pure_fade_indices = [i for i, (r, f) in enumerate(counts, 1) if r == 0 and f > 0]

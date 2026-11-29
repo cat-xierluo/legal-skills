@@ -70,6 +70,17 @@ class MotionAuditTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("TOO_FEW_MOTION_KINDS", {p["code"] for p in report["problems"]})
 
+    def test_xml_attributes_and_comments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hidden = f"<!-- {MOVE} -->"
+            single_quoted = FADE.replace('"', "'")
+            still = MOVE.replace("100 0", "0e0 0").replace('"', "'")
+            path = write(tmp, "input.svg", [hidden, single_quoted, still])
+            _, report = self.run_audit(path, extra=("--report-only",))
+            self.assertEqual(report["summary"]["real"], 0)
+            self.assertEqual(report["summary"]["fade"], 1)
+            self.assertEqual(report["summary"]["pure_fade_indices"], [1])
+
     def test_markdown_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             a = write(tmp, "a.svg", [FADE, MOVE])
