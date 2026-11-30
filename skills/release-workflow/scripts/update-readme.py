@@ -229,6 +229,13 @@ def rewrite_readme(path: Path, repo: str, url_map: dict[str, str]) -> dict[str, 
             cells = line.split("|")
             if len(cells) != 7:
                 return line
+            # The expert-suite table has the suite link in column 2 and a
+            # member count in column 4. The "recent updates" table also has 7
+            # columns and a vX.Y.Z column, but its Skill name must be kept.
+            if not re.search(r"\]\(expert-suites/[a-z0-9-]+/\)", cells[1]):
+                return line
+            if not re.fullmatch(r"\s*\d+\s*", cells[3]):
+                return line
             if re.search(r"https?://", cells[5]) and not repo_link.search(cells[5]):
                 return line
             directory = source_dir(path, "expert-suites", name)
