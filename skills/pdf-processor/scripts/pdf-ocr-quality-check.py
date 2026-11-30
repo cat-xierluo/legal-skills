@@ -59,11 +59,19 @@ def levenshtein_distance(a: str, b: str) -> int:
 
 def extract_pdf_text(pdf_path: Path) -> tuple[list[str], str]:
     """提取每页文本和全文。"""
-    reader = pypdf.PdfReader(str(pdf_path))
-    pages = []
-    for page in reader.pages:
-        text = page.extract_text() or ""
-        pages.append(text)
+    try:
+        import fitz
+    except ImportError:
+        fitz = None
+
+    if fitz is not None:
+        # PyMuPDF decodes Identity-H CJK layers without the leading NUL that some
+        # pypdf versions emit, so keyword checks see the real characters.
+        with fitz.open(str(pdf_path)) as document:
+            pages = [page.get_text("text") or "" for page in document]
+    else:
+        reader = pypdf.PdfReader(str(pdf_path))
+        pages = [page.extract_text() or "" for page in reader.pages]
     return pages, "\n".join(pages)
 
 

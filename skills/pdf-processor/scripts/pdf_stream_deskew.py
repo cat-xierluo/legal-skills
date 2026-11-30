@@ -259,6 +259,12 @@ def deskew_pdf_content_streams(
             if abs(correction_angle) > MAX_STREAM_SKEW:
                 record["reason"] = "above_safe_limit"
                 continue
+            if abs(_simulated_residual) >= abs(reported_angle):
+                # The simulated correction leaves the page no straighter than the
+                # scan, so keep the original instead of turning it further away.
+                record["reason"] = "correction_not_improving"
+                record["simulated_residual_angle"] = _simulated_residual
+                continue
             matrix = _content_rotation_matrix(page.mediabox, correction_angle)
             if matrix is None:
                 record["reason"] = "unsafe_rotation_scale"

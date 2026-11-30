@@ -503,9 +503,20 @@ class PDFPreprocessor:
 
         # 应用精细矫正
         rotated = False
+        correction_kept = False
         if abs(skew_angle) >= self.skew_threshold:
-            image = self.rotate_image(image, skew_angle)
+            corrected = self.rotate_image(image, skew_angle)
+            original_score = self.skew_detector.projection_alignment_score(image, 0.0)
+            corrected_score = self.skew_detector.projection_alignment_score(corrected, 0.0)
             rotated = True
+            if corrected_score >= original_score:
+                image = corrected
+                correction_kept = True
+            else:
+                # Sparse pages such as signature blocks can suggest a misleading
+                # line direction. Keep the untouched scan instead of a worse turn.
+                skew_angle = 0.0
+                rotated = False
 
         # 裁剪空白边缘
         crop_applied = False
@@ -525,7 +536,7 @@ class PDFPreprocessor:
         methods = []
         if abs(rotation_angle) >= 90:
             methods.append("rotation_90")
-        if abs(skew_angle) >= self.skew_threshold:
+        if correction_kept:
             methods.append("deskew")
         if crop_applied:
             methods.append("crop")

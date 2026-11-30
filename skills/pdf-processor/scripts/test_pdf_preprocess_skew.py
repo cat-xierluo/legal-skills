@@ -78,6 +78,19 @@ class SkewDetectorDecisionTest(unittest.TestCase):
 
         self.assertAlmostEqual(angle, -1.3, delta=0.2)
 
+    def test_projection_alignment_score_rewards_straighter_lines(self):
+        detector = SkewDetector(skew_threshold=0.3)
+        image = make_synthetic_text_page(0.0)
+
+        aligned_score = detector.projection_alignment_score(image, 0.0)
+        skewed_score = detector.projection_alignment_score(image, 1.5)
+        blank_score = detector.projection_alignment_score(
+            Image.new("RGB", (200, 300), "white"), 0.0
+        )
+
+        self.assertGreater(aligned_score, skewed_score)
+        self.assertEqual(blank_score, 0.0)
+
     def test_default_projection_search_keeps_legacy_angle_grid(self):
         angle = self.detector.projection_profile_angle(make_synthetic_text_page(1.3))
 

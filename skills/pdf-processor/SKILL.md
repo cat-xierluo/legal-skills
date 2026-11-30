@@ -2,8 +2,8 @@
 name: pdf-processor
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.18.7"
-description: PDF 处理工具，支持扫描件预处理、拍照件单张或批量规整合并、OCR 双层 PDF、页码添加、PDF 合并、解密、水印去除和压缩。本技能应在用户需要一键处理、优化或整理 PDF 文档时使用。不要用于：纯文本 PDF 内容编辑、PDF 阅读与批注、电子签名、非压缩目的的格式转换。
+version: "2.18.8"
+description: PDF 处理工具，支持扫描件预处理、拍照件单张或批量规整合并、OCR 双层 PDF、按页段拆分、页码添加、PDF 合并、解密、水印去除和压缩。本技能应在用户需要一键处理、优化或整理 PDF 文档时使用。不要用于：纯文本 PDF 内容编辑、PDF 阅读与批注、电子签名、非压缩目的的格式转换。
 license: MIT
 ---
 
@@ -22,10 +22,13 @@ license: MIT
 
 本技能不做纯文本 PDF 内容编辑、PDF 阅读批注、电子签名、非压缩目的的格式转换。
 
+触发别名：用户说“PDF processor”“PDF 处理器”“扫描件处理 / OCR / 双层 PDF / 去倾斜”时均使用本技能。拆分多份文书时先逐页确认边界，再按文书连续页段输出，不要默认按单页拆分。
+
 ## 默认策略
 
 - 不修改原始文件；输出到新文件，重名时加 `_1`、`_2` 等序号。
-- 扫描件、拍照件、证据材料默认继续生成可搜索双层 PDF；统一入口的本地 RapidOCR 与显式 PaddleOCR 原图直送路径会在 OCR 前做内容流无损倾斜检测与旋正；本地 `ocrmypdf` 使用其原生方向检测、纠偏和清理。
+- 扫描件、拍照件、证据材料默认继续生成可搜索双层 PDF；统一入口的本地 RapidOCR 与显式 PaddleOCR 原图直送路径会在 OCR 前做内容流无损倾斜检测与旋正；本地 `ocrmypdf` 默认先做同一套无损纠偏再交给 OCR，只有 `--deskew-engine ocrmypdf` 才使用其原生纠偏。
+- 纠偏采用“只接受变直”的校验：候选旋转必须让同页投影对齐分数不下降，或模拟残余倾角小于检出倾角；否则该页保持原样并在报告中标记，避免签章页、稀疏表单被越纠越歪。
 - `auto` 默认全程本地：优先 RapidOCR，未安装或失败时回退 `ocrmypdf`；PaddleOCR/MinerU 仅在显式选择对应 backend 时使用。
 - 显式选择外部 API 且输入含姓名、案号、医疗、账号等敏感信息时，先说明将上传完整 PDF 并取得一次当前文件授权；授权不扩展到同目录或其他材料。
 - 电子 PDF 或混合 PDF 默认保留文字、矢量、图片和批注层，跳过栅格化预处理与重压缩；只有用户明确接受层丢失风险时才使用 `--force-raster-preprocess`。
@@ -163,15 +166,41 @@ python3 scripts/pdf-ocr.py -i input.pdf -o output.pdf --backend mineru_api
 
 # 显式保存 OCR 可读文本和运行元数据；默认不归档案件材料
 python3 scripts/pdf-ocr.py -i input.pdf -o output.pdf --archive-results
+
+# 本地 OCR 指定 Tesseract 页面分割/引擎模式，并保存逐页验收记录
+python3 scripts/pdf-ocr.py -i input.pdf -o output.pdf --backend local_ocrmypdf \
+  --local-ocr-pagesegmode 4 --local-ocr-oem 1 \
+  --quality-report /tmp/ocr-quality.json
+
+# 本地 OCR 附加关键词门禁；默认要求全部命中，可用比率放宽
+python3 scripts/pdf-ocr.py -i input.pdf -o output.pdf --backend local_ocrmypdf \
+  --quality-keywords 合同,委托人 --quality-min-keyword-hit-rate 1.0
 ```
 
 后端选择、API 配置和协议细节见 `references/ocr-backend-guide.md`、`references/paddleocr-api-guide.md`、`references/mineru-api-guide.md`。
 
+纠偏实现由 `--deskew-engine` 选择，默认 `stream`：先做内容流无损旋正并校验“确实变直”，再把结果交给 `ocrmypdf`，因此不会再出现把签章页越纠越歪的情况。`ocrmypdf` 选项保留旧行为（交给 `ocrmypdf --deskew`，无法逐页校验），仅在明确需要时使用。`--preprocessed` 或 `--no-deskew` 会跳过纠偏。
+
+本地 `ocrmypdf` 成功退出不再等于交付通过：默认校验输出页数与输入一致、每页至少 10 个可提取的非空白字符，可选关键词命中率。门禁失败时不覆盖已有输出文件，并列出文本过少页供复查。空白页等确实无正文的输入，显式使用 `--quality-min-searchable-ratio` 放宽并说明原因。`--quality-report FILE` 会把验收结果写入 JSON；默认不生成额外报告。
+
+中文字体：本地 OCR 需要系统安装覆盖目标语言的 Noto CJK 字体（如 Noto Sans SC/TC 或 Noto Sans CJK）。Skill 不会自动安装字体或改写系统字体目录；缺少字形时文本仍可搜索复制，但部分阅读器高亮可能显示空白，运行结束会给出警告。
+
 PaddleOCR-VL-1.5/1.6 也可解析，但只提供块级坐标，文字层定位粒度低于 `PP-OCRv5/v6` / `PP-StructureV3`。本技能不接入 Qwen/GLM 等视觉识别链路，也不宣称云端结果含字符级坐标。
 
-PP-OCRv6 文字模型默认开启 `--actualtext`：文字层生成后再调一次 PP-StructureV3 拿版面，融合出自然段并以 `/ActualText` marked-content 写入 PDF。Paddle 文字层还会用本地几何规则识别正文多行段落，把段内字号向下统一到现有最小安全值，同时保留原行坐标和横向框宽，用于改善 PDF Expert 的段落推断。`--no-actualtext` 可关闭；`--layout-dump FILE` 复用已有版面 dump 避免二次 API 调用。阅读器兼容性见下文第 5 节。
+PP-OCRv6 文字模型默认开启 `--actualtext`：文字层生成后再调一次 PP-StructureV3 拿版面，融合出自然段并以 `/ActualText` marked-content 写入 PDF。Paddle 文字层还会用本地几何规则识别正文多行段落，把段内字号向下统一到现有最小安全值，同时保留原行坐标和横向框宽，用于改善 PDF Expert 的段落推断。`--no-actualtext` 可关闭；`--layout-dump FILE` 复用已有版面 dump 避免二次 API 调用。阅读器兼容性见下文第 6 节。
 
-### 5. 自然段文本与 PDF 复制换行
+### 5. 拆分多份扫描文书
+
+先渲染全部页面并逐页确认文书边界，再按连续页段拆分为独立 PDF，保留原始图像、页面尺寸和签章。示例：
+
+```bash
+python3 scripts/pdf-split.py --input scan.pdf --output-dir out \
+  --ranges 1-1,2-4,5-7 --names 委托书,代理合同,补充协议
+```
+
+页段必须完整覆盖文档且不重叠；目标文件已存在时自动改用 `_1`、`_2` 序号，不覆盖既有文件。拆分后如需继续 OCR，对每个输出文件分别运行 `pdf-ocr.py`，不要只对整本做一次 OCR 再切分。
+
+### 6. 自然段文本与 PDF 复制换行
 
 双层 PDF 的文字层按行叠层（保护选区坐标精度），直接从 PDF 复制会按物理行断行。解决方式有两条：
 
@@ -243,6 +272,9 @@ python3 scripts/pdf-add-page-numbers.py -i input.pdf -o output.pdf
 # 合并
 python3 scripts/pdf-merge.py -i file1.pdf file2.pdf file3.pdf -o merged.pdf
 python3 scripts/pdf-merge.py -i file1.pdf file2.pdf -o merged.pdf --add-numbers --continuous
+
+# 按连续页段拆分多份文书
+python3 scripts/pdf-split.py -i scan.pdf -o out --ranges 1-1,2-4,5-7 --names 委托书,代理合同,补充协议
 ```
 
 页码、合并、压缩等详细参数见 `references/pdf-workflows.md`。
@@ -317,9 +349,10 @@ python3 scripts/pdf-ocr-benchmark.py \
 ## 交付前检查
 
 1. 确认输出页数与原始文件一致。
-2. 逐页实测并记录页内倾角、方向、清晰度、裁剪边界和文件体积。正文页残余倾角超过 0.3° 时需要矫正或说明原因。拍照件另检查表格横竖线、细字与印章在导出页面上的可读性。
-3. 对双层 PDF 测试文字搜索、复制和关键词命中。
-4. 向用户说明实际使用的后端、输出文件路径和任何回退情况。
+2. 本地 OCR 的页数、可检索页占比和关键词门禁由入口自动执行；失败时先看列出的页码，不要直接放宽阈值。
+3. 逐页实测并记录页内倾角、方向、清晰度、裁剪边界和文件体积。正文页残余倾角超过 0.3° 时需要矫正或说明原因。拍照件另检查表格横竖线、细字与印章在导出页面上的可读性。
+4. 对双层 PDF 测试文字搜索、复制和关键词命中，并确认文本层不是无字形回退字体。
+5. 向用户说明实际使用的后端、输出文件路径和任何回退情况。
 
 ## PaddleOCR 坐标与旋转页（v2.11.1+）
 
