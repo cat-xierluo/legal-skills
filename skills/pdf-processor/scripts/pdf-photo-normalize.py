@@ -137,7 +137,11 @@ def _manual_quad(
 
 
 def _supports_document_edge(gray: np.ndarray, start: np.ndarray, end: np.ndarray) -> bool:
-    """Test whether a segment separates the paper from a darker exterior."""
+    """Test whether a segment separates the paper from a darker exterior.
+
+    Direction-agnostic: callers pass segments in either winding order, so both
+    sides of the segment are tried and the brighter one is taken as the paper.
+    """
     height, width = gray.shape
     fractions = np.linspace(0.14, 0.86, 25)[:, None]
     distance = max(3, 0.018 * min(height, width))
@@ -145,15 +149,20 @@ def _supports_document_edge(gray: np.ndarray, start: np.ndarray, end: np.ndarray
     direction = end - start
     inward = np.array([-direction[1], direction[0]]) / np.linalg.norm(direction)
     edge_points = start + fractions * direction
-    inside = np.rint(edge_points + distance * inward).astype(int)
-    outside = np.rint(edge_points - distance * inward).astype(int)
-    valid = np.all((inside >= 0) & (inside < bounds), axis=1)
-    valid &= np.all((outside >= 0) & (outside < bounds), axis=1)
+    side_a = np.rint(edge_points + distance * inward).astype(int)
+    side_b = np.rint(edge_points - distance * inward).astype(int)
+    valid = np.all((side_a >= 0) & (side_a < bounds), axis=1)
+    valid &= np.all((side_b >= 0) & (side_b < bounds), axis=1)
     if np.count_nonzero(valid) < 12:
         return False
-    paper = gray[inside[valid, 1], inside[valid, 0]].astype(np.int16)
-    surround = gray[outside[valid, 1], outside[valid, 0]].astype(np.int16)
-    return bool(np.mean((paper - surround >= 16) & (surround <= 175)) >= 0.52)
+    first = gray[side_a[valid, 1], side_a[valid, 0]].astype(np.int16)
+    second = gray[side_b[valid, 1], side_b[valid, 0]].astype(np.int16)
+    # Compare the two sides only. A sheet in the phone's shadow is dimmer than
+    # absolute thresholds suggest, and a varnished desk may reflect a bright band
+    # right outside the edge; neither is a reason to reject a real paper edge.
+    forward = float(np.mean(first - second >= 12))
+    backward = float(np.mean(second - first >= 12))
+    return bool(max(forward, backward) >= 0.52)
 
 
 def _polygon_segments(points: np.ndarray) -> np.ndarray:
@@ -328,6 +337,34 @@ def _has_exterior_ink(
     return bool(ink_counts.max() >= max(12, 0.045 * window ** 2))
 
 
+def _rectangle_deviation(ordered_points: np.ndarray) -> float:
+    """Largest departure (degrees) from a rectangle: opposite sides not parallel
+    or corners far from 90 degrees. Paper is flat, so a fitted quad that scores
+    badly here has a corner sitting off the sheet."""
+    points = np.asarray(ordered_points, dtype=float)
+    top_left, top_right, bottom_right, bottom_left = points
+    top = top_right - top_left
+    bottom = bottom_right - bottom_left
+    left = bottom_left - top_left
+    right = bottom_right - top_right
+    angle = lambda vector: float(np.degrees(np.arctan2(vector[1], vector[0])))
+    parallel = max(
+        abs((angle(top) - angle(bottom) + 180.0) % 180.0 - 90.0) - 90.0,
+        abs((angle(left) - angle(right) + 180.0) % 180.0 - 90.0) - 90.0,
+    )
+    parallel = abs(parallel)
+    corners = []
+    for previous, corner, following in (
+        (bottom_left, top_left, top_right), (top_left, top_right, bottom_right),
+        (top_right, bottom_right, bottom_left), (bottom_right, bottom_left, top_left),
+    ):
+        first = previous - corner
+        second = following - corner
+        cosine = float(np.dot(first, second) / (np.linalg.norm(first) * np.linalg.norm(second)))
+        corners.append(abs(90.0 - float(np.degrees(np.arccos(np.clip(cosine, -1.0, 1.0))))))
+    return max(parallel, max(corners))
+
+
 def _tighten_document_quad(
     gray: np.ndarray, saturation: np.ndarray, quad: np.ndarray, completed_edge: str | None = None,
 ) -> np.ndarray:
@@ -358,7 +395,7 @@ def _tighten_document_quad(
         valid &= ((gray_step >= 16) & (surround <= 175)) | ((color_step >= 24) & (surround_sat >= 50))
         score = np.where(valid, np.maximum(gray_step / 16, color_step / 24), -1)
         supported = valid.any(axis=1)
-        if min(np.count_nonzero(band) for band in np.array_split(supported, 3)) < 10:
+        if min(np.count_nonzero(band) for band in np.array_split(supported, 3)) < 8:
             continue
         positions = fractions[supported]
         transitions = offsets[np.argmax(score[supported], axis=1)]
@@ -367,10 +404,14 @@ def _tighten_document_quad(
         # The straight crop stays just inside slight curls in a paper edge.
         inset = np.quantile(residuals, 0.98) + 1
         shift = np.array((intercept + inset, intercept + inset + slope))
-        if np.max(np.abs(shift)) <= 0.026 * min(gray.shape):
+        if np.max(np.abs(shift)) <= 0.06 * min(gray.shape):
             fitted[index] += shift[:, None] * normal
     tightened = _intersect_edge_lines(fitted)
     if tightened is None or _has_exterior_ink(gray, tightened, saturation):
+        return quad
+    if _rectangle_deviation(tightened) > max(
+        2.5, _rectangle_deviation(quad)
+    ):
         return quad
     if completed_edge is not None:
         index = QUAD_EDGE_NAMES.index(completed_edge)
@@ -427,8 +468,11 @@ def _detect_document_quad(image: Image.Image) -> tuple[np.ndarray | None, str | 
     if candidates:
         _, _, best_points = max(candidates, key=lambda item: item[0])
         segments = _polygon_segments(best_points)
+        # A flat sheet projects to a near-rectangle. A candidate that is far off has
+        # a corner sitting on the desk; accepting it would shear the whole page.
         if (not any(_frame_edge(segment, gray.shape) for segment in segments)
                 and sum(_supports_document_edge(gray, *segment) for segment in segments) >= 3
+                and _rectangle_deviation(best_points) <= 6.0
                 and not _has_exterior_ink(gray, best_points, saturation)):
             return _tighten_document_quad(gray, saturation, best_points) / scale, None
 
