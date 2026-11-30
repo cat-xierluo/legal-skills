@@ -1,7 +1,6 @@
 # Skill 开发与质量保障专家套件
 
-> [已发布 v0.2.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/suite-skill-development-quality-0.2.1.zip)
-> 整套源码 v0.2.2 待发布
+> [已发布 v0.2.2](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-development-quality-0.2.2.zip)
 
 用于初始化法律类 Skill 项目、约束 Agent 协作、开展质量审查、执行分层验证，并通过安全的 Git 和多 Agent 流程完成工程收口。
 
@@ -21,14 +20,14 @@
 
 | Skill | 在本套件中的作用 | 单独下载 |
 | :--- | :--- | :--- |
-| [project-init](../../skills/project-init/) | 初始化项目上下文和最小协作指令 | [已发布 v1.2.6](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/project-init-1.2.6.zip) |
-| [legal-harness-init](../../skills/legal-harness-init/) | 法律 AI 上下文初始化：列明个人、团队和事项规则的来源、维护人和保存位置；源码 v0.5.4 待发布 | [已发布 v0.5.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/legal-harness-init-0.5.3.zip) |
-| [skill-lint](../../skills/skill-lint/) | 审查 Skill 结构、指令稳定性、安全和发布质量 | [已发布 v2.9.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/skill-lint-2.9.3.zip) |
-| [verification-gate](../../skills/verification-gate/) | 运行分层验证并记录可复查证据 | [已发布 v1.3.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/verification-gate-1.3.0.zip) |
-| [git-workflow](../../skills/git-workflow/) | 管理分支、Worktree、PR、合并和安全回退；源码 v1.27.3 待发布 | [旧版 v1.25.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/git-workflow-1.25.0.zip) |
-| [multi-agent-orca](../../skills/multi-agent-orca/) | 编排两个以上边界独立的本地 Worker | [已发布 v3.1.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/multi-agent-orca-3.1.1.zip) |
-| [cross-agent-coordination](../../skills/cross-agent-coordination/) | 协调不同 Agent 平台的归属、路由和交接 | [已发布 v1.0.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/cross-agent-coordination-1.0.0.zip) |
-| [agent-email](../../skills/agent-email/) | 为 Agent 提供统一邮件收发和任务分发通道 | [已发布 v0.4.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/agent-email-0.4.1.zip) |
+| [project-init](../../skills/project-init/) | 初始化项目上下文和最小协作指令 | [已发布 v1.2.6](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/project-init-1.2.6.zip) |
+| [legal-harness-init](../../skills/legal-harness-init/) | 法律 AI 上下文初始化：列明个人、团队和事项规则的来源、维护人和保存位置 | [已发布 v0.5.4](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-harness-init-0.5.4.zip) |
+| [skill-lint](../../skills/skill-lint/) | 审查 Skill 结构、指令稳定性、安全和发布质量 | [已发布 v2.9.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-lint-2.9.3.zip) |
+| [verification-gate](../../skills/verification-gate/) | 运行分层验证并记录可复查证据 | [已发布 v1.3.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/verification-gate-1.3.0.zip) |
+| [git-workflow](../../skills/git-workflow/) | 管理分支、Worktree、PR、合并和安全回退 | [已发布 v1.27.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-workflow-1.27.3.zip) |
+| [multi-agent-orca](../../skills/multi-agent-orca/) | 编排两个以上边界独立的本地 Worker | [已发布 v3.1.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/multi-agent-orca-3.1.1.zip) |
+| [cross-agent-coordination](../../skills/cross-agent-coordination/) | 协调不同 Agent 平台的归属、路由和交接 | [已发布 v1.0.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/cross-agent-coordination-1.0.0.zip) |
+| [agent-email](../../skills/agent-email/) | 为 Agent 提供统一邮件收发和任务分发通道 | [已发布 v0.4.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/agent-email-0.4.1.zip) |
 
 旧名历史包：[已发布 v2.30.5](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/multi-agent-orchestration-2.30.5.zip)。新名称 multi-agent-orca 的已发布版本见上方成员表，旧包不随源码变化。
 

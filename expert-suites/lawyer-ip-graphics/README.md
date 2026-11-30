@@ -1,6 +1,6 @@
 # 律师 IP 运营专家套件（随书图文版）
 
-> 整套源码 v0.1.0 待首次发布（尚无公开下载）
+> [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip)
 
 本书第十五章的随书图文配套：把一项专业判断加工为可审阅的图文内容，并按需渲染为小红书 / 朋友圈普法卡片；也可交付公众号长文或海报文案。
 
@@ -27,11 +27,11 @@
 
 | Skill | 在本套件中的作用 | 单独下载 |
 | :--- | :--- | :--- |
-| [lawyer-ip-position](../../skills/lawyer-ip-position/) | 稳定图文定位，维护定位快照；源码 v0.3.0 待发布 | 尚无公开下载 |
-| [lawyer-ip-planner](../../skills/lawyer-ip-planner/) | 主题与素材统一规划，生成 v2 内容 brief；源码 v0.3.1 待发布 | 尚无公开下载 |
-| [lawyer-ip-draft](../../skills/lawyer-ip-draft/) | 母版、主张台账、律师复核交接与平台派生；源码 v0.3.1 待发布 | 尚无公开下载 |
-| [lawyer-ip-render](../../skills/lawyer-ip-render/) | 按需把已审定卡片方案渲染为 HTML / PNG 交付包；源码 v0.7.1 待发布 | 尚无公开下载 |
-| [lawyer-ip-reflux](../../skills/lawyer-ip-reflux/) | 发布后拆五类卡，生成下一轮选题线索与复盘信号；源码 v0.2.0 待发布 | 尚无公开下载 |
+| [lawyer-ip-position](../../skills/lawyer-ip-position/) | 稳定图文定位，维护定位快照 | [已发布 v0.3.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-position-0.3.0.zip) |
+| [lawyer-ip-planner](../../skills/lawyer-ip-planner/) | 主题与素材统一规划，生成 v2 内容 brief | [已发布 v0.3.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-planner-0.3.1.zip) |
+| [lawyer-ip-draft](../../skills/lawyer-ip-draft/) | 母版、主张台账、律师复核交接与平台派生 | [已发布 v0.3.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-draft-0.3.1.zip) |
+| [lawyer-ip-render](../../skills/lawyer-ip-render/) | 按需把已审定卡片方案渲染为 HTML / PNG 交付包 | [已发布 v0.7.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip) |
+| [lawyer-ip-reflux](../../skills/lawyer-ip-reflux/) | 发布后拆五类卡，生成下一轮选题线索与复盘信号 | [已发布 v0.2.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-reflux-0.2.0.zip) |
 
 ## 与书稿第十五章的节点对应
 
