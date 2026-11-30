@@ -1,0 +1,48 @@
+{
+  "content_job_id": "AI-LEGAL-AIGC-ONBOARD-001",
+  "master_version": "v1",
+  "platform": "xhs-card",
+  "publisher_profile": {
+    "display_name": "示例律师",
+    "professional_tag": "法律 AI · 企业合规",
+    "share_scope": "external"
+  },
+  "artifacts": {
+    "母版": "母版.md",
+    "卡片文案与排版": "卡片文案与排版.md",
+    "主张台账": "主张台账.json",
+    "律师复核记录": "律师复核记录.md"
+  },
+  "gates": {
+    "事实回归门": {"passed": true, "notes": "C-001~C-004 均可回到法源；C-005 未进公开稿"},
+    "隐私公开性门": {"passed": true, "notes": "某 AI 创业公司 / 产品名未出现在卡片稿；待核验材料未公开使用"}
+  },
+  "sensitive_scan": {"phone": 0, "case_number": 0, "id_card": 0, "private_path": 0, "token": 0, "result": "clean"},
+  "must_avoid_check": {"violated": [], "checked": ["不披露 某 AI 创业公司 / 产品名", "不承诺审批结果", "不把备案说成就能上线", "训练数据不只说合法"]},
+  "allow_rewrite_check": {"violated": [], "notes": "所有 allow_rewrite=no 主张仅引用、未改写"},
+  "master_version_check": {"母版": "v1", "卡片稿": "v1", "consistent": true},
+  "approvals": {
+    "master_approved": true,
+    "publisher_identity_approved": true,
+    "publish_approved": false,
+    "review_record": "律师复核记录.md",
+    "notes": "律师已完成五查、双门禁与发布身份确认"
+  },
+  "render_handoff": {
+    "ready": true,
+    "canvas": {"width": 1080, "height": 1920, "ratio": "9:16"},
+    "preset": "professional-paper",
+    "card_count": 4,
+    "roles": ["cover", "context", "ledger", "closing"],
+    "layout_plan": [
+      {"index": 1, "role": "cover", "skeleton": "accent-cover", "density": "big-character", "lower_fill": "bottom-judgment"},
+      {"index": 2, "role": "context", "skeleton": "editorial-hybrid", "density": "layered", "lower_fill": "feature-stack"},
+      {"index": 3, "role": "ledger", "skeleton": "tall-ledger", "density": "saturated", "lower_fill": "tall-ledger"},
+      {"index": 4, "role": "closing", "skeleton": "takeaway-ledger", "density": "balanced", "lower_fill": "takeaway-stack"}
+    ],
+    "html_required": true,
+    "png_required": true
+  },
+  "status": "master_approved",
+  "next": "交 lawyer-ip-render 生成 9:16 HTML/PNG 并独立校验；发布前仍由律师置 publish_approved"
+}

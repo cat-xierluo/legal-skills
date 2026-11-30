@@ -1,0 +1,16 @@
+version: "<待填写>"
+status: draft
+core_statement: "<待律师确认：一句话说明为谁解决什么问题>"
+target_audience:
+  primary: "<待律师确认>"
+  secondary: []
+  stance: "<劳动者方|公司方|中立；待确认>"
+content_mainline: "<待律师确认：一条可连续表达的专业主线>"
+platform_roles: {}
+public_boundaries:
+  - "不承诺审批、备案、胜诉或其他具体结果"
+  - "不公开可识别客户、案件或未公开业务信息"
+  - "不把一般信息表达成对个案的确定结论"
+next_review:
+  status: needs_user_input
+  action: "<待补充：核心领域、目标客户、平台分工、内容主线>"

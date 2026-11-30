@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN" data-vc-default-ratio="3:4">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>生成式 AI 产品上线合规卡片</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --vc-width: 1080px;
+      --vc-height: 1440px;
+      --paper: #f4f0e7;
+      --ink: #172536;
+      --muted: #66717c;
+      --accent: #b64135;
+      --accent-soft: #ead3cb;
+      --line: #b7aea0;
+      --panel: rgba(255, 255, 255, .56);
+      --panel-strong: rgba(255, 255, 255, .82);
+      --radius: 8px;
+      --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    html, body { margin: 0; min-height: 100%; }
+    body { background: #d7d9dd; color: var(--ink); font-family: var(--font); padding: 40px; }
+    .deck { display: flex; align-items: flex-start; gap: 32px; width: max-content; }
+    .vc-card {
+      width: var(--vc-width);
+      height: var(--vc-height);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 64px 76px 58px;
+      background:
+        linear-gradient(90deg, transparent 0 72px, rgba(182,65,53,.09) 72px 74px, transparent 74px),
+        radial-gradient(circle at 90% 7%, rgba(182,65,53,.1), transparent 22%),
+        linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0)),
+        var(--paper);
+      color: var(--ink);
+      box-shadow: 0 24px 64px rgba(27,32,39,.18);
+      isolation: isolate;
+    }
+    .vc-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: .18;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
+      z-index: -1;
+    }
+    .vc-card[data-vc-preset="clear-infocard"] {
+      --paper: #f5f8fa; --ink: #102b43; --muted: #60798d;
+      --accent: #0a7c79; --accent-soft: #cce7e4; --line: #a9bdc7;
+      --panel: rgba(231,240,244,.88); --panel-strong: rgba(255,255,255,.94); --radius: 20px;
+    }
+    .vc-card[data-vc-preset="steady-dark"] {
+      --paper: #142231; --ink: #f4efe5; --muted: #bdc8ce;
+      --accent: #d8b775; --accent-soft: #394557; --line: #596574;
+      --panel: rgba(255,255,255,.07); --panel-strong: rgba(255,255,255,.11); --radius: 8px;
+    }
+    [data-vc-zone] { position: relative; flex-shrink: 0; }
+    .vc-header, .vc-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      font-size: 24px;
+      line-height: 1.2;
+      color: var(--muted);
+    }
+    .vc-header { height: 46px; border-top: 4px solid var(--ink); padding-top: 16px; }
+    .vc-footer { height: 30px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 22px; }
+    .vc-publisher-tag, .vc-publisher-name { color: var(--ink); font-weight: 800; }
+    .vc-publisher-tag { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .vc-publisher-name { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .vc-footer-note { color: var(--muted); }
+    .vc-title { min-height: 172px; }
+    .vc-kicker { margin: 0 0 12px; color: var(--accent); font-size: 26px; font-weight: 750; letter-spacing: .08em; }
+    h1, h2, p { margin-top: 0; }
+    h1 { max-width: 920px; margin-bottom: 16px; font-size: 108px; line-height: 1.1; letter-spacing: -.055em; font-weight: 900; }
+    h2 { max-width: 900px; margin-bottom: 12px; font-size: 68px; line-height: 1.18; letter-spacing: -.04em; font-weight: 850; }
+    .vc-lead { max-width: 860px; margin-bottom: 0; color: var(--muted); font-size: 32px; line-height: 1.42; }
+    .vc-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .vc-label { display: block; margin-bottom: 12px; color: var(--accent); font-size: 24px; font-weight: 800; letter-spacing: .09em; }
+    .hero-stat {
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: 250px 1fr;
+      align-items: center;
+      gap: 32px;
+      min-height: 250px;
+      padding: 28px 6px;
+      border-top: 2px solid var(--line);
+      border-bottom: 2px solid var(--line);
+    }
+    .hero-stat strong { color: var(--accent); font-size: 178px; line-height: 1; letter-spacing: -.07em; }
+    .hero-stat span { font-size: 36px; line-height: 1.35; font-weight: 750; }
+    .vc-highlight-rail { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .vc-highlight { padding: 18px 22px; background: var(--panel); border-left: 6px solid var(--accent); font-size: 27px; line-height: 1.25; font-weight: 750; }
+    .vc-insight-strip {
+      display: grid;
+      grid-template-columns: 170px 1fr;
+      align-items: center;
+      gap: 22px;
+      min-height: 82px;
+      padding: 18px 22px;
+      border-top: 2px solid var(--ink);
+      border-bottom: 2px solid var(--line);
+    }
+    .vc-insight-strip b { color: var(--accent); font-size: 25px; letter-spacing: .05em; }
+    .vc-insight-strip span { font-size: 30px; line-height: 1.35; font-weight: 750; }
+    .vc-layered-grid {
+      flex: 1 1 auto;
+      min-height: 370px;
+      display: grid;
+      grid-template-columns: 1.45fr .72fr;
+      gap: 18px;
+    }
+    .vc-primary-panel { display: flex; flex-direction: column; padding: 26px 28px; background: var(--panel-strong); border-top: 6px solid var(--accent); border-radius: var(--radius); }
+    .vc-primary-panel h3 { margin: 0 0 18px; font-size: 35px; line-height: 1.25; }
+    .vc-mapping { flex: 1 1 auto; display: grid; grid-template-rows: repeat(3, 1fr); gap: 10px; }
+    .vc-map-row { display: grid; grid-template-columns: 1fr 42px 1.05fr; align-items: center; min-height: 82px; border-top: 1px solid var(--line); }
+    .vc-map-row strong { font-size: 28px; line-height: 1.3; }
+    .vc-map-row i { color: var(--accent); font-size: 30px; font-style: normal; text-align: center; }
+    .vc-map-row span { color: var(--muted); font-size: 25px; line-height: 1.35; }
+    .vc-side-stack { display: grid; grid-template-rows: 1fr auto; gap: 14px; }
+    .vc-sequence { display: grid; gap: 10px; padding: 24px 22px; color: var(--paper); background: var(--ink); border-radius: var(--radius); }
+    .vc-sequence b { color: var(--accent-soft); font-size: 23px; letter-spacing: .08em; }
+    .vc-step { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.25); }
+    .vc-step strong { color: var(--accent-soft); font-size: 34px; }
+    .vc-step span { font-size: 25px; line-height: 1.3; }
+    .vc-marginalia { padding: 18px 20px; background: var(--accent-soft); border-left: 6px solid var(--accent); border-radius: var(--radius); font-size: 25px; line-height: 1.35; font-weight: 750; }
+    .ledger { flex: 1 1 auto; min-height: 430px; display: grid; grid-template-rows: repeat(4, 1fr); gap: 10px; }
+    .ledger-row {
+      min-height: 100px;
+      display: grid;
+      grid-template-columns: 82px 1fr 220px;
+      align-items: center;
+      gap: 20px;
+      padding: 16px 22px;
+      background: var(--panel);
+      border-top: 2px solid var(--line);
+      border-radius: var(--radius);
+    }
+    .ledger-row:nth-child(odd) { background: var(--panel-strong); }
+    .ledger-index { color: var(--accent); font-size: 40px; line-height: 1; font-weight: 900; }
+    .ledger-copy strong { display: block; margin-bottom: 4px; font-size: 33px; line-height: 1.3; }
+    .ledger-copy span { display: block; color: var(--muted); font-size: 25px; line-height: 1.32; }
+    .ledger-result { padding-left: 18px; border-left: 2px solid var(--line); color: var(--ink); font-size: 24px; line-height: 1.35; font-weight: 750; }
+    .vc-chip-rail { display: flex; flex-wrap: wrap; gap: 10px; min-height: 64px; align-items: center; padding: 12px 16px; border: 2px solid var(--line); border-radius: var(--radius); }
+    .vc-chip { padding: 8px 14px; color: var(--accent); background: var(--accent-soft); border-radius: 999px; font-size: 23px; font-weight: 750; }
+    .vc-quote {
+      flex: 1.1 1 0;
+      min-height: 250px;
+      display: grid;
+      align-content: center;
+      gap: 18px;
+      padding: 34px 38px;
+      color: var(--paper);
+      background: var(--ink);
+      border-radius: var(--radius);
+      position: relative;
+    }
+    .vc-quote::before { content: "“"; position: absolute; top: -20px; right: 26px; color: var(--accent); font-family: Georgia, serif; font-size: 180px; line-height: 1; opacity: .8; }
+    .vc-quote strong { max-width: 780px; font-size: 54px; line-height: 1.24; letter-spacing: -.035em; }
+    .vc-quote span { max-width: 760px; color: var(--accent-soft); font-size: 27px; line-height: 1.4; }
+    .vc-takeaway-stack { display: grid; grid-template-columns: 1.05fr 1fr 1fr; gap: 12px; }
+    .vc-takeaway { min-height: 126px; padding: 20px; background: var(--panel); border-top: 5px solid var(--line); border-radius: var(--radius); }
+    .vc-takeaway:first-child { background: var(--panel-strong); border-color: var(--accent); }
+    .vc-takeaway b { display: block; margin-bottom: 8px; color: var(--accent); font-size: 24px; }
+    .vc-takeaway span { font-size: 26px; line-height: 1.32; font-weight: 750; }
+    .vc-boundary-note { display: grid; grid-template-columns: 150px 1fr; gap: 18px; padding: 16px 20px; border-left: 6px solid var(--accent); background: var(--accent-soft); font-size: 24px; line-height: 1.35; }
+    .vc-boundary-note b { color: var(--accent); }
+    .vc-bottom {
+      min-height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      padding: 24px 28px;
+      color: var(--paper);
+      background: var(--ink);
+      border-radius: var(--radius);
+    }
+    .vc-bottom strong { font-size: 32px; line-height: 1.3; }
+    .vc-bottom span { max-width: 520px; color: var(--accent-soft); font-size: 25px; line-height: 1.35; text-align: right; }
+    html[data-vc-ratio="9:16"] .vc-card { padding: 82px 76px 70px; gap: 26px; }
+    html[data-vc-ratio="9:16"] .vc-title { min-height: 228px; }
+    html[data-vc-ratio="9:16"] .vc-body { gap: 22px; }
+    html[data-vc-ratio="9:16"] .hero-stat { min-height: 400px; padding-block: 56px; }
+    html[data-vc-ratio="9:16"] .vc-highlight { min-height: 88px; padding-block: 26px; }
+    html[data-vc-ratio="9:16"] .vc-insight-strip { min-height: 108px; padding-block: 26px; }
+    html[data-vc-ratio="9:16"] .vc-layered-grid { min-height: 720px; }
+    html[data-vc-ratio="9:16"] .vc-primary-panel { padding: 34px 30px; }
+    html[data-vc-ratio="9:16"] .vc-map-row { min-height: 126px; }
+    html[data-vc-ratio="9:16"] .vc-sequence { padding: 34px 24px; }
+    html[data-vc-ratio="9:16"] .vc-step { min-height: 104px; }
+    html[data-vc-ratio="9:16"] .ledger { min-height: 760px; gap: 16px; }
+    html[data-vc-ratio="9:16"] .ledger-row { min-height: 158px; padding-block: 24px; }
+    html[data-vc-ratio="9:16"] .vc-chip-rail { min-height: 90px; padding-block: 20px; }
+    html[data-vc-ratio="9:16"] .vc-quote { min-height: 440px; padding: 54px 42px; }
+    html[data-vc-ratio="9:16"] .vc-takeaway { min-height: 190px; padding: 30px 22px; }
+    html[data-vc-ratio="9:16"] .vc-boundary-note { min-height: 104px; align-items: center; padding-block: 24px; }
+    html[data-vc-ratio="9:16"] .vc-bottom { min-height: 154px; padding-block: 32px; }
+    html[data-vc-export="single-card"], html[data-vc-export="single-card"] body {
+      width: var(--vc-width); height: var(--vc-height); min-height: var(--vc-height);
+      margin: 0; padding: 0; overflow: hidden; background: transparent;
+    }
+    html[data-vc-export="single-card"] .deck { display: block; width: var(--vc-width); height: var(--vc-height); }
+    html[data-vc-export="single-card"] .vc-card { box-shadow: none; }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-label="小红书卡片组">
+    <section class="vc-card" data-vc-card="1" data-vc-role="cover" data-vc-skeleton="accent-cover" data-vc-density="big-character" data-vc-preset="professional-paper" data-vc-publisher-name="示例律师" data-vc-publisher-tag="法律 AI · 企业合规">
+      <header class="vc-header" data-vc-zone data-vc-density-box><span>AI COMPLIANCE / 01</span><span class="vc-publisher-tag" data-vc-publisher-tag data-vc-text data-vc-min-font="22">法律 AI · 企业合规</span></header>
+      <div class="vc-title" data-vc-zone data-vc-density-box>
+        <p class="vc-kicker" data-vc-text data-vc-min-font="26">生成式 AI 产品上线前</p>
+        <h1 data-vc-cover-title data-vc-text data-vc-min-font="100">你的 AI 产品<br>不只归一部规范管</h1>
+        <p class="vc-lead" data-vc-value-hook data-vc-text data-vc-min-font="30">以为做完算法备案就能上线？三部规定可能同时管你。</p>
+      </div>
+      <div class="vc-body" data-vc-zone>
+        <div class="hero-stat" data-vc-density-box><strong data-vc-key-number data-vc-text data-vc-min-font="100">3</strong><span data-vc-text data-vc-min-font="32">三部规范可能同时适用，各自管理不同环节。</span></div>
+        <div class="vc-highlight-rail" data-vc-density-box><span class="vc-highlight" data-vc-highlight data-vc-text data-vc-min-font="24">先做服务定性</span><span class="vc-highlight" data-vc-highlight data-vc-text data-vc-min-font="24">再逐部履责</span></div>
+      </div>
+      <div class="vc-bottom" data-vc-zone data-vc-density-box data-vc-lower-anchor><strong data-vc-text data-vc-min-font="30">备案只是其中一个节点</strong><span data-vc-text data-vc-min-font="24">下一页：先判断服务类型</span></div>
+      <footer class="vc-footer" data-vc-zone data-vc-density-box><span class="vc-publisher-name" data-vc-publisher-name data-vc-text data-vc-min-font="22">示例律师</span><span class="vc-footer-note">一般信息分享</span><span>01 / 04</span></footer>
+    </section>
+
+    <section class="vc-card" data-vc-card="2" data-vc-role="context" data-vc-skeleton="editorial-hybrid" data-vc-density="layered" data-vc-preset="professional-paper" data-vc-publisher-name="示例律师" data-vc-publisher-tag="法律 AI · 企业合规">
+      <header class="vc-header" data-vc-zone data-vc-density-box><span>SERVICE TYPE / 02</span><span class="vc-publisher-tag" data-vc-publisher-tag data-vc-text data-vc-min-font="22">法律 AI · 企业合规</span></header>
+      <div class="vc-title" data-vc-zone data-vc-density-box><p class="vc-kicker" data-vc-text data-vc-min-font="26">不要只看产品名称</p><h2 data-vc-text data-vc-min-font="64">先别问归谁管，先定性</h2><p class="vc-lead" data-vc-text data-vc-min-font="30">同一款产品可能同时具备推荐、深度合成和内容生成能力。</p></div>
+      <div class="vc-body" data-vc-zone>
+        <div class="vc-insight-strip" data-vc-module-weight="secondary" data-vc-density-box><b>不是三选一</b><span data-vc-text data-vc-min-font="28">同一产品可能同时落入多部规范。</span></div>
+        <div class="vc-layered-grid" data-vc-module-weight="primary" data-vc-module-large data-vc-density-box>
+          <div class="vc-primary-panel" data-vc-info-type="mapping" data-vc-module-large data-vc-fill-enforced><span class="vc-label">真实功能 → 规则入口</span><h3 data-vc-text data-vc-min-font="32">按实际能力逐项判断</h3><div class="vc-mapping">
+            <div class="vc-map-row" data-vc-fill-segment><strong data-vc-info-type="signal" data-vc-text data-vc-min-font="26">算法推荐</strong><i>→</i><span data-vc-info-type="obligation" data-vc-text data-vc-min-font="24">检查推荐规则</span></div>
+            <div class="vc-map-row" data-vc-fill-segment><strong data-vc-info-type="signal" data-vc-text data-vc-min-font="26">AI 生图 / 语音</strong><i>→</i><span data-vc-info-type="obligation" data-vc-text data-vc-min-font="24">检查深度合成规则</span></div>
+            <div class="vc-map-row" data-vc-fill-segment><strong data-vc-info-type="signal" data-vc-text data-vc-min-font="26">面向公众生成</strong><i>→</i><span data-vc-info-type="obligation" data-vc-text data-vc-min-font="24">检查生成式 AI 规则</span></div>
+          </div></div>
+          <aside class="vc-side-stack"><div class="vc-sequence" data-vc-info-type="sequence"><b>判断顺序</b><div class="vc-step"><strong>01</strong><span data-vc-text data-vc-min-font="24">列功能</span></div><div class="vc-step"><strong>02</strong><span data-vc-text data-vc-min-font="24">定服务</span></div><div class="vc-step"><strong>03</strong><span data-vc-text data-vc-min-font="24">核义务</span></div></div><div class="vc-marginalia" data-vc-module-weight="support" data-vc-info-type="boundary" data-vc-text data-vc-min-font="24">关键边界：按真实功能判断，不按产品名称判断。</div></aside>
+        </div>
+      </div>
+      <div class="vc-bottom" data-vc-zone data-vc-density-box data-vc-lower-anchor><strong data-vc-text data-vc-min-font="30">可能同时落入，不是三选一</strong><span data-vc-text data-vc-min-font="24">按真实功能逐项判断</span></div>
+      <footer class="vc-footer" data-vc-zone data-vc-density-box><span class="vc-publisher-name" data-vc-publisher-name data-vc-text data-vc-min-font="22">示例律师</span><span class="vc-footer-note">一般信息分享</span><span>02 / 04</span></footer>
+    </section>
+
+    <section class="vc-card" data-vc-card="3" data-vc-role="ledger" data-vc-skeleton="tall-ledger" data-vc-density="saturated" data-vc-preset="professional-paper" data-vc-publisher-name="示例律师" data-vc-publisher-tag="法律 AI · 企业合规">
+      <header class="vc-header" data-vc-zone data-vc-density-box><span>CHECKLIST / 03</span><span class="vc-publisher-tag" data-vc-publisher-tag data-vc-text data-vc-min-font="22">法律 AI · 企业合规</span></header>
+      <div class="vc-title" data-vc-zone data-vc-density-box><p class="vc-kicker" data-vc-text data-vc-min-font="26">把规则变成动作</p><h2 data-vc-text data-vc-min-font="64">上线前排这 4 件事</h2></div>
+      <div class="vc-body" data-vc-zone>
+        <div class="vc-insight-strip" data-vc-module-weight="secondary" data-vc-density-box><b>先记住</b><span data-vc-text data-vc-min-font="28">备案是门槛之一，不是充分条件。</span></div>
+        <div class="ledger" data-vc-module-weight="primary" data-vc-module-large data-vc-fill-enforced data-vc-density-box>
+          <div class="ledger-row" data-vc-fill-segment><span class="ledger-index">01</span><div class="ledger-copy"><strong data-vc-info-type="action" data-vc-text data-vc-min-font="30">算法备案</strong><span data-vc-text data-vc-min-font="24">先核对是否触发。</span></div><span class="ledger-result" data-vc-info-type="result" data-vc-text data-vc-min-font="23">门槛之一<br>并非充分</span></div>
+          <div class="ledger-row" data-vc-fill-segment><span class="ledger-index">02</span><div class="ledger-copy"><strong data-vc-info-type="action" data-vc-text data-vc-min-font="30">训练数据</strong><span data-vc-text data-vc-min-font="24">核查数据合法性。</span></div><span class="ledger-result" data-vc-info-type="result" data-vc-text data-vc-min-font="23">单独评估<br>知识产权风险</span></div>
+          <div class="ledger-row" data-vc-fill-segment><span class="ledger-index">03</span><div class="ledger-copy"><strong data-vc-info-type="action" data-vc-text data-vc-min-font="30">审核与标识</strong><span data-vc-text data-vc-min-font="24">建立内容审核机制。</span></div><span class="ledger-result" data-vc-info-type="result" data-vc-text data-vc-min-font="23">落实合成<br>内容标识</span></div>
+          <div class="ledger-row" data-vc-fill-segment><span class="ledger-index">04</span><div class="ledger-copy"><strong data-vc-info-type="action" data-vc-text data-vc-min-font="30">安全评估</strong><span data-vc-text data-vc-min-font="24">按服务类型核对。</span></div><span class="ledger-result" data-vc-info-type="result" data-vc-text data-vc-min-font="23">确认是否<br>触发评估</span></div>
+        </div>
+        <div class="vc-chip-rail" data-vc-module-weight="support" data-vc-density-box><span class="vc-chip">备案</span><span class="vc-chip">数据</span><span class="vc-chip">审核</span><span class="vc-chip">标识</span><span class="vc-chip">评估</span></div>
+      </div>
+      <div class="vc-bottom" data-vc-zone data-vc-density-box data-vc-lower-anchor><strong data-vc-text data-vc-min-font="30">“做过备案”不能替代其他义务</strong><span data-vc-text data-vc-min-font="24">四项动作要分别核对</span></div>
+      <footer class="vc-footer" data-vc-zone data-vc-density-box><span class="vc-publisher-name" data-vc-publisher-name data-vc-text data-vc-min-font="22">示例律师</span><span class="vc-footer-note">一般信息分享</span><span>03 / 04</span></footer>
+    </section>
+
+    <section class="vc-card" data-vc-card="4" data-vc-role="closing" data-vc-skeleton="takeaway-ledger" data-vc-density="balanced" data-vc-preset="professional-paper" data-vc-publisher-name="示例律师" data-vc-publisher-tag="法律 AI · 企业合规">
+      <header class="vc-header" data-vc-zone data-vc-density-box><span>TAKEAWAY / 04</span><span class="vc-publisher-tag" data-vc-publisher-tag data-vc-text data-vc-min-font="22">法律 AI · 企业合规</span></header>
+      <div class="vc-title" data-vc-zone data-vc-density-box><p class="vc-kicker" data-vc-text data-vc-min-font="26">最容易被忽略的一点</p><h2 data-vc-text data-vc-min-font="64">做完算法备案 ≠ 能上线</h2></div>
+      <div class="vc-body" data-vc-zone>
+        <div class="vc-quote" data-vc-module-weight="primary" data-vc-module-large data-vc-density-box><strong data-vc-info-type="judgment" data-vc-text data-vc-min-font="48">备案是门槛，<br>不是通行证。</strong><span data-vc-info-type="context" data-vc-text data-vc-min-font="25">其他适用义务仍需分别核对，不能被备案替代。</span></div>
+        <div class="vc-takeaway-stack" data-vc-module-weight="secondary" data-vc-density-box><div class="vc-takeaway"><b>01 · 定性</b><span data-vc-text data-vc-min-font="24">先确认产品实际功能</span></div><div class="vc-takeaway"><b>02 · 履责</b><span data-vc-text data-vc-min-font="24">再逐部核对适用义务</span></div><div class="vc-takeaway"><b>03 · 上线</b><span data-vc-text data-vc-min-font="24">完成安全与内容检查</span></div></div>
+        <div class="vc-boundary-note" data-vc-module-weight="support" data-vc-density-box><b>法律边界</b><span data-vc-text data-vc-min-font="23">具体产品仍需结合服务类型与实际功能个别判断。</span></div>
+      </div>
+      <div class="vc-bottom" data-vc-zone data-vc-density-box data-vc-lower-anchor><strong data-vc-text data-vc-min-font="30">你的产品落在哪几类服务？</strong><span data-vc-text data-vc-min-font="24">一般信息分享不等于个案法律意见</span></div>
+      <footer class="vc-footer" data-vc-zone data-vc-density-box><span class="vc-publisher-name" data-vc-publisher-name data-vc-text data-vc-min-font="22">示例律师</span><span class="vc-footer-note">一般信息分享</span><span>04 / 04</span></footer>
+    </section>
+  </main>
+
+  <script id="vc-audit-result" type="application/json"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const profiles = { "3:4": { width: 1080, height: 1440 }, "9:16": { width: 1080, height: 1920 } };
+      const requestedRatio = params.get("vc-ratio") || document.documentElement.dataset.vcDefaultRatio || "3:4";
+      const ratio = Object.prototype.hasOwnProperty.call(profiles, requestedRatio) ? requestedRatio : "3:4";
+      const profile = profiles[ratio];
+      document.documentElement.dataset.vcRatio = ratio;
+      document.documentElement.style.setProperty("--vc-width", `${profile.width}px`);
+      document.documentElement.style.setProperty("--vc-height", `${profile.height}px`);
+      const requested = Number(params.get("vc-card"));
+      const deckCards = Array.from(document.querySelectorAll(".vc-card[data-vc-card]"));
+      const deckSkeletons = deckCards.map((card) => card.dataset.vcSkeleton || "");
+      let cards = deckCards;
+      if (Number.isInteger(requested) && requested > 0) {
+        document.documentElement.dataset.vcExport = "single-card";
+        deckCards.forEach((card) => { if (Number(card.dataset.vcCard) !== requested) card.remove(); });
+        cards = Array.from(document.querySelectorAll(".vc-card[data-vc-card]"));
+      }
+
+      function intervalCoverage(nodes, root, start, end) {
+        const intervals = nodes.map((node) => { const rect = node.getBoundingClientRect(); return [Math.max(start, rect.top - root.top), Math.min(end, rect.bottom - root.top)]; }).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+        let total = 0;
+        let current = null;
+        intervals.forEach(([a, b]) => { if (!current) current = [a, b]; else if (a <= current[1]) current[1] = Math.max(current[1], b); else { total += current[1] - current[0]; current = [a, b]; } });
+        if (current) total += current[1] - current[0];
+        return total;
+      }
+
+      function audit() {
+        const errors = [];
+        const metrics = [];
+        const uniqueSkeletons = new Set(deckSkeletons.filter(Boolean));
+        if (uniqueSkeletons.size < Math.min(3, deckCards.length)) errors.push("整套卡片至少需要3种不同页面骨架");
+        deckSkeletons.forEach((item, index) => {
+          if (!item) errors.push(`第${index + 1}页缺少页面骨架`);
+          if (index > 0 && item === deckSkeletons[index - 1]) errors.push(`第${index}与第${index + 1}页连续使用相同骨架`);
+          if (item && deckSkeletons.filter((value) => value === item).length > 2) errors.push(`骨架${item}在整套中超过2次`);
+        });
+        cards.forEach((card) => {
+          const index = card.dataset.vcCard || "?";
+          const root = card.getBoundingClientRect();
+          const publisherName = (card.dataset.vcPublisherName || "").trim();
+          const publisherTag = (card.dataset.vcPublisherTag || "").trim();
+          const nameNodes = Array.from(card.querySelectorAll("[data-vc-publisher-name]"));
+          const tagNodes = Array.from(card.querySelectorAll("[data-vc-publisher-tag]"));
+          if (!publisherName || !publisherTag) errors.push(`第${index}页缺少发布身份根属性`);
+          if (nameNodes.length !== 1) errors.push(`第${index}页必须恰好有1处可见律师姓名`);
+          if (tagNodes.length !== 1) errors.push(`第${index}页必须恰好有1处可见专业标签`);
+          if (nameNodes[0] && (nameNodes[0].textContent || "").trim() !== publisherName) errors.push(`第${index}页可见律师姓名与根属性不一致`);
+          if (tagNodes[0] && (tagNodes[0].textContent || "").trim() !== publisherTag) errors.push(`第${index}页可见专业标签与根属性不一致`);
+          if (nameNodes[0] && !nameNodes[0].closest(".vc-footer")) errors.push(`第${index}页律师姓名不在页脚`);
+          if (tagNodes[0] && !tagNodes[0].closest(".vc-header")) errors.push(`第${index}页专业标签不在页眉`);
+          if (!card.dataset.vcDensity) errors.push(`第${index}页缺少密度策略`);
+          if (Math.abs(root.width - profile.width) > 1 || Math.abs(root.height - profile.height) > 1) errors.push(`第${index}页画布不是${profile.width}×${profile.height}`);
+          const zones = Array.from(card.querySelectorAll(":scope > [data-vc-zone]"));
+          if (zones.length !== 5) errors.push(`第${index}页不是五区结构`);
+          zones.forEach((zone, zoneIndex) => {
+            const rect = zone.getBoundingClientRect();
+            if (rect.left < root.left - 1 || rect.right > root.right + 1 || rect.top < root.top - 1 || rect.bottom > root.bottom + 1) errors.push(`第${index}页分区${zoneIndex + 1}越界`);
+            if (zoneIndex > 0) { const previous = zones[zoneIndex - 1].getBoundingClientRect(); if (rect.top < previous.bottom - 1) errors.push(`第${index}页分区${zoneIndex}与${zoneIndex + 1}重叠`); }
+          });
+          card.querySelectorAll("[data-vc-text]").forEach((node) => {
+            const style = getComputedStyle(node);
+            if (style.display === "inline") return;
+            const sample = (node.textContent || "").trim().replace(/\s+/g, " ").slice(0, 18);
+            const range = document.createRange(); range.selectNodeContents(node);
+            const textRect = range.getBoundingClientRect();
+            const nodeRect = node.getBoundingClientRect();
+            if (node.scrollWidth > node.clientWidth + 2 || textRect.left < root.left - 1 || textRect.right > root.right + 1) errors.push(`第${index}页文本横向溢出「${sample}」`);
+            if (textRect.top < root.top - 1 || textRect.bottom > root.bottom + 1) errors.push(`第${index}页文本超出画布「${sample}」`);
+            if (["hidden", "clip"].includes(style.overflowY) && textRect.bottom > nodeRect.bottom + 2) errors.push(`第${index}页文本被裁切「${sample}」`);
+          });
+          card.querySelectorAll("[data-vc-min-font]").forEach((node) => { const minimum = Number(node.dataset.vcMinFont); const actual = parseFloat(getComputedStyle(node).fontSize); if (Number.isFinite(minimum) && actual + .5 < minimum) errors.push(`第${index}页字号低于${minimum}px`); });
+          const lower = card.querySelector("[data-vc-lower-anchor]");
+          if (!lower || lower.getBoundingClientRect().bottom < root.top + root.height * .75) errors.push(`第${index}页下方25%缺少功能锚点`);
+          const densityNodes = Array.from(card.querySelectorAll("[data-vc-density-box]"));
+          const activeRatio = intervalCoverage(densityNodes, root, 0, root.height) / root.height;
+          const bandRatios = [0, 1, 2, 3].map((band) => intervalCoverage(densityNodes, root, root.height * band / 4, root.height * (band + 1) / 4) / (root.height / 4));
+          if (activeRatio < .78) errors.push(`第${index}页活跃构图仅${Math.round(activeRatio * 100)}%`);
+          for (let band = 1; band < bandRatios.length; band += 1) if (bandRatios[band - 1] < .18 && bandRatios[band] < .18) errors.push(`第${index}页有连续两段低填充`);
+          metrics.push({ index: Number(index), activeRatio: Number(activeRatio.toFixed(3)), bandRatios: bandRatios.map((value) => Number(value.toFixed(3))) });
+          if (card.dataset.vcRole === "cover") {
+            const title = card.querySelector("[data-vc-cover-title]");
+            if (!title || parseFloat(getComputedStyle(title).fontSize) < 100) errors.push("封面主标题小于100px");
+            if (card.querySelectorAll("[data-vc-key-number]").length !== 1) errors.push("封面必须恰好有1个关键数字");
+            if (card.querySelectorAll("[data-vc-value-hook]").length !== 1) errors.push("封面必须恰好有1句价值钩子");
+            if (card.querySelectorAll("[data-vc-highlight]").length > 2) errors.push("封面看点不得超过2个");
+          } else {
+            ["primary", "secondary", "support"].forEach((weight) => { if (!card.querySelector(`[data-vc-module-weight="${weight}"]`)) errors.push(`第${index}页缺少${weight}模块`); });
+          }
+          card.querySelectorAll("[data-vc-module-large]").forEach((module) => {
+            const moduleRoot = module.getBoundingClientRect();
+            if (moduleRoot.height <= 220) return;
+            const types = new Set(Array.from(module.querySelectorAll("[data-vc-info-type]")).map((node) => node.dataset.vcInfoType).filter(Boolean));
+            if (types.size < 2) errors.push(`第${index}页大模块内部信息类型不足2种`);
+            if (module.hasAttribute("data-vc-fill-enforced")) {
+              const segments = Array.from(module.querySelectorAll("[data-vc-fill-segment]"));
+              const internalRatio = moduleRoot.height ? intervalCoverage(segments, moduleRoot, 0, moduleRoot.height) / moduleRoot.height : 0;
+              if (internalRatio < .55) errors.push(`第${index}页大模块内部有效填充仅${Math.round(internalRatio * 100)}%`);
+            }
+          });
+        });
+        const result = { ok: errors.length === 0, ratio, canvas: profile, cardCount: cards.length, skeletonCount: uniqueSkeletons.size, densityMetrics: metrics, errors: Array.from(new Set(errors)) };
+        document.getElementById("vc-audit-result").textContent = JSON.stringify(result);
+        document.documentElement.dataset.vcAudit = result.ok ? "pass" : "fail";
+      }
+      if (document.readyState === "complete") setTimeout(audit, 40);
+      else window.addEventListener("load", () => setTimeout(audit, 40), { once: true });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+version: "2026-08-24"
+owner_skill: lawyer-ip-planner
+position_source: "../lawyer-ip-position/assets/position.yaml"
+plans:
+  - content_job_id: example-20261130-ai-beta-filing-001
+    platform: xhs-card
+    topic: AI 产品还没做完算法备案，能不能先上线内测
+    main_task: 区分内测是否构成面向境内公众的「服务」，讲清算法备案事后限时义务与大模型备案上线前置门槛，给出可执行动作
+    status: verified_needs_publish_approval
+    brief_path: expert-suites/lawyer-ip-graphics/examples/AI合规上线/content_brief.md
+    delivery_path: expert-suites/lawyer-ip-graphics/examples/AI合规上线/交付包
+    position_version: 2026-08-23
+    created: 2026-08-24
+    rendered: 2026-08-24
+    preset: professional-paper
+    canvas: 3:4 / 1080x1440
+    cards: 4
+    note: 示例记录；发布批准未作出。
+rules:
+  require_position_snapshot: true
+  combine_topic_and_material: true
+  require_must_avoid: true
+  require_source_materials: true
+  allow_automatic_publish: false

@@ -1,0 +1,4 @@
+interface:
+  display_name: "律师内容卡片渲染"
+  short_description: "把审核后的律师内容方案生成带姓名标签的小红书 PNG 卡片"
+  default_prompt: "请使用 $lawyer-ip-render，核对律师已批准的展示姓名、专业标签与母版，把已审定的卡片方案渲染成逐页带页眉标签、页脚姓名的 HTML 与小红书 PNG，并完成独立视觉质检。"
