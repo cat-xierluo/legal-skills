@@ -4,7 +4,6 @@ description: 律师 IP 图文分发套件的静态卡片渲染节点。应在 la
 license: CC-BY-NC
 metadata:
   version: "0.7.1"
-  author: 杨卫薪律师
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 

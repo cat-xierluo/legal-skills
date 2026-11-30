@@ -4,7 +4,6 @@ description: 律师IP图文 Skill 套件的 Position 节点。用于为随书图
 license: CC-BY-NC
 metadata:
   version: "0.3.0"
-  author: 杨卫薪律师
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -14,7 +13,7 @@ metadata:
 
 本 Skill 只回答：**这套图文内容持续为谁解决什么问题，并以什么边界和视角表达。**
 
-它维护 `assets/position.yaml`，为本目录的 `lawyer-ip-planner` 提供可追溯的 `position_snapshot`。该文件属于“律师IP图文 Skill 套件”；可以借鉴「03 - 律师IP Skill 套件完整版」的诊断方法，但不读取、写入或复用其状态文件。
+它维护 `assets/position.yaml`，为本目录的 `lawyer-ip-planner` 提供可追溯的 `position_snapshot`。该文件属于“律师IP图文 Skill 套件”；可借鉴通用 IP 定位方法，但不读取、写入或复用其他套件的状态文件。
 
 ## 适用与不适用
 
@@ -43,7 +42,7 @@ metadata:
 - `target_audience.stance` 只能为 `劳动者方`、`公司方`、`中立` 或待确认；未知时不用语义推断。
 - `public_boundaries` 至少包含不承诺、保密/脱敏和个案表达边界；缺项时显式标为待补充。
 - 首次使用且没有已确认 `publisher_profile` 时不得直接交接；换人使用须重新确认发布身份，并在后续 `律师复核记录.md` 留痕。
-- 本 Skill 不依赖成熟视频套件的任何状态文件。两个目录日后如需合并，应通过明确迁移决策和字段映射处理，不能通过隐式共享文件处理。
+- 本 Skill 不依赖其他套件的任何状态文件。日后如需与其他套件合并，应另立迁移决策并显式映射字段，不能通过隐式共享文件处理。
 
 ## 输出验收
 

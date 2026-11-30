@@ -8,4 +8,4 @@
 ## 0.2.0 - 2026-08-11
 
 - 以 `lawyer-ip-position` 取代旧的 `lawyer-content-positioner`。
-- 定位状态改为本目录自有的 `assets/position.yaml`；借鉴成熟套件的方法，但不共享运行时状态。
+- 定位状态改为本目录自有的 `assets/position.yaml`；借鉴通用定位方法，但不共享运行时状态。

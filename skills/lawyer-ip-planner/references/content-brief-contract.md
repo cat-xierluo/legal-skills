@@ -1,6 +1,6 @@
 # content_brief 契约（v2：统一规划 + 人工复核）
 
-`content_brief.md` 是图文链的轻量任务载体。它是“律师IP图文 Skill 套件”自己的任务契约，不替代视频套件的 `content_job`，也不读取后者的状态。Skill 间以 brief 和明确产物接力，不互相调用脚本。
+`content_brief.md` 是图文链的轻量任务载体。它是“律师IP图文 Skill 套件”自己的任务契约，不替代其他套件的任务契约，也不读取后者的状态。Skill 间以 brief 和明确产物接力，不互相调用脚本。
 
 ## 一、谁写什么
 

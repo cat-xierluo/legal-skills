@@ -4,7 +4,6 @@ description: 律师 IP 图文分发套件的回流节点。应在内容已发布
 license: CC-BY-NC
 metadata:
   version: "0.2.0"
-  author: 杨卫薪律师
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 

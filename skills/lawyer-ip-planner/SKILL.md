@@ -1,10 +1,9 @@
 ---
 name: lawyer-ip-planner
-description: 律师IP图文 Skill 套件的 Planner 节点。应在本目录 lawyer-ip-position 已提供本地定位快照后，把主题与素材放在同一轮判断中，生成 content_brief.md、素材边界和内容计划。不要用于读取视频套件状态、定位诊断、直接成稿、人工复核、渲染、发布或自动回流。
+description: 律师IP图文 Skill 套件的 Planner 节点。应在本目录 lawyer-ip-position 已提供本地定位快照后，把主题与素材放在同一轮判断中，生成 content_brief.md、素材边界和内容计划。不要用于读取其他套件状态、定位诊断、直接成稿、人工复核、渲染、发布或自动回流。
 license: CC-BY-NC
 metadata:
   version: "0.3.1"
-  author: 杨卫薪律师
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -14,7 +13,7 @@ metadata:
 
 本 Skill 合并原来的 Topic 与 Material：不把“讲什么”和“凭什么讲、能讲到哪里”拆成两次交接。它读取本目录 `lawyer-ip-position/assets/position.yaml` 的快照，维护 `assets/planning-board.yaml`，并生成图文链唯一的 `content_brief.md`（v2）。
 
-它不读取成熟视频套件的 Planner、Position 或视频 handoff；成熟套件只能作为方法论参考，不能成为本 Skill 的运行时前置条件。
+它不读取其他套件的 Planner、Position 或 handoff；其他套件只能作为方法论参考，不能成为本 Skill 的运行时前置条件。
 
 ## 输入
 

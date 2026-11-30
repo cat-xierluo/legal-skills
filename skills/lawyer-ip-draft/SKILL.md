@@ -4,7 +4,6 @@ description: 律师 IP 图文分发套件的成稿节点。应在本目录的 la
 license: CC-BY-NC
 metadata:
   version: "0.3.1"
-  author: 杨卫薪律师
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
