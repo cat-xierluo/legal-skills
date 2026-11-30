@@ -88,6 +88,29 @@ class UpdateReadmeTest(unittest.TestCase):
         self.assertEqual(stats["links"], 0)
         self.assertEqual(stats["versions"], 0)
 
+    def test_recent_updates_row_keeps_suite_name_and_summary(self) -> None:
+        """The recent-updates table is also 7 columns; it must not be treated as
+        the expert-suite table (which would overwrite the Skill cell with a
+        member count)."""
+        row = (
+            "| 2026-11-30 | 新上传 | "
+            "[Demo Suite](expert-suites/demo-suite/) | v0.1.0 | "
+            "[已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/"
+            "download/v2026.12.01/suite-demo-suite-0.1.0.zip) |"
+        )
+        self.root_readme.write_text(
+            "| 日期 | 类型 | Skill | 版本 | 更新要点 |\n"
+            "| :--- | :--- | :--- | :--- | :--- |\n" + row + "\n",
+            encoding="utf-8",
+        )
+        MODULE.rewrite_readme(self.root_readme, "cat-xierluo/legal-skills", self.urls)
+        text = self.root_readme.read_text(encoding="utf-8")
+        self.assertIn("[Demo Suite](expert-suites/demo-suite/)", text)
+        # A recent-updates row records one release; it must not be rewritten
+        # to the newest suite asset, nor lose its Skill name or summary.
+        self.assertIn(row, text)
+        self.assertNotIn("suite-demo-suite-0.2.0.zip", text)
+
 
 class HtmlRowRewriteTest(unittest.TestCase):
     """根 README HTML 表行:按行内技能名重映射 + 版本列对齐。"""
