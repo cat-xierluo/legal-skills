@@ -58,7 +58,10 @@ def strip_quoted(value: str) -> str:
 
 def normalize_text_for_keyword(text: str) -> str:
     """统一 OCR 关键词口径：兼容字符、大小写与排版空白不影响命中。"""
-    normalized = unicodedata.normalize("NFKC", text or "").casefold()
+    # Some PDF text extractors emit a NUL before CJK glyphs in Identity-H fonts.
+    # Drop control characters so they do not break every CJK keyword.
+    cleaned = "".join(char for char in (text or "") if char >= " " or char in "\t\n\r")
+    normalized = unicodedata.normalize("NFKC", cleaned).casefold()
     return re.sub(r"\s+", "", normalized)
 
 

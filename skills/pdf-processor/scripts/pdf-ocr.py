@@ -22,12 +22,15 @@ PDF OCR 工具（统一入口）
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 from pdf_runtime import (
@@ -45,6 +48,49 @@ from pdf_runtime import (
 from pdf_ocr_mineru import run_mineru_api_backend
 
 from pdf_ocr_paddle_api import SUPPORTED_PADDLE_MODELS, run_paddle_api_backend
+
+
+def _load_quality_check():
+    """Load the quality module lazily; it hard-depends on pypdf."""
+    spec = importlib.util.spec_from_file_location(
+        "pdf_ocr_quality_check", Path(__file__).resolve().parent / "pdf-ocr-quality-check.py"
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError("无法加载 pdf-ocr-quality-check.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_quality_check = None
+
+
+def _get_quality_check():
+    global _quality_check
+    if _quality_check is None:
+        _quality_check = _load_quality_check()
+    return _quality_check
+
+
+def _split_quality_keywords(raw: str) -> list[str]:
+    """Split acceptance keywords on commas only; spaces may be significant."""
+    if not raw:
+        return []
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def _searchable_chars(text: str) -> int:
+    """Count characters that a reader could actually select, ignoring layout whitespace."""
+    return len(re.sub(r"\s+", "", text or ""))
+
+
+def _remove_temp_dir(path: Path, parent: Path) -> None:
+    """Remove only a temp directory this run created directly under ``parent``."""
+    try:
+        if path.parent.resolve() == parent.resolve() and path.name.startswith(".pdf-ocr-"):
+            shutil.rmtree(path, ignore_errors=True)
+    except Exception:
+        pass
 
 
 # ---------- 常量 ----------
@@ -134,7 +180,16 @@ def extract_api_order_from_env_file(env_file: str) -> list[str]:
 
 # ---------- ocrmypdf 后端 ----------
 
-def build_ocrmypdf_command(args) -> list[str]:
+def _should_deskew(args) -> bool:
+    """Whether this run is expected to correct page skew before OCR."""
+    return (
+        not getattr(args, "preprocessed", False)
+        and not getattr(args, "no_deskew", False)
+        and getattr(args, "mode", "skip") != "redo"
+    )
+
+
+def build_ocrmypdf_command(args, *, input_path=None, output_path=None) -> list[str]:
     """构建 ocrmypdf 命令。"""
     cmd = [
         "ocrmypdf",
@@ -161,12 +216,19 @@ def build_ocrmypdf_command(args) -> list[str]:
             cmd.append("--rotate-pages")
         # ocrmypdf 限制：--redo-ocr 与 --deskew/--clean 不兼容
         if args.mode != "redo":
-            if not args.no_deskew:
+            # 纠偏默认由本 Skill 的内容流无损纠偏完成，并校验确实变直；
+            # 只有显式选择 ocrmypdf 引擎时才交给 ocrmypdf 自己纠偏。
+            if not args.no_deskew and getattr(args, "deskew_engine", "stream") == "ocrmypdf":
                 cmd.append("--deskew")
             if not args.no_clean:
                 cmd.append("--clean")
 
-    cmd += [args.input, args.output]
+    if getattr(args, "local_ocr_pagesegmode", None) is not None:
+        cmd += ["--tesseract-pagesegmode", str(args.local_ocr_pagesegmode)]
+    if getattr(args, "local_ocr_oem", None) is not None:
+        cmd += ["--tesseract-oem", str(args.local_ocr_oem)]
+
+    cmd += [str(input_path or args.input), str(output_path or args.output)]
     return cmd
 
 
@@ -190,34 +252,237 @@ def ensure_ocrmypdf_available() -> bool:
     return True
 
 
-def run_local_ocrmypdf_backend(args):
+def report_local_ocr_fonts(output_pdf, *, quiet=False):
+    """Report font coverage without modifying or installing system fonts."""
+    try:
+        import fitz
+    except ImportError:
+        return None
+
+    font_names = set()
+    try:
+        with fitz.open(str(output_pdf)) as document:
+            for page in document:
+                for font in page.get_fonts(full=True):
+                    font_names.add(str(font[3]).split("+")[-1])
+    except Exception:
+        return None
+
+    glyphless = any("occulta" in name.lower() for name in font_names)
+    cjk_glyphs = any(
+        re.search(r"(?i)(cjk|noto ?sans ?(sc|tc|jp|kr)|source ?han)", name)
+        for name in font_names
+    )
+    if not quiet:
+        if glyphless:
+            print(
+                "警告: 部分 OCR 文字缺少可用字形，搜索/复制仍可用，但阅读器高亮可能显示空白；"
+                "请安装覆盖目标语言的 Noto CJK 字体后重新 OCR。",
+                file=sys.stderr,
+            )
+        elif cjk_glyphs:
+            print("字体检查: 已嵌入 CJK 字形，文本层选区可正常显示。")
+    return {
+        "fonts": sorted(font_names),
+        "glyphless_fallback": glyphless,
+        "cjk_glyphs": cjk_glyphs,
+    }
+
+
+def verify_ocr_output(
+    input_pdf,
+    output_pdf,
+    *,
+    min_searchable_ratio=1.0,
+    keywords=(),
+    min_keyword_hit_rate=1.0,
+    quality_report=None,
+    runtime_sec=None,
+    quiet=False,
+    reported_output_path=None,
+    extra=None,
+):
+    """Verify the generated PDF instead of trusting the OCR exit code."""
+    quality = _get_quality_check()
+    source_path, output_path = Path(input_pdf), Path(output_pdf)
+    if not output_path.is_file() or output_path.stat().st_size == 0:
+        raise RuntimeError("本地 OCR 未生成有效的输出 PDF")
+
+    expected_pages = quality.get_pdf_page_count(source_path)
+    try:
+        pages, full_text = quality.extract_pdf_text(output_path)
+    except Exception as error:
+        raise RuntimeError(f"OCR 输出无法读取，原输出未替换：{error}") from error
+    if expected_pages != len(pages) or not pages:
+        raise RuntimeError(
+            f"OCR 页数校验失败：输入 {expected_pages} 页，输出 {len(pages)} 页"
+        )
+
+    sparse_pages = [
+        index + 1
+        for index, text in enumerate(pages)
+        if _searchable_chars(text) < 10
+    ]
+    searchable_ratio = (len(pages) - len(sparse_pages)) / len(pages)
+    if searchable_ratio < min_searchable_ratio:
+        raise RuntimeError(
+            "本地 OCR 质量门禁未通过："
+            f"可检索页 {searchable_ratio:.2%}，低于 {min_searchable_ratio:.2%}；"
+            f"文本过少页：{','.join(map(str, sparse_pages))}。"
+            "原件已保留，请复查这些页面或调整 OCR 参数后重试。"
+        )
+
+    unique_keywords = list(dict.fromkeys(keyword for keyword in (keywords or ()) if keyword))
+    keyword_hits = [
+        {"keyword": keyword, "hit": quality.keyword_matches_text(keyword, full_text)}
+        for keyword in unique_keywords
+    ]
+    keyword_hit_rate = (
+        sum(hit["hit"] for hit in keyword_hits) / len(keyword_hits)
+        if keyword_hits
+        else None
+    )
+    if keyword_hit_rate is not None and keyword_hit_rate < min_keyword_hit_rate:
+        missed = [hit["keyword"] for hit in keyword_hits if not hit["hit"]]
+        raise RuntimeError(
+            "本地 OCR 质量门禁未通过："
+            f"关键词命中率 {keyword_hit_rate:.2%}，低于 {min_keyword_hit_rate:.2%}；"
+            f"未命中：{'、'.join(missed)}。"
+        )
+
+    report = {
+        "input_pdf": str(source_path),
+        "output_pdf": str(reported_output_path or output_path),
+        "input_page_count": expected_pages,
+        "total_pages": len(pages),
+        "searchable_pages": len(pages) - len(sparse_pages),
+        "sparse_pages": sparse_pages,
+        "searchable_ratio": searchable_ratio,
+        "keyword_total": len(keyword_hits),
+        "keyword_hit_rate": keyword_hit_rate,
+        "keyword_hits": keyword_hits,
+        "runtime_sec": runtime_sec,
+    }
+    if extra:
+        report.update(extra)
+
+    if quality_report:
+        report_path = Path(quality_report)
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+    if not quiet:
+        print("\nOCR 质量门禁:")
+        print(f"  页数: {len(pages)}/{expected_pages}")
+        print(
+            f"  可检索页: {len(pages) - len(sparse_pages)}/{len(pages)} "
+            f"({searchable_ratio:.2%})"
+        )
+        if keyword_hit_rate is not None:
+            print(f"  关键词命中: {keyword_hit_rate:.2%}")
+        if quality_report:
+            print(f"  验收记录: {quality_report}")
+    return report
+
+
+def run_local_ocrmypdf_backend(args, *, skip_quality_check=False):
     """执行本地 ocrmypdf 后端。"""
     if not ensure_ocrmypdf_available():
         raise RuntimeError("本地 ocrmypdf 不可用")
 
-    cmd = build_ocrmypdf_command(args)
-
-    if not args.quiet:
-        print("\n执行命令:")
-        print(" ".join(cmd))
-        print()
+    output_path = Path(args.output)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     if args.dry_run:
+        cmd = build_ocrmypdf_command(args)
+        if not args.quiet:
+            print("\n执行命令:")
+            print(" ".join(cmd))
+            if _should_deskew(args) and getattr(args, "deskew_engine", "stream") == "stream":
+                print("（正式运行时会先做内容流无损纠偏，再把纠偏结果交给 ocrmypdf）")
         print("[DRY-RUN] 本地 ocrmypdf 命令已输出，未实际执行。")
         args.backend_used = "local_ocrmypdf"
         return
 
-    result = subprocess.run(cmd)
-    if result.returncode != 0:
-        raise RuntimeError(f"ocrmypdf 执行失败（退出码 {result.returncode}）")
-
-    # 保留原文件时间戳
+    temp_dir = tempfile.mkdtemp(prefix=".pdf-ocr-", dir=output_path.parent)
     try:
-        shutil.copystat(args.input, args.output)
-    except Exception:
-        pass
+        ocr_input = Path(args.input)
+        deskew_report = None
+        if _should_deskew(args) and getattr(args, "deskew_engine", "stream") == "stream":
+            from pdf_stream_deskew import deskew_pdf_content_streams
 
-    args.backend_used = "local_ocrmypdf"
+            deskewed_input = Path(temp_dir) / "deskewed.pdf"
+            deskew_report = deskew_pdf_content_streams(
+                str(ocr_input),
+                str(deskewed_input),
+                quiet=args.quiet,
+            )
+            ocr_input = deskewed_input
+            if not args.quiet:
+                rotated = sum(
+                    1
+                    for record in deskew_report["pages"]
+                    if record.get("action") == "content_stream_rotated"
+                )
+                unchanged = sum(
+                    1
+                    for record in deskew_report["pages"]
+                    if record.get("reason") == "correction_not_improving"
+                )
+                print(
+                    f"纠偏结果: 旋正 {rotated} 页；"
+                    f"校正后未变直、保持原样 {unchanged} 页"
+                )
+
+        cmd = build_ocrmypdf_command(args, input_path=ocr_input, output_path=output_path)
+
+        if not args.quiet:
+            print("\n执行命令:")
+            print(" ".join(cmd))
+            print()
+
+        temporary_output = None
+        if not skip_quality_check:
+            temporary_output = Path(temp_dir) / "output.pdf"
+            cmd[-1] = str(temporary_output)
+
+        started = time.monotonic()
+        result = subprocess.run(cmd)
+        if result.returncode != 0:
+            raise RuntimeError(f"ocrmypdf 执行失败（退出码 {result.returncode}）")
+
+        verified_output = temporary_output or output_path
+        args.backend_used = "local_ocrmypdf"
+        fonts = report_local_ocr_fonts(verified_output, quiet=args.quiet)
+
+        if not skip_quality_check:
+            args.quality_report_data = verify_ocr_output(
+                args.input,
+                verified_output,
+                min_searchable_ratio=getattr(args, "quality_min_searchable_ratio", 1.0),
+                keywords=_split_quality_keywords(getattr(args, "quality_keywords", None) or ""),
+                min_keyword_hit_rate=getattr(args, "quality_min_keyword_hit_rate", 1.0),
+                quality_report=getattr(args, "quality_report", None),
+                runtime_sec=time.monotonic() - started,
+                quiet=args.quiet,
+                reported_output_path=args.output,
+                extra={
+                    "deskew_engine": getattr(args, "deskew_engine", "stream"),
+                    "deskew_pages": deskew_report,
+                    "fonts": fonts,
+                },
+            )
+            temporary_output.replace(output_path)
+
+        # 保留原文件时间戳
+        try:
+            shutil.copystat(args.input, output_path)
+        except Exception:
+            pass
+    finally:
+        _remove_temp_dir(Path(temp_dir), output_path.parent)
 
 
 # ---------- 本地引擎优先链（RapidOCR → ocrmypdf） ----------
@@ -403,6 +668,13 @@ def run_ocr(**kwargs):
         "no_rotate_pages": False,
         "no_deskew": False,
         "no_clean": False,
+        "deskew_engine": "stream",
+        "local_ocr_pagesegmode": None,
+        "local_ocr_oem": None,
+        "quality_min_searchable_ratio": 1.0,
+        "quality_keywords": None,
+        "quality_min_keyword_hit_rate": 1.0,
+        "quality_report": None,
         "quiet": False,
         "dry_run": False,
         "env_file": DEFAULT_ENV_FILE_PATH,
@@ -517,6 +789,10 @@ def run_ocr(**kwargs):
         print(f"语言: {args.language}")
         print(f"输出类型: {args.output_type}")
         print(f"预处理状态: {'已预处理' if args.preprocessed else '未预处理'}")
+        if not args.preprocessed and not args.no_deskew:
+            print(f"纠偏实现: {args.deskew_engine}")
+        if args.quality_keywords:
+            print(f"验收关键词: {args.quality_keywords}")
 
     if args.backend == "auto":
         run_auto_backend(args)
@@ -646,6 +922,47 @@ def main():
         "--no-clean",
         action="store_true",
         help="禁用去噪 clean（仅在未使用 --preprocessed 时生效）",
+    )
+    parser.add_argument(
+        "--deskew-engine",
+        choices=["stream", "ocrmypdf"],
+        default="stream",
+        help=(
+            "纠偏实现：stream（默认，内容流无损旋正并拒绝越纠越歪的页） / "
+            "ocrmypdf（交给 ocrmypdf --deskew，无法逐页校验）"
+        ),
+    )
+    parser.add_argument(
+        "--local-ocr-pagesegmode",
+        type=int,
+        choices=range(0, 14),
+        help="本地 Tesseract 页面分割模式；不传则沿用 Tesseract 默认值",
+    )
+    parser.add_argument(
+        "--local-ocr-oem",
+        type=int,
+        choices=[0, 1, 2, 3],
+        help="本地 Tesseract 引擎模式；不传则沿用 Tesseract 默认值",
+    )
+    parser.add_argument(
+        "--quality-min-searchable-ratio",
+        type=float,
+        default=1.0,
+        help="交付门禁：可检索页占比下限（0-1），默认 1.0；确有空白页时显式放宽",
+    )
+    parser.add_argument(
+        "--quality-keywords",
+        help="交付门禁：必须命中的关键词，逗号分隔；空白页多时配合命中率使用",
+    )
+    parser.add_argument(
+        "--quality-min-keyword-hit-rate",
+        type=float,
+        default=1.0,
+        help="关键词命中率下限（0-1），默认 1.0（全部命中）",
+    )
+    parser.add_argument(
+        "--quality-report",
+        help="把逐页验收结果写入 JSON 文件；默认不生成",
     )
 
     # 历史保留：本地 Paddle 双层参数（隐藏，不再作为公开选项）

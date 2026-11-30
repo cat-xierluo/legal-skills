@@ -179,6 +179,36 @@ class SkewDetector:
                 best_angle = float(angle)
         return best_angle
 
+    def projection_alignment_score(self, image: Image.Image, angle: float) -> float:
+        """Return the horizontal projection sharpness after rotating by ``angle``.
+
+        Scores are comparable only for the same page and crop. Callers use them to
+        reject a proposed correction that would leave a page less aligned than the
+        original, without depending on a particular scanner, language or layout.
+        """
+        img_array = np.array(image)
+
+        if len(img_array.shape) == 3:
+            gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
+        else:
+            gray = img_array
+
+        max_dim = 1000
+        if max(gray.shape) > max_dim:
+            scale = max_dim / max(gray.shape)
+            gray = cv2.resize(gray, (int(gray.shape[1] * scale), int(gray.shape[0] * scale)))
+
+        _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+        height, width = binary.shape
+        cropped = binary[int(height * 0.1):int(height * 0.9), :]
+        if not cropped.size or not np.any(cropped):
+            return 0.0
+
+        center = (width // 2, height // 2)
+        matrix = cv2.getRotationMatrix2D(center, float(angle), 1.0)
+        rotated = cv2.warpAffine(cropped, matrix, (width, height), flags=cv2.INTER_NEAREST)
+        return float(np.var(np.sum(rotated, axis=1)))
+
     def _align_projection_angle(self, angle: float, mode: str) -> float:
         ratio = angle / self.projection_fine_step
         if mode == "ceil":

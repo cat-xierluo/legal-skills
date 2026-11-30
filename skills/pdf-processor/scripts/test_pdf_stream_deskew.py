@@ -6,6 +6,7 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import fitz
 from PIL import Image, ImageDraw
@@ -104,6 +105,30 @@ class PdfStreamDeskewTest(unittest.TestCase):
             self.assertGreater(abs(record["detected_angle"]), 5.0)
             self.assertEqual(record["reason"], "above_safe_limit")
             self.assertEqual(record["action"], "not_changed")
+
+    def test_correction_that_does_not_improve_alignment_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            input_path = Path(tmpdir) / "input.pdf"
+            output_path = Path(tmpdir) / "output.pdf"
+            with fitz.open(stream=make_rotated_scan(1.4), filetype="pdf") as source:
+                source.save(input_path)
+
+            with mock.patch(
+                "pdf_stream_deskew._estimate_correction_angle",
+                return_value=(0.0, 2.0),
+            ):
+                result = deskew_pdf_content_streams(
+                    input_path,
+                    output_path,
+                    detection_dpi=72,
+                    quiet=True,
+                )
+
+            record = result["pages"][0]
+            self.assertEqual(result["deskewed_pages"], 0)
+            self.assertEqual(record["action"], "not_changed")
+            self.assertEqual(record["reason"], "correction_not_improving")
+            self.assertEqual(record["simulated_residual_angle"], 2.0)
 
     def test_rotation_preserves_media_box_centre_with_nonzero_origin(self):
         box = fitz.Rect(1000, 0, 1595, 842)
