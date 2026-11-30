@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-30 | 新上传 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.0（源码） | 随书图文版 5 个 Skill：定位、选题与素材、母版与复核、按需渲染、知识回流。 |
 | 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.8（源码） | 纠偏只接受确实变直的校正；本地 OCR 增加页数与可检索页交付门禁，失败不覆盖旧输出；新增按页段拆分文书。 |
 | 2026-11-30 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.4（源码） | 服务入口中立化：输出中的咨询建议不再指向特定个人，改为专业律师或备案商标代理机构。源码待发布。 |
 | 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.6（源码） | 支持手机直拍的身份证自动定位卡边、校正透视、裁成矩形，并把正反面合成 PDF。 |
@@ -41,7 +42,6 @@
 | 2026-11-25 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.2（源码） | 修复目标分支前进后创建 PR 与 squash 的隐私预检误拒，改用唯一共同祖先确定扫描范围。源码待发布。 |
 | 2026-11-25 | 更新 | [new-case](skills/new-case/) | v1.7.0（源码） | 分开判断案件类型和委托阶段，涉诉咨询按需启用正式目录，受托后复用接洽档案。 |
 | 2026-11-23 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.0（源码） | 诉讼方案按委托阶段组织正文，可用简短指令精简已有方案。Word 支持选择附页。 |
-| 2026-11-21 | 更新 | [magpie-optimizer](skills/magpie-optimizer/) | v1.8.1（源码） | 新增跨设备同步方案：划分数据域，比较 WebDAV/S3/GitHub/一次性备份，明确登录态、凭据与恢复边界。源码待发布。 |
 
 </details>
 
@@ -98,6 +98,7 @@
 | [法律 Skill 对齐与评测](expert-suites/legal-skill-design-evaluation/) | 法律经验 Brief、通用质量门及法律领域产出评测 | 3 | v0.1.0 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/suite-legal-skill-design-evaluation-0.1.0.zip) |
 | [Skill 开发与质量保障](expert-suites/skill-development-quality/) | 项目初始化、Harness、质量审查、验证和 Agent 协作 | 8 | v0.2.2 | [旧包 v0.2.1；新源码尚无下载](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/suite-skill-development-quality-0.2.1.zip) |
 | [Skill 发布与分发](expert-suites/skill-release-distribution/) | Git、版本、Release、多渠道同步和用户安装 | 10 | v0.1.5 | [旧包 v0.1.4；新源码尚无下载](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/suite-skill-release-distribution-0.1.4.zip) |
+| [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | 随书图文版：定位、选题与素材、母版与复核、平台派生、按需渲染、知识回流 | 5 | v0.1.0 | 源码待发布 |
 
 “版本”为当前源码版本，“整套下载”为实际已发布 ZIP 版本；二者不同时，表示源码已更新但仅旧包可下载。「法律材料与证据处理」「诉讼分析及文书撰写」「合同审查与小微企业顾问」「Skill 开发与质量保障」和「Skill 发布与分发」当前源码分别为 v0.2.1、v0.2.1、v0.1.1、v0.2.2、v0.1.5，均尚无对应 ZIP。套件安装前请阅读各自 README 的能力范围及依赖；重叠成员需核对版本，避免旧包覆盖新版。
 
@@ -569,6 +570,71 @@
 <td style="text-align:center">v1.5.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.11.08/video-compressor-1.5.2.zip">已发布 v1.5.2</a></td>
 <td></td>
+</tr>
+</tbody>
+</table>
+
+### 🖋️ 律师 IP 内容运营
+
+随书图文版：定位、选题与素材、母版与复核、平台派生、按需渲染、知识回流：
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">技能</th>
+<th style="text-align:left">标签</th>
+<th style="text-align:left">说明</th>
+<th style="text-align:center">许可证</th>
+<th style="text-align:center">版本</th>
+<th style="text-align:center">下载</th>
+<th style="text-align:left">备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="skills/lawyer-ip-position/"><strong>lawyer-ip-position</strong></a></td>
+<td>工具·IP定位</td>
+<td style="word-break:break-word">为律师个人 IP 图文内容确定服务对象、核心问题、内容主线、平台角色、表达边界和账号主视角，维护定位快照。</td>
+<td style="text-align:center">CC-BY-NC</td>
+<td style="text-align:center">v0.3.0（源码）</td>
+<td style="text-align:center">源码待发布</td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+</tr>
+<tr>
+<td><a href="skills/lawyer-ip-planner/"><strong>lawyer-ip-planner</strong></a></td>
+<td>工具·内容规划</td>
+<td style="word-break:break-word">把主题与素材放在同一轮判断，登记来源、公开性、脱敏状态和时效，生成 v2 内容 brief 与规划看板。</td>
+<td style="text-align:center">CC-BY-NC</td>
+<td style="text-align:center">v0.3.1（源码）</td>
+<td style="text-align:center">源码待发布</td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+</tr>
+<tr>
+<td><a href="skills/lawyer-ip-draft/"><strong>lawyer-ip-draft</strong></a></td>
+<td>工具·内容成稿</td>
+<td style="word-break:break-word">先交可审阅母版与主张台账，律师人工复核后再派生小红书、朋友圈、公众号或海报文案，并执行五项机械校验。</td>
+<td style="text-align:center">CC-BY-NC</td>
+<td style="text-align:center">v0.3.1（源码）</td>
+<td style="text-align:center">源码待发布</td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+</tr>
+<tr>
+<td><a href="skills/lawyer-ip-render/"><strong>lawyer-ip-render</strong></a></td>
+<td>工具·卡片渲染</td>
+<td style="word-break:break-word">把已审定卡片方案渲染为单文件 HTML、3:4 或 9:16 竖屏 PNG、渲染 manifest 与视觉质检报告。</td>
+<td style="text-align:center">CC-BY-NC</td>
+<td style="text-align:center">v0.7.1（源码）</td>
+<td style="text-align:center">源码待发布</td>
+<td>需要本机 Chrome / Chromium / Edge；所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+</tr>
+<tr>
+<td><a href="skills/lawyer-ip-reflux/"><strong>lawyer-ip-reflux</strong></a></td>
+<td>工具·知识回流</td>
+<td style="word-break:break-word">发布后把内容拆回选题、观点、问答、案例、表达五类卡，登记退役状态，生成下一轮选题线索与定位复盘信号。</td>
+<td style="text-align:center">CC-BY-NC</td>
+<td style="text-align:center">v0.2.0（源码）</td>
+<td style="text-align:center">源码待发布</td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
 </tr>
 </tbody>
 </table>

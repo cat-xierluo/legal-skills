@@ -1,0 +1,51 @@
+{
+  "content_job_id": "AI-LEGAL-AIGC-ONBOARD-001",
+  "master_version": "v1",
+  "claims": [
+    {
+      "id": "C-001",
+      "claim": "同一款生成式 AI 产品可能同时落入《算法推荐规定》《深度合成规定》《生成式 AI 办法》三部规范",
+      "status": "source_assertion",
+      "publicability": "publish",
+      "allow_rewrite": "no",
+      "source": "M-001 / M-002 / M-003",
+      "限定": "前提：产品同时具有算法推荐 / 深度合成 / 生成式服务特征"
+    },
+    {
+      "id": "C-002",
+      "claim": "算法备案是三部规范的共同门槛，上线前须完成",
+      "status": "fact",
+      "publicability": "publish",
+      "allow_rewrite": "no",
+      "source": "M-002",
+      "限定": "门槛之一，非充分条件"
+    },
+    {
+      "id": "C-003",
+      "claim": "做完算法备案不等于可以上线",
+      "status": "inference",
+      "publicability": "publish",
+      "allow_rewrite": "no",
+      "source": "C-002 + M-001",
+      "限定": "生成式 AI 还需安全评估；深度合成需显著标识"
+    },
+    {
+      "id": "C-004",
+      "claim": "训练数据除来源合法外，须单独评估知识产权侵权风险",
+      "status": "source_assertion",
+      "publicability": "publish",
+      "allow_rewrite": "no",
+      "source": "M-001",
+      "限定": "如抓取受著作权保护语料"
+    },
+    {
+      "id": "C-005",
+      "claim": "示例企业产品已做 ICP 备案、未做算法备案",
+      "status": "fact",
+      "publicability": "redact",
+      "allow_rewrite": "no",
+      "source": "M-005",
+      "限定": "示例企业为合成代称；不得还原企业名 / 产品名 / 对接细节"
+    }
+  ]
+}

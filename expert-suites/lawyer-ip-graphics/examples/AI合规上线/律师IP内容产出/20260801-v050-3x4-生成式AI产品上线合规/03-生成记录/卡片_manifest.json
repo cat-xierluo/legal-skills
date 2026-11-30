@@ -1,0 +1,174 @@
+{
+  "content_job_id": "AI-LEGAL-AIGC-ONBOARD-001",
+  "master_version": 1,
+  "platform": "xhs-card",
+  "publisher_profile": {
+    "display_name": "示例律师",
+    "professional_tag": "法律 AI · 企业合规",
+    "share_scope": "external"
+  },
+  "artifacts": {
+    "母版": "母版.md",
+    "卡片文案与排版": "卡片文案与排版.md",
+    "主张台账": "主张台账.json"
+  },
+  "gates": {
+    "事实回归门": {
+      "passed": true,
+      "notes": "C-001~C-004 均可回到法源；C-005 归 source_assertion 且未进公开稿"
+    },
+    "隐私公开性门": {
+      "passed": true,
+      "notes": "示例企业 / 产品名未出现在卡片稿；publicability=redact 的 C-005 仅留母版内部，未派生"
+    }
+  },
+  "sensitive_scan": {
+    "phone": 0,
+    "case_number": 0,
+    "id_card": 0,
+    "private_path": 0,
+    "token": 0,
+    "result": "clean"
+  },
+  "must_avoid_check": {
+    "violated": [],
+    "checked": [
+      "不披露 示例企业 / 产品名",
+      "不承诺审批结果",
+      "不把备案说成就能上线",
+      "训练数据不只说合法"
+    ]
+  },
+  "allow_rewrite_check": {
+    "violated": [],
+    "notes": "所有 allow_rewrite=no 主张在卡片中仅引用、未改写；派生遵守只减不增"
+  },
+  "master_version_check": {
+    "母版": 1,
+    "卡片稿": 1,
+    "consistent": true
+  },
+  "review": {
+    "render_ready": true,
+    "publisher_identity_approved": true,
+    "review_file": "复核批注.md",
+    "notes": "五查、双门禁、must_avoid、allow_rewrite 与发布身份核对均通过"
+  },
+  "render_handoff": {
+    "canvas": {
+      "width": 1080,
+      "height": 1440,
+      "ratio": "3:4"
+    },
+    "preset": "professional-paper",
+    "card_count": 4,
+    "roles": [
+      "cover",
+      "context",
+      "ledger",
+      "closing"
+    ],
+    "layout_plan": [
+      {
+        "index": 1,
+        "role": "cover",
+        "skeleton": "accent-cover",
+        "density": "big-character",
+        "lower_fill": "bottom-judgment"
+      },
+      {
+        "index": 2,
+        "role": "context",
+        "skeleton": "editorial-hybrid",
+        "density": "layered",
+        "lower_fill": "feature-stack"
+      },
+      {
+        "index": 3,
+        "role": "ledger",
+        "skeleton": "tall-ledger",
+        "density": "saturated",
+        "lower_fill": "tall-ledger"
+      },
+      {
+        "index": 4,
+        "role": "closing",
+        "skeleton": "takeaway-ledger",
+        "density": "balanced",
+        "lower_fill": "takeaway-stack"
+      }
+    ],
+    "html_required": true,
+    "png_required": true
+  },
+  "status": "master_approved",
+  "next": "交 lawyer-content-card-renderer 生成 HTML/PNG 并独立校验",
+  "rendering": {
+    "schema_version": 3,
+    "status": "verified_needs_publish_approval",
+    "canvas": {
+      "width": 1080,
+      "height": 1440,
+      "ratio": "3:4"
+    },
+    "publisher_profile": {
+      "display_name": "示例律师",
+      "professional_tag": "法律 AI · 企业合规",
+      "share_scope": "external"
+    },
+    "html": {
+      "path": "00-整套卡片预览.html",
+      "sha256": "18f2d7dbe6b6891933c015e64f434721248e12e4eeed3b6e57d0afad9d942741"
+    },
+    "cards": [
+      {
+        "index": 1,
+        "role": "cover",
+        "skeleton": "accent-cover",
+        "density": "big-character",
+        "publisher_name": "示例律师",
+        "publisher_tag": "法律 AI · 企业合规",
+        "lower_fill": "bottom-judgment",
+        "path": "01-可直接发布PNG/xhs-01-cover.png",
+        "sha256": "a2df48084ca131db222f287b4823d47cf1c8dad5d6633beb942c7dd3732d4eb5"
+      },
+      {
+        "index": 2,
+        "role": "context",
+        "skeleton": "editorial-hybrid",
+        "density": "layered",
+        "publisher_name": "示例律师",
+        "publisher_tag": "法律 AI · 企业合规",
+        "lower_fill": "feature-stack",
+        "path": "01-可直接发布PNG/xhs-02-context.png",
+        "sha256": "03494fdb1652c37721a260278611ceb9d0bfaa17578c31bce048c45ec76a4126"
+      },
+      {
+        "index": 3,
+        "role": "ledger",
+        "skeleton": "tall-ledger",
+        "density": "saturated",
+        "publisher_name": "示例律师",
+        "publisher_tag": "法律 AI · 企业合规",
+        "lower_fill": "tall-ledger",
+        "path": "01-可直接发布PNG/xhs-03-ledger.png",
+        "sha256": "e5db0755028a9bfb9a87f578971621d5c43dccdfa3a968388ac50a8f377c39ba"
+      },
+      {
+        "index": 4,
+        "role": "closing",
+        "skeleton": "takeaway-ledger",
+        "density": "balanced",
+        "publisher_name": "示例律师",
+        "publisher_tag": "法律 AI · 企业合规",
+        "lower_fill": "takeaway-stack",
+        "path": "01-可直接发布PNG/xhs-04-closing.png",
+        "sha256": "1d2b478e9b5e0de4343aa92672f3ca2122a9e97341c51d609197535549d65a67"
+      }
+    ],
+    "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "created_at": "2026-08-01T15:31:24+08:00",
+    "verified_at": "2026-08-01T15:40:34+08:00",
+    "verification_errors": []
+  }
+}
