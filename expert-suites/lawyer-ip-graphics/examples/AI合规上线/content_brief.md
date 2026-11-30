@@ -14,7 +14,7 @@ platform: xhs-card
 main_task: 讲清“你的 AI 产品不只归一部规范管”——三部规范各管一段，上线前排哪些合规动作
 suggested_angle: 从“以为只归生成式 AI 办法管”的误区切入，再从上线前一晚倒推判断顺序
 must_avoid:
-  - 不披露具体客户（某 AI 创业公司）名称与产品名
+  - 不披露具体企业（示例企业）名称与产品名
   - 不承诺审批结果与通过概率
   - 不把“做完算法备案”说成“就能上线”
   - 训练数据不得只说“合法就行”，须单独评估知识产权风险
@@ -38,13 +38,13 @@ source_materials:
     deidentification: not_needed
     freshness: 2026-08-11
   - material_id: M-004
-    source: 同类生成式 AI 服务公开通报案例（已脱敏）
+    source: 同类生成式 AI 服务公开通报案例（合成示例）
     follow_strength: reference_only
     publicability: review
     deidentification: done
     freshness: 待逐例核验
   - material_id: M-005
-    source: 客户 某 AI 创业公司产品咨询记录（已脱敏）
+    source: 示例企业产品咨询记录（合成）
     follow_strength: excerpt
     publicability: redact
     deidentification: done
@@ -73,7 +73,7 @@ status: needs_master_review
 
 ## 风险提醒
 
-- **脱敏**：客户称“某 AI 创业公司”，不出现真实企业名、产品名或对接监管细节。
+- **脱敏**：示例企业称“某 AI 创业公司”，不出现真实企业名、产品名或对接监管细节。
 - **法源时效**：M-001 至 M-003 按 2026-08-11 核验；引用时不得把征求意见稿或旧版当作现行依据。
 - **表达边界**：只讲合规顺序与动作节点，不承诺审批结果。
 

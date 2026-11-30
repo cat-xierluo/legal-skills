@@ -15,10 +15,10 @@
   },
   "gates": {
     "事实回归门": {"passed": true, "notes": "C-001~C-004 均可回到法源；C-005 未进公开稿"},
-    "隐私公开性门": {"passed": true, "notes": "某 AI 创业公司 / 产品名未出现在卡片稿；待核验材料未公开使用"}
+    "隐私公开性门": {"passed": true, "notes": "示例企业 / 产品名未出现在卡片稿；待核验材料未公开使用"}
   },
   "sensitive_scan": {"phone": 0, "case_number": 0, "id_card": 0, "private_path": 0, "token": 0, "result": "clean"},
-  "must_avoid_check": {"violated": [], "checked": ["不披露 某 AI 创业公司 / 产品名", "不承诺审批结果", "不把备案说成就能上线", "训练数据不只说合法"]},
+  "must_avoid_check": {"violated": [], "checked": ["不披露 示例企业 / 产品名", "不承诺审批结果", "不把备案说成就能上线", "训练数据不只说合法"]},
   "allow_rewrite_check": {"violated": [], "notes": "所有 allow_rewrite=no 主张仅引用、未改写"},
   "master_version_check": {"母版": "v1", "卡片稿": "v1", "consistent": true},
   "approvals": {
