@@ -60,7 +60,7 @@
 
 下载并解压套件 ZIP，把其中 `skills/*` 复制到 Agent 的 Skills 根目录；不要把套件外层目录当作单个 Skill 安装。五个成员以同名兄弟目录安装时，`../lawyer-ip-planner/references/` 的相对引用才成立。也可按成员表单独安装。
 
-`lawyer-ip-render` 需要本机 Chrome / Chromium / Edge 做 HTML 渲染与 PNG 截图；其余成员以文档和 YAML 为主。示例见 [`examples/AI合规上线/`](examples/AI合规上线/)，仅作教学，不参与安装。
+`lawyer-ip-render` 需要本机 Chrome / Chromium / Edge 做 HTML 渲染与 PNG 截图；其余成员以文档和 YAML 为主。示例见仓库 `expert-suites/lawyer-ip-graphics/examples/AI合规上线/`，仅作教学，不参与安装。
 
 ## 人工复核与使用边界
 
