@@ -27,7 +27,7 @@ README = """# Demo
 | 日期 | 类型 | Skill | 版本 | 更新要点 |
 | :--- | :--- | :--- | :--- | :--- |
 | 2026-11-30 | 新上传 | [Demo Suite](expert-suites/demo-suite/) | v0.1.0 | 新套件。 |
-| 2026-11-30 | 更新 | [alpha-skill](skills/alpha-skill/) | v1.2.3（源码） | 当前版本。 |
+| 2026-11-30 | 更新 | [alpha-skill](skills/alpha-skill/) | v1.2.3（源码） | 当前版本。源码待发布。 |
 | 2026-11-30 | 更新 | [alpha-skill](skills/alpha-skill/) | v1.2.2（源码） | 历史版本。 |
 | 2026-11-29 | 更新 | [missing-skill](skills/missing-skill/) | v0.1.0 | 本次无产物。 |
 
@@ -101,6 +101,8 @@ class AssetAwareNotesTest(unittest.TestCase):
         # 最近更新:当前版本可下载,历史版本与无产物行保持纯文字
         self.assertIn(f"[**alpha-skill**]({BASE}/alpha-skill-1.2.3.zip)", text)
         self.assertIn("[v1.2.3](", text)
+        # 已发布行的"源码待发布"说明在 Release 正文中已过时,应被清掉
+        self.assertNotIn("源码待发布", text)
         self.assertNotIn("alpha-skill-1.2.2.zip", text)
         self.assertNotIn("missing-skill-0.1.0.zip", text)
         self.assertIn("**missing-skill**", text)
