@@ -426,6 +426,9 @@ def render_body(
             )
             skill_cell = linked(f"**{r['skill']}**", slug) if downloadable else f"**{r['skill']}**"
             version_cell = linked(version_text, slug) if downloadable else version_text
+            # 本次已发布该版本时,README 里的"源码待发布"说明在 Release 正文中已过时
+            if downloadable:
+                summary = re.sub(r"[；;，,]?\s*源码待发布\s*[。.]?\s*$", "", summary)
             lines.append(
                 f"| {r['date']} | {skill_cell} | {version_cell} | {summary} |"
             )
