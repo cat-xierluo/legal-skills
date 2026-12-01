@@ -226,5 +226,134 @@ class LocalBackendDeliveryTest(unittest.TestCase):
             self.assertIn("fonts", args.quality_report_data)
 
 
+class RapidLocalBackendDeliveryTest(unittest.TestCase):
+    """RapidOCR 本地后端与 ocrmypdf 路径执行同一套交付门禁。"""
+
+    def _run_backend(self, args, output_text, *, rows_detected=True):
+        rapid = load_module("pdf_ocr_rapid_local_under_test", "pdf_ocr_rapid_local.py")
+
+        def fake_insert_text_blocks(page, font, rows, **_kwargs):
+            return 1
+
+        detected_rows = [[[[0, 0], [10, 0], [10, 10], [0, 10]], ("Invoice", 0.99)]] if rows_detected else []
+
+        class FakePage:
+            rotation = 0
+            rect = SimpleNamespace(width=595.0, height=842.0)
+
+            def get_pixmap(self, **_kwargs):
+                return SimpleNamespace(
+                    width=8,
+                    height=8,
+                    n=3,
+                    samples=b"\x00" * (8 * 8 * 3),
+                )
+
+        class FakeDoc:
+            def __init__(self):
+                self.pages = [FakePage()]
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def __len__(self):
+                return 1
+
+            def __getitem__(self, index):
+                return self.pages[index]
+
+            def __iter__(self):
+                return iter(self.pages)
+
+            def close(self):
+                pass
+
+            def subset_fonts(self):
+                pass
+
+            def save(self, path, **_kwargs):
+                make_pdf(Path(path), [output_text])
+
+        with (
+            mock.patch.object(rapid, "ensure_rapidocr_available", return_value=True),
+            mock.patch.object(
+                rapid, "build_rapid_engine", return_value=lambda *_a, **_k: [[]]
+            ),
+            mock.patch.object(
+                rapid, "parse_rapidocr_result", return_value=detected_rows
+            ),
+            mock.patch.object(rapid, "page_has_text_layer", return_value=False),
+            mock.patch.object(rapid, "_insert_text_blocks", side_effect=fake_insert_text_blocks),
+        ):
+            real_open = fitz.open
+
+            def selective_open(path=None, *open_args, **open_kwargs):
+                # The backend reads the source through this stub; the gate
+                # re-opens the generated output and needs the real reader.
+                if path is not None and str(path) == str(args.input):
+                    return FakeDoc()
+                return real_open(path, *open_args, **open_kwargs)
+
+            with mock.patch.object(fitz, "open", new=selective_open):
+                rapid.run_rapidocr_local_backend(
+                    args,
+                    quality_verifier=pdf_ocr.verify_ocr_output,
+                )
+
+    def test_gate_failure_blocks_output_and_leaves_no_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = make_pdf(Path(tmpdir) / "in.pdf", ["Invoice total due"])
+            output = Path(tmpdir) / "out.pdf"
+            report_path = Path(tmpdir) / "quality.json"
+            args = make_args(
+                input=str(source),
+                output=str(output),
+                quality_keywords="MissingWord",
+                quality_report=str(report_path),
+            )
+
+            with self.assertRaisesRegex(RuntimeError, "MissingWord"):
+                self._run_backend(args, "Invoice total due")
+
+            self.assertFalse(output.exists())
+
+    def test_gate_pass_writes_output_and_report(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = make_pdf(Path(tmpdir) / "in.pdf", ["Invoice total due"])
+            output = Path(tmpdir) / "out.pdf"
+            report_path = Path(tmpdir) / "quality.json"
+            args = make_args(
+                input=str(source),
+                output=str(output),
+                quality_keywords="Invoice",
+                quality_report=str(report_path),
+            )
+
+            self._run_backend(args, "Invoice total due")
+
+            self.assertTrue(output.is_file())
+            saved = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["keyword_hit_rate"], 1.0)
+            self.assertEqual(saved["searchable_ratio"], 1.0)
+
+    def test_gate_runs_even_when_no_text_layer_is_inserted(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = make_pdf(Path(tmpdir) / "in.pdf", ["Invoice total due"])
+            output = Path(tmpdir) / "out.pdf"
+            args = make_args(
+                input=str(source),
+                output=str(output),
+                quality_keywords="MissingWord",
+            )
+
+            with self.assertRaisesRegex(RuntimeError, "MissingWord"):
+                self._run_backend(args, "", rows_detected=False)
+
+            self.assertFalse(output.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

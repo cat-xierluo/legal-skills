@@ -496,7 +496,11 @@ def run_local_first_backend(args):
 
     if is_rapidocr_available():
         try:
-            run_rapidocr_local_backend(args, fallback_backend=run_local_ocrmypdf_backend)
+            run_rapidocr_local_backend(
+                args,
+                fallback_backend=run_local_ocrmypdf_backend,
+                quality_verifier=verify_ocr_output,
+            )
             return
         except Exception as e:
             if not args.quiet:
@@ -800,14 +804,22 @@ def run_ocr(**kwargs):
         run_local_ocrmypdf_backend(args)
     elif args.backend == "rapidocr_local":
         from pdf_ocr_rapid_local import run_rapidocr_local_backend
-        run_rapidocr_local_backend(args, fallback_backend=run_local_ocrmypdf_backend)
+        run_rapidocr_local_backend(
+            args,
+            fallback_backend=run_local_ocrmypdf_backend,
+            quality_verifier=verify_ocr_output,
+        )
     elif args.backend == "paddle_api":
         run_paddle_api_backend(args)
     elif args.backend == "mineru_api":
         run_mineru_api_backend(args)
     elif args.backend == "local_paddle_layered":
         from pdf_ocr_paddle_local import run_local_paddle_layered_backend
-        run_local_paddle_layered_backend(args, fallback_backend=run_local_ocrmypdf_backend)
+        run_local_paddle_layered_backend(
+            args,
+            fallback_backend=run_local_ocrmypdf_backend,
+            quality_verifier=verify_ocr_output,
+        )
     else:
         raise ValueError(f"未知 OCR 后端: {args.backend}")
 
