@@ -9,6 +9,7 @@
 - 普通任务以最新默认主干为 base；有功能线时按[功能线合同](long-lived-integration-branch.md)固定目标、生命周期与本波 OID。
 - 查看 Worktree 状态、占用与未推送成果，优先复用适合的干净隔离现场；主源 dirty 时不 stash/reset/checkout 清掉别人的工作，不在主源 `gh pr checkout`。
 - 刷新所选远端 ref 后建短分支，核真实起点。Task/session/Worktree 名不能代替远端分支/base/OID。
+- 建树时在任务卡写明归属（任务 ID / 会话）、生命周期（`ephemeral-worker` 默认）和回收条件（交付合并后即清理，或具名保留理由）。宿主自管的 worktree 同样登记：Codex `--worktree` 会话、Orca workspace、`~/.codex/visualizations/<日期>/<会话>/` 下的树都算；只建不登记，收口时无人认领就会沉淀。
 
 - 单 Skill/套件默认按[稀疏工作树合同](sparse-worktree.md)固定目录与依赖，创建时避免全仓落盘；全量选择记录原因，启动前核真实检出、根规则、HEAD 和干净状态。
 

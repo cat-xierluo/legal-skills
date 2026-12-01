@@ -150,8 +150,16 @@ git cherry origin/main <branch> | grep -c '^+'                # 补丁不在 bas
 1. **核悬空登记**：先只读盘点路径、管理目录和归属；挂载暂不可用、locked 或坏登记不能直接当过期。prune 是登记写操作，只有本次授权和归属核定后才执行，失败保留原因。
 2. **查进程占用（硬保护）**：`lsof -w -d cwd -F n | sed -n 's/^n//p'` 拿全量 cwd 路径，与 worktree 路径前缀匹配。有占用的（活跃 PM/agent 会话）**绝不删**——lsof 列宽截断用 `-F n` 全路径输出规避，路径匹配用 awk `index($0,p)==1`（防空格/正则元字符）。日常巡检直接跑 `scripts/worktree-audit.sh`（只读，含占用/dirty/patch/PR 四维分类）。
 3. **dirty 分类**：`git -C <wt> status --porcelain`——modified/untracked 是**会话工作现场**：已终结会话仍须核完整已交付成果和精确删除授权；dirty/untracked须先保留备份并解决归属，不默认force删；untracked可能是无备份的研究材料（实战：R15 研究脚本只存在于 worktree 未提交区）——删除前确认正式版已入库，必要时拷出归档。
+   **ignored 也是材料**：`--porcelain` 默认不显示 ignored，而 `.gitignore` 规则会把 `TASKS.md`、`DECISIONS.md`、`archive/`、`state/audit-*` 这类本地任务/决策记录排除在外——它们在 `status` 里是"干净"，删树即丢（261201 实战：74 棵树里 28 棵 status 干净，ignored 里却有任务卡与归档）。判定必须用 `git ls-files --others --ignored --exclude-standard` 或 `status --porcelain --ignored`；只有 `__pycache__`、`.pytest_cache`、`pack-skills/` 这类可再生产物才算纯缓存。含材料的树先把材料拷到仓外归档目录（附 `.source-oid` 记录来源提交与分支），再按授权删树。
 4. **分别定范围**：交付、生命周期与当前 tip 全部核定后分别检查工作树、本地/远端 ref 的授权。open PR 或未交付分支保留；只移除树亦须 owner、全部本地材料与业务生命周期已结算，不能认为分支存在便覆盖 ignored/untracked/Session。
 5. **执行**：只对已授权、无占用且已处理dirty的精确Worktree执行普通remove；按§3.1/§3.3绑定expected tip删除允许的ref。不默认force、-D或扩大到integration target，失败记录CLEANUP_PENDING并保留现场。
+
+#### 手工盘点的坑（261201 实战）
+
+- **不要手搓 `git status --short` 逐树扫**：漏 ignored、路径含空格（macOS `Application Support`）会让 `read` 截断、`grep` 把符号引用 `origin` 当分支混进删除列表导致整批 `push --delete` 失败。批量盘点一律先跑 `scripts/worktree-audit.sh`，它已把 ignored 计入 `KEEP_DIRTY`，并处理了路径与占用。
+- **按 OID 反查树会撞车**：多棵树停在同一个提交时，`rev-parse HEAD` 匹配到的不一定是目标树。删除时按 `git worktree list --porcelain` 的 `branch refs/heads/<name>` → `worktree <path>` 精确映射，且要求该分支只被一棵树占用。
+- **删除要白名单**：从归档目录的 `.source-oid` 反推"本轮释放了哪些分支"，只删这张清单；不要对"所有未被占用且未合并"的分支循环删——那会连别人正在写的 WIP 一起带走。
+- **远端 `push --tags` 要限定 refspec**：`git push origin --tags` 会把本地所有 tag 推上去；归档只推 `refs/tags/archive/branch/*:refs/tags/archive/branch/*`。
 
 #### 已验证的坑
 
@@ -167,6 +175,14 @@ git cherry origin/main <branch> | grep -c '^+'                # 补丁不在 bas
 #### 无 PR、有补丁分支的分组处置
 
 批量审计必然产出一批「有提交、没开 PR」的分支（PM 线的中间产物、当日未交付工作）。处置：**当日的保留**（可能还在写）；隔日的按体量与日期列成清单交给用户三选一——让对应 PM 线验收开 PR / 确认过时后删 / 指定归档。不要替用户处置这类分支（红线 §5）。
+
+### 3.4.1 堆积的早期信号与归档约定
+
+分支/worktree 堆到几十个再清，成本在"逐个核归属"而不是删除本身。把信号前移到创建与巡检两端：
+
+- **阈值提醒**：`git worktree list | wc -l` 超过 20，或本地分支超过默认主干 + 10，日常收口时在报告里点名数量与最老的几棵树，不等用户发现。阈值是提醒不是自动删除授权。
+- **归档 tag 约定**：已交付或用户确认归档的分支，删前打 `archive/branch/<分支名replace / 为 _>-<YYMMDD>` 并推远端，tag 即恢复入口；`backup/` 前缀只保留最近 N 个（默认 3），更早的转 tag 后删分支。归档 tag 不是删除授权，只是让删除可逆。
+- **宿主自管树登记**：Codex `--worktree` 会话、Orca workspace、`~/.codex/visualizations/<日期>/<会话>/` 下的树不在 `~/.codex/worktrees/` 里，最容易被漏掉。建树时按[本地 SOP §1](local-worktree-sop.md#1-确认目标与现场)登记归属；巡检时 `worktree list` 的全集要包含这些路径，不按目录猜。
 
 ### 3.5 PR 验收合并与取代关闭的执行 SOP（261002 实战）
 

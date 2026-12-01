@@ -95,6 +95,14 @@ exit 0
         self.git('update-ref', 'refs/remotes/origin/main', self.git('rev-parse','HEAD',repo=self.wt).stdout.strip())
         self.assertTrue(self.row(self.audit('worktree-audit.sh'), str(self.wt)).startswith('KEEP_DIRTY'))
 
+    def test_worktree_count_warning_only_above_threshold(self):
+        # Fixture has 2 registered worktrees (main + worker); default threshold is 20.
+        self.assertNotIn('WARN_WORKTREE_COUNT', self.audit('worktree-audit.sh'))
+        # Lowering the threshold below the real count emits the reminder; audit stays read-only.
+        out = self.audit('worktree-audit.sh', WORKTREE_AUDIT_THRESHOLD='1')
+        self.assertIn('WARN_WORKTREE_COUNT 注册 worktree 2 棵', out)
+        self.assertIn('阈值只是提醒不是删除授权', out)
+
     def test_same_named_historical_pr_not_current_delivery(self):
         (self.wt / 'new.txt').write_text('new content\n')
         self.git('add', 'new.txt', repo=self.wt); self.git('commit', '-m', 'new task', repo=self.wt)
