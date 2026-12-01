@@ -4,7 +4,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
 version: "1.9.1"
 description: 管理 Claude Code、Codex、OpenClaw、WorkBuddy/CodeBuddy 和 QoderWork Skills 的安装、版本追踪、更新检查与项目 Agent 初始化。支持从本地路径或 GitHub 仓库安装，优先以项目 `.claude/skills` 为单一来源，并识别 `.codebuddy`、`.workbuddy` 等全局配置根，避免嵌套误装。
-license: Complete terms in LICENSE.txt
+license: MIT
 ---
 
 # Skill Manager
@@ -27,7 +27,7 @@ license: Complete terms in LICENSE.txt
 
 执行安装、列表、卸载、更新时，脚本会从调用目录向上查找 Agent 配置目录：
 
-- 在 `/Users/maoking/.codex` 或其子目录调用时，目标为 `/Users/maoking/.codex/skills/`
+- 在 `~/.codex` 或其子目录调用时，目标为 `~/.codex/skills/`
 - 在 `~/.qoderworkcn` 或其子目录调用时，目标为 `~/.qoderworkcn/skills/`
 - 在项目根目录包含 `.codex/`、`.claude/`、`.openclaw/`、`.workbuddy/` 或 `.qoderworkcn/` 时，目标为对应配置目录下的 `skills/` 或 `commands/`
 - 在 `.codex/skills/`、`.claude/skills/`、`.openclaw/skills/`、`.qoderworkcn/skills/` 内调用时，目标为其上级配置目录
@@ -226,7 +226,7 @@ skill-manager install ~/dev/my-skills/
 skill-manager install ../other-project/.claude/skills/
 
 # 在 Codex 全局目录中调用时，安装到 ~/.codex/skills/
-cd /Users/maoking/.codex
+cd ~/.codex
 skill-manager install ~/dev/my-skills/pdf-tool
 
 # 在 QoderWork 全局目录中调用时，安装到 ~/.qoderworkcn/skills/

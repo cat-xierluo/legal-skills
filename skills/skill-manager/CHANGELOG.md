@@ -132,7 +132,7 @@
 ## [1.4.0] - 2026-05-17
 
 ### 新增
-- **Codex 目标目录支持**：在 `/Users/maoking/.codex` 或其子目录调用时，自动将 Skill/Command 安装到 `.codex/skills/` 或 `.codex/commands/`
+- **Codex 目标目录支持**：在 `~/.codex` 或其子目录调用时，自动将 Skill/Command 安装到 `.codex/skills/` 或 `.codex/commands/`
 - **项目级 Codex 配置识别**：当调用目录或上级目录包含 `.codex/`、`.claude/`、`.openclaw/` 时，自动选择对应 Agent 配置目录
 - **目标目录覆盖变量**：支持通过 `SKILL_MANAGER_TARGET_DIR` 显式指定目标 Agent 配置根目录
 

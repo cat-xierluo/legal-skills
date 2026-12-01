@@ -12,6 +12,12 @@ on:
       - "skills/release-workflow/scripts/test_validate_expert_suites.py"
       - "skills/release-workflow/scripts/update-readme.py"
       - "skills/release-workflow/scripts/test_update_readme.py"
+      - "skills/release-workflow/scripts/generate-release-notes.py"
+      - "skills/release-workflow/scripts/test_generate_release_notes.py"
+      - "skills/release-workflow/scripts/release-monorepo.sh"
+      - "skills/release-workflow/scripts/test-release-monorepo.sh"
+      - "skills/release-workflow/scripts/check-readme-coverage.py"
+      - "skills/release-workflow/scripts/test_check_readme_coverage.py"
       - ".github/workflows/expert-suite-preview.yml"
       - ".gitattributes"
   workflow_dispatch:
@@ -32,6 +38,13 @@ jobs:
 
       - name: Validate repository suites
         run: python3 skills/release-workflow/scripts/validate-expert-suites.py --mode source
+
+      - name: Release notes and README sync regression
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 skills/release-workflow/scripts/test_generate_release_notes.py
+          PYTHONDONTWRITEBYTECODE=1 python3 skills/release-workflow/scripts/test_update_readme.py
+          PYTHONDONTWRITEBYTECODE=1 python3 skills/release-workflow/scripts/test_check_readme_coverage.py
+          bash skills/release-workflow/scripts/test-release-monorepo.sh
 
       - name: Build preview packages
         run: SUITE_BUILD_MODE=preview bash skills/release-workflow/scripts/build-suite-zips.sh "pr-${{ github.event.pull_request.number || 'manual' }}"
