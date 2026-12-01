@@ -36,9 +36,9 @@
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.3.4（源码） | 按当前运行环境发现可用检索能力，统一核验和回填。源码待发布。 |
 | 2026-12-01 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.4（源码） | 分支清理补 ignored 材料保护与手工盘点盲区；worktree 超过 20 棵时在收口报告里提醒。源码待发布。 |
+| 2026-12-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.5（源码） | 明确申请件、证书、逐类项目和图样交接口径，商品清单支持可选单类别校验。源码待发布。 |
 | 2026-11-30 | 新上传 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.0 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
 | 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.8（源码） | 纠偏只接受确实变直的校正；本地 OCR 增加页数与可检索页交付门禁，失败不覆盖旧输出；新增按页段拆分文书。 |
-| 2026-11-30 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.4（源码） | 服务入口中立化：输出中的咨询建议不再指向特定个人，改为专业律师或备案商标代理机构。源码待发布。 |
 | 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.6（源码） | 支持手机直拍的身份证自动定位卡边、校正透视、裁成矩形，并把正反面合成 PDF。 |
 | 2026-11-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.3.1（源码） | 自有内容结合品牌配置与排版定色，同篇统一同类组件，构图和动作随段落变化。源码待发布。 |
 | 2026-11-25 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.2（源码） | 修复目标分支前进后创建 PR 与 squash 的隐私预检误拒，改用唯一共同祖先确定扫描范围。源码待发布。 |
@@ -319,7 +319,7 @@
 <td>专业·知产</td>
 <td style="word-break:break-word">商标服务助手，提供类别规划、可注册性初筛及申请材料准备。支持商品清单生成、商标说明撰写，整合尼斯分类与审查指南</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.7.4</td>
+<td style="text-align:center">v1.7.5</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a></td>
 <td><a href="https://github.com/cat-xierluo/trademark-assistant.skill">独立仓库</a>；所属套件：<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td></tr>
 <tr>

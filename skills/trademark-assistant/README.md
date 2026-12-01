@@ -53,6 +53,8 @@ uv run --with openpyxl python scripts/script.py --input goods.json --output 星�
 
 `goods.json` 为商品清单数据（JSON 数组，每项含类别、类似群、商品名称，序号自动生成）。脚本拒绝小数/布尔类别、类别与类似群不一致、非字符串商品名称及静默覆盖，详见 [SKILL.md](./SKILL.md) 的“商品清单输出格式”。
 
+需要限定单类时添加 `--expected-class 35`；不指定时仍支持多类。可选商品编码保留在交接 JSON 中，Excel 仍为原模板四列。
+
 ## 可以怎么用
 
 - “我想注册这个商标，请帮我做类别规划”

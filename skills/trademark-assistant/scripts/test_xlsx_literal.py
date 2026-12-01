@@ -15,8 +15,8 @@ HAS_OPENPYXL = importlib.util.find_spec('openpyxl') is not None
 
 @unittest.skipUnless(HAS_OPENPYXL, '需要已有 openpyxl；不自动安装')
 class LiteralWorkbookTests(unittest.TestCase):
-    def run_cli(self, items, output):
-        return subprocess.run([sys.executable, str(SCRIPT), '--output', str(output)],
+    def run_cli(self, items, output, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), '--output', str(output), *args],
             input=json.dumps(items, ensure_ascii=False), text=True, capture_output=True)
 
     def test_actual_workbook_keeps_names_literal_and_template_contract(self):
@@ -74,6 +74,38 @@ class LiteralWorkbookTests(unittest.TestCase):
             result = self.run_cli([{'类别':9,'类似群':'0901','商品名称':'=1+1'}], out)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(out.read_bytes(), b'SENTINEL')
+
+    def test_optional_expected_class_and_multiclass_compatibility(self):
+        from openpyxl import load_workbook
+        items = [{'类别': 35, '类似群': '3501', '商品名称': '广告', '商品编码': '350039'},
+                 {'类别': 36, '类似群': '3602', '商品名称': '金融服务'}]
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'goods.xlsx'
+            result = self.run_cli(items[:1], out, '--expected-class', '35')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            ws = load_workbook(out).active
+            self.assertEqual(ws.max_column, 4)
+            self.assertEqual([c.value for c in ws[2]], [1, 35, '3501', '广告'])
+            out.unlink()
+            for data in (items, items[1:]):
+                result = self.run_cli(data, out, '--expected-class', '35')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('--expected-class 35', result.stderr)
+                self.assertFalse(out.exists())
+            out.write_bytes(b'SENTINEL')
+            result = self.run_cli(items, out, '--expected-class', '35', '--force')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(out.read_bytes(), b'SENTINEL')
+            out.unlink()
+            for value in ('0', '46', '9.5'):
+                result = self.run_cli(items, out, '--expected-class', value)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(out.exists())
+            result = self.run_cli(items, out)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            ws = load_workbook(out).active
+            self.assertEqual(ws.max_column, 4)
+            self.assertEqual([ws.cell(i, 2).value for i in (2, 3)], [35, 36])
 
 if __name__ == '__main__':
     unittest.main()

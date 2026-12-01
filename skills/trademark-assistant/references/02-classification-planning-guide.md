@@ -15,6 +15,16 @@
 3. 从尼斯分类中确定候选类别（先读 `nice-classification-v13-2026/nice-classification-v13-2026-index.md`，再按需读取对应 `class-XX.md`）
 4. 结合业务阶段确定优先级
 
+## 申请件与项目选择
+
+- 报价或制表前确认证书需求。各类需独立注册证时逐件按一标一类申请。一标多类是一件申请，核准后一般发一本证书，按类分开不能通过常规修改实现。分别列明申请件数和类别数。[商标局关于证书的答复](https://www.cnipa.gov.cn/jact/front/mailpubdetail.do?sysid=13&transactId=368640) · [商标局关于按类分开的答复](https://www.cnipa.gov.cn/jact/front/mailpubdetail.do?sysid=13&transactId=500576)
+- 每类十项是基础收费档。按实际业务和合理计划选择项目，超过十项按现行规则估费。类似群用于判断审查中的近似风险，核定范围以获准的具体商品或服务为准。交接时列明逐类精确名称。[商标局收费答复](https://www.cnipa.gov.cn/art/2024/5/8/art_707_368.html) · [商标局商品分类指引](https://www.cnipa.gov.cn/module/download/downfile.jsp?classid=0&filename=a611ec53e8ad4ec0b696b9b0953c4417.pdf)
+- 第 35 类广告、商业管理辅助服务看是否向他人提供。自有品牌宣传按该品牌对应的实际商品或服务安排。金融服务通常属第 36 类，应按实际服务核对具体项目。营业执照用于核验主体及了解经营范围，服务项目和依法所需资质分别核实。[国家知识产权局第 35 类指引](https://www.cnipa.gov.cn/art/2022/12/7/art_66_180686.html) · [第 36 类注释](nice-classification-v13-2026/class-36.md)
+
+正式申报时复核当期收费和适用法源。部分驳回后的法定分割另按对应程序办理。[商标局关于分割申请的答复](https://www.cnipa.gov.cn/jact/front/mailpubdetail.do?sysid=14&transactId=453026)
+
+报价分别列代理费和官方规费。代理费按委托约定计算，官方规费按每件所含的类别及各类项目数估算，以实际缴费通知为准。
+
 ## 输出分层
 
 ### 核心类别（必保）

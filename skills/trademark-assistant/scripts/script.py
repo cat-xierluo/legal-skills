@@ -144,6 +144,8 @@ def main() -> None:
     ap.add_argument("--input", "-i", default="-", help="商品清单 JSON 路径，- 或缺省读 stdin")
     ap.add_argument("--output", "-o", required=True, help="输出 Excel 路径")
     ap.add_argument("--force", action="store_true", help="目标已存在时允许覆盖")
+    ap.add_argument("--expected-class", type=int, choices=range(1, 46), metavar="1-45",
+                    help="仅允许指定类别；缺省允许多类")
     args = ap.parse_args()
 
     if not TEMPLATE.exists():
@@ -156,6 +158,12 @@ def main() -> None:
         sys.exit(1)
 
     items = load_items(args)
+    if args.expected_class is not None:
+        mismatches = [str(i) for i, item in enumerate(items, 1)
+                      if item["类别"] != args.expected_class]
+        if mismatches:
+            log(f"[错误] 第 {', '.join(mismatches)} 项类别不符合 --expected-class {args.expected_class}。")
+            sys.exit(1)
 
     load_workbook = require_openpyxl()
     wb = load_workbook(TEMPLATE)
