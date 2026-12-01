@@ -2,7 +2,7 @@
 name: legal-case-analysis
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.3.1"
+version: "1.3.4"
 license: CC-BY-NC
 description: 综合案件研判与单项法律争点分析。用于根据已整理可读材料中的事实、证据和法源判断请求与抗辩、评估风险、制定诉讼或非诉策略，或就一个明确争点出具备忘录。覆盖起诉状证据初评、庭审复盘和上诉再审综合研判。新材料下载、解包、OCR、ASR、归档和重命名由 legal-material-organizer 先完成；仅解读一份判决书用 judgment-analysis。
 ---
@@ -24,7 +24,7 @@ description: 综合案件研判与单项法律争点分析。用于根据已整�
 | 下载、解包、OCR、ASR、整理、重命名或归档新材料 | `legal-material-organizer`；本 Skill 不主动调用它，也不代替其入库职责 |
 | 读懂这份判决、拆解裁判理由和文内疑点 | `judgment-analysis`；它无需本 Skill 前置 |
 | 整合起诉状、证据、庭审、判决等材料，判断请求/抗辩或完整上诉再审路径 | 本 Skill；按目标补足事实与法源 |
-| 围绕明确命题仅查法条或类案 | 当前可用法律检索 Skill；需要适用分析再回本 Skill |
+| 围绕明确命题仅查法条或类案 | 按 [检索衔接规则](references/legal-research-bridge.md) 选用当前可用的检索入口。需要适用分析时回本 Skill |
 | 围绕明确争点判断现有事实与法源能支持什么结论 | 本 Skill 的单项争点备忘录，按 [专项流程](references/single-issue-memo.md) 收口 |
 | 已有研判结论，组织成服务方案或汇报 | `legal-proposal-generator` |
 
@@ -34,14 +34,14 @@ description: 综合案件研判与单项法律争点分析。用于根据已整�
 
 1. 先整理事实，再适用法律。
 2. 先区分证据与陈述，再形成判断。
-3. 先核对已有法源，按需用 `yuandian-law-search` 或当前可用的法律检索工具补查，再基于已核范围进行分析。
+3. 优先复用已核法源，需要补查时按 [检索衔接规则](references/legal-research-bridge.md) 交接。
 4. 先提出检索问题，再引用法律依据。
 5. 诉讼场景优先使用要件式分析：请求权基础、构成要件、事实、证据、证明责任和抗辩逐项对应。
 6. 每个重要结论都应对应事实来源、证据来源或检索依据。
 7. 材料未提及的信息，标注“未提及”或“待补充”，不得自行补全。
 8. 对争议材料同时评价真实性、关联性、合法性和证明目的。
 9. 对涉及时效、期间、新旧法、司法解释变化的问题，必须单独校验。
-10. **不得凭记忆写出具体法条条号、司法解释全称或案号**。条号必须来自本次检索结果或用户提供的材料；未经检索时只写规则内容与法律名称（如「著作权法关于法定赔偿的规定」），并标注「条号待检索」。这条适用于报告全文，不限于管辖章节——凭记忆的条号看起来最专业，却是最危险的错误。
+10. **不得凭记忆写出具体法条条号、司法解释全称或案号**。具体引用须有可回查的已核法源；无法核实的依据写明待检索命题。现有材料只支持一般规则或法律名称时，注明依据及使用边界。这条适用于报告全文，不限于管辖章节——凭记忆的条号看起来最专业，却是最危险的错误。
 
 ## 输入
 
@@ -83,7 +83,7 @@ description: 综合案件研判与单项法律争点分析。用于根据已整�
 - 简版咨询答复：面向事实较少、目标单一的日常法律咨询，突出结论、主要理由、风险和下一步。
 - 内部分析报告：面向律师团队，重事实、证据、法理、风险和策略。
 - 客户说明版：面向非法律专业客户，表达更通俗，突出结论和行动建议。
-- 检索任务清单：面向 `yuandian-law-search` 或 `zhihe-legal-research`。
+- 检索任务清单：供当前检索入口执行，也可交给用户或同事补查。
 
 ## 工作方法
 
@@ -100,7 +100,7 @@ description: 综合案件研判与单项法律争点分析。用于根据已整�
 - `references/civil-commercial-analysis-workflow.md`：复杂民商事案件法律分析步骤。
 - `references/issue-spotting.md`：法律问题识别和问题树拆解规则，含权利束型案由的权项穷尽规则（人身权项/财产权项分列）、程序路径（主/并行/后续）识别规则与管辖分析衔接。
 - `references/legal-research-bridge.md`：法律检索衔接规则。
-- `references/legal-research-result-ingestion.md`：用户已提供检索存档时的回填规则（状态标记、来源等级、过时拦截）。
+- `references/legal-research-result-ingestion.md`：回填现有存档与本次检索结果（状态标记、来源等级、时间效力核验）。
 - `references/time-effectiveness-check.md`：多时间基准下的新旧法切换与时效检查固定输出表。
 - `references/argument-risk-assessment.md`：论证和风险评估规则。
 - `references/anonymization-output.md`：脱敏输出模式的触发、字段清单（含地域/住所地与组合识别风险）、保留项与边界（用于课程/竞赛/公开演示）。
