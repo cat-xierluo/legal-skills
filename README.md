@@ -34,7 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.3.3（源码） | 先发现当前会话的检索工具，缺决定性依据时按用户选择交付初步研判。源码待发布。 |
+| 2026-12-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.3.4（源码） | 按当前运行环境发现可用检索能力，统一核验和回填。源码待发布。 |
 | 2026-12-01 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.4（源码） | 分支清理补 ignored 材料保护与手工盘点盲区；worktree 超过 20 棵时在收口报告里提醒。源码待发布。 |
 | 2026-11-30 | 新上传 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.0 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
 | 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.8（源码） | 纠偏只接受确实变直的校正；本地 OCR 增加页数与可检索页交付门禁，失败不覆盖旧输出；新增按页段拆分文书。 |
@@ -259,7 +259,7 @@
 <td>通用·分析</td>
 <td style="word-break:break-word">综合案件研判与单项争点分析。消费已整理可读材料，输出证据立场、证明力评分、事实贡献、风险与策略，按需交付底稿或单项争点备忘录</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.3.3</td>
+<td style="text-align:center">v1.3.4</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip">已发布 v1.3.1</a></td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>

@@ -2,7 +2,7 @@
 name: legal-case-analysis
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.3.3"
+version: "1.3.4"
 license: CC-BY-NC
 description: 综合案件研判与单项法律争点分析。用于根据已整理可读材料中的事实、证据和法源判断请求与抗辩、评估风险、制定诉讼或非诉策略，或就一个明确争点出具备忘录。覆盖起诉状证据初评、庭审复盘和上诉再审综合研判。新材料下载、解包、OCR、ASR、归档和重命名由 legal-material-organizer 先完成；仅解读一份判决书用 judgment-analysis。
 ---
@@ -34,7 +34,7 @@ description: 综合案件研判与单项法律争点分析。用于根据已整�
 
 1. 先整理事实，再适用法律。
 2. 先区分证据与陈述，再形成判断。
-3. 优先复用已核法源。需要补查时，按 [检索衔接规则](references/legal-research-bridge.md) 交接检索、接收结果并处理缺口。
+3. 优先复用已核法源，需要补查时按 [检索衔接规则](references/legal-research-bridge.md) 交接。
 4. 先提出检索问题，再引用法律依据。
 5. 诉讼场景优先使用要件式分析：请求权基础、构成要件、事实、证据、证明责任和抗辩逐项对应。
 6. 每个重要结论都应对应事实来源、证据来源或检索依据。
