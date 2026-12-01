@@ -50,7 +50,7 @@
 复杂案件或需要专业判断的服务文档，应先完成法律分析：
 
 1. 用 `legal-case-analysis` 输出事实台账、法律问题树、检索清单、要件分析和风险建议。
-2. 必要时调用 `yuandian-law-search` 完成法条和类案检索。
+2. 必要时按[检索衔接规则](legal-research-bridge.md)补查法条和类案。
 3. 将分析结果交给 `legal-proposal-generator`，生成服务方案、建议书、沟通报告或结案汇报。
 
 ### 2. 简单文档可直接成文
