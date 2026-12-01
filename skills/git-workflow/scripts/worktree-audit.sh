@@ -62,6 +62,11 @@ while IFS= read -r line; do
       fi;;
   esac
 done <<< "$INFO"
+WT_TOTAL=$(printf '%s\n' "$INFO" | grep -c '^worktree ')
+WT_THRESHOLD="${WORKTREE_AUDIT_THRESHOLD:-20}"
+if [ "$WT_TOTAL" -gt "$WT_THRESHOLD" ]; then
+  printf 'WARN_WORKTREE_COUNT 注册 worktree %s 棵，超过提醒阈值 %s；按 references/branch-lifecycle-and-cleanup.md §3.4.1 在收口报告里点名数量与最老的树，阈值只是提醒不是删除授权\n' "$WT_TOTAL" "$WT_THRESHOLD"
+fi
 cat <<'NOTICE'
 
 本表只是候选，cwd 无命中不证明无 writer/Session。删除前核生命周期、精确 tip、全部本地材料备份及具名授权。

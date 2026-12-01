@@ -1,5 +1,23 @@
 # 变更日志
 
+## [1.27.4] - 2026-12-01
+
+### 改进
+
+- 清理合同补两处实战盲区。**ignored 也是材料**：`status --porcelain` 默认不显示 ignored，而 `.gitignore` 会把 `TASKS.md`、`DECISIONS.md`、`archive/`、`state/audit-*` 排除在外，这些树在 `status` 里"干净"、删树即丢（261201 盘点：74 棵树中 28 棵 status 干净但 ignored 里有任务卡与归档）。判定改用 `git ls-files --others --ignored --exclude-standard`；只有 `__pycache__`、`.pytest_cache`、`pack-skills/` 这类可再生产物算纯缓存；含材料的树先拷到仓外归档目录并附 `.source-oid`，再按授权删。
+- **手工盘点的坑**：不手搓 `status --short` 逐树扫（漏 ignored、路径含空格会截断、`grep` 会把符号引用 `origin` 混进删除列表导致整批 `push --delete` 失败）；批量盘点一律先跑 `worktree-audit.sh`。按 OID 反查树会撞车（多棵树停在同一提交），删除按 `worktree list --porcelain` 的 branch→path 精确映射且要求唯一占用；删除白名单从归档目录 `.source-oid` 反推，不对"所有未占用且未合并"循环删；归档 tag 只推 `refs/tags/archive/branch/*`，不用 `--tags`。
+- **堆积早期信号**：新增 §3.4.1。worktree 超过 20 棵或本地分支超过默认主干 +10 时，收口报告点名数量与最老的树（提醒不是删除授权）；已归档分支删前打 `archive/branch/<名>-<YYMMDD>` 推远端，`backup/` 只留最近 3 个；宿主自管树（Codex `--worktree`、Orca workspace、`~/.codex/visualizations/`）最易漏，建树时按 [本地 SOP §1](references/local-worktree-sop.md#1-确认目标与现场)登记归属。
+- [本地 Worktree SOP §1](references/local-worktree-sop.md#1-确认目标与现场) 增加建树即登记：归属、生命周期、回收条件；宿主自管树同样登记。
+- [SKILL.md 场景路由](SKILL.md) 的清理入口补一句"不要手搓 `status --short` 逐树扫"。
+
+### 新增
+
+- `worktree-audit.sh` 输出 `WARN_WORKTREE_COUNT`：注册 worktree 数超过阈值（默认 20，可用 `WORKTREE_AUDIT_THRESHOLD` 调整）时提示，仍为只读、不删除。
+
+### 验证
+
+- `test-cleanup-audits.py` 12 项通过，新增 `test_worktree_count_warning_only_above_threshold`（低于阈值不输出、压低阈值后输出且审计未改动任何文件）；既有 `test_dirty_and_ignored_material_preserved` 覆盖 ignored 材料保留。
+
 ## [1.27.3] - 2026-11-28
 
 ### 修复
