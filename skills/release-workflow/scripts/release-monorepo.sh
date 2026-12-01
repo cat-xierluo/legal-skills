@@ -228,9 +228,11 @@ main() {
     echo "下载链接继续使用 releases/latest；显式 tag 链接由 update-readme workflow 更新"
 
     project_key="${PROJECT_KEY:-legal-skills}"
-    python3 "$(dirname "${BASH_SOURCE[0]}")/generate-release-notes.py" "$repo" "$REPO_TAG" "$project_key" \
-        2>/dev/null || \
-    python3 "$(dirname "${BASH_SOURCE[0]}")/generate-release-notes.py" "$repo" "$REPO_TAG"
+    # notes 生成器按 OUTPUT_DIR 下的本次产物决定哪些条目可下载;
+    # 驱动脚本的产物目录由 RELEASE_OUTPUT_DIR 决定,必须显式传过去。
+    OUTPUT_DIR="$PACK_DIR" python3 "$(dirname "${BASH_SOURCE[0]}")/generate-release-notes.py" \
+        "$repo" "$REPO_TAG" "$project_key" 2>/dev/null || \
+    OUTPUT_DIR="$PACK_DIR" python3 "$(dirname "${BASH_SOURCE[0]}")/generate-release-notes.py" "$repo" "$REPO_TAG"
     echo "Release notes 复验稿: .release-notes.md"
 }
 

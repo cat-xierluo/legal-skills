@@ -33,7 +33,8 @@
      单独计数为 {suites},不混入 skill 总数 {total}
   4. 清点 EXPERT_SUITES_ROOT(默认 expert-suites/)下各套件的 README/CHANGELOG,
      渲染「专家套件」清单节(目录缺失时整节省略,向后兼容无套件项目)
-  5. 拼装结构化 release notes
+  5. 拼装结构化 release notes;若 OUTPUT_DIR 下存在本次构建的 zip,则在
+     最近更新表和专家套件表中附上对应的 Release 下载链接
 
 依赖:仅 Python 3 标准库(解析 YAML 用内置正则简化,如需完整 YAML 可加 PyYAML)。
 """
@@ -213,13 +214,24 @@ def extract_recent_updates(readme_text: str, source_marker: str = "🆕 最近�
         if date == "日期" or skill_cell == "Skill":
             continue
         # 提取 skill 名称(去掉 [name](path) 格式的链接)
-        skill_match = re.search(r"\[([^\]]+)\]", skill_cell)
-        skill = skill_match.group(1) if skill_match else skill_cell
+        skill_match = re.search(r"\[([^\]]+)\]\(([^)]+)\)", skill_cell)
+        if skill_match:
+            skill, skill_path = skill_match.group(1), skill_match.group(2)
+        else:
+            skill, skill_path = skill_cell, ""
+        # 版本列可能已带下载链接(README 回写后),拆出版本号与链接
+        version_match = re.search(r"\[([^\]]+)\]\(([^)]+)\)", version)
+        version_text = version_match.group(1) if version_match else version
+        # 只保留版本号(去掉"（源码）"等说明),用于与本次产物精确比对
+        number_match = re.search(r"v?\d+\.\d+\.\d+", version_text)
+        version_number = number_match.group(0) if number_match else ""
         rows.append({
             "date": date,
             "kind": kind,
             "skill": skill,
-            "version": version,
+            "skill_path": skill_path,
+            "version": version_text,
+            "version_number": version_number,
             "summary": summary,
         })
     return rows[:top_n]
@@ -250,6 +262,34 @@ def count_built_zips(output_dir: Path) -> tuple[int, int]:
         else:
             skills += 1
     return skills, suites
+
+
+def collect_built_assets(pack_dir: Path) -> dict[str, str]:
+    """把 OUTPUT_DIR 下的 zip 名映射为 slug -> 文件名(如 lawyer-ip-draft -> lawyer-ip-draft-0.3.1.zip)。
+
+    套件 zip 以 suite- 前缀区分,映射键为 suite-<id>。只认本次构建产物,
+    不用 releases/latest 占位,避免 notes 声明一个并不存在的资产。
+    """
+    assets: dict[str, str] = {}
+    if not pack_dir.is_dir():
+        return assets
+    for path in pack_dir.iterdir():
+        if not path.is_file() or path.suffix != ".zip":
+            continue
+        stem = path.stem
+        m = re.fullmatch(r"(.+)-(\d+\.\d+\.\d+)", stem)
+        if m:
+            assets[m.group(1)] = path.name
+    return assets
+
+
+def asset_version(asset: str) -> str:
+    m = re.search(r"-(\d+\.\d+\.\d+)\.zip$", asset)
+    return m.group(1) if m else ""
+
+
+def release_download(repo: str, tag: str, asset: str) -> str:
+    return f"https://github.com/{repo}/releases/download/{tag}/{asset}"
 
 
 def collect_expert_suites(suites_root: Path) -> list[dict]:
@@ -287,6 +327,10 @@ def collect_expert_suites(suites_root: Path) -> list[dict]:
             content = stripped.lstrip("> ").strip()
             if content.startswith(("[", "![", "<")):
                 continue
+            # 跳过套件页顶部的发布状态占位行(如"整套源码 v0.1.0 待发布"),
+            # 它不是套件定位描述
+            if re.match(r"整套源码 v\d+\.\d+\.\d+", content):
+                continue
             summary = content
             break
         m = re.search(r"## \[?v?([0-9]+\.[0-9]+\.[0-9]+)\]?", changelog.read_text())
@@ -312,6 +356,7 @@ def render_body(
     skill_count: int,
     notes_cfg: dict | None = None,
     suites: list[dict] | None = None,
+    assets: dict[str, str] | None = None,
 ) -> str:
     """生成 release notes 主体。
 
@@ -329,7 +374,14 @@ def render_body(
     n = len(recent)
     total = skill_count or n
     suites = suites or []
+    assets = assets or {}
     label = notes_cfg.get("project_label") or repo.split("/")[-1]
+
+    def linked(label_text: str, slug: str) -> str:
+        asset = assets.get(slug)
+        if asset:
+            return f"[{label_text}]({release_download(repo, tag, asset)})"
+        return label_text
 
     # 简介(支持项目级模板覆盖)
     install_cfg = notes_cfg.get("install", {}) if isinstance(notes_cfg.get("install"), dict) else {}
@@ -359,8 +411,23 @@ def render_body(
             summary = r["summary"]
             if len(summary) > 80:
                 summary = summary[:77] + "..."
+            # 最近更新行可能指向单 Skill 或专家套件;按实际构建产物决定是否可下载
+            suite_match = re.search(r"expert-suites/([a-z0-9-]+)/?", r.get("skill_path", ""))
+            if suite_match:
+                slug = f"suite-{suite_match.group(1)}"
+                version_text = r["version"].replace("（源码）", "")
+            else:
+                slug = r.get("skill_path", "").rstrip("/").rsplit("/", 1)[-1] or r["skill"]
+                version_text = r["version"].replace("（源码）", "")
+            # 历史更新行(旧版本)不指向本次产物,避免"文字 v2.18.6、链接 2.18.8"
+            downloadable = slug in assets and (
+                not r.get("version_number")
+                or asset_version(assets[slug]) == r["version_number"].lstrip("v")
+            )
+            skill_cell = linked(f"**{r['skill']}**", slug) if downloadable else f"**{r['skill']}**"
+            version_cell = linked(version_text, slug) if downloadable else version_text
             lines.append(
-                f"| {r['date']} | **{r['skill']}** | {r['version']} | {summary} |"
+                f"| {r['date']} | {skill_cell} | {version_cell} | {summary} |"
             )
         lines.append("")
 
@@ -379,8 +446,10 @@ def render_body(
             summary = s["summary"]
             if len(summary) > 70:
                 summary = summary[:67] + "..."
+            suite_cell = linked(f"**{s['id']}**", f"suite-{s['id']}")
+            version_cell = linked(s["version"], f"suite-{s['id']}") if s["version"] else s["version"]
             lines.append(
-                f"| **{s['id']}** | {s['version']} | {s['members']} 个 Skill | {summary} |"
+                f"| {suite_cell} | {version_cell} | {s['members']} 个 Skill | {summary} |"
             )
         lines.append("")
 
@@ -461,6 +530,7 @@ def main() -> int:
     # 套件 zip(suite-* 前缀)单列,不混入 skill 总数。
     pack_dir = Path(os.environ.get("OUTPUT_DIR", "pack-skills"))
     built_skills, built_suites = count_built_zips(pack_dir)
+    assets = collect_built_assets(pack_dir)
     skill_count = built_skills or extract_skill_count(readme_text)
     suites_root = Path(os.environ.get("EXPERT_SUITES_ROOT", "expert-suites"))
     suites = collect_expert_suites(suites_root)
@@ -472,7 +542,7 @@ def main() -> int:
             "请核查构建是否完整",
             file=sys.stderr,
         )
-    body = render_body(repo, tag, recent, skill_count, notes_cfg, suites)
+    body = render_body(repo, tag, recent, skill_count, notes_cfg, suites, assets)
 
     output_path.write_text(body)
     label = notes_cfg.get("project_label") or repo.split("/")[-1]
