@@ -2,7 +2,7 @@
 name: court-sms
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.0"
+version: "1.7.1"
 license: MIT
 description: 处理法院短信和送达链接，识别立案或开庭通知，下载并归档文书，核对送达证据及期限。zxfw 链接先用 download_zxfw.py 只读探测，按需核验，明确授权后才签收。适用于送达材料处理和事实报告。
 ---
@@ -37,7 +37,7 @@ python3 "$SKILL_DIR/scripts/env_check.py"
 | `downloaded` | 全部文书通过基础检查 | 记下 `manifest_path`，进入 ③ |
 | `partial` / `empty` / `error` | 部分失败、空或出错 | 下载器在原会话内处理一次可识别的附件 403 补下载。仍有失败时保留已下载件，按 [platform-guides.md](references/platform-guides.md) 串行补齐 |
 | `needs_config` | API 要求核验但本机缺律师配置 | 按 `identity.next_action` 查 [身份核验与失败问答](references/lawyer-identity.md) |
-| `identity_blocked` | 核验被拒或预算耗尽 | `next_action=ask_recipient_mobile_last4` → **向用户询问该短信实际接收手机号后四位**，用 `--identity-stdin` + `--retry-identity-from` 续跑；`check_delivery_registration` → 停止，提示核对法院登记 |
+| `identity_blocked` | 核验被拒或预算耗尽 | 保留同一暂存根目录和 `manifest_path`。`ask_recipient_mobile_last4` 时询问**该条短信实际接收手机号后四位**，然后结束本轮等待回答。收到回答后才用 `--identity-stdin` + `--retry-identity-from` 续跑。`check_delivery_registration` 时提示核对法院登记 |
 
 硬约束：
 - **不读 `config/lawyers.json` 的内容、不把后四位写进命令参数、不先试号码**。凭据只来自脚本已匹配的本机配置或用户口述；**禁止从案件档案（case.yaml / 案件信息.md）取当事人证件号或手机号去试**。

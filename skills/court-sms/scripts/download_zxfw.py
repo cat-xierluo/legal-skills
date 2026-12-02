@@ -291,6 +291,37 @@ def identity_retry_progress(path, fingerprint):
     return used, limit, canonical, receipt, identity["status"]
 
 
+def pending_identity_result(staging_root, fingerprint):
+    newest_rejection = None
+    newest_verification = -1
+    for path in staging_root.glob("zxfw-*/download-manifest.json"):
+        if path.is_symlink() or path.parent.is_symlink():
+            continue
+        try:
+            previous = json.loads(path.read_text(encoding="utf-8"))
+            if (previous["platform"] != "zxfw" or previous["delivery_fingerprint"] != fingerprint
+                    or previous["manifest_path"] != str(path.resolve())):
+                continue
+            modified = path.stat().st_mtime_ns
+            status = previous["identity"]["status"]
+            if status == "verified":
+                newest_verification = max(newest_verification, modified)
+            elif status == "rejected" and (newest_rejection is None or modified > newest_rejection[0]):
+                identity_retry_progress(path, fingerprint)
+                newest_rejection = (modified, previous)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    if newest_rejection is not None and newest_rejection[0] >= newest_verification:
+        previous = newest_rejection[1]
+        if os.path.lexists(previous["manifest_path"] + ".retry-used"):
+            return {**previous, "identity": {
+                "status": "unknown", "reason": "identity_retry_already_used",
+                "next_action": "check_delivery_registration",
+            }}
+        return previous
+    return None
+
+
 def fetch_documents(
     params: Dict[str, str], *, timeout: float = REQUEST_TIMEOUT, attempts: int = ATTEMPTS,
     sleeper: Callable[[float], None] = time.sleep,
@@ -489,6 +520,10 @@ def run(
 
     params = extract_url_params(raw_url)
     fingerprint = hashlib.sha256(json.dumps(params, sort_keys=True).encode("utf-8")).hexdigest()
+    if identity_retry_from is None:
+        pending = pending_identity_result(output_dir, fingerprint)
+        if pending is not None:
+            return {**pending, "reused_manifest": True}
     used = 0
     limit = min(MAX_IDENTITY_ATTEMPTS, max(1, int(identity_attempts)))
     retry_manifest = None
