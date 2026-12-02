@@ -20,6 +20,76 @@ PARAMS = {"qdbh": "Q", "sdbh": "S", "sdsin": "T"}
 PDF = b"%PDF-1.4\n% synthetic download fixture\n%%EOF\n"
 
 
+class RefreshTests(unittest.TestCase):
+    def test_http_403_refresh_reuses_successful_file_and_never_replays_receipt(self):
+        with tempfile.TemporaryDirectory() as temp:
+            staging = Path(temp)
+            first_list = [{**item, "c_wsbh": f"demo-{index}"} for index, item in enumerate(documents())]
+            receipt = mock.Mock(return_value={"status": "unknown", "reason": "receipt_response_unknown"})
+
+            def partial_download(url, destination, **kwargs):
+                if url == first_list[1]["wjlj"]:
+                    raise helper.PermanentApiError("http_403")
+                write_pdf(url, destination, **kwargs)
+
+            fresh = [{**item, "wjlj": f"https://signed.example/fresh/{index}"}
+                     for index, item in enumerate(reversed(first_list))]
+            fresh.append({**fresh[0], "c_wsbh": "demo-unrelated", "wjlj": "https://signed.example/unrelated"})
+            lists = mock.Mock(side_effect=[helper.IdentityRequiredApiError(), (first_list, 1), (fresh, 1)])
+            verify = mock.Mock(return_value={"status": "verified", "attempts": [{"status": "verified"}]})
+            downloader = mock.Mock(side_effect=partial_download)
+            result = helper.run(
+                DELIVERY_URL, staging, receipt_authorized=True, receipt_sender=receipt,
+                fetcher=lists, downloader=downloader,
+                gate_checker=mock.Mock(return_value={"status": "required"}), identity_checker=verify,
+            )
+            receipt.assert_called_once()
+            verify.assert_called_once()
+            self.assertEqual(lists.call_count, 3)
+            self.assertIs(lists.call_args.kwargs["requester"], verify.call_args.kwargs["requester"])
+            self.assertEqual(result["status"], "downloaded")
+            self.assertEqual(result["receipt"]["status"], "unknown")
+            self.assertEqual(result["document_count"], 2)
+            self.assertEqual([item["document_id"] for item in result["documents"]], ["demo-0", "demo-1"])
+            self.assertEqual(Path(result["documents"][0]["file"]).read_bytes(), PDF)
+            self.assertEqual([call.args[0] for call in downloader.call_args_list],
+                             [first_list[0]["wjlj"], first_list[1]["wjlj"], fresh[0]["wjlj"]])
+
+    def test_http_403_refresh_failure_keeps_downloaded_document(self):
+        with tempfile.TemporaryDirectory() as temp:
+            first, expired = documents()
+            expired["c_wsmc"] = "decision"
+
+            def partial_download(url, destination, **kwargs):
+                if url == expired["wjlj"]:
+                    raise helper.PermanentApiError("http_403")
+                write_pdf(url, destination, **kwargs)
+
+            lists = mock.Mock(side_effect=[([first, expired], 1), helper.IdentityRequiredApiError()])
+            result = helper.run(DELIVERY_URL, Path(temp), fetcher=lists, downloader=partial_download,
+                                gate_checker=mock.Mock(side_effect=AssertionError("unexpected identity check")))
+            self.assertEqual(result["status"], "partial")
+            self.assertEqual(result["link_refresh"]["status"], "failed")
+            self.assertEqual(result["failures"][0]["reason"], "http_403")
+            self.assertEqual(Path(result["documents"][0]["file"]).read_bytes(), PDF)
+
+    def test_missing_document_id_requires_unique_title_format_and_court(self):
+        with tempfile.TemporaryDirectory() as temp:
+            expired = documents()[0]
+            fresh = {**expired, "wjlj": "https://signed.example/fresh"}
+            for fresh_list, status in (([fresh], "downloaded"), ([fresh, dict(fresh)], "error")):
+                with self.subTest(status=status):
+                    lists = mock.Mock(side_effect=[([expired], 1), (fresh_list, 1)])
+                    downloader = mock.Mock(side_effect=[helper.PermanentApiError("http_403"), None])
+                    def download(url, destination, **kwargs):
+                        downloader(url, destination, **kwargs)
+                        write_pdf(url, destination)
+
+                    result = helper.run(DELIVERY_URL, Path(temp), fetcher=lists, downloader=download)
+                    self.assertEqual(result["status"], status)
+                    self.assertEqual(downloader.call_count, 2 if status == "downloaded" else 1)
+
+
 class Response(io.BytesIO):
     def __init__(self, data, headers=None):
         super().__init__(data)

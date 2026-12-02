@@ -48,32 +48,6 @@ except ImportError:
     print("缺少依赖 PyYAML，请运行: python3 -m pip install PyYAML", file=sys.stderr)
     raise SystemExit(1)
 
-
-def _pyyaml_version_tuple(text):
-    parts = []
-    for token in re.split(r"[.]", str(text or "")):
-        if token.isdigit():
-            parts.append(int(token))
-        else:
-            break
-    return tuple(parts) if parts else (0,)
-
-
-# PyYAML < 5.1 在 Python 3.10+ 上导入即崩（collections.Hashable 已移除）；
-# 5.1～6.0 在 3.12+ 上 safe_load 可能触发 DeprecationWarning。统一要求 >= 6.0.2，
-# 并给出可直接执行的修复命令，避免在新机器上只看到一段栈回溯。
-_PYYAML_MIN = (6, 0, 2)
-if _pyyaml_version_tuple(getattr(yaml, "__version__", "")) < _PYYAML_MIN:
-    _have = getattr(yaml, "__version__", "未知")
-    _msg = (
-        "PyYAML 版本过旧（当前 %s，需 >= 6.0.2）：在 Python %s 上会报 "
-        "AttributeError: module 'collections' has no attribute 'Hashable'。\n"
-        "  修复：%s -m pip install -U \"PyYAML>=6.0.2\"\n"
-        "  或改用其他已装新版 PyYAML 的解释器运行本脚本（如 /usr/bin/python3）。"
-    ) % (_have, sys.version.split()[0], sys.executable)
-    print(_msg, file=sys.stderr)
-    raise SystemExit(1)
-
 # ---------------------------------------------------------------------------
 # 常量与契约枚举（与 schema.md v4.0 对齐）
 # ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # 常见法院短信格式参考（按需读取）
 
-## 常见法院短信格式参考
+先判断是送达链接、含链接的短信，还是无链接通知。链接和案号规则见 [sms-patterns.json](sms-patterns.json)。无链接通知只报告可读出的立案、开庭或其他事项。短信称呼用于识别接收人，当事人及案号以实际文书为准。
 
 ### 文书送达短信
 
@@ -50,6 +50,3 @@ http://dzsd.hbfy.gov.cn/hb/msg=XXXXXXX
 验证码：A1B2C3
 请点击链接查收：https://sfpt.cdfy12368.gov.cn/sfsdw//r/xxxxxxxxxxxx
 ```
-
----
-

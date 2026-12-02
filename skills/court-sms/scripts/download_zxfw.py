@@ -22,6 +22,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from lawyer_config import DEFAULT_PATH, ProfileError, load_profiles, normalize_mobile_last4, select_identity
@@ -432,6 +433,21 @@ def _unique_destination(output_dir: Path, title: str, extension: str, used: set)
     return candidate
 
 
+def _document_key(item: Any) -> Optional[tuple]:
+    if not isinstance(item, dict):
+        return None
+    doc_id = item.get("c_wsbh")
+    if isinstance(doc_id, str) and doc_id.strip():
+        return ("document_id", doc_id)
+    title, url = item.get("c_wsmc"), item.get("wjlj")
+    if not isinstance(title, str) or not title.strip() or not isinstance(url, str) or not url:
+        return None
+    court = item.get("c_fymc")
+    if court is not None and not isinstance(court, str):
+        return None
+    return ("metadata", title, _safe_extension(item.get("c_wjgs"), url), court or "")
+
+
 def run(
     raw_url: str,
     output_dir: Path,
@@ -587,10 +603,11 @@ def run(
         manifest["api_attempts"] = attempts_used
         used_paths: set = {manifest_path}
         failures = []
-        for index, item in enumerate(documents, start=1):
+        downloaded = {}
+
+        def download_one(index, item):
             if not isinstance(item, dict) or not item.get("wjlj") or not item.get("c_wsmc"):
-                failures.append({"index": index, "reason": "missing_name_or_download_url"})
-                continue
+                return {"index": index, "reason": "missing_name_or_download_url"}
             title = _safe_title(item.get("c_wsmc"))
             extension = _safe_extension(item.get("c_wjgs"), str(item["wjlj"]))
             destination = _unique_destination(output_dir, title, extension, used_paths)
@@ -599,15 +616,54 @@ def run(
                 validate_file(destination, extension)
             except Exception as error:
                 reason = str(error) if isinstance(error, (PermanentApiError, TransientDownloadError)) else type(error).__name__
-                failures.append({"index": index, "name": title, "reason": reason})
-                continue
-            manifest["documents"].append({
+                used_paths.discard(destination)
+                return {"index": index, "name": title, "reason": reason}
+            downloaded[index] = {
                 "name": title,
                 "file": str(destination.resolve()),
                 "court_name": item.get("c_fymc"),
                 "document_id": item.get("c_wsbh"),
                 "format": item.get("c_wjgs"),
-            })
+            }
+            return None
+
+        for index, item in enumerate(documents, start=1):
+            failure = download_one(index, item)
+            if failure:
+                failures.append(failure)
+        if any(failure["reason"] == "http_403" for failure in failures):
+            original_keys = [_document_key(item) for item in documents]
+            occurrences = Counter(original_keys)
+            retryable = {
+                failure["index"]: original_keys[failure["index"] - 1]
+                for failure in failures
+                if failure["reason"] == "http_403" and original_keys[failure["index"] - 1] is not None
+                and occurrences[original_keys[failure["index"] - 1]] == 1
+            }
+            if retryable:
+                try:
+                    fresh, refresh_attempts = fetcher(params, timeout=timeout, attempts=attempts, requester=requester)
+                except (PermanentApiError, TransientDownloadError) as error:
+                    manifest["link_refresh"] = {"status": "failed", "reason": str(error)}
+                else:
+                    fresh_keys = [_document_key(item) for item in fresh]
+                    fresh_counts = Counter(fresh_keys)
+                    by_key = {key: item for key, item in zip(fresh_keys, fresh) if fresh_counts[key] == 1}
+                    remaining = []
+                    recovered = 0
+                    for failure in failures:
+                        index = failure["index"]
+                        key = retryable.get(index)
+                        if key is not None and key in by_key:
+                            failure = download_one(index, by_key[key])
+                            if failure is None:
+                                recovered += 1
+                        if failure:
+                            remaining.append(failure)
+                    failures = remaining
+                    manifest["link_refresh"] = {"status": "checked", "attempts": refresh_attempts,
+                                                "recovered": recovered}
+        manifest["documents"] = [downloaded[index] for index in sorted(downloaded)]
         manifest["status"] = (
             "empty" if not documents else "downloaded" if not failures
             else "partial" if manifest["documents"] else "error"

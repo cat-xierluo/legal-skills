@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -13,6 +14,7 @@ import archive_document as ad
 
 SCRIPT = Path(__file__).with_name("archive_document.py")
 RECEIVED = dt.date(2026, 12, 2)
+RECORD_INPUT = {"sms_raw": "合成短信", "received_at": "2026-12-02T09:41:00+08:00"}
 
 
 class CaseNoTests(unittest.TestCase):
@@ -55,7 +57,7 @@ def make_manifest(root: Path, name: str = "民初434测试-判决 .pdf") -> Path
 class PlanTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self._tmp.name)
+        self.root = Path(self._tmp.name).resolve()
         self.case = make_tree(self.root)
         self.manifest = make_manifest(self.root)
 
@@ -64,7 +66,7 @@ class PlanTests(unittest.TestCase):
 
     def _plan(self, **kw):
         return ad.plan(self.manifest, kw.get("case_no", "（2099）示例法院知民初0000号"), kw.get("parties", []),
-                       self.root, kw.get("received", RECEIVED), self.root, kw.get("rename"))
+                       self.root, kw.get("received", RECEIVED), self.root, kw.get("rename"), kw.get("case_choice"))
 
     def test_case_no_match_targets_court_subdir_with_yymmdd_name(self):
         p = self._plan()
@@ -86,8 +88,40 @@ class PlanTests(unittest.TestCase):
 
     def test_parties_match_with_cross_court_warning(self):
         p = self._plan(case_no="（2099）示例法院知民初0001号", parties=["测试", "示例"])
-        self.assertEqual(p["match"]["by"], "parties")
+        self.assertEqual(p["status"], "case_selection_required")
+        p = self._plan(case_no="（2099）示例法院知民初0001号", parties=["测试", "示例"], case_choice=self.case)
+        self.assertEqual(p["match"]["by"], "confirmed_case_dir")
+        self.assertIn("（2099）示例法院知民初0001号", p["items"][0]["name"])
         self.assertEqual(len(p["warnings"]), 1)
+
+    def test_duplicate_case_number_requires_selection(self):
+        second = self.root / "260102 独立目录"
+        second.mkdir()
+        (second / "case.yaml").write_text("法院案号: （2099）示例法院知民初0000号\n", encoding="utf-8")
+        p = self._plan()
+        self.assertEqual(p["status"], "case_selection_required")
+        self.assertEqual(len(p["match"]["candidates"]), 2)
+        self.assertIsNone(p["match"]["dir"])
+
+    def test_same_parties_without_known_numbers_require_selection(self):
+        second = self.root / "260102 测试 与 示例 另案"
+        second.mkdir()
+        p = self._plan(case_no="（2099）示例法院知民初0001号", parties=["测试", "示例"])
+        self.assertEqual(p["status"], "case_selection_required")
+        self.assertEqual(len(p["match"]["candidates"]), 2)
+        self.assertIsNone(p["match"]["dir"])
+
+    def test_missing_case_number_never_creates_with_configured_or_explicit_root(self):
+        config = self.root / "config"
+        config.mkdir()
+        (config / "workspace.json").write_text(json.dumps({"case_root": str(self.root)}), encoding="utf-8")
+        with mock.patch.object(ad, "CONFIG_DIR", config):
+            for root in (None, self.root):
+                p = ad.plan(self.manifest, "", [], root, RECEIVED, self.root, None)
+                self.assertEqual(p["status"], "case_number_required")
+                with self.assertRaises(ValueError):
+                    ad.apply_plan(p)
+        self.assertFalse(any("未知案号" in folder.name for folder in self.root.iterdir()))
 
     def test_no_match_creates_dir_under_root(self):
         p = self._plan(case_no="（2099）另一法院民初0000号", parties=["甲", "乙"])
@@ -95,11 +129,21 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(p["status"], "planned")
         self.assertTrue(p["target_dir"].endswith("08 - 🏛️ 法院送达"))
 
-    def test_no_match_in_plain_cwd_refuses(self):
+    def test_no_match_in_plain_cwd_preserves_default_creation_and_name(self):
         with tempfile.TemporaryDirectory() as d:
-            p = ad.plan(self.manifest, "（2099）另一法院民初0000号", ["张三", "李四"], None, RECEIVED, Path(d), None)
-            self.assertEqual(p["status"], "no_match_in_cwd")
-            self.assertIn("next", p)
+            directory = Path(d).resolve()
+            with mock.patch.object(ad, "CONFIG_DIR", directory / "absent"):
+                p = ad.plan(self.manifest, "（2099）另一法院民初0000号", ["示例甲", "示例乙"],
+                            None, RECEIVED, directory, None)
+            self.assertEqual(p["status"], "planned")
+            self.assertTrue(p["will_create_case_dir"])
+            target = Path(p["items"][0]["dest"])
+            self.assertIn(directory, target.parents)
+            self.assertFalse(target.exists())
+            self.assertEqual(p["items"][0]["convention"], "legacy(default)")
+            self.assertTrue(target.name.endswith("_20261202收.pdf"))
+            ad.apply_plan(p, move=False)
+            self.assertTrue(target.is_file())
 
     def test_cwd_is_case_dir_archives_in_place(self):
         p = ad.plan(self.manifest, "（2099）示例法院知民初0000号", [], None, RECEIVED, self.case, None)
@@ -134,14 +178,92 @@ class ApplyAndRecordTests(unittest.TestCase):
             self.assertNotEqual(first, second)
             self.assertTrue(second.name.endswith("_2.pdf"))
             with mock.patch.object(ad, "ARCHIVE_DIR", root / "skill-archive"):
-                out = ad.write_record(p1, "【示例人民法院】测试你好", "2026-12-02T09:41:00+08:00",
-                                      kw["case_no"], [], "https://zxfw.example/x", manifest, None)
-            rec = out["record"]
+                out = ad.write_record(p1, RECORD_INPUT, [])
+                later = ad.write_record(p2, RECORD_INPUT, [])
+            rec = json.loads(Path(out["record_path"]).read_text(encoding="utf-8"))
+            self.assertNotEqual(out["record_path"], later["record_path"])
             self.assertEqual(rec["download"]["status"], "success")
+            self.assertFalse(Path(rec["archive"]["target_path"]).is_absolute())
+            self.assertNotIn("sms_raw", out)
             self.assertEqual(rec["document"]["service"]["status"], "pending")
             self.assertEqual(rec["document"]["deadline_status"], "pending")
             self.assertIsNone(rec["document"]["appeal_deadline"])
             self.assertEqual(oct(os.stat(out["record_path"]).st_mode & 0o777), "0o600")
+
+    def test_cli_applies_reviewed_target_after_new_case_appears(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            original = make_tree(root)
+            manifest = make_manifest(root)
+            planned = subprocess.run([sys.executable, str(SCRIPT), "plan", "--manifest", str(manifest),
+                                      "--case-no", "（2099）示例法院知民初0000号"],
+                                     cwd=root, check=True, capture_output=True, text=True)
+            plan_path = root / "plan.json"
+            plan_path.write_text(planned.stdout, encoding="utf-8")
+            other_case = root / "260102 合成同案号目录"
+            other_case.mkdir()
+            (other_case / "case.yaml").write_text("法院案号: （2099）示例法院知民初0000号\n", encoding="utf-8")
+            applied = subprocess.run([sys.executable, str(SCRIPT), "apply", "--plan-json", str(plan_path)],
+                                     cwd=other_case, check=True, capture_output=True, text=True)
+            item = json.loads(applied.stdout)["items"][0]
+            self.assertIn(original, Path(item["dest"]).parents)
+            self.assertTrue(Path(item["dest"]).is_file())
+            self.assertFalse(Path(item["source"]).exists())
+
+    def test_new_target_collision_does_not_overwrite_or_move_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            make_tree(root)
+            plan = ad.plan(make_manifest(root), "（2099）示例法院知民初0000号", [], root, RECEIVED, root, None)
+            item = plan["items"][0]
+            target = Path(item["dest"])
+            target.write_bytes(b"existing")
+            with self.assertRaises(ValueError):
+                ad.apply_plan(plan)
+            self.assertEqual(target.read_bytes(), b"existing")
+            self.assertTrue(Path(item["source"]).exists())
+
+    def test_archive_preserves_ofd_and_binds_evidence_per_document_recipient(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            make_tree(root)
+            manifest = make_manifest(root)
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            ofd = manifest.parent / "示例附件.ofd"
+            with zipfile.ZipFile(ofd, "w") as bundle:
+                bundle.writestr("OFD.xml", "<OFD/>")
+            data["documents"].append({"file": ofd.name, "name": ofd.name, "document_id": "ofd-demo"})
+            manifest.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            planned = ad.plan(manifest, "（2099）示例法院知民初0000号", [], root, RECEIVED, root, None)
+            evidence = root / "evidence.json"
+            evidence.write_text(json.dumps({
+                "document_id": "doc-demo", "recipient_id": "recipient-demo",
+                "service_basis": {"checked": True, "ref": "demo consent"},
+                "conflict_checked": True, "has_conflict": False,
+                "evidence": [{"kind": "court_delivery_receipt", "event": "delivered", "date": "2099-12-01",
+                              "document_ids": ["doc-demo"], "recipient_id": "recipient-demo",
+                              "checked": True, "ref": "demo receipt"}],
+            }), encoding="utf-8")
+            second = root / "second-recipient.json"
+            second.write_text('{"document_id":"doc-demo","recipient_id":"recipient-second","evidence":[]}',
+                              encoding="utf-8")
+            with mock.patch.object(ad, "ARCHIVE_DIR", root / "archive"):
+                with self.assertRaises(ValueError):
+                    ad.write_record(planned, RECORD_INPUT, [])
+                applied = ad.apply_plan(planned)
+                result = ad.write_record(applied, RECORD_INPUT, [evidence, second])
+                with self.assertRaises(ValueError):
+                    ad.write_record(applied, RECORD_INPUT, [evidence, evidence])
+            archived = Path(applied["items"][1]["dest"])
+            self.assertEqual(archived.suffix, ".ofd")
+            self.assertTrue(zipfile.is_zipfile(archived))
+            record = json.loads(Path(result["record_path"]).read_text(encoding="utf-8"))
+            self.assertNotIn("document", record)
+            entries = {(entry["document_id"], entry["recipient_id"]): entry for entry in record["documents"]}
+            self.assertEqual(entries[("doc-demo", "recipient-demo")]["service"]["served_on"], "2099-12-01")
+            self.assertEqual(entries[("doc-demo", "recipient-second")]["service"]["status"], "pending")
+            self.assertEqual(entries[("ofd-demo", None)]["service"]["status"], "pending")
+            self.assertTrue(entries[("ofd-demo", None)]["target_path"].endswith(".ofd"))
 
 
 if __name__ == "__main__":

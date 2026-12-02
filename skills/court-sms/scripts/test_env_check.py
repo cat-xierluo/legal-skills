@@ -1,6 +1,5 @@
-"""Synthetic tests for env_check.py. No court service or case data is accessed."""
+"""Synthetic checks for the standard-library, read-only preflight."""
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -8,91 +7,61 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import archive_document as archive
 import env_check
 
 SCRIPT = Path(__file__).with_name("env_check.py")
 
 
-class VersionParsingTests(unittest.TestCase):
-    def test_version_tuple(self):
-        self.assertEqual(env_check._ver_tuple("6.0.2"), (6, 0, 2))
-        self.assertEqual(env_check._ver_tuple("4.2b4"), (4, 2))
-        self.assertEqual(env_check._ver_tuple(""), None)
+class EnvCheckTests(unittest.TestCase):
+    def test_ignores_private_config_and_does_not_create_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            config = root / "config"
+            config.mkdir()
+            private_config = config / "lawyers.json"
+            private_config.write_text("invalid synthetic private config", encoding="utf-8")
+            with mock.patch.object(archive, "CONFIG_DIR", config), \
+                    mock.patch.object(env_check, "ARCHIVE_DIR", root / "archive"):
+                result = env_check.run(cwd=root)
+            self.assertTrue(result["ready"])
+            self.assertNotIn("lawyers", json.dumps(result))
+            self.assertFalse((root / "archive").exists())
 
+    def test_resolves_same_case_base_as_archiver_with_conflicting_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            case_dir = root / "260101 合成案卷"
+            case_dir.mkdir()
+            checks = env_check.run(root=root / "missing", cwd=case_dir)["checks"]
+            selected = next(check for check in checks if check["name"] == "archive")
+            self.assertEqual(selected["basis"], "cwd_is_case_dir")
+            self.assertEqual(selected["base"], str(case_dir.resolve()))
 
-class YamlCheckTests(unittest.TestCase):
-    def test_old_yaml_fails_with_fix(self):
-        c = env_check.check_yaml("4.2").to_dict()
-        self.assertEqual(c["status"], "fail")
-        self.assertIn("PyYAML>=6.0.2", c["fix"])
+    def test_invalid_workspace_configuration_does_not_block_download(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "workspace.json").write_text("[]", encoding="utf-8")
+            with mock.patch.object(archive, "CONFIG_DIR", root):
+                result = env_check.run(cwd=root)
+                self.assertTrue(result["ready"])
+                selected = next(check for check in result["checks"] if check["name"] == "archive")
+                self.assertEqual(selected["status"], "warn")
+                with self.assertRaises(ValueError):
+                    archive.resolve_base(None, root)
 
-    def test_between_version_fails(self):
-        self.assertEqual(env_check.check_yaml("5.4.1").to_dict()["status"], "fail")
-
-    def test_new_yaml_ok(self):
-        c = env_check.check_yaml("6.0.2").to_dict()
-        self.assertEqual(c["status"], "ok")
-        self.assertIsNone(c["fix"])
-
-    def test_unparseable_version_warns(self):
-        self.assertEqual(env_check.check_yaml("unknown").to_dict()["status"], "warn")
-
-    def test_import_error_reports_fail(self):
-        with mock.patch.dict(sys.modules, {"yaml": None}):
-            c = env_check.check_yaml().to_dict()
-        self.assertEqual(c["status"], "fail")
-
-
-class ArchiveBaseTests(unittest.TestCase):
-    def test_cwd_is_case_dir_wins_over_config(self):
-        with tempfile.TemporaryDirectory() as d:
-            case = Path(d) / "260101 甲 乙 合同纠纷"
-            case.mkdir()
-            (case / "case.yaml").write_text("meta: {}\n", encoding="utf-8")
-            c = env_check.check_archive_root(None, case).to_dict()
-            self.assertEqual(c["basis"], "cwd_is_case_dir")
-            self.assertEqual(c["status"], "ok")
-
-    def test_explicit_root_missing_fails(self):
-        c = env_check.check_archive_root(Path("/nonexistent/__env_check__"), Path.cwd()).to_dict()
-        self.assertEqual(c["status"], "fail")
-        self.assertTrue(c["fix"])
-
-    def test_case_dir_detection_by_name(self):
-        with tempfile.TemporaryDirectory() as d:
-            self.assertTrue(env_check.looks_like_case_dir(Path(d) / "260101 x"))
-            self.assertFalse(env_check.looks_like_case_dir(Path(d) / "docs"))
-
-
-class CliTests(unittest.TestCase):
-    def test_quiet_exit_codes(self):
-        r = subprocess.run([sys.executable, str(SCRIPT), "--quiet", "--yaml-version", "4.2"],
-                           capture_output=True, text=True)
-        self.assertEqual(r.returncode, 1, r.stderr)
-        r = subprocess.run([sys.executable, str(SCRIPT), "--quiet", "--yaml-version", "6.0.2"],
-                           capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_json_output_shape(self):
-        r = subprocess.run([sys.executable, str(SCRIPT), "--yaml-version", "6.0.2"],
-                           capture_output=True, text=True)
-        d = json.loads(r.stdout)
-        self.assertIn("checks", d)
-        self.assertIn("fixes", d)
-        names = {c["name"] for c in d["checks"]}
-        self.assertTrue({"python", "yaml", "pdftotext", "archive", "skill_dir"} <= names)
-
-    def test_lawyers_privacy_not_leaked(self):
-        with tempfile.TemporaryDirectory() as d, \
-                mock.patch.object(env_check, "CONFIG_DIR", Path(d)), \
-                mock.patch.object(env_check, "SKILL_DIR", Path(d)):
-            (Path(d) / "lawyers.json").write_text(
-                '{"lawyers":{"a":{"name":"x","mobile":"13800001234"}}}', encoding="utf-8")
-            os.chmod(Path(d) / "lawyers.json", 0o600)
-            r = subprocess.run([sys.executable, str(SCRIPT), "--yaml-version", "6.0.2"],
-                               capture_output=True, text=True)
-            self.assertNotIn("13800001234", r.stdout)
-            self.assertNotIn("1234", r.stdout)
+    def test_cli_runs_without_site_packages_and_reports_missing_archive_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result = subprocess.run(
+                [sys.executable, "-S", str(SCRIPT), "--root", str(Path(temp) / "missing")],
+                cwd=temp, capture_output=True, text=True, check=True,
+            )
+        data = json.loads(result.stdout)
+        self.assertTrue(data["ready"])
+        self.assertEqual(data["python_executable"], sys.executable)
+        self.assertEqual({check["name"] for check in data["checks"]},
+                         {"python", "pdftotext", "archive", "skill_dir"})
+        self.assertIn("warn", {check["status"] for check in data["checks"]})
 
 
 if __name__ == "__main__":
