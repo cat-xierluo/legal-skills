@@ -1,0 +1,9 @@
+{
+  "type": "relationship",
+  "title": "三名被告之间有什么联系",
+  "hub": "被告一 · 品牌方",
+  "branches": [
+    {"label":"被告二 · 制造商", "relation":"委托加工", "status":"confirmed"},
+    {"label":"被告三 · 网店", "relation":"同一货源", "status":"asserted"}
+  ]
+}

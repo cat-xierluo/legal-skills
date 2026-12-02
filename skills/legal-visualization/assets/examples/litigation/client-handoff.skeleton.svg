@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="394" viewBox="0 0 760 394" role="img" aria-labelledby="handoff-title handoff-description">
+  <title id="handoff-title">材料齐备后客户和律师的分工</title>
+  <desc id="handoff-description">材料未齐时，客户补交签证与施工日志，律师列清缺项。两份材料齐备后交给律师核对，客户按需确认事实。核对完成后，律师给出初步评估。此图为服务流程示意。</desc>
+  <rect width="760" height="394" fill="#fff" data-layout-id="handoff-page" data-layout-role="background"/>
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#273332">
+    <rect x="30" y="72" width="328" height="204" rx="5" fill="#F2F4F1"
+          data-layout-id="client-panel" data-layout-role="background"/>
+    <rect x="402" y="72" width="328" height="204" rx="5" fill="#F2F4F1"
+          data-layout-id="lawyer-panel" data-layout-role="background"/>
+    <path d="M381 73V274" stroke="#88938F" stroke-width="2" stroke-dasharray="5 6" data-layout-id="division" data-layout-role="background"/>
+    <g font-size="29" font-weight="700">
+      <g data-cue="waiting" data-state-group="phase" data-state="waiting">
+        <text x="33" y="45" fill="#273332" data-layout-id="phase-waiting">材料待补</text>
+      </g>
+      <g data-cue="transfer" data-state-group="phase" data-state="transfer" opacity="0">
+        <text x="33" y="45" fill="#215D55" data-layout-id="phase-transfer">材料交接</text>
+      </g>
+      <g data-cue="ready" data-state-group="phase" data-state="ready" opacity="0">
+        <text x="33" y="45" fill="#215D55" data-layout-id="phase-ready">材料齐备</text>
+      </g>
+      <text x="55" y="121" data-layout-id="client-role">客户</text>
+      <text x="427" y="121" data-layout-id="lawyer-role">律师</text>
+    </g>
+    <g font-size="28">
+      <g id="handoff-waiting" data-cue="waiting-duties" data-state-group="duties" data-state="waiting">
+        <text x="55" y="172" data-layout-id="client-before">补交缺项</text>
+        <text x="427" y="172" data-layout-id="lawyer-before">列清缺项</text>
+      </g>
+      <g id="handoff-ready" data-cue="ready-duties" data-state-group="duties" data-state="ready" opacity="0">
+        <text x="55" y="172" data-layout-id="client-after">按需确认事实</text>
+        <text x="427" y="172" font-weight="700" data-layout-id="lawyer-after">核对签证与日志</text>
+      </g>
+    </g>
+    <g id="handoff-packet" data-cue="packet" data-layout-id="packet">
+      <rect x="55" y="198" width="264" height="49" rx="5" fill="#215D55"/>
+      <text x="187" y="232" text-anchor="middle" fill="#FFFFFF" font-size="27" font-weight="650">签证 ＋ 施工日志</text>
+    </g>
+    <path d="M30 303H730" stroke="#BAC4BF" stroke-width="2" data-layout-id="next-rule" data-layout-role="background"/>
+    <g id="handoff-next" data-cue="next-delivery" opacity="0">
+      <text x="35" y="349" font-size="28" fill="#525E5C" data-layout-id="condition">核对完成后</text>
+      <path d="M210 340h38m-9-6 9 6-9 6" fill="none" stroke="#88938F" stroke-width="2.2"
+            data-layout-id="action-arrow" data-layout-role="background"/>
+      <text x="270" y="349" font-size="30" font-weight="700" data-layout-id="next">律师给出初步评估</text>
+    </g>
+  </g>
+</svg>

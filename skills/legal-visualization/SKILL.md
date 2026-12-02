@@ -1,7 +1,7 @@
 ---
 name: legal-visualization
-description: Legal Visualization。面向法律业务场景的法律图解与图表生成技能；当用户要求把案件材料、合同材料、合规事项、交易安排、证据链、诉讼流程、时间轴、法律关系、客户汇报、法律服务方案或律师团队工作整理成关系图、流程图、时间轴、证据链、风险图、路线图、PNG/SVG/PDF/.drawio 时使用；也兼容“法律可视化”“案件事实图”“法律关系图”等说法。先按受众、任务动词和路由规则筛选场景，再生成可交付图片，并保留 draw.io 源文件作为可编辑底稿。本技能不用于事实核验，也不替代法律结论判断。
-version: "0.8.2"
+description: Legal Visualization。将已整理的案件、合同、交易与合规信息转成关系图、流程图、时间轴、证据链或风险图。适用于内部首轮阅卷、庭前证据对照、客户方案配图及法院附件，支持静态 SVG、具有阅读用途的动态 SVG、离线 HTML 交互及 draw.io 正式图件。按读者要完成的动作选图与验收。业务 Skill 负责核验事实和作出法律判断。
+version: "0.8.4"
 license: CC-BY-NC
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -10,6 +10,18 @@ homepage: https://github.com/cat-xierluo/legal-skills
 # Legal Visualization
 
 面向法律业务场景的法律图解与图表生成技能。覆盖案件、非诉项目、合规管理、客户协作、团队办案、客户汇报和法律服务方案，生成可直接提交、汇报或嵌入文档的法律图表。对外英文名使用 `Legal Visualization`，中文可称“法律可视化”；Skill 标识和目录名统一为 `legal-visualization`。draw.io / diagrams.net 是默认可编辑底层格式，不是对外定位的边界。
+
+## 从需求到交付
+
+成套图件按[同一套图的视觉语言](references/visual-composition-rules.md#同一套图的视觉语言)确定文字层级、留白、焦点、连线与印稿表现。各图根据读者要理解的关系选构图。
+
+先用一句话写出读者看图后要理解、核对或决定什么，以及图比正文多提供了哪一层信息。再按[场景路由规则](references/scene-routing-guide.md)和场景库选图，用[编排规则](references/visual-composition-rules.md)确定视觉表达。案件各阶段、法律咨询及服务方案均走这一方法。业务 Skill 提供业务事实、判断或服务安排，以及来源状态、读者、要回答的问题、目标媒介和可用版面。
+
+- **内部首轮与庭前。** 有查证任务时用本地 HTML 承载交互，SVG 负责结构表达。需要从时间线、逐份记载和待核动作反查同一事实时，使用[同源阅卷入口](references/reading-modes.md#生成与适配)。
+- **客户方案。** 先确定客户要理解关系、比较选择、确认范围还是配合下一步。静态 SVG、可编辑表格和 Word 兼容副本按任务选择。确有顺序、条件、归属或状态变化需要解释时，可给支持播放的电子稿增加[解释性 SVG](references/explanatory-svg.md)。
+- **正式、可编辑的独立图件。** 进入下文的 draw.io 工作流。涉及法院阅读时，按实际提交版面和证据编号验收。
+
+诉讼节点和服务场景查[交付指南](references/reading-modes.md)。法律图解和法律业务演示使用本 Skill，根据[动态 SVG 与宿主适配](references/explanatory-svg.md#按载体交付)为服务方案、庭前材料、Slides、Code Slides 或网页准备图件。通用文章和知识图解使用 `svg-article-illustrator`。
 
 ## 硬约束
 
@@ -22,7 +34,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 ## 默认目标
 
-- 默认交付三件套：`.drawio` 源文件、`.svg` 矢量图、`.png` 高清预览图；SVG 和 PNG 都从 `.drawio` 通过 draw.io / diagrams.net 导出。
+- 独立 draw.io 图件默认交付三件套：`.drawio` 源文件及从中导出的 `.svg`、`.png`。嵌入式图按上文阅读任务输出。
 - 用户要求庭审、报告、PPT 或归档时，按需追加 `PDF`。
 - PNG 默认按 2 倍倍率导出；如用于打印、大屏汇报或高清插图，可通过 `--png-scale 3` 或 `--png-scale 4` 提高清晰度。
 - 默认追求一步到位出图；只有在导出工具不可用或材料关键事实缺失时，才把 draw.io 手工编辑作为兜底。
@@ -45,7 +57,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 首次使用 VizSpec 或样式编译器时，先运行 `pip install pyyaml`。缺少依赖时脚本必须以非零状态退出并显示该安装命令，不得降级为“校验通过”。
 
-## 工作流
+## 独立 draw.io 图件工作流
 
 1. **提取制图任务**：从材料中提取受众、案件/项目类型、核心问题、主体、时间、金额、标的物、流程、证据、风险、客户动作、团队动作和用户立场。缺少非关键事实时先合理标注“待补充”，不要停下等待。
 2. **确定受众**：给法官的图保持客观、克制、可核对；给客户的图突出策略、风险和可能结果；给业务团队的图突出流程、责任和交付物；给律师团队的图可以保留更多细节和证据索引。
@@ -91,7 +103,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 - 对法官提交的图，不夸张表达，不把争议事实画成既定事实；争议或待证事实用虚线、问号、标注或灰色处理。
 - 统一圆角矩形：节点统一圆角矩形（菱形仅用于决策判断点），靠**角色配色 + 事实状态线型 + emphasis 描边**区分语义，不用椭圆 / 圆柱 / 文档形等不规则形状；正式法律图禁用 emoji/icon 前缀。
 
-## 输出格式
+## 独立 draw.io 图件输出格式
 
 - `[图名].drawio`：源文件，必须随图片一起交付，便于用户继续编辑。
 - `[图名].svg`：从 `.drawio` 导出的矢量图，适合 Word、PPT、网页和继续缩放。

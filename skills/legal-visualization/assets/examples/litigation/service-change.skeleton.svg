@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="444" viewBox="0 0 760 444" role="img" aria-labelledby="chg-title chg-desc">
+  <title id="chg-title">两段工期影响记录覆盖几天？</title>
+  <desc id="chg-desc">记录 A 覆盖 6 月 3 日至 6 月 6 日，记录 B 覆盖 6 月 5 日至 6 月 8 日。重叠的是 6 月 5 日和 6 月 6 日，按自然日含首尾合计覆盖 6 天。</desc>
+  <rect width="760" height="444" fill="#FFFFFF" data-layout-id="page" data-layout-role="background"/>
+  <g font-family="PingFang SC, Noto Sans CJK SC, sans-serif" fill="#172033">
+    <text x="35" y="56" font-size="35" font-weight="700" data-layout-id="question">两段工期影响记录覆盖几天？</text>
+    <g stroke="#D3DDE8" stroke-width="1.4" data-layout-id="date-guides" data-layout-role="background">
+      <path d="M149 132H701 M149 132V361 M241 132V361 M333 132V361 M425 132V361 M517 132V361 M609 132V361 M701 132V361" fill="none"/>
+    </g>
+    <g text-anchor="middle" font-size="28" fill="#334155">
+      <text x="195" y="114" data-layout-id="date-3">6/3</text>
+      <text x="287" y="114" data-layout-id="date-4">6/4</text>
+      <text x="379" y="114" data-layout-id="date-5">6/5</text>
+      <text x="471" y="114" data-layout-id="date-6">6/6</text>
+      <text x="563" y="114" data-layout-id="date-7">6/7</text>
+      <text x="655" y="114" data-layout-id="date-8">6/8</text>
+    </g>
+    <g id="chg-overlap" data-cue="shared-days">
+      <rect x="333" y="131" width="184" height="128" fill="#F6E8CB" fill-opacity=".67"
+            data-layout-id="shared-column" data-layout-role="background"/>
+      <path d="M333 132V259 M517 132V259" fill="none" stroke="#94621A" stroke-width="2" stroke-dasharray="5 5"
+            data-layout-id="shared-boundaries" data-layout-role="background"/>
+    </g>
+    <g font-size="28" font-weight="650">
+      <text x="35" y="176" fill="#24577C" data-layout-id="label-a">记录 A</text>
+      <text x="35" y="238" fill="#226346" data-layout-id="label-b">记录 B</text>
+      <text x="35" y="347" data-layout-id="label-result">归并</text>
+    </g>
+    <rect id="chg-source-a" x="149" y="151" width="368" height="34" rx="5" fill="#E0EDF6" stroke="#2B648E" stroke-width="3"
+          data-layout-id="start-a"/>
+    <rect id="chg-source-b" x="333" y="213" width="368" height="34" rx="5" fill="#E2F0E8" stroke="#2F7853" stroke-width="3"
+          data-layout-id="start-b"/>
+    <g id="chg-overlap-label" data-cue="shared-caption">
+      <text x="425" y="289" text-anchor="middle" font-size="29" fill="#70480C" font-weight="650"
+            data-layout-id="shared-caption">6/5、6/6 重叠</text>
+    </g>
+    <g id="chg-copy-a" data-cue="move-a" opacity="0" data-layout-id="moving-a">
+      <rect x="149" y="151" width="368" height="34" rx="5" fill="#9CC3E0" stroke="#2B648E" stroke-width="3"/>
+    </g>
+    <g id="chg-copy-b" data-cue="move-b" opacity="0" data-layout-id="moving-b">
+      <rect x="333" y="213" width="368" height="34" rx="5" fill="#9BCBAE" stroke="#2F7853" stroke-width="3"/>
+    </g>
+    <g id="chg-result" data-cue="merged-days">
+      <g data-layout-id="merged-band">
+        <rect x="149" y="322" width="552" height="34" rx="5" fill="#DCEBFA" stroke="#294966" stroke-width="2.5"/>
+        <rect id="chg-count-once" x="333" y="323" width="184" height="32" fill="#F2D597"/>
+        <path d="M333 323V355 M517 323V355" fill="none" stroke="#94621A" stroke-width="2"/>
+      </g>
+      <text x="149" y="408" font-size="32" font-weight="700" data-layout-id="total">覆盖 6 天</text>
+      <text x="338" y="408" font-size="28" fill="#334155" data-layout-id="limit">重叠的 2 天只计一次</text>
+    </g>
+  </g>
+</svg>
