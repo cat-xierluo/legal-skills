@@ -1,0 +1,14 @@
+{
+    NAME "Read printer diagnostic attributes"
+    OPERATION Get-Printer-Attributes
+    VERSION 1.1
+    GROUP operation-attributes-tag
+    ATTR charset attributes-charset utf-8
+    ATTR naturalLanguage attributes-natural-language en
+    ATTR uri printer-uri $uri
+    ATTR keyword requested-attributes printer-name,printer-uuid,printer-make-and-model,printer-state,printer-state-reasons,printer-is-accepting-jobs,queued-job-count,document-format-supported,color-supported,sides-supported,media-supported,marker-names,marker-levels,marker-types,color-mode-default,color-mode-supported,print-color-mode-default,print-color-mode-supported,pages-per-minute-color,marker-colors
+    STATUS successful-ok
+    STATUS successful-ok-ignored-or-substituted-attributes
+    STATUS successful-ok-conflicting-attributes
+    EXPECT printer-state IN-GROUP printer-attributes-tag OF-TYPE enum
+}
