@@ -56,7 +56,7 @@ python3 "$SKILL_DIR/scripts/env_check.py"
 "$PY" "$SKILL_DIR/scripts/archive_document.py" plan --manifest "$manifest" --case-no "$case_no" --party "$party" > "$plan_json"
 ```
 
-核对 `plan` 输出的 `status`、案号、目标目录及每份文书。按下表处理，只有 `status=planned` 且位置核对无误时才执行 `apply`。
+核对 `plan` 输出的 `status`、案号、目标目录及每份文书。使用既有案卷时，即使案号唯一命中，也先按 [归档规则](references/archive-rules.md#既有案卷的上下文核对) 查看案件叙事和程序历程。核对归属后再执行 `apply`，在内部记录和报告中写明关键背景。
 
 | 字段 | 含义 / 动作 |
 |---|---|
@@ -75,17 +75,19 @@ python3 "$SKILL_DIR/scripts/env_check.py"
 1. 读取文书。PDF 可用 `pdftotext -f 1 -l 1 -layout "$pdf" -` 提取首页。扫描件和其他格式用当前环境可用的阅读能力。判决、裁定还须读取末尾救济告知。
 2. **送达证据检查**（判决/裁定必做）：按 [service-and-deadlines.md](references/service-and-deadlines.md) 为每份文书×每个受送达人准备证据 JSON，跑
    `"$PY" "$SKILL_DIR/scripts/check_service_evidence.py" "$evidence_json"`。`pending` 保留待核验。
-3. 保存内部记录。`record_input` 是私密 JSON，含 `sms_raw`（纯链接可留空）、`received_at`（带时区，可为 `null`）、`source_url`。每个已核对的证据输入用一次 `--service-file`，有几组就传几次。
+3. 保存内部记录。`record_input` 是私密 JSON，含 `sms_raw`（纯链接可留空）、`received_at`（带时区，可为 `null`）、`source_url` 及 `context_notes`（案卷关系与程序背景的字符串数组）。每个证据输入文件传一次 `--service-file`。
 
    ```bash
-   "$PY" "$SKILL_DIR/scripts/archive_document.py" record --applied-json "$applied_json" --input "$record_input"
+   "$PY" "$SKILL_DIR/scripts/archive_document.py" record --applied-json "$applied_json" --input "$record_input" --service-file "$evidence_json"
    ```
+
+   整批无证据输入文件时，改传 `--service-pending`，记录送达待核验。
 
    记录落在 Skill 的 `archive/`。手工归档或本次无可下载文书时，按 [archive-format.md](references/archive-format.md) 记录实际结果。目录不可写时报告缺口。送达事实、救济规则和官方放假调休日历均确认后，再回填对应组合的期限字段。
 
 ## ⑤ 报告
 
-按 [report-format.md](references/report-format.md) 输出：归档完成（案号/法院/当事人/文件数/位置）→ 文书清单 → 含传票则高亮开庭时间地点 → 含判决/裁定则给已核实期限或待核验原因。部分失败列出失败文书与原始链接。多文书逐一解析。
+按 [report-format.md](references/report-format.md) 输出：归档完成（案号/法院/当事人/文件数/位置）→ 文书清单 → 含传票则高亮开庭时间地点 → 含判决/裁定则给已核实期限或待核验原因。多文书逐一解析，部分失败时列出待补件和原始链接。既有案卷出现跨法院并行、管辖回流等情况时，单列「与现有项目的关系」并注明根据。
 
 发现同份 PDF 被拆分为多件时，按 [pdf-postprocess.md](references/pdf-postprocess.md) 核对，并在用户确认后处理。
 

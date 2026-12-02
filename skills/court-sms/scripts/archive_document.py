@@ -378,6 +378,11 @@ def write_record(p: Dict[str, Any], info: Dict[str, Any], service_files: List[Pa
         raise ValueError("record 需要 apply 生成的归档回执")
     if not isinstance(info.get("sms_raw"), str):
         raise ValueError("记录输入须提供短信原文 sms_raw，纯链接可留空")
+    context_notes = info.get("context_notes", [])
+    if not isinstance(context_notes, list) or any(
+        not isinstance(note, str) or not note.strip() for note in context_notes
+    ):
+        raise ValueError("context_notes 须为非空字符串组成的数组")
     received_at = info.get("received_at")
     if received_at is not None:
         if not isinstance(received_at, str) or dt.datetime.fromisoformat(received_at.replace("Z", "+00:00")).tzinfo is None:
@@ -445,7 +450,7 @@ def write_record(p: Dict[str, Any], info: Dict[str, Any], service_files: List[Pa
             "matched_case": Path(p["match"]["dir"]).name,
             "target_path": next(iter(archived.values())) if len(items) == 1 else None,
             "root": str(base),
-            "context_notes": p.get("warnings", []),
+            "context_notes": list(dict.fromkeys([*p.get("warnings", []), *context_notes])),
             "summary": None,
         },
     }
@@ -483,8 +488,11 @@ def main() -> int:
     apply.add_argument("--copy", action="store_true", help="保留暂存文件")
     record = sub.add_parser("record")
     record.add_argument("--applied-json", type=Path, required=True)
-    record.add_argument("--input", type=Path, required=True, help="私密 JSON，含 sms_raw、received_at 和 source_url")
-    record.add_argument("--service-file", type=Path, action="append", default=[])
+    record.add_argument("--input", type=Path, required=True, help="私密 JSON，含短信、接收时间、链接和案卷核对备注")
+    evidence = record.add_mutually_exclusive_group(required=True)
+    evidence.add_argument("--service-file", type=Path, action="append", default=[],
+                          help="各文书与受送达人的证据输入，可重复传入")
+    evidence.add_argument("--service-pending", action="store_true", help="本批未取得可传入的证据，记录待核验")
     args = ap.parse_args()
     try:
         if args.cmd == "plan":

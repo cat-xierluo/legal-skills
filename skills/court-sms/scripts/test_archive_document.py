@@ -1,5 +1,6 @@
 """Synthetic tests for archive_document.py. Uses fictitious case numbers and a temp tree."""
 import datetime as dt
+import io
 import json
 import os
 import subprocess
@@ -7,6 +8,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -162,6 +164,28 @@ class PlanTests(unittest.TestCase):
 
 
 class ApplyAndRecordTests(unittest.TestCase):
+    def run_record_cli(self, root, applied, info, *evidence_options):
+        receipt = root / "applied.json"
+        receipt.write_text(json.dumps(applied), encoding="utf-8")
+        record_input = root / "record-input.json"
+        record_input.write_text(json.dumps(info), encoding="utf-8")
+        args = [str(SCRIPT), "record", "--applied-json", str(receipt), "--input", str(record_input), *evidence_options]
+        with mock.patch.object(ad, "ARCHIVE_DIR", root / "archive"), mock.patch.object(sys, "argv", args), \
+                redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(ad.main(), 0)
+        return json.loads(output.getvalue())
+
+    def test_record_cli_requires_explicit_evidence_mode(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            base_args = [str(SCRIPT), "record", "--applied-json", "unused.json", "--input", "unused.json"]
+            with mock.patch.object(ad, "ARCHIVE_DIR", root / "archive"), \
+                    mock.patch.object(sys, "argv", base_args), redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    ad.main()
+                self.assertEqual(error.exception.code, 2)
+            self.assertFalse((root / "archive").exists())
+
     def test_apply_copy_and_duplicate_and_record(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -177,9 +201,8 @@ class ApplyAndRecordTests(unittest.TestCase):
             second = Path(p2["items"][0]["dest"])
             self.assertNotEqual(first, second)
             self.assertTrue(second.name.endswith("_2.pdf"))
-            with mock.patch.object(ad, "ARCHIVE_DIR", root / "skill-archive"):
-                out = ad.write_record(p1, RECORD_INPUT, [])
-                later = ad.write_record(p2, RECORD_INPUT, [])
+            out = self.run_record_cli(root, p1, RECORD_INPUT, "--service-pending")
+            later = self.run_record_cli(root, p2, RECORD_INPUT, "--service-pending")
             rec = json.loads(Path(out["record_path"]).read_text(encoding="utf-8"))
             self.assertNotEqual(out["record_path"], later["record_path"])
             self.assertEqual(rec["download"]["status"], "success")
@@ -251,14 +274,22 @@ class ApplyAndRecordTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ad.write_record(planned, RECORD_INPUT, [])
                 applied = ad.apply_plan(planned)
-                result = ad.write_record(applied, RECORD_INPUT, [evidence, second])
                 with self.assertRaises(ValueError):
                     ad.write_record(applied, RECORD_INPUT, [evidence, evidence])
+            context = "合成程序历程：曾退回管辖，现案重新立案"
+            single = self.run_record_cli(root, {**applied, "items": applied["items"][:1]}, RECORD_INPUT,
+                                         "--service-file", str(evidence))
+            single_record = json.loads(Path(single["record_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(single_record["document"]["recipient_id"], "recipient-demo")
+            self.assertEqual(single_record["document"]["service"]["status"], "confirmed")
+            result = self.run_record_cli(root, applied, {**RECORD_INPUT, "context_notes": [context]},
+                                         "--service-file", str(evidence), "--service-file", str(second))
             archived = Path(applied["items"][1]["dest"])
             self.assertEqual(archived.suffix, ".ofd")
             self.assertTrue(zipfile.is_zipfile(archived))
             record = json.loads(Path(result["record_path"]).read_text(encoding="utf-8"))
             self.assertNotIn("document", record)
+            self.assertEqual(record["archive"]["context_notes"], [context])
             entries = {(entry["document_id"], entry["recipient_id"]): entry for entry in record["documents"]}
             self.assertEqual(entries[("doc-demo", "recipient-demo")]["service"]["served_on"], "2099-12-01")
             self.assertEqual(entries[("doc-demo", "recipient-second")]["service"]["status"], "pending")

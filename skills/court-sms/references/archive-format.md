@@ -130,6 +130,8 @@
 | `document.deadline_status` | pending / confirmed / not_applicable；缺省按 pending |
 | `document.deadline_basis` | 救济告知定位、适用法条、期间日数、日历来源、核对日期和受送达人；不以类型表替代 |
 
-一个文书与受送达人组合使用 `document`，多个组合使用 `documents[]`。每项记录文书 ID、受送达人 ID、相对于 `archive.root` 的 `target_path` 和各自的证据及期限。受送达人未知时，该文书仍生成一条 `pending` 记录。`record --service-file` 接收 [证据检查器](service-and-deadlines.md) 的输入文件，可按组合多次传入。若某个已知受送达人缺送达凭证，也可传入该组合的 ID 和空证据，检查结果将保留为 `pending`。
+一个文书与受送达人组合使用 `document`，多个组合使用 `documents[]`。每项记录文书 ID、受送达人 ID、相对于 `archive.root` 的 `target_path` 和各自的证据及期限。受送达人未知时，该文书仍生成一条 `pending` 记录。`record --service-file` 接收 [证据检查器](service-and-deadlines.md) 的输入文件，可按组合多次传入。若某个已知受送达人缺送达凭证，也可传入该组合的 ID 和空证据，检查结果将保留为 `pending`。整批无证据输入文件时，使用 `--service-pending`。
+
+`archive.context_notes` 合并归档计划的案号提示与 `record` 输入 JSON 提供的背景备注。背景备注使用字符串数组，记录案卷关系、程序节点及依据。
 
 旧记录没有 service 时不得默认 confirmed；再次处理时保留旧值的更正历史，撤下未核实的当前期限/倒计时。只更新本次授权范围内的档案，不批量改写其他案件。
