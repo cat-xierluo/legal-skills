@@ -1387,10 +1387,19 @@ def build_rules_06_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
         v = _get_path(elements, "诉讼请求.给付价款")
         if not v:
             return False
-        for p in iter_paragraphs(doc):
-            if "给付价款" in p.text and "元" not in p.text:
-                p.text = f"1. 给付价款（元）{v} 元"
-                return True
+        w = "{%s}" % W_NS
+        for tree in doc.parts.values():
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) != 2:
+                    continue
+                label = "".join(node.text or "" for node in cells[0].iter(Wt)).strip()
+                if label != "1. 给付价款（元）":
+                    continue
+                for node in cells[1].iter(Wt):
+                    if node.text:
+                        node.text = f"{v} " + node.text
+                        return True
         return False
     sp.append(rule_jiakuan)
 

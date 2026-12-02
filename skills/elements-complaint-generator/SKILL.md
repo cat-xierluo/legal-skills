@@ -4,7 +4,7 @@ description: Use when converting 律师已写好的常规起诉状(md/docx)或�
 license: MIT
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.16.1"
+version: "0.16.2"
 ---
 
 # 要素式起诉状生成 Skill（elements-complaint-generator）
@@ -23,7 +23,7 @@ version: "0.16.1"
 - **Agent 负责"抽取"**：读常规起诉状 → 按案由 Schema 产出 elements.json（人可复核）。语义理解是 LLM 强项，regex 只做兜底（`extract_from_markdown.py`）。
 - **代码负责"填充与客观版式门禁"**：`fill_template.py` 在模板 XML 上做 `<w:t>` 跨 run 精确替换，再由独立检查器验证结构和真实 PDF 几何；LLM 不直接修改 OOXML。
 
-### 1.2 当前范围（v0.16.1）
+### 1.2 当前范围（v0.16.2）
 
 | 维度 | 范围 |
 |---|---|

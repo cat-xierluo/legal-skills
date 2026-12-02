@@ -53,6 +53,44 @@ def _assert_valid_docx(self, path: Path):
 
 
 class AtomicPublishTests(unittest.TestCase):
+    def test_06_sale_price_fills_original_value_cell(self):
+        template = SKILL_DIR / "templates/06-买卖合同纠纷-民事起诉状/word/document.xml"
+        namespace = "{%s}" % _ft.W_NS
+
+        def row_cells(document, label):
+            for row in document.iter(namespace + "tr"):
+                cells = row.findall(namespace + "tc")
+                if cells and "".join(node.text or "" for node in cells[0].iter(namespace + "t")).strip() == label:
+                    return [
+                        "".join(node.text or "" for node in cell.iter(namespace + "t"))
+                        for cell in cells
+                    ]
+            self.fail(f"缺少行：{label}")
+
+        source = _ft.etree.parse(str(template))
+        interest_label = "2. 迟延给付价款的利息 （违约金）"
+        original_interest = row_cells(source, interest_label)
+        with tempfile.TemporaryDirectory(prefix="ecg-sale-") as directory:
+            work = Path(directory)
+            elements = work / "elements.json"
+            elements.write_text(
+                json.dumps({"诉讼请求": {"给付价款": "123456.78"}}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            output = work / "sale.docx"
+            result = _run(
+                "--case-type", "06-sale", "--elements", str(elements),
+                "--output", str(output), "--layout-check", "docx",
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            with zipfile.ZipFile(output) as archive:
+                document = _ft.etree.fromstring(archive.read("word/document.xml"))
+            self.assertEqual(
+                row_cells(document, "1. 给付价款（元）"),
+                ["1. 给付价款（元）", "123456.78 元（人民币，下同；如外币需特别注明）"],
+            )
+            self.assertEqual(row_cells(document, interest_label), original_interest)
+
     def test_success_atomically_replaces_existing_output(self):
         """成功渲染：已有输出被合法 docx 原子替换，目录无临时文件残片。"""
         sentinel = b"stale-previous-output\n"
