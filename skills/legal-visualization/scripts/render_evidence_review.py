@@ -64,6 +64,21 @@ def source_location(source):
     return f'<a href="{escape(href, quote=True)}">{caption}</a>'
 
 
+def date_scope(data):
+    if "as_of" not in data and "materials_through" not in data:
+        return ""
+    if any(key not in data for key in ("as_of", "materials_through")):
+        raise ValueError("状态基准日和材料截止日须同时提供")
+    as_of, cutoff = (text_field(data, key) for key in ("as_of", "materials_through"))
+    for value in (as_of, cutoff):
+        validate_date(value)
+        if len(value) != 10:
+            raise ValueError("状态基准日与材料截止日须为 YYYY-MM-DD")
+    if date.fromisoformat(as_of) > date.fromisoformat(cutoff):
+        raise ValueError("状态基准日须早于或等于材料截止日")
+    return f'<p class="record-meta">状态基准日 <time>{as_of}</time> · 材料截止日 <time>{cutoff}</time></p>\n'
+
+
 def read_views(data):
     sources = by_id(data["sources"], "来源")
     facts = by_id(data["facts"], "事实")
@@ -121,6 +136,7 @@ def render(data, fragment=False):
     if not isinstance(data, dict):
         raise ValueError("输入须为 JSON 对象")
     title = escape(text_field(data, "title"))
+    scope = date_scope(data)
     timeline, comparisons, pending = read_views(data)
     palette = json.loads((SKILL / "config/visual-role-registry.json").read_text(encoding="utf-8"))
     colors = palette["themes"]["lawyer_workpaper"]["categories"]
@@ -134,7 +150,7 @@ def render(data, fragment=False):
     css = (SKILL / "assets/evidence-review.css").read_text(encoding="utf-8")
     pending_list = f"<ul>{pending}</ul>" if pending else "<p>底稿未列待核项。</p>"
     content = f"""<div class="evidence-review" style="{tokens}">
-<nav aria-label="阅卷视图"><a href="#fact-timeline">时间线</a>
+{scope}<nav aria-label="阅卷视图"><a href="#fact-timeline">时间线</a>
 <a href="#fact-comparison">各份记载</a><a href="#fact-review">待核</a></nav>
 <section id="fact-timeline" aria-labelledby="fact-timeline-title">
 <h2 id="fact-timeline-title">时间线</h2>

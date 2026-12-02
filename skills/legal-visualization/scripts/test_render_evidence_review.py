@@ -14,7 +14,8 @@ class EvidenceReviewTest(unittest.TestCase):
 
     def test_same_fact_dates_from_both_sources_remain_visible(self):
         document = render(self.data)
-        timeline, records = document.split('<section id="fact-comparison"', 1)
+        _, section = document.split('<section id="fact-timeline"', 1)
+        timeline, records = section.split('<section id="fact-comparison"', 1)
         self.assertEqual(timeline.count('href="#fact-F01"'), 2)
         self.assertLess(timeline.index("2024-04"), timeline.index("2024-05"))
         self.assertIn('href="sources.html#page-1"', records)
@@ -48,3 +49,22 @@ class EvidenceReviewTest(unittest.TestCase):
         document = render(self.data)
         self.assertNotIn("<script>", document)
         self.assertIn("&lt;script&gt;unsafe", document)
+
+    def test_date_scope_is_visible_and_optional_for_existing_records(self):
+        for fragment in (False, True):
+            document = render(self.data, fragment=fragment)
+            self.assertIn("状态基准日 <time>2024-05-31</time>", document)
+            self.assertIn("材料截止日 <time>2024-06-12</time>", document)
+        del self.data["as_of"], self.data["materials_through"]
+        self.assertNotIn("状态基准日", render(self.data))
+
+    def test_incomplete_or_reversed_date_scope_is_rejected(self):
+        self.data["materials_through"] = "2024-04-01"
+        with self.assertRaisesRegex(ValueError, "早于或等于"):
+            render(self.data)
+        self.data["materials_through"] = "2024-06"
+        with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
+            render(self.data)
+        del self.data["materials_through"]
+        with self.assertRaisesRegex(ValueError, "同时提供"):
+            render(self.data)

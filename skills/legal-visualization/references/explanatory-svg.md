@@ -17,6 +17,7 @@
 - 写下静态版已经表达的事实和条件，再写一句运动额外帮助看懂的关系。先安排识别对象的初态、中途交接和结果停留。
 - 用初态、动作、结果三个画面回答同一个问题。每段动作要能指出读者因此看见的顺序、同时性、汇合、拆分、归属或状态变化。光点、描边和缩放可辅助手势与定位。现有静态箭头已经说清路线时，保持静态分支图即可。
 - 保持同一对象的可辨形状或位置锚点。给条件分支标注条件。若仅演示一条可能路线，在相邻正文或图内短标签交代示例情形。画面的相继出现应与业务顺序一致，示例路径也不表达案件结果已发生。
+- 每个状态切换都要能指出具体触发事件和依据。收到材料时写收件与待核事项，确认材料齐备后再切换到齐备。显示“核对后给初评”时，把条件和下一步一起留在画面上。讲者翻页和读者点击仅控制观看位置。
 - 通常把一段解释安排在 3–5 秒，给结果留可读停留。电子方案默认播放一次或由讲解者触发，适合复读的载体按约定循环。复杂过程可按阅读任务拆段。
 - 静态稿保留必须看见的标签、条件、事实状态和来源。法院材料、Word、纸面和减少动效环境用静态副本。线上播放器、Markdown 与各类编辑器按实际载体验证。
 
@@ -51,7 +52,7 @@ python3 "$illustrator_dir/scripts/svg_motion.py" publish "$sample_dir/service-ch
   --allow-static -o "$sample_dir/service-change.static.svg"
 ```
 
-客户分工交接可用[骨架](../assets/examples/litigation/client-handoff.skeleton.svg)和[秒数轨道](../assets/examples/litigation/client-handoff.timeline.json)。运行前述前三条命令，文件名前缀换成 `client-handoff`。[静态对照 SVG](../assets/examples/litigation/client-handoff.static.svg)单独提供，展示补件前后两个完整状态，可直接嵌入纸稿。
+客户分工交接可用[骨架](../assets/examples/litigation/client-handoff.skeleton.svg)和[秒数轨道](../assets/examples/litigation/client-handoff.timeline.json)。运行前述前三条命令，文件名前缀换成 `client-handoff`。[静态对照 SVG](../assets/examples/litigation/client-handoff.static.svg)单独提供，展示待补、收到后待核，以及核对后的下一动作，可直接嵌入纸稿。
 
 将[讲解页样例](../assets/examples/litigation/client-handoff-demo.html)与两份客户交接 SVG 放在一起，可试实际的播放入口。它先显示静态对照。网页可用 `picture` 在 `print` 或 `prefers-reduced-motion: reduce` 下选择静态图。Word 与 PDF 从静态副本生成。正式文件使用清理后的 SVG，保留制作骨架和时间轴供修改。用编译产物执行有标注的 DOM 测量。
 
