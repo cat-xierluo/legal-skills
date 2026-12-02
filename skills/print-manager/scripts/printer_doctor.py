@@ -20,7 +20,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 CUPS_SOCKET = "/private/var/run/cupsd"
 SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
-IPP_TEST = "/usr/share/cups/ipptool/get-printer-attributes.test"
+IPP_QUERY = Path(__file__).resolve().with_name("query-printer.test")
 TEST_PAGE = "/usr/share/cups/ipptool/onepage-a4.pdf"
 SERVICE_TYPES = ("_ipp._tcp", "_ipps._tcp", "_printer._tcp", "_pdl-datastream._tcp")
 QUEUE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,126}")
@@ -200,7 +200,7 @@ def ipp_uri(value):
 
 
 def probe_uri(uri):
-    result = run("ipptool", "-tv", ipp_uri(uri), IPP_TEST, timeout=12)
+    result = run("ipptool", "-tv", ipp_uri(uri), str(IPP_QUERY), timeout=12)
     attributes = {}
     for match in map(IPP_ATTRIBUTE.match, result["output"].splitlines()):
         if match and match[1] in IPP_FIELDS:
