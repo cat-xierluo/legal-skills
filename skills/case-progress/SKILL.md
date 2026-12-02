@@ -2,7 +2,7 @@
 name: case-progress
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.9.0"
+version: "0.10.0"
 license: CC-BY-NC
 description: 案件进度与状态台账管理。案件 case.yaml 的唯一写入引擎（新增任务、推进任务、登记期限、更新案件阶段、校验、存量迁移），Agent 会话的进度加载与写回契约，以及案件进度监控对账。当用户或 Agent 需要"更新案件进度/推进任务/登记期限/更新案件阶段/同步案件状态/校验或迁移案件数据/查看案件结构化状态"时使用。不要用于：看板展示与周研判（用 case-dashboard）、案件建档初始化（用 new-case）。
 ---
@@ -10,6 +10,9 @@ description: 案件进度与状态台账管理。案件 case.yaml 的唯一写�
 # case-progress - 案件进度与状态管理（办案进度台账）
 
 > **状态：v0.9.0，邮寄接口已接入**。设计真值见消费项目 SuitAgent `docs/case-dashboard与数据真值方案.md`（v1.5，决策 #045/#046）。
+
+
+宿主可在用户确认一条材料待办后调用 `case_store.py import-material-task --root <案库>`。接口从标准输入读取 JSON，核对案卷、台账版本和原件摘要后在同一台账写入，并回读任务 ID。重试沿用相同导入键和内容。[材料任务字段](references/schema.md)
 
 ## 职责
 

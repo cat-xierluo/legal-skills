@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-03 | 更新 | [case-progress](skills/case-progress/) | v0.10.0（源码） | 确认后从同版案内材料登记一条待办，并可重复核对回执。 |
 | 2026-12-03 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.2（源码） | 修复买卖合同起诉状的给付价款串入利息行。 |
 | 2026-12-02 | 新上传 | [print-manager](skills/print-manager/) | v1.0.0（源码） | 发现和诊断 macOS 打印机，检查彩色、驱动与队列选项。 |
 | 2026-12-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.3.4（源码） | 按当前运行环境发现可用检索能力，统一核验和回填。源码待发布。 |
@@ -41,7 +42,6 @@
 | 2026-12-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.5（源码） | 明确申请件、证书、逐类项目和图样交接口径，商品清单支持可选单类别校验。源码待发布。 |
 | 2026-11-30 | 新上传 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.0 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
 | 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.8（源码） | 纠偏只接受确实变直的校正；本地 OCR 增加页数与可检索页交付门禁，失败不覆盖旧输出；新增按页段拆分文书。 |
-| 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.6（源码） | 支持手机直拍的身份证自动定位卡边、校正透视、裁成矩形，并把正反面合成 PDF。 |
 
 </details>
 
@@ -395,7 +395,7 @@
 <td>专业·案件管理</td>
 <td style="word-break:break-word">案件进度与状态台账管理：案件 case.yaml 的唯一写入引擎（新增/推进任务、登记期限、更新案件阶段、校验、存量迁移）</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.9.0</td>
+<td style="text-align:center">v0.10.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-progress-0.9.0.zip">已发布 v0.9.0</a></td>
 <td></td>
 </tr>

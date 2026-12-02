@@ -138,7 +138,8 @@
 | 截止日期 | date\|null | | | dashboard |
 | 负责人 | str\|null | | 律师名或 agent 名（DocAnalyzer 等） | agent |
 | 描述 | str | ✅ | 一句话；长说明进叙事文档 | 全部 |
-| 关联文件 | str\|null | | 相对路径（如 `06 - 📝 法律文书/xxx.docx`）——看板/待办流 📄 一键打开对应文书（M6-2，可选） | dashboard |
+| 关联文件 | str\|null | | 相对案件根目录的路径（如 `06 - 📝 法律文书/xxx.docx`）——看板/待办流 📄 一键打开对应文书（M6-2，可选） | dashboard |
+| 导入来源 | object\|null | | 经人工确认的材料任务可选记录：`key`（64 位小写十六进制幂等键）、`fingerprint`（确认的来源与任务字段规范化摘要）、`path`（案件根相对来源路径）、`sha256`（来源文件字节摘要）、`page`（原文页码正整数或 null）。同键同摘要重试返回原任务；不同摘要拒绝。不得据此覆盖律师后续修改。 | case_store |
 | source | enum | ✅ | | case_store |
 
 ### 2.6 案件时间线（list）

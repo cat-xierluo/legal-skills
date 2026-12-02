@@ -35,9 +35,12 @@ import argparse
 import contextlib
 import datetime
 import fcntl
+import hashlib
+import io
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -149,14 +152,19 @@ def atomic_write(path, data):
 
 
 @contextlib.contextmanager
-def case_lock(yaml_path):
+def case_lock(yaml_path, *, nofollow=False):
     """旁车锁：锁定 读-改-写 全周期，防并发丢失更新。
 
     锁文件为 <case.yaml>.lock（inode 稳定，不受 os.replace 影响；
     flock 由内核在进程退出时自动释放，无死锁残留）。运行时文件，不入库。
     """
     lock_path = yaml_path.parent / (yaml_path.name + ".lock")
-    with open(lock_path, "a+", encoding="utf-8") as lf:
+    if nofollow:
+        fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        lock_file = os.fdopen(fd, "a+", encoding="utf-8")
+    else:
+        lock_file = open(lock_path, "a+", encoding="utf-8")
+    with lock_file as lf:
         fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
         try:
             yield
@@ -355,9 +363,170 @@ def build_show(data):
 # ---------------------------------------------------------------------------
 # 子命令
 # ---------------------------------------------------------------------------
+def json_date(value):
+    if isinstance(value, (datetime.date, datetime.datetime)):
+        return value.isoformat()
+    raise TypeError("unsupported JSON value")
+
+
 def cmd_show(root, case_id, *_a, **_k):
     data = load_case(case_yaml_path(root, case_id))
-    print(json.dumps(build_show(data), ensure_ascii=False, indent=2))
+    print(json.dumps(build_show(data), ensure_ascii=False, indent=2, default=json_date))
+
+
+class ImportErrorCode(Exception):
+    def __init__(self, code):
+        self.code = code
+
+
+def import_require(condition, code="INVALID_REQUEST"):
+    if not condition:
+        raise ImportErrorCode(code)
+
+
+def import_safe_file(case_dir, relative):
+    import_require(isinstance(relative, str) and relative and "\\" not in relative and "\0" not in relative)
+    path = Path(relative)
+    import_require(not path.is_absolute() and all(part not in ("", ".", "..") for part in relative.split("/")))
+    current = case_dir
+    for part in path.parts:
+        current = current / part
+        import_require(not current.is_symlink(), "UNSAFE_PATH")
+    import_require(current.is_file() and current.resolve().is_relative_to(case_dir), "UNSAFE_PATH")
+    return current
+
+
+def import_file_hash(case_dir, relative):
+    import_safe_file(case_dir, relative)
+    directory_fd = os.open(case_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        parts = relative.split("/")
+        for part in parts[:-1]:
+            next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            import_require(stat.S_ISREG(info.st_mode) and 0 < info.st_size <= 64 * 1024 * 1024, "SOURCE_INVALID")
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+    finally:
+        os.close(directory_fd)
+
+
+def import_location(root, request):
+    root = Path(root)
+    import_require(root.is_absolute() and root.is_dir() and root.resolve() == root, "UNSAFE_PATH")
+    name = request["directory"]
+    import_require(isinstance(name, str) and name not in ("", ".", "..") and "/" not in name and "\\" not in name)
+    match = CASE_DIR_RE.match(name)
+    import_require(match is not None, "CASE_MISMATCH")
+    case_id = match.group(1)
+    case_dir = root / name
+    import_require(case_dir.is_dir() and not case_dir.is_symlink() and case_dir.resolve() == case_dir, "UNSAFE_PATH")
+    matches = [entry for entry in root.iterdir() if CASE_DIR_RE.match(entry.name)
+               and CASE_DIR_RE.match(entry.name).group(1) == case_id and entry.is_dir()]
+    import_require(len(matches) == 1 and matches[0] == case_dir, "CASE_MISMATCH")
+    ledgers = sorted(case_dir.glob(CASE_YAML_GLOB))
+    import_require(len(ledgers) == 1, "LEDGER_INVALID")
+    ledger = import_safe_file(case_dir, str(ledgers[0].relative_to(case_dir)))
+    return case_dir, ledger, case_id
+
+
+def import_summons_task(root, request):
+    required = {"directory", "expectedRevision", "importKey", "source", "task", "confirmed"}
+    import_require(isinstance(request, dict) and set(request) == required and request["confirmed"] is True)
+    for key in ("expectedRevision", "importKey"):
+        import_require(isinstance(request[key], str) and re.fullmatch(r"[0-9a-f]{64}", request[key]) is not None)
+    source, task = request["source"], request["task"]
+    import_require(isinstance(source, dict) and {"relativePath", "sha256"} <= set(source) and set(source) <= {"relativePath", "sha256", "page"})
+    import_require(isinstance(source["sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", source["sha256"]) is not None)
+    page = source.get("page")
+    import_require(page is None or (type(page) is int and 1 <= page <= 100000))
+    import_require(isinstance(task, dict) and {"title"} <= set(task) and set(task) <= {"title", "owner", "deadline"})
+    title, owner, deadline = task["title"], task.get("owner"), task.get("deadline")
+    import_require(isinstance(title, str) and title == title.strip() and 0 < len(title) <= 500)
+    import_require(owner is None or (isinstance(owner, str) and owner == owner.strip() and 0 < len(owner) <= 200))
+    if deadline is not None:
+        import_require(isinstance(deadline, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", deadline) is not None)
+        try:
+            datetime.date.fromisoformat(deadline)
+        except ValueError:
+            raise ImportErrorCode("INVALID_REQUEST")
+    case_dir, ledger, case_id = import_location(root, request)
+    fingerprint_data = {"source": {"path": source["relativePath"], "sha256": source["sha256"], "page": page},
+                        "task": {"title": title, "owner": owner, "deadline": deadline}}
+    fingerprint = hashlib.sha256(json.dumps(fingerprint_data, sort_keys=True, ensure_ascii=False,
+                                            separators=(",", ":")).encode()).hexdigest()
+    with case_lock(ledger, nofollow=True):
+        import_require(import_location(root, request) == (case_dir, ledger, case_id), "CASE_MISMATCH")
+        import_require(import_file_hash(case_dir, source["relativePath"]) == source["sha256"], "SOURCE_CHANGED")
+        raw = ledger.read_bytes()
+        data = yaml.safe_load(raw)
+        import_require(isinstance(data, dict), "LEDGER_INVALID")
+        import_require((data.get("meta") or {}).get("案件短码") == case_id, "CASE_MISMATCH")
+        import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
+        errors, _ = validate_data(data, case_id)
+        import_require(not errors, "LEDGER_INVALID")
+        tasks = data["任务"]
+        found = [item for item in tasks if isinstance(item.get("导入来源"), dict)
+                 and item["导入来源"].get("key") == request["importKey"]]
+        import_require(len(found) <= 1, "IMPORT_CONFLICT")
+        current_revision = hashlib.sha256(raw).hexdigest()
+        if found:
+            import_require(found[0]["导入来源"].get("fingerprint") == fingerprint, "IMPORT_CONFLICT")
+            return {"status": "existing", "taskId": found[0]["id"], "contentRevision": current_revision}
+        import_require(current_revision == request["expectedRevision"], "REVISION_CONFLICT")
+        import_require(not any(isinstance(item.get("导入来源"), dict)
+                               and item["导入来源"].get("fingerprint") == fingerprint for item in tasks),
+                       "DUPLICATE_CANDIDATE")
+        used = {int(match.group(1)) for item in tasks if (match := re.fullmatch(r"task_(\d+)", str(item.get("id") or "")))}
+        task_id = f"task_{max(used, default=0) + 1:03d}"
+        tasks.append({"id": task_id, "名称": title, "状态": "todo", "优先级": "medium",
+                      "截止日期": deadline, "负责人": owner, "描述": "",
+                      "关联文件": source["relativePath"],
+                      "source": "user",
+                      "导入来源": {"key": request["importKey"], "fingerprint": fingerprint,
+                               "path": source["relativePath"], "sha256": source["sha256"], "page": page}})
+        import_require(import_file_hash(case_dir, source["relativePath"]) == source["sha256"], "SOURCE_CHANGED")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            commit_write(ledger, data, "user", "确认导入任务", task_id)
+        updated = ledger.read_bytes()
+        stored = yaml.safe_load(updated)
+        stored_tasks = stored.get("任务") if isinstance(stored, dict) else None
+        import_require(isinstance(stored_tasks, list), "WRITE_MISMATCH")
+        matches = [item for item in stored_tasks if isinstance(item, dict)
+                   and isinstance(item.get("导入来源"), dict)
+                   and item["导入来源"].get("key") == request["importKey"]]
+        import_require(len(matches) == 1 and matches[0].get("id") == task_id
+                       and matches[0]["导入来源"].get("fingerprint") == fingerprint
+                       and matches[0].get("关联文件") == source["relativePath"], "WRITE_MISMATCH")
+        return {"status": "created", "taskId": task_id,
+                "contentRevision": hashlib.sha256(updated).hexdigest()}
+
+
+def import_json_object(pairs):
+    value = {}
+    for key, item in pairs:
+        import_require(key not in value)
+        value[key] = item
+    return value
+
+
+def cmd_import_summons_task(root):
+    try:
+        raw = sys.stdin.buffer.read(65537)
+        import_require(len(raw) <= 65536)
+        request = json.loads(raw, object_pairs_hook=import_json_object)
+        result = import_summons_task(root, request)
+    except ImportErrorCode as error:
+        print(json.dumps({"code": error.code}), file=sys.stderr)
+        return 1
+    except (Exception, SystemExit):
+        print(json.dumps({"code": "IMPORT_FAILED"}), file=sys.stderr)
+        return 1
+    print(json.dumps(result))
+    return 0
 
 
 def cmd_list(root, *_a, **_k):
@@ -2095,6 +2264,8 @@ def main():
         sp.add_argument("case_id", metavar="案件短码")
 
     sp = sub.add_parser("show", help="输出 canonical JSON"); common(sp)
+    sp = sub.add_parser("import-material-task", help="从标准输入确认登记单条材料任务")
+    sp.add_argument("--root", required=True, dest="import_root")
     sub.add_parser("list", help="全部案件摘要")
     sp = sub.add_parser("add-task", help="新增任务"); common(sp)
     sp.add_argument("title", metavar="标题")
@@ -2170,6 +2341,8 @@ def main():
                                        help="操作者（source=user 行与锁定阶段仅接受 user）")
 
     args = ap.parse_args()
+    if args.cmd == "import-material-task":
+        raise SystemExit(cmd_import_summons_task(args.import_root))
     root = find_root(args.root)
     table = {"show": cmd_show, "list": cmd_list, "add-task": cmd_add_task,
              "set-status": cmd_set_status, "add-deadline": cmd_add_deadline,
