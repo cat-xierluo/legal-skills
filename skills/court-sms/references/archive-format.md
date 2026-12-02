@@ -6,6 +6,8 @@
 
 `archive/YYYYMMDD_HHMMSS_{案号后4位}.json`
 
+同秒同尾号的记录追加 `_2` 等后缀。
+
 ## JSON 结构
 
 ```json
@@ -73,11 +75,11 @@
 | `download.source_url` | 否 | 原始下载链接 |
 | `download.params` | 否 | 从 URL 提取的参数（如 qdbh/sdbh/sdsin） |
 | `download.method` | 否 | 实际使用的下载方式：`curl` / `cli` / `mcp` / `manual` / `null`（无下载链接） |
-| `download.status` | 是 | 下载状态：`success` / `failed` / `manual` / `skipped` |
+| `download.status` | 是 | 有落盘文书时用 `success` 或 `partial`。手工记录可沿用 `failed`、`manual` 或 `skipped`，附实际原因及待补事项 |
 | `download.direct_api` | 否 | 记录匿名探测的accessible/identity_required及请求次数，不保存签名URL或后四位 |
 | `download.identity` | 否 | not_requested/direct_api_accessible表示API可读但未提交身份凭据，不等同于网页开关关闭；从下载清单保留核验状态、lawyer_id与方式即可；不保存完整手机号、证件号码、核验后四位或HTTP Cookie。`verified`不等于法律送达确认 |
 | `download.receipt` | 否 | 签收接口的confirmed/unconfirmed/unknown/not_requested响应状态；与法律送达证据字段分开，不自动填service.served_on |
-| `download.api_response` | 否 | API 完整响应，包含 c_fymc（法院名称）、c_fybh（法院编号）、documents 数组（每份文书详情）。实测 zxfw `getWsListBySdbhNew` 响应**不含** `dt_cjsj`，送达时间须另寻来源（见 `document.sent_at_source`） |
+| `download.api_response` | 否 | 归档文书的法院与文书元数据摘要。旧记录可能另含法院编号 `c_fybh`。实测 zxfw `getWsListBySdbhNew` 响应**不含** `dt_cjsj`，送达时间须另寻来源（见 `document.sent_at_source`） |
 | `download.api_response.c_fymc` | 否 | 法院名称（来自 API） |
 | `download.api_response.c_fybh` | 否 | 法院编号 |
 | `download.api_response.documents[].c_wsmc` | 否 | 文书名称 |
@@ -128,6 +130,8 @@
 | `document.deadline_status` | pending / confirmed / not_applicable；缺省按 pending |
 | `document.deadline_basis` | 救济告知定位、适用法条、期间日数、日历来源、核对日期和受送达人；不以类型表替代 |
 
-多份文书/多个受送达人使用 `documents[]` 分别保存上述单文书结构；旧 `document` 仅用于一个文书/受送达人组合，不同时维护两套互相矛盾的结果。未知送达不阻碍归档，必须显式保留待核验提醒。
+一个文书与受送达人组合使用 `document`，多个组合使用 `documents[]`。每项记录文书 ID、受送达人 ID、相对于 `archive.root` 的 `target_path` 和各自的证据及期限。受送达人未知时，该文书仍生成一条 `pending` 记录。`record --service-file` 接收 [证据检查器](service-and-deadlines.md) 的输入文件，可按组合多次传入。若某个已知受送达人缺送达凭证，也可传入该组合的 ID 和空证据，检查结果将保留为 `pending`。整批无证据输入文件时，使用 `--service-pending`。
+
+`archive.context_notes` 合并归档计划的案号提示与 `record` 输入 JSON 提供的背景备注。背景备注使用字符串数组，记录案卷关系、程序节点及依据。
 
 旧记录没有 service 时不得默认 confirmed；再次处理时保留旧值的更正历史，撤下未核实的当前期限/倒计时。只更新本次授权范围内的档案，不批量改写其他案件。
