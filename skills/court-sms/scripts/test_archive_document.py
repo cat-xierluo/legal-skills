@@ -152,6 +152,29 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(p["base"]["basis"], "cwd_is_case_dir")
         self.assertEqual(p["match"]["dir"], str(self.case))
 
+    def test_cwd_case_dir_without_recorded_case_number_requires_confirmation(self):
+        meta = self.case / "00 - 📅 日程管理" / "case.yaml"
+        meta.write_text("案件基本信息:\n  案件名称: 测试与示例著作权纠纷\n", encoding="utf-8")
+        case_no = "（2099）另一法院知民初0001号"
+        result = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "plan", "--manifest", str(self.manifest),
+             "--case-no", case_no, "--received", RECEIVED.isoformat()],
+            cwd=self.case, capture_output=True, text=True)
+        p = json.loads(result.stdout)
+        self.assertEqual(p["status"], "case_selection_required")
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("target_dir", p)
+        self.assertNotIn("items", p)
+        with self.assertRaises(ValueError):
+            ad.apply_plan(p)
+        self.assertEqual(len(list((self.case / "08 - 🏛️ 法院送达").iterdir())), 1)
+
+        confirmed = ad.plan(self.manifest, case_no, [], None, RECEIVED, self.case, None,
+                            case_choice=self.case)
+        self.assertEqual(confirmed["status"], "planned")
+        self.assertEqual(confirmed["match"]["by"], "confirmed_case_dir")
+        self.assertEqual(confirmed["match"]["dir"], str(self.case))
+
     def test_missing_base_reports(self):
         p = ad.plan(self.manifest, "（2099）示例法院知民初0000号", [], Path("/nonexistent/__x__"), RECEIVED, self.root, None)
         self.assertEqual(p["status"], "base_missing")
