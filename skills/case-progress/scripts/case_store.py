@@ -279,7 +279,7 @@ def validate_data(data, case_id):
 # ---------------------------------------------------------------------------
 # 写入公共路径：校验 → source 检查（由各命令先行完成）→ 落盘 + 更新历史/同步
 # ---------------------------------------------------------------------------
-def commit_write(path, data, actor, action, detail):
+def commit_write(path, data, actor, action, detail, *, view_fds=None):
     errs, warns = validate_data(data, (data.get("meta") or {}).get("案件短码") or "?")
     if errs:
         die("写入被 schema 校验拦截：\n  - " + "\n  - ".join(errs))
@@ -291,7 +291,7 @@ def commit_write(path, data, actor, action, detail):
         "细节": detail,
     })
     atomic_write(path, data)
-    _refresh_views(path, data, (data.get("meta") or {}).get("案件短码") or "?")
+    _refresh_views(path, data, (data.get("meta") or {}).get("案件短码") or "?", view_fds=view_fds)
     for w in warns:
         print(f"⚠️ {w}")
 
@@ -414,6 +414,49 @@ def import_file_hash(case_dir, relative):
         os.close(directory_fd)
 
 
+@contextlib.contextmanager
+def import_safe_targets(ledger):
+    handles = {}
+    try:
+        for path, flags, required in (
+            (ledger, os.O_RDONLY, True),
+            (ledger.parent / "案件视图.md", os.O_WRONLY, False),
+            (ledger.parent / "案件视图.html", os.O_WRONLY, False),
+        ):
+            try:
+                before = path.lstat()
+            except FileNotFoundError:
+                import_require(not required, "UNSAFE_PATH")
+                continue
+            import_require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1, "UNSAFE_PATH")
+            try:
+                fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except OSError:
+                raise ImportErrorCode("UNSAFE_PATH")
+            handles[path] = fd
+            opened = os.fstat(fd)
+            import_require(stat.S_ISREG(opened.st_mode) and opened.st_nlink == 1
+                           and (before.st_dev, before.st_ino) == (opened.st_dev, opened.st_ino),
+                           "UNSAFE_PATH")
+        yield handles
+    finally:
+        for fd in handles.values():
+            os.close(fd)
+
+
+def import_validate_targets(handles):
+    for path, fd in handles.items():
+        try:
+            current = path.lstat()
+            opened = os.fstat(fd)
+        except OSError:
+            raise ImportErrorCode("UNSAFE_PATH")
+        import_require(stat.S_ISREG(current.st_mode) and stat.S_ISREG(opened.st_mode)
+                       and current.st_nlink == opened.st_nlink == 1
+                       and (current.st_dev, current.st_ino) == (opened.st_dev, opened.st_ino),
+                       "UNSAFE_PATH")
+
+
 def import_location(root, request):
     root = Path(root)
     import_require(root.is_absolute() and root.is_dir() and root.resolve() == root, "UNSAFE_PATH")
@@ -454,6 +497,9 @@ def import_summons_task(root, request):
         except ValueError:
             raise ImportErrorCode("INVALID_REQUEST")
     case_dir, ledger, case_id = import_location(root, request)
+    source_path = import_safe_file(case_dir, source["relativePath"])
+    import_require(source_path not in (ledger, ledger.parent / "案件视图.md", ledger.parent / "案件视图.html"),
+                   "UNSAFE_PATH")
     fingerprint_data = {"source": {"path": source["relativePath"], "sha256": source["sha256"], "page": page},
                         "task": {"title": title, "owner": owner, "deadline": deadline}}
     fingerprint = hashlib.sha256(json.dumps(fingerprint_data, sort_keys=True, ensure_ascii=False,
@@ -482,15 +528,17 @@ def import_summons_task(root, request):
                        "DUPLICATE_CANDIDATE")
         used = {int(match.group(1)) for item in tasks if (match := re.fullmatch(r"task_(\d+)", str(item.get("id") or "")))}
         task_id = f"task_{max(used, default=0) + 1:03d}"
-        tasks.append({"id": task_id, "名称": title, "状态": "todo", "优先级": "medium",
-                      "截止日期": deadline, "负责人": owner, "描述": "",
-                      "关联文件": source["relativePath"],
-                      "source": "user",
-                      "导入来源": {"key": request["importKey"], "fingerprint": fingerprint,
-                               "path": source["relativePath"], "sha256": source["sha256"], "page": page}})
-        import_require(import_file_hash(case_dir, source["relativePath"]) == source["sha256"], "SOURCE_CHANGED")
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            commit_write(ledger, data, "user", "确认导入任务", task_id)
+        with import_safe_targets(ledger) as targets:
+            tasks.append({"id": task_id, "名称": title, "状态": "todo", "优先级": "medium",
+                          "截止日期": deadline, "负责人": owner, "描述": "",
+                          "关联文件": source["relativePath"],
+                          "source": "user",
+                          "导入来源": {"key": request["importKey"], "fingerprint": fingerprint,
+                                   "path": source["relativePath"], "sha256": source["sha256"], "page": page}})
+            import_require(import_file_hash(case_dir, source["relativePath"]) == source["sha256"], "SOURCE_CHANGED")
+            import_validate_targets(targets)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                commit_write(ledger, data, "user", "确认导入任务", task_id, view_fds=targets)
         updated = ledger.read_bytes()
         stored = yaml.safe_load(updated)
         stored_tasks = stored.get("任务") if isinstance(stored, dict) else None
@@ -498,9 +546,19 @@ def import_summons_task(root, request):
         matches = [item for item in stored_tasks if isinstance(item, dict)
                    and isinstance(item.get("导入来源"), dict)
                    and item["导入来源"].get("key") == request["importKey"]]
-        import_require(len(matches) == 1 and matches[0].get("id") == task_id
-                       and matches[0]["导入来源"].get("fingerprint") == fingerprint
-                       and matches[0].get("关联文件") == source["relativePath"], "WRITE_MISMATCH")
+        import_require(len(matches) == 1, "WRITE_MISMATCH")
+        saved = matches[0]
+        saved_date = saved.get("截止日期")
+        if isinstance(saved_date, (datetime.date, datetime.datetime)):
+            saved_date = saved_date.isoformat()
+        import_require(saved.get("id") == task_id and saved.get("名称") == title
+                       and saved.get("负责人") == owner and saved_date == deadline
+                       and saved.get("状态") == "todo" and saved.get("source") == "user"
+                       and saved.get("关联文件") == source["relativePath"]
+                       and saved["导入来源"] == {
+                           "key": request["importKey"], "fingerprint": fingerprint,
+                           "path": source["relativePath"], "sha256": source["sha256"], "page": page,
+                       }, "WRITE_MISMATCH")
         return {"status": "created", "taskId": task_id,
                 "contentRevision": hashlib.sha256(updated).hexdigest()}
 
@@ -1624,15 +1682,22 @@ document.querySelectorAll('nav button').forEach(function(b){
     return _HEAD + _TAIL
 
 
-def _refresh_views(path, data, case_id):
+def _refresh_views(path, data, case_id, *, view_fds=None):
     """commit_write 后刷新已存在的视图文件（不主动创建）。"""
     d00 = path.parent
     md_p, html_p = d00 / "案件视图.md", d00 / "案件视图.html"
     try:
-        if md_p.exists():
-            md_p.write_text(render_md(data, case_id), encoding="utf-8")
-        if html_p.exists():
-            html_p.write_text(render_html(data, case_id), encoding="utf-8")
+        for target, render in ((md_p, render_md), (html_p, render_html)):
+            if view_fds is None:
+                if target.exists():
+                    target.write_text(render(data, case_id), encoding="utf-8")
+            elif target in view_fds:
+                import_validate_targets({target: view_fds[target]})
+                content = render(data, case_id).encode("utf-8")
+                os.lseek(view_fds[target], 0, os.SEEK_SET)
+                os.ftruncate(view_fds[target], 0)
+                with os.fdopen(os.dup(view_fds[target]), "wb") as stream:
+                    stream.write(content)
     except Exception as e:  # noqa: BLE001
         print(f"⚠️ 视图刷新失败（不影响写入）：{e}", file=sys.stderr)
 

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 import concurrent.futures
 import copy
+import datetime
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -69,6 +71,17 @@ class SummonsImportTests(unittest.TestCase):
         before = self.ledger.read_bytes()
         self.assertEqual(self.call(request), {"code": code})
         self.assertEqual(self.ledger.read_bytes(), before)
+
+    def test_canonical_ledger_and_refreshed_views_are_not_import_sources(self):
+        view = self.ledger.with_name("案件视图.md")
+        view.write_text("合成旧视图", encoding="utf-8")
+        for source in (self.ledger, view):
+            with self.subTest(source=source.name):
+                request = copy.deepcopy(self.request)
+                request["source"] = {"relativePath": source.relative_to(self.case).as_posix(),
+                                     "sha256": self.digest(source)}
+                self.unchanged(request, "UNSAFE_PATH")
+        self.assertEqual(view.read_text(encoding="utf-8"), "合成旧视图")
 
     def test_new_replay_after_restart_preserves_user_edits(self):
         first = self.call()
@@ -201,8 +214,8 @@ class SummonsImportTests(unittest.TestCase):
         spec.loader.exec_module(module)
         original_commit = module.commit_write
 
-        def write_then_change(path, data, actor, action, detail):
-            original_commit(path, data, actor, action, detail)
+        def write_then_change(path, data, actor, action, detail, **kwargs):
+            original_commit(path, data, actor, action, detail, **kwargs)
             stored = yaml.safe_load(path.read_text(encoding="utf-8"))
             stored["任务"][0]["id"] = "task_999"
             path.write_text(yaml.safe_dump(stored, allow_unicode=True, sort_keys=False), encoding="utf-8")
@@ -211,6 +224,88 @@ class SummonsImportTests(unittest.TestCase):
             with self.assertRaises(module.ImportErrorCode) as error:
                 module.import_summons_task(str(self.root), self.request)
         self.assertEqual(error.exception.code, "WRITE_MISMATCH")
+
+    def test_write_readback_checks_confirmed_fields(self):
+        spec = importlib.util.spec_from_file_location("summons_case_store_fields", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        original_commit = module.commit_write
+        changes = (
+            ("名称", "另一个标题"), ("负责人", "另一个负责人"), ("截止日期", "2027-01-01"),
+            ("状态", "done"), ("source", "ai"), ("关联文件", "错误.pdf"),
+            ("导入来源.path", "错误.pdf"), ("导入来源.sha256", "b" * 64),
+            ("导入来源.page", 2), ("导入来源.fingerprint", "b" * 64),
+        )
+        for field, replacement in changes:
+            with self.subTest(field=field):
+                self.write(copy.deepcopy(self.initial))
+                self.request["expectedRevision"] = self.revision()
+                self.request["task"]["owner"] = "合成负责人"
+
+                def write_then_change(path, data, actor, action, detail, **kwargs):
+                    original_commit(path, data, actor, action, detail, **kwargs)
+                    stored = yaml.safe_load(path.read_text(encoding="utf-8"))
+                    row = stored["任务"][0]
+                    if field.startswith("导入来源."):
+                        row["导入来源"][field.split(".", 1)[1]] = replacement
+                    else:
+                        row[field] = replacement
+                    path.write_text(yaml.safe_dump(stored, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+                with patch.object(module, "commit_write", side_effect=write_then_change):
+                    with self.assertRaises(module.ImportErrorCode) as error:
+                        module.import_summons_task(str(self.root), self.request)
+                self.assertEqual(error.exception.code, "WRITE_MISMATCH")
+
+    def test_hardlinked_ledger_is_rejected_without_write(self):
+        alias = self.root / "ledger-alias"
+        os.link(self.ledger, alias)
+        before = alias.read_bytes()
+        self.unchanged(self.request, "UNSAFE_PATH")
+        self.assertEqual(alias.read_bytes(), before)
+
+    def test_write_readback_accepts_yaml_date_with_same_iso_value(self):
+        spec = importlib.util.spec_from_file_location("summons_case_store_date", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        original_commit = module.commit_write
+
+        def write_with_date(path, data, actor, action, detail, **kwargs):
+            original_commit(path, data, actor, action, detail, **kwargs)
+            stored = yaml.safe_load(path.read_text(encoding="utf-8"))
+            stored["任务"][0]["截止日期"] = datetime.date(2026, 12, 19)
+            path.write_text(yaml.safe_dump(stored, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+        with patch.object(module, "commit_write", side_effect=write_with_date):
+            receipt = module.import_summons_task(str(self.root), self.request)
+        self.assertEqual(receipt["status"], "created")
+        self.assertEqual(receipt["contentRevision"], self.revision())
+
+    def test_unsafe_existing_views_are_rejected_without_write(self):
+        for name in ("案件视图.md", "案件视图.html"):
+            with self.subTest(name=name, kind="symlink"):
+                external = self.root / ("external-" + name)
+                external.write_text("sentinel")
+                view = self.ledger.parent / name
+                view.symlink_to(external)
+                self.unchanged(self.request, "UNSAFE_PATH")
+                self.assertEqual(external.read_text(), "sentinel")
+                view.unlink()
+            with self.subTest(name=name, kind="hardlink"):
+                view.write_text("sentinel")
+                alias = self.root / ("alias-" + name)
+                os.link(view, alias)
+                self.unchanged(self.request, "UNSAFE_PATH")
+                self.assertEqual(alias.read_text(), "sentinel")
+                view.unlink()
+                alias.unlink()
+
+    def test_safe_existing_views_are_refreshed(self):
+        for name in ("案件视图.md", "案件视图.html"):
+            (self.ledger.parent / name).write_text("old sentinel")
+        self.assertEqual(self.call()["status"], "created")
+        for name in ("案件视图.md", "案件视图.html"):
+            self.assertNotEqual((self.ledger.parent / name).read_text(), "old sentinel")
 
 
 if __name__ == "__main__":
