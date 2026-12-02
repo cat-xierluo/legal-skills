@@ -2,6 +2,24 @@
 
 本项目的所有重要变更都将记录在此文件。
 
+## [1.7.0] - 2026-12-02
+
+### 新增
+- **环境自检脚本** `scripts/env_check.py`：一条命令输出 JSON，检查解释器版本、PyYAML（≥6.0.2，旧版在 3.10+ 上崩于 `collections.Hashable`）、`pdftotext`、两份 config 的存在/可解析/0600 权限、归档基准目录可写性、Skill 目录可写性；`fixes[]` 给出可直接执行的修复命令。只读、不安装、不读取 `lawyers.json` 字段值。
+- **归档脚本** `scripts/archive_document.py`：`plan`/`apply`/`record` 三子命令。内置基准目录判定（cwd 为案件目录 > `--root` > `workspace.case_root` > cwd）、案号精确匹配（兼容全/半角括号与空白）→ 当事人匹配、跨法院/同名当事人 `warnings`、命名自动对齐目标目录既有惯例（`YYMMDD 名称` 或旧版 `…_YYYYMMDD收`）、新建案件自动建 `08 - 🏛️ 法院送达`、cwd 无匹配时**拒绝**用「未知案号」建目录并给出 `next`；`record` 生成 archive/ 内部记录骨架（送达/期限字段留 pending 由 Agent 核对后回填）。默认 dry-run，`apply` 才落盘；绝不修改 `案件信息.md`/`case.yaml`。
+- 新增 `test_env_check.py`（14 例）、`test_archive_document.py`（12 例），全部使用虚构案号与临时目录。
+
+### 改进
+- **SKILL.md 由 603 行重构为 134 行**：首屏固定为「①自检 → ②下载 → ③归档 → ④核验期限 → ⑤报告」五步执行卡，每步一条命令 + 按 JSON 字段分派的表格；平台流程、PDF 后处理、短信格式、归档规则细节分别拆入 `references/platform-guides.md`、`pdf-postprocess.md`、`sms-formats.md`、`archive-rules.md`，内容一条不丢。目的：让弱模型只读首屏即可正确执行，不再跳过 `download_zxfw.py` 直接开浏览器。
+- 明确硬约束：凭据只来自脚本匹配的本机配置或用户口述，**禁止从案件档案取当事人证件号/手机号去试核验**；进入任何浏览器送达页前先确认签收副作用。
+- `case-progress/scripts/case_store.py` 启动增加 PyYAML 版本守卫：<6.0.2 时给出含 `sys.executable` 的修复命令与替代解释器提示，而非栈回溯。
+
+### 验证边界
+- court-sms 122 个单测与 case-progress 16 个单测在 Python 3.13（PyYAML 6.0.2）与 3.14（PyYAML 4.2）下均通过；`env_check.py` 实机复现并正确报告了 3.14 解释器上的 PyYAML 问题。
+- `skill-lint security_scan`：0 critical / 0 high；22 条 medium 为既有模式（测试 subprocess、下载器 urllib）。
+- `skill-lint instruction_stability assess` 返回 `NOT_VERIFIED`：5 条 hard finding 均为 ISG-001~005「约束追踪合同」机制缺失，该合同自 v1.0 起即不存在，非本次引入；建合同与签名基线需 evaluator 私钥，留待独立任务。
+- 本次未向真实法院链接发起请求；弱模型一次成功率的多轮真实执行观测尚未做，见 DEC-010。
+
 ## [1.6.2] - 2026-11-05
 
 ### 改进
