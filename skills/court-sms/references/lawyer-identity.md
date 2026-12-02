@@ -61,7 +61,7 @@ python3 scripts/lawyer_config.py list
 
 脚本不能自行调用宿主的问答工具；它返回可执行的 `identity.next_action`，由加载本 Skill 的 Agent 提问并接续。
 
-1. **停止请求**：首次核验被明确拒绝时，脚本返回 `status=identity_blocked`、`identity.status=rejected`、`identity.next_action=ask_recipient_mobile_last4`。此时停止后续签收、列表和下载，不自动尝试其他凭据；此前的匿名探测已发生。签收是否已发生以清单receipt为准，不能把核验失败解释为一定未签收。
+1. **停止请求**：首次核验被明确拒绝时，脚本返回 `status=identity_blocked`、`identity.status=rejected`、`identity.next_action=ask_recipient_mobile_last4`。保留 `manifest_path` 和所用暂存根目录，结束本轮等待真实回答。相同链接在同一暂存根目录的无绑定重跑复用已有状态，`reused_manifest=true`。续跑机会已使用且后续结果不明时，转为核对登记。签收是否已发生以清单 `receipt` 为准。
 2. **询问并等待真实回答**：
 
    > 当前配置的手机号未通过这条送达链接的核验。请提供该短信实际接收手机号的后四位（4位数字）；客户转发的短信请填写客户实际接收号码的后四位。

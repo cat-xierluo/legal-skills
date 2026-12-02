@@ -114,6 +114,39 @@ class ApiFirstTests(unittest.TestCase):
             self.assertEqual(result["identity"]["next_action"], "ask_recipient_mobile_last4")
             self.assertEqual(calls, ["getWsListBySdbhNew", "getSfhyKg", "checkSdryxx"])
 
+    def test_bare_repeat_returns_pending_manifest_without_network(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            config = self.profile(temporary)
+            original, _ = self.run_case(temporary, {
+                "getWsListBySdbhNew": REQUIRED, "getSfhyKg": GATE, "checkSdryxx": REJECTED,
+            }, lawyers_config=config, lawyer_id="demo")
+            repeated, calls = self.run_case(temporary, {}, lawyers_config=config, lawyer_id="demo",
+                                            receipt_authorized=True)
+            self.assertEqual(calls, [])
+            self.assertEqual(repeated, {**original, "reused_manifest": True})
+            staging = (Path(temporary) / "staging").resolve()
+            self.assertEqual(list(staging.glob("zxfw-*/download-manifest.json")), [Path(original["manifest_path"])])
+            other = helper.run(URL.replace("qdbh=Q", "qdbh=OTHER"), staging,
+                               fetcher=lambda *args, **kw: (DOCUMENTS, 1),
+                               downloader=lambda url, path, **kw: path.write_bytes(PDF))
+            self.assertEqual(other["status"], "downloaded")
+
+    def test_bare_repeat_after_unknown_continuation_does_not_ask_again(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            original, _ = self.run_case(temporary, {
+                "getWsListBySdbhNew": REQUIRED, "getSfhyKg": GATE, "checkSdryxx": REJECTED,
+            }, lawyers_config=self.profile(temporary), lawyer_id="demo")
+            unknown, calls = self.run_case(temporary, {"getSfhyKg": {"code": 500}},
+                                           recipient_mobile_last4="0456",
+                                           identity_retry_from=Path(original["manifest_path"]))
+            self.assertEqual(calls, ["getSfhyKg"])
+            self.assertEqual(unknown["identity"]["status"], "unknown")
+            repeated, calls = self.run_case(temporary, {})
+            self.assertEqual(calls, [])
+            self.assertEqual(repeated["status"], "identity_blocked")
+            self.assertEqual(repeated["identity"]["next_action"], "check_delivery_registration")
+            self.assertEqual(repeated["identity"]["reason"], "identity_retry_already_used")
+
     def test_known_rejection_resume_never_repeats_anonymous_probe(self):
         with tempfile.TemporaryDirectory() as temporary:
             config = self.profile(temporary)
@@ -130,6 +163,9 @@ class ApiFirstTests(unittest.TestCase):
             self.assertEqual(calls, ["getSfhyKg", "checkSdryxx", "updateSdxxBySdzt", "getWsListBySdbhNew"])
             self.assertEqual(config.read_bytes(), before)
             self.assertEqual(result["identity"]["attempts_used"], 2)
+            next_run, next_calls = self.run_case(temporary, {"getWsListBySdbhNew": LIST})
+            self.assertEqual(next_run["status"], "downloaded")
+            self.assertEqual(next_calls, ["getWsListBySdbhNew"])
 
     def test_generic_api_failures_and_empty_list_do_not_read_phone(self):
         for response, expected in (
