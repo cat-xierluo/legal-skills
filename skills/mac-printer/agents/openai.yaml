@@ -1,0 +1,4 @@
+interface:
+  display_name: "macOS 打印机维护"
+  short_description: "发现打印机、诊断掉线、修复驱动与队列"
+  default_prompt: "用 $mac-printer 检查我的 Mac 打印机，定位设备、网络、队列或驱动问题。"
