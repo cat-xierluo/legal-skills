@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-03 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.2（源码） | 修复买卖合同起诉状的给付价款串入利息行。 |
 | 2026-12-02 | 新上传 | [print-manager](skills/print-manager/) | v1.0.0（源码） | 发现和诊断 macOS 打印机，检查彩色、驱动与队列选项。 |
 | 2026-12-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.3.4（源码） | 按当前运行环境发现可用检索能力，统一核验和回填。源码待发布。 |
 | 2026-12-01 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.4（源码） | 分支清理补 ignored 材料保护与手工盘点盲区；worktree 超过 20 棵时在收口报告里提醒。源码待发布。 |
@@ -41,7 +42,6 @@
 | 2026-11-30 | 新上传 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.0 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
 | 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.8（源码） | 纠偏只接受确实变直的校正；本地 OCR 增加页数与可检索页交付门禁，失败不覆盖旧输出；新增按页段拆分文书。 |
 | 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.6（源码） | 支持手机直拍的身份证自动定位卡边、校正透视、裁成矩形，并把正反面合成 PDF。 |
-| 2026-11-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.3.1（源码） | 自有内容结合品牌配置与排版定色，同篇统一同类组件，构图和动作随段落变化。源码待发布。 |
 
 </details>
 
@@ -404,7 +404,7 @@
 <td>专业·文书生成</td>
 <td style="word-break:break-word">把律师已写好的常规起诉状（md/docx）或对话描述转换为最高法 67 类官方要素式示范文本形态的 Word 文书</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.16.1</td>
+<td style="text-align:center">v0.16.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a></td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td>
 </tr>
