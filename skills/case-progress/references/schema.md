@@ -142,6 +142,15 @@
 | 导入来源 | object\|null | | 经人工确认的材料任务可选记录：`key`（64 位小写十六进制幂等键）、`fingerprint`（确认的来源与任务字段规范化摘要）、`path`（案件根相对来源路径）、`sha256`（来源文件字节摘要）、`page`（原文页码正整数或 null）。同键同摘要重试返回原任务；不同摘要拒绝。不得据此覆盖律师后续修改。 | case_store |
 | source | enum | ✅ | | case_store |
 
+**材料任务登记接口。** 仅在用户已核对原件与任务时向 `case_store.py import-material-task --root <绝对案库>` 的标准输入发送一个 JSON 对象，包含：
+
+- `directory` 为案库下的案卷目录名。 `expectedRevision` 为案件台账原始字节的 SHA-256。
+- `source` 包含 `relativePath`、`sha256`，可选正整数 `page`。台账及随写入刷新的视图不可作为原件。
+- `task` 包含 `title`，可选 `owner`、`deadline`。日期用 `YYYY-MM-DD`，未确认则留空。
+- `importKey` 是 64 位小写十六进制稳定键。 `confirmed` 须为 `true`。
+
+成功经标准输出返回 `status`（`created` 或 `existing`）、`taskId` 和当前 `contentRevision`。失败经标准错误返回 `code`，例如 `SOURCE_CHANGED`、`REVISION_CONFLICT`、`IMPORT_CONFLICT`。收到 `WRITE_MISMATCH` 时先读取台账对账，确认实际是否已写入。同键同内容重试可跨台账修订读回已有任务。
+
 ### 2.6 案件时间线（list）
 
 | 字段 | 类型 | 必填 | 说明 | 消费者 |
