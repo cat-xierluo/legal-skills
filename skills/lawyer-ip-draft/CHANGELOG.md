@@ -1,5 +1,10 @@
 # 变更日志
 
+## [0.3.2] - 2026-12-04
+
+### 文档
+- 明确 `position_snapshot.source` 指向当前项目 `lawyer-ip/state/position.yaml`；Draft 只读 brief，不读取 Skill 安装目录或其他项目状态。
+
 ## [0.3.1] - 2026-09-13
 
 ### 变更

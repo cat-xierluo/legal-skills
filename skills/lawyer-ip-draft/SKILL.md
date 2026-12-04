@@ -3,7 +3,7 @@ name: lawyer-ip-draft
 description: 律师 IP 图文分发套件的成稿节点。应在本目录的 lawyer-ip-planner 已交付 v2 content_brief 后使用：先起草可审阅母版和主张台账，等待律师人工复核，再派生小红书/朋友圈卡片、公众号长文或海报文案。不要用于定位、主题或素材规划（用本套件的 lawyer-ip-position / lawyer-ip-planner）、律师专业复核与发布决定（由律师完成）、图片渲染（用 lawyer-ip-render）或回流拆卡（用 lawyer-ip-reflux）。
 license: CC-BY-NC
 metadata:
-  version: "0.3.1"
+  version: "0.3.2"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -28,6 +28,7 @@ metadata:
 必需输入为 v2 `content_brief.md`，其中必须已有：`content_job_id`、`position_snapshot`、`audience`、`platform`、`main_task`、`must_avoid`、`source_materials` 与 `status: planning_ready`。对外平台稿还须有律师明确确认的 `publisher_profile`；Draft 不得从作者简介、文件名或旧卡片推测它。
 
 - 缺 `must_avoid`、`source_materials` 或定位快照：拒收并退回本目录的 `lawyer-ip-planner`，不由 Draft 臆补。
+- `position_snapshot.source` 是当前项目 `lawyer-ip/state/position.yaml` 的路径；Draft 只读 brief，不假设 Skill 安装目录有 `position.yaml`，也不读取其他项目状态。
 - 存在 `publicability: blocked` / `review`、`deidentification: pending` 或时效待核验的关键依据：不得把它写成可公开事实；在母版和复核记录中明确标红。
 - 若用户只要纯文字公众号稿，仍先走母版与人工复核；不创建 Render manifest。
 

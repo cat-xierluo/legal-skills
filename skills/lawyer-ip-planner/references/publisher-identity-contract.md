@@ -55,7 +55,7 @@ publisher_profile:
 
 `publisher_profile` 的三个字段（`display_name` / `professional_tag` / `share_scope`）不得默认，也不得从历史输出、作者简介或文件名推断。`lawyer-ip-position` 首次在某个项目工作区运行时，若没有律师已确认的身份档案，必须先逐项询问并取得明确确认，才能向 Planner 交接。
 
-- 身份确认后，将 `publisher_profile.yaml` 写到律师指定位置或本次项目工作目录，作为该项目的身份源；不得写入 Skill 安装目录。
+- 身份确认后，将 `publisher_profile.yaml` 写到 `<项目>/lawyer-ip/state/publisher_profile.yaml`（或律师明确指定的项目状态目录），作为该项目的身份源；不得写入 Skill 安装目录。该目录与 Position / Planning 共用，形成同一项目的状态边界。
 - `lawyer-ip-planner` 只把已确认身份原样带入 v2 `content_brief.md`，不得补写或优化标签。
 - 换人使用视为发布主体变化：先更新身份源，并重新走 `律师复核记录.md` 人工确认；不得沿用上一人的姓名与标签。
 - 首次询问获得的身份只用于当前项目生产链，不构成跨项目的永久授权。

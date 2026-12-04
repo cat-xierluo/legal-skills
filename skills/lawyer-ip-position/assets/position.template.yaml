@@ -1,4 +1,7 @@
+# 空白模板：复制到 <项目>/lawyer-ip/state/position.yaml 后填写。
+# 不要把 position.example.yaml 当作真实定位。
 version: "<待填写>"
+project: "<待填写：项目名称或标识>"
 status: draft
 core_statement: "<待律师确认：一句话说明为谁解决什么问题>"
 target_audience:

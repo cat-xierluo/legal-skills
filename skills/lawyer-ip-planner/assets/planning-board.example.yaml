@@ -1,6 +1,8 @@
+# 示例：仅作参考，不要直接作为真实计划。
 version: "2026-08-24"
+project: "示例项目"
 owner_skill: lawyer-ip-planner
-position_source: "../lawyer-ip-position/assets/position.yaml"
+position_source: "<项目>/lawyer-ip/state/position.yaml"
 plans:
   - content_job_id: example-20261130-ai-beta-filing-001
     platform: xhs-card

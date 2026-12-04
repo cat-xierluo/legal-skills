@@ -1,5 +1,22 @@
 # 变更日志
 
+## [0.7.2] - 2026-12-04
+
+### 修复
+- 导出前增加主动内容检查：除模板自带的固定审计脚本外，拒绝额外 `script`、`on*` 事件属性、`javascript:`、`iframe/object/embed`、远程 `src/href`、`meta refresh` 和 CSS 远程 `url()`；检查失败时在启动浏览器前终止。
+- 独立验证对交付 HTML 复检同一组规则；导出后 HTML 被篡改时验证失败，不签发 `CARD_DELIVERY_VERIFIED`。
+- 浏览器导出移除不必要的 `--allow-file-access-from-files`，增加 DNS 阻断与不可用代理作为第二道网络隔离。
+- 模板审计脚本的错误文案避免与“律师姓名/专业标签”占位符同名，防止正文替换误伤审计脚本哈希。
+- 只允许标准 HTML doctype 和完整的纯文本注释，防止浏览器与校验器对标记边界解释不一致。
+- 拒绝 `<![CDATA[` 等标记声明，消除 `html.parser` 与浏览器对 bogus comment 的分词差异；增加裸 `<script` 计数兜底。
+- CSS 检查先解码 `\XX` 转义再判断 `@import`、`url()`、`expression()` 和 `javascript:`；data URI 改为严格 MIME + 逗号校验，CSS 注释按字符串边界处理。SVG 纹理支持百分号编码与 base64，解码后检查 XML 及资源引用。
+
+### 验证
+- `python3 scripts/test_active_content.py`：模板通过；额外 script、远程 img、onerror、javascript URL、iframe、meta refresh、CSS 远程 url、篡改审计脚本全部阻断；导出在浏览器前返回 3。
+- 同一测试新增 CDATA、CSS 转义、data MIME 伪造、data 缺逗号、SVG data URI 含 script 用例；篡改 HTML 的 `verify_card_delivery.py` 返回 2 且浏览器未启动。
+- `python3 scripts/test_card_contract.py --case all`、`test_approval_gates.py`、`test_forbidden_patterns.py` 通过。
+- `python3 scripts/test_template_layout.py` 在沙箱外用本机 Chrome 通过（`CARD_LAYOUT_POSITIVE_VERIFIED`）。
+
 ## [0.7.1] - 2026-09-30
 
 ### 修复

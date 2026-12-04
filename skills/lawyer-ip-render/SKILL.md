@@ -3,7 +3,7 @@ name: lawyer-ip-render
 description: 律师 IP 图文分发套件的静态卡片渲染节点。应在 lawyer-ip-draft 已完成平台视觉文案、律师已签核母版及发布姓名/专业标签后，将卡片方案生成带逐页页眉标签和页脚姓名的单文件 HTML、3:4 或 9:16 竖屏 PNG、渲染 manifest 与视觉质检报告。不要用于：起草或改写法律观点（用 lawyer-ip-draft）、代替律师作事实法源、保密或身份展示审核、横屏 16:9、Live Photo、视频或自动发布平台。
 license: CC-BY-NC
 metadata:
-  version: "0.7.1"
+  version: "0.7.2"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -90,7 +90,7 @@ metadata:
 
 ### Step 3 · 生成规范 HTML
 
-复制 `assets/xhs-card-template.html` 到任务工作区后替换占位内容。保留：
+复制 `assets/xhs-card-template.html` 到任务工作区后替换占位内容。所有动态文字按纯文本处理并做 HTML 转义；需要换行时只用 `<br>`；不得把素材原文、模型输出或用户输入当作 HTML 直接插入。模板内置审计脚本必须原样保留（包括空白），否则导出会被拒绝。保留：
 
 - 每页根节点 `.vc-card[data-vc-card][data-vc-role]`
 - 每页根节点的 `data-vc-skeleton` 与 `data-vc-density`
@@ -189,6 +189,15 @@ YYYYMMDD-HHMM-主题/
 
 - `export_card_delivery.py` 退出码为 0，只代表产物已生成。
 - `verify_card_delivery.py` 退出码为 0 且最后输出 `CARD_DELIVERY_VERIFIED`，才代表机械交付约束通过。
+- HTML 主动内容检查通过；交付后 HTML 被加入额外脚本、远程资源或事件属性时，独立验证必须失败。
 - 人工仍需检查法律内容、整体审美、图片版权和平台发布效果。
 - 人工还需确认姓名与专业标签确为本次发布主体；机械一致不等于身份授权永久有效。
 - 最终回复给出可点击的绝对输出路径，并明确“PNG 发布前仍需律师确认”。
+
+## 七、安全边界
+
+- 卡片正文按纯文本处理；所有动态文字必须 HTML 转义，换行只使用受控 `<br>`。
+- 导出前执行主动内容检查：除模板自带的固定审计脚本外，拒绝额外 `script`、`on*` 事件属性、`javascript:`、`iframe/object/embed`、远程 `src/href`、`meta refresh` 和 CSS 远程 `url()`；检查失败时在启动浏览器前终止。
+- HTML 只允许标准 doctype 和完整的纯文本注释。CSS 会识别字符串边界并解码转义，阻断外部资源与主动内容。图片 data URI 必须使用受控类型。CSS 中的 SVG 纹理须为合法的静态 SVG，内部引用仅允许 `#` 锚点。
+- 独立验证对交付 HTML 复检同一组规则；导出后 HTML 被篡改时验证失败，不签发 `CARD_DELIVERY_VERIFIED`。
+- 浏览器导出使用临时网络隔离（DNS 阻断 + 不可用代理），不启用 `--allow-file-access-from-files`；网络隔离是第二道防线，不替代输入校验。

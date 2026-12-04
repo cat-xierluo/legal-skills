@@ -1,4 +1,6 @@
+# 示例：仅作参考，不要直接作为真实定位。
 version: "2026-08-23"
+project: "示例项目"
 status: confirmed
 core_statement: "持续为 AI 创业公司的创始人与法务回答「AI 产品上线前合规要做什么」：把上线前的合规动作做成一张能照着打勾的清单，让非合规模块的创始人也能看懂、能用、能自查。"
 target_audience:
