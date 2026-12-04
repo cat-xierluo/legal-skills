@@ -1,0 +1,20 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target": "shared-days", "attribute": "opacity",
+      "keyframes": [[0, 0], [0.48, 0], [0.85, 1], [5, 1]]},
+    {"target": "shared-caption", "attribute": "opacity",
+      "keyframes": [[0, 0], [0.66, 0], [1.05, 1], [1.28, 1], [1.41, 0], [2.61, 0], [2.83, 1], [5, 1]]},
+    {"target": "move-a", "attribute": "opacity",
+      "keyframes": [[0, 0], [1.23, 0], [1.48, 0.64], [2.82, 0.64], [3.06, 0], [5, 0]]},
+    {"target": "move-b", "attribute": "opacity",
+      "keyframes": [[0, 0], [1.23, 0], [1.48, 0.64], [2.82, 0.64], [3.06, 0], [5, 0]]},
+    {"target": "move-a", "attribute": "transform", "type": "translate",
+      "keyframes": [[0, [0, 0]], [1.38, [0, 0]], [2.66, [0, 171]], [5, [0, 171]]]},
+    {"target": "move-b", "attribute": "transform", "type": "translate",
+      "keyframes": [[0, [0, 0]], [1.38, [0, 0]], [2.66, [0, 109]], [5, [0, 109]]]},
+    {"target": "merged-days", "attribute": "opacity",
+      "keyframes": [[0, 0], [2.83, 0], [3.13, 1], [5, 1]]}
+  ]
+}

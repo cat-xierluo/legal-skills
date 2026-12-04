@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>标识争议 · 首轮阅卷样例</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  :root { color-scheme: light; color: #172033; background: #f6f8fb; font: 16px/1.6 system-ui, sans-serif; }
+  body { margin: 0 auto; max-width: 65rem; padding: 1.5rem clamp(1rem, 4vw, 3rem); }
+  h1, h2 { line-height: 1.25; }
+  header, section { margin-block-end: 1.25rem; padding: 1.25rem; background: white; border: 1px solid #cbd5e1; border-radius: .7rem; }
+  h1, h2, h3 { margin-block-start: 0; }
+  a { color: #175682; text-underline-offset: .17em; }
+  a:focus-visible { outline: 2px solid #172033; outline-offset: 4px; }
+  :target { outline: 2px solid #175682; outline-offset: 3px; scroll-margin-top: 1rem; }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    article:target { animation: locate .65s ease-out; }
+    @keyframes locate { from { background: #ddebf6; } }
+  }
+  .timeline { width: 100%; border-collapse: collapse; }
+  th, td { padding: .55rem .65rem; text-align: left; vertical-align: top; border-bottom: 1px solid #cbd5e1; }
+  thead { background: #e9eef4; }
+  .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+  figure { margin: 0; }
+  .preview { display: block; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: .4rem; }
+  .preview img { width: 78%; display: block; margin: .85rem auto; }
+  .preview:focus-visible img { transform: scale(1.2); }
+  @media (hover: hover) { .preview:hover img { transform: scale(1.2); } }
+  figcaption { padding-block-start: .55rem; }
+  article { padding-block: .65rem; border-bottom: 1px solid #cbd5e1; }
+  article h3, article p { margin: 0 0 .25rem; }
+  @media (max-width: 34rem) {
+    .pair { grid-template-columns: 1fr; }
+    th, td { padding-inline: .25rem; }
+  }
+  @media print {
+    :root { background: white; font-size: 11pt; }
+    body, header, section { padding: 0; }
+    header, section { border: 0; }
+    h2, h3 { break-after: avoid; }
+    tr, article, figure { break-inside: avoid; }
+    a { color: inherit; }
+    :target, a:focus-visible { outline: 0; }
+    .preview img { transform: none !important; }
+  }
+</style>
+<main>
+  <header>
+    <h1>标识及货源争议</h1>
+    <p>律师内部阅卷 · 虚构材料</p>
+    <p>起诉方指向实际标签与网店销售。登记文件可定位，网店货源和被诉版本仍需分别核对。</p>
+    <a href="#claim">诉请与争点</a> · <a href="#timeline">时间对照</a> · <a href="#marks">图样对照</a> · <a href="#index">证据索引</a>
+  </header>
+  <section id="claim" aria-labelledby="claim-title">
+    <h2 id="claim-title">诉请与争点</h2>
+    <p><a href="sources.html#page-1">停止使用与赔偿 · E01 p.1</a>（原告主张）</p>
+    <ul>
+      <li><a href="#right">权利是否覆盖被诉期间</a></li>
+      <li><a href="#use">实际标签是否与证载图样一致</a></li>
+      <li><a href="#supply">网店是否销售同一货源</a></li>
+    </ul>
+    <article id="right" tabindex="-1">
+      <h3>权利基础</h3>
+      <p>登记与转让有记载。起诉状援引的驰名材料缺页，范围待核。</p>
+      <a href="sources.html#page-2">E02 p.2 · 登记与转让</a> · <a href="#missing">E05 · 缺件</a>
+    </article>
+    <article id="use" tabindex="-1">
+      <h3>被诉行为</h3>
+      <p>实际标签照片可见图形变体。照片覆盖的产品版本和销售期间待核。</p>
+      <a href="#marks">对照证载标样与标签</a> · <a href="sources.html#page-3">E03 p.3 · 标签原页</a>
+    </article>
+    <article id="supply" tabindex="-1">
+      <h3>交易归属</h3>
+      <p>有委托加工记录。网店同一货源仅见原告主张，待核订单、收款及发货主体。</p>
+      <a href="sources.html#page-4">E04 p.4 · 加工记录</a> · <a href="sources.html#page-1">E01 p.1 · 对方陈述</a>
+    </article>
+  </section>
+  <section id="timeline" aria-labelledby="timeline-title">
+    <h2 id="timeline-title">权利与实际使用对照</h2>
+    <p>按日期排序，行距表示顺序。缺日期的材料单列。</p>
+    <table class="timeline">
+      <thead><tr><th scope="col">日期</th><th scope="col">权利及认定</th><th scope="col">行为及交易</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">2018-04</th><td><a href="sources.html#page-2">申请 · E02 p.2</a></td><td>—</td></tr>
+        <tr><th scope="row">2019-06</th><td><a href="sources.html#page-2">注册 · E02 p.2</a></td><td>—</td></tr>
+        <tr><th scope="row">2021-09</th><td><a href="sources.html#page-2">受让 · E02 p.2</a></td><td>—</td></tr>
+        <tr><th scope="row">2024-05</th><td>—</td><td><a href="sources.html#page-3">拍到实际用标 · E03 p.3</a></td></tr>
+      </tbody>
+    </table>
+    <p><a href="#missing">日期待核 · 所称驰名认定（E05 缺件）</a></p>
+  </section>
+  <section id="marks" aria-labelledby="marks-title">
+    <h2 id="marks-title">证载图样与实际标签</h2>
+    <div class="pair">
+      <figure>
+        <a class="preview" href="sources.html#page-2"><img src="registered.svg" alt="证载标样：双线圆框内有三个平行竖条"></a>
+        <figcaption>证载图样 · E02 p.2</figcaption>
+      </figure>
+      <figure>
+        <a class="preview" href="sources.html#page-3"><img src="observed.svg" alt="标签局部：单线圆框内有两个平行竖条"></a>
+        <figcaption>实际标签局部 · E03 p.3</figcaption>
+      </figure>
+    </div>
+    <p>图中可见边框和竖条数量不同。当前照片只覆盖一个标签局部。</p>
+  </section>
+  <section id="index" aria-labelledby="index-title">
+    <h2 id="index-title">证据索引</h2>
+    <ul>
+      <li><a href="sources.html#page-1">E01 · 起诉状 p.1</a></li>
+      <li><a href="sources.html#page-2">E02 · 登记记录 p.2</a></li>
+      <li><a href="sources.html#page-3">E03 · 标签截图 p.3</a></li>
+      <li><a href="sources.html#page-4">E04 · 加工记录 p.4</a></li>
+    </ul>
+    <article id="missing" tabindex="-1">
+      <h3>E05 · 驰名材料待补</h3>
+      <p>仅见起诉状提及。待找相应文号、日期、标样及商品范围。</p>
+    </article>
+  </section>
+</main>
+</html>

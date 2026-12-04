@@ -1,0 +1,47 @@
+.evidence-review {
+  color: var(--review-ink);
+  font: 1rem/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow-wrap: anywhere;
+}
+.evidence-review h2, .evidence-review h3 { line-height: 1.3; break-after: avoid; }
+.evidence-review h2 { font-size: 1.25rem; margin: 0 0 .7rem; }
+.evidence-review h3 { font-size: 1.06rem; margin: 0 0 .6rem; }
+.evidence-review p { margin: .45rem 0; }
+.evidence-review nav { display: flex; gap: .5rem 1rem; flex-wrap: wrap; margin: 1rem 0; }
+.evidence-review section {
+  padding: clamp(.75rem, 2.5vw, 1.2rem);
+  margin: 0 0 1rem;
+  border: 1px solid var(--review-line);
+  border-radius: .5rem;
+}
+.evidence-review table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.evidence-review th, .evidence-review td {
+  text-align: left; vertical-align: top; padding: .46rem .55rem;
+  border-bottom: 1px solid var(--review-line);
+}
+.evidence-review thead { background: var(--review-surface); }
+.evidence-review tr { break-inside: avoid; }
+.evidence-review .fact-timeline th:first-child { width: 21%; }
+.evidence-review .fact-timeline th:nth-child(2) { width: 24%; }
+.evidence-review .date { font-variant-numeric: tabular-nums; }
+.evidence-review article { padding: .7rem 0 .9rem; scroll-margin-top: 1rem; }
+.evidence-review article + article { border-top: 1px solid var(--review-line); }
+.evidence-review .observations { padding-left: 1.25rem; }
+.evidence-review .observations li { margin: .6rem 0; break-inside: avoid; }
+.evidence-review .record-meta { font-size: .875rem; }
+.evidence-review .review-note { padding-left: .65rem; border-left: 2px solid var(--review-attention); }
+.evidence-review a { color: var(--review-accent); text-underline-offset: .15em; }
+.evidence-review a:focus-visible, .evidence-review article:target {
+  outline: 2px solid var(--review-accent); outline-offset: 3px;
+}
+@media (max-width: 34rem) {
+  .evidence-review th, .evidence-review td { padding: .38rem .32rem; font-size: .9rem; }
+  .evidence-review .fact-timeline th:first-child { width: 27%; }
+}
+@media print {
+  .evidence-review nav { display: none; }
+  .evidence-review section { padding: 0; border: 0; }
+  .evidence-review a { color: inherit; }
+  .evidence-review article:target { outline: 0; }
+  .evidence-review { font-size: 10.5pt; }
+}

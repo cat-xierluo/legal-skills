@@ -1,0 +1,40 @@
+{
+  "title": "标识争议 · 事实与来源核对",
+  "as_of": "2024-05-31",
+  "materials_through": "2024-06-12",
+  "sources": [
+    {"id": "E01", "title": "起诉状节录", "locator": "p.1", "href": "sources.html#page-1"},
+    {"id": "E02", "title": "登记记录", "locator": "p.2", "href": "sources.html#page-2"},
+    {"id": "E03", "title": "标签照片", "locator": "p.3", "href": "sources.html#page-3"},
+    {"id": "E05", "title": "所称驰名认定", "locator": "文号与原件待补"}
+  ],
+  "facts": [
+    {
+      "id": "F01",
+      "title": "标签照片拍于何时",
+      "track": "实际用标",
+      "records": [
+        {"source": "E01", "date": "2024-04", "status": "asserted", "statement": "原告称现有的标签照片拍摄于四月。"},
+        {"source": "E03", "date": "2024-05", "status": "record", "statement": "照片说明记载五月拍摄，画面仅见标签局部。"}
+      ],
+      "review": "拍摄月份有分歧，调取照片原文件与形成记录。销售起点另查。"
+    },
+    {
+      "id": "F02",
+      "title": "受让登记",
+      "track": "权利基础",
+      "records": [
+        {"source": "E02", "date": "2021-09", "status": "record", "statement": "登记记录载明受让月份。"}
+      ]
+    },
+    {
+      "id": "F03",
+      "title": "所称驰名认定",
+      "track": "权利基础",
+      "records": [
+        {"source": "E05", "date": null, "status": "missing", "statement": "起诉状提及历史认定，未见所引原件。"}
+      ],
+      "review": "核对认定文号、日期、标样与商品范围。"
+    }
+  ]
+}

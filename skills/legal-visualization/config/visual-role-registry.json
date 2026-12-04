@@ -2,6 +2,16 @@
   "schema_version": 1,
   "vizspec_version": "2.1",
   "icon_policy": "disabled",
+  "figure_style": {
+    "body_font": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
+    "title_font": "Songti SC, Noto Serif CJK SC, STSong, serif",
+    "paper": "#FFFFFF",
+    "ink": "#273332",
+    "secondary": "#525E5C",
+    "rule": "#88938F",
+    "surface": "#F2F4F1",
+    "accent": "#215D55"
+  },
   "shape_tokens": {
     "rounded_rect": {
       "style": {

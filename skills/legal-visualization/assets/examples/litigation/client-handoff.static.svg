@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="324" viewBox="0 0 760 324" role="img" aria-labelledby="client-static-title client-static-desc">
+  <title id="client-static-title">补件前后的分工</title>
+  <desc id="client-static-desc">待补时客户补交变更签证与施工日志，律师列清缺项。律师收到这两份材料后核对，客户按需确认事实。核对完成后，律师给出初步评估。</desc>
+  <rect width="760" height="324" fill="#fff" data-layout-id="static-page" data-layout-role="background"/>
+  <rect x="31" y="78" width="698" height="109" rx="5" fill="#F2F4F1" data-layout-id="static-before" data-layout-role="background"/>
+  <rect x="31" y="197" width="698" height="104" rx="5" fill="#F2F4F1" data-layout-id="static-after" data-layout-role="background"/>
+  <path d="M177 81V298 M458 81V298" stroke="#C3CCC6" stroke-width="2"
+        data-layout-id="static-grid" data-layout-role="background"/>
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#273332" font-size="28">
+    <g font-size="30" font-weight="700">
+      <text x="199" y="52" data-layout-id="static-client">客户</text>
+      <text x="479" y="52" data-layout-id="static-lawyer">律师</text>
+    </g>
+    <text x="49" y="132" font-weight="700" fill="#273332" data-layout-id="static-waiting-label">待补时</text>
+    <text x="199" y="116" font-size="27" data-layout-id="static-waiting-client">补交变更签证</text>
+    <text x="199" y="161" font-size="27" data-layout-id="static-waiting-material">与施工日志</text>
+    <text x="479" y="132" data-layout-id="static-waiting-lawyer">列清缺项</text>
+    <text x="49" y="234" font-weight="700" fill="#215D55" data-layout-id="static-ready-label">收件后</text>
+    <text x="49" y="274" fill="#525E5C" data-layout-id="static-verify-label">待核对</text>
+    <text x="199" y="250" data-layout-id="static-ready-client">按需确认事实</text>
+    <text x="479" y="234" font-weight="700" data-layout-id="static-ready-lawyer">核对两份材料</text>
+    <text x="479" y="274" fill="#525E5C" data-layout-id="static-next">核对后给初步评估</text>
+  </g>
+</svg>

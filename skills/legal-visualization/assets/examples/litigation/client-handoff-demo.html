@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>补件后怎样分工</title>
+  <style>
+    body {
+      margin: 0;
+      color: #273332;
+      background: #fff;
+      font: 1rem/1.6 "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    main { max-width: 48rem; margin: auto; padding: 2rem 1rem; }
+    h1 { margin: 0 0 1.5rem; font: 700 2rem/1.3 "Songti SC", "Noto Serif CJK SC", serif; }
+    .diagram { display: flex; align-items: center; aspect-ratio: 760 / 394; }
+    picture { width: 100%; }
+    img { display: block; width: 100%; height: auto; }
+    button {
+      background: #215d55;
+      color: white;
+      border: 0;
+      border-radius: 4px;
+      font: inherit;
+      padding: .5rem 1rem;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 2px solid #273332; outline-offset: 3px; }
+    [role="status"]:empty { display: none; }
+    @media print, (prefers-reduced-motion: reduce) {
+      button, [role="status"] { display: none; }
+      .diagram { aspect-ratio: auto; }
+    }
+    @media print { main { padding: 0; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>补件后怎样分工</h1>
+    <div class="diagram">
+      <picture>
+        <source media="print, (prefers-reduced-motion: reduce)" srcset="client-handoff.static.svg">
+        <img id="handoff" src="client-handoff.static.svg" width="760" height="324"
+             alt="待补时客户交变更签证与施工日志，律师列清缺项。收到这两份材料后，客户按需确认事实，律师核对完成后给出初步评估。">
+      </picture>
+    </div>
+    <button type="button" id="play" hidden>播放材料交接</button>
+    <p id="status" role="status"></p>
+  </main>
+  <script>
+    const image = document.querySelector('#handoff');
+    const play = document.querySelector('#play');
+    const status = document.querySelector('#status');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const printMedia = matchMedia('print');
+    const still = image.getAttribute('src');
+    let playback = 0;
+
+    function showStatic() {
+      image.src = still;
+      play.textContent = '播放材料交接';
+      status.textContent = '';
+    }
+
+    play.hidden = false;
+    play.addEventListener('click', () => {
+      if (reducedMotion.matches || printMedia.matches) return;
+      status.textContent = '';
+      image.src = 'client-handoff.svg?play=' + (++playback);
+      play.textContent = '重播材料交接';
+    });
+    image.addEventListener('error', () => {
+      if (image.getAttribute('src') === still) return;
+      showStatic();
+      status.textContent = '播放资源不可用，已显示补件前后对照。';
+    });
+    reducedMotion.addEventListener('change', showStatic);
+    printMedia.addEventListener('change', showStatic);
+    window.addEventListener('pagehide', showStatic);
+  </script>
+</body>
+</html>

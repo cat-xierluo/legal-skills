@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="424" viewBox="0 0 760 424" role="img" aria-labelledby="hearing-title hearing-description">
+  <title id="hearing-title">支持同一争点的三项证据</title>
+  <desc id="hearing-description">变更签证界定约定增项，施工日志定位实施部位，验收记录核对已验收范围。三项材料共同用于核查新增工程是否完成。未验收部分仍需补查完工记录。页码均属合成示例。</desc>
+  <rect width="760" height="424" fill="#fff" data-layout-id="hearing-page" data-layout-role="background"/>
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#273332">
+    <g stroke="#88938F" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"
+       data-layout-id="converging-lines" data-layout-role="background">
+      <path d="M226 70H476V276H226 M226 173H510"/>
+      <path d="m502 167 8 6-8 6"/>
+    </g>
+    <g fill="#F2F4F1">
+      <rect x="31" y="22" width="195" height="94" rx="5" data-layout-id="source-bound-1" data-layout-role="container"/>
+      <rect x="31" y="125" width="195" height="94" rx="5" data-layout-id="source-bound-2" data-layout-role="container"/>
+      <rect x="31" y="228" width="195" height="94" rx="5" data-layout-id="source-bound-3" data-layout-role="container"/>
+    </g>
+    <g font-size="27">
+      <text x="48" y="61" font-weight="650" data-layout-id="source-1" data-layout-within="source-bound-1">变更签证</text>
+      <text x="48" y="103" fill="#525E5C" font-size="27" data-layout-id="page-1" data-layout-within="source-bound-1">E01 · p.2</text>
+      <text x="48" y="164" font-weight="650" data-layout-id="source-2" data-layout-within="source-bound-2">施工日志</text>
+      <text x="48" y="206" fill="#525E5C" font-size="27" data-layout-id="page-2" data-layout-within="source-bound-2">E02 · p.8</text>
+      <text x="48" y="267" font-weight="650" data-layout-id="source-3" data-layout-within="source-bound-3">验收记录</text>
+      <text x="48" y="309" fill="#525E5C" font-size="27" data-layout-id="page-3" data-layout-within="source-bound-3">E03 · p.3</text>
+    </g>
+    <g font-size="28" fill="#273332">
+      <text x="252" y="59" data-layout-id="scope">确认增项范围</text>
+      <text x="252" y="162" data-layout-id="work">定位施工部位</text>
+      <text x="252" y="265" data-layout-id="accepted">核对验收范围</text>
+    </g>
+    <rect x="514" y="112" width="215" height="122" rx="5" fill="#273332"
+          data-layout-id="issue-bound" data-layout-role="container"/>
+    <g text-anchor="middle" fill="#FFFFFF" font-size="30" font-weight="700">
+      <text x="621" y="159" data-layout-id="issue-1" data-layout-within="issue-bound">新增工程</text>
+      <text x="621" y="207" data-layout-id="issue-2" data-layout-within="issue-bound">是否已完成？</text>
+    </g>
+    <path d="M31 348H729" stroke="#BAC4BF" stroke-width="2" stroke-dasharray="5 5"
+          data-layout-id="pending-line" data-layout-role="background"/>
+    <text x="32" y="392" fill="#215D55" font-size="29" font-weight="700" data-layout-id="pending-label">待补</text>
+    <text x="132" y="392" font-size="28" data-layout-id="pending-text">未验收部分的完工记录</text>
+  </g>
+</svg>
