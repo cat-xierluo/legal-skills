@@ -7,8 +7,10 @@
 
 from __future__ import annotations
 
+import base64
 import functools
 import re
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
@@ -56,47 +58,43 @@ ALLOWED_ATTRS = {
     "li": {"value"},
 }
 
+_DOCTYPE_RE = re.compile(r"<!doctype[ \t\r\n\f]+html[ \t\r\n\f]*>", re.I)
+_PLAIN_COMMENT_RE = re.compile(r"<!--(?:[^<>-]|-(?!-))*-->")
 _SCRIPT_RE = re.compile(r"<script\b([^>]*)>(.*?)</script>", flags=re.I | re.S)
-_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", flags=re.S)
-_CSS_URL_RE = re.compile(
-    r"url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^)]*))\s*\)",
-    flags=re.I,
-)
-_CSS_RESOURCE_FUNCTIONS = (
-    "image-set(",
-    "-webkit-image-set(",
-    "cross-fade(",
-    "element(",
-    "paint(",
-)
+_CSS_RESOURCE_FUNCTIONS = {"image", "image-set", "-webkit-image-set", "cross-fade", "element", "paint"}
 _CSS_ESCAPE_RE = re.compile(
     r"\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?|\\(\r\n|[\r\n\f])|\\(.)",
     re.S,
+)
+_CSS_ESCAPE_TOKEN = r"\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|\r\n|[\s\S])"
+_CSS_DOUBLE_QUOTED = rf'"(?:[^"\\]|{_CSS_ESCAPE_TOKEN})*"'
+_CSS_SINGLE_QUOTED = rf"'(?:[^'\\]|{_CSS_ESCAPE_TOKEN})*'"
+_CSS_TOKEN_RE = re.compile(
+    rf"{_CSS_DOUBLE_QUOTED}|{_CSS_SINGLE_QUOTED}|(?P<word>@?(?:[\w-]|{_CSS_ESCAPE_TOKEN})+)"
+)
+_CSS_DELIMITER_RE = re.compile(r"\s*([:(])")
+_CSS_URL_VALUE_RE = re.compile(
+    rf"\s*(?:(?P<double>{_CSS_DOUBLE_QUOTED})|(?P<single>{_CSS_SINGLE_QUOTED})"
+    rf"""|(?P<unquoted>(?:[^\s()"'\\]|{_CSS_ESCAPE_TOKEN})*))\s*\)"""
 )
 _DATA_URI_RE = re.compile(
     r"^data:([a-z0-9.+-]+/[a-z0-9.+-]+)((?:;[a-z0-9=.+-]+)*),",
     re.I,
 )
-_SVG_FORBIDDEN = (
-    "<script",
-    "onload=",
-    "onclick=",
-    "onerror=",
-    "onmouseover=",
-    "javascript:",
-    "<foreignobject",
-    "<iframe",
-    "<embed",
-    "<object",
-    "<use",
-    "<animate",
-    "<set",
-    "xlink:href",
-    "href=\"http",
-    "href='http",
-    "url(http",
-    "url(//",
-)
+_SVG_FORBIDDEN_ELEMENTS = {
+    "script",
+    "foreignobject",
+    "use",
+    "animate",
+    "animatemotion",
+    "animatetransform",
+    "discard",
+    "set",
+    "iframe",
+    "embed",
+    "object",
+    "handler",
+}
 
 
 class HtmlSafetyError(ValueError):
@@ -110,6 +108,39 @@ def _truncate(value: str, limit: int = 80) -> str:
 
 def _normalize_script(content: str) -> str:
     return content.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def _strip_css_comments(text: str) -> str:
+    """剥离 CSS 注释，保留字符串中的字面量和转义。"""
+    out: list[str] = []
+    quote = ""
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and index + 1 < len(text):
+            end = index + (3 if text.startswith("\\\r\n", index) else 2)
+            out.append(text[index:end])
+            index = end
+            continue
+        if quote:
+            if char == quote:
+                quote = ""
+            elif char in "\r\n\f":
+                raise HtmlSafetyError("CSS 字符串必须在换行前闭合。")
+        elif char in "\"'":
+            quote = char
+        elif text.startswith("/*", index):
+            end = text.find("*/", index + 2)
+            if end == -1:
+                raise HtmlSafetyError("CSS 注释未闭合。")
+            out.append(" ")
+            index = end + 2
+            continue
+        out.append(char)
+        index += 1
+    if quote:
+        raise HtmlSafetyError("CSS 字符串未闭合。")
+    return "".join(out)
 
 
 @functools.lru_cache(maxsize=1)
@@ -147,23 +178,42 @@ def _decode_css_escapes(text: str) -> str:
     return _CSS_ESCAPE_RE.sub(replace, text)
 
 
-def _decode_data_payload(header: str, payload: str) -> str:
-    if ";base64" in header.lower():
-        try:
-            return base64.b64decode(payload, validate=True).decode("utf-8", "replace")
-        except (ValueError, UnicodeDecodeError) as exc:
-            raise HtmlSafetyError("data: 资源不是合法的 base64。") from exc
+def _decode_data_payload(params: str, payload: str) -> str:
     try:
-        return unquote(payload)
-    except Exception as exc:
-        raise HtmlSafetyError("data: 资源无法解码。") from exc
+        decoded = unquote(payload, errors="strict")
+        if "base64" in params.lower().split(";"):
+            return base64.b64decode(decoded, validate=True).decode("utf-8")
+        return decoded
+    except ValueError as exc:
+        raise HtmlSafetyError("SVG data URI 的编码无效。") from exc
 
 
 def _validate_svg_payload(text: str) -> None:
-    lowered = text.lower()
-    for pattern in _SVG_FORBIDDEN:
-        if pattern in lowered:
-            raise HtmlSafetyError(f"data:image/svg+xml 含主动内容：{pattern}")
+    if re.search(r"<!\s*(?:doctype|entity)\b|<\?(?!xml\s)", text, re.I):
+        raise HtmlSafetyError("SVG data URI 不允许 DTD、实体声明或处理指令。")
+    try:
+        root = ET.fromstring(text)
+    except (ValueError, ET.ParseError) as exc:
+        raise HtmlSafetyError("SVG data URI 不是合法 XML。") from exc
+
+    svg_namespace = "{http://www.w3.org/2000/svg}"
+    if root.tag != f"{svg_namespace}svg":
+        raise HtmlSafetyError("SVG data URI 需要 SVG 命名空间下的 <svg> 根元素。")
+    for element in root.iter():
+        tag = element.tag.removeprefix(svg_namespace).lower()
+        if not element.tag.startswith(svg_namespace) or tag in _SVG_FORBIDDEN_ELEMENTS:
+            raise HtmlSafetyError(f"SVG data URI 含不允许的元素：{tag}")
+        for name, value in element.attrib.items():
+            attr = name.rsplit("}", 1)[-1].lower()
+            if attr.startswith("on") or attr == "base":
+                raise HtmlSafetyError(f"SVG data URI 含不允许的属性：{attr}")
+            if attr in {"href", "src"}:
+                if not value.strip().startswith("#"):
+                    raise HtmlSafetyError("SVG data URI 的引用只允许页内 # 锚点。")
+            else:
+                _validate_css(value, allow_data_images=False)
+        if tag == "style" and element.text:
+            _validate_css(element.text, allow_data_images=False)
 
 
 def _validate_data_uri(value: str, allow_svg: bool = False) -> None:
@@ -175,8 +225,7 @@ def _validate_data_uri(value: str, allow_svg: bool = False) -> None:
     if mime not in allowed:
         raise HtmlSafetyError(f"data: 资源类型不允许：{mime}")
     if mime == "image/svg+xml":
-        header, payload = value.split(",", 1)
-        _validate_svg_payload(_decode_data_payload(header, payload))
+        _validate_svg_payload(_decode_data_payload(match.group(2), value[match.end():]))
 
 
 def _validate_url(value: str, attr: str, tag: str) -> None:
@@ -193,29 +242,46 @@ def _validate_url(value: str, attr: str, tag: str) -> None:
     _validate_data_uri(value, allow_svg=False)
 
 
-def _validate_css(text: str) -> None:
-    text = _CSS_COMMENT_RE.sub(" ", text)
-    text = _decode_css_escapes(text)
-    lowered = text.lower()
-    for pattern in ("@import", "expression(", "behavior:", "-moz-binding", "javascript:"):
-        if pattern in lowered:
-            raise HtmlSafetyError(f"CSS 含主动或外部引用：{pattern}")
-    for function in _CSS_RESOURCE_FUNCTIONS:
-        if function in lowered:
-            raise HtmlSafetyError(f"CSS 含资源加载函数：{function}")
-    for match in _CSS_URL_RE.finditer(text):
-        value = next(group for group in match.groups() if group is not None).strip()
+def _validate_css(text: str, *, allow_data_images: bool = True) -> None:
+    text = _strip_css_comments(text)
+    url_end = 0
+    for token in _CSS_TOKEN_RE.finditer(text):
+        word = token.group("word")
+        if word is None or token.start() < url_end:
+            continue
+        name = _decode_css_escapes(word).lower()
+        delimiter = _CSS_DELIMITER_RE.match(text, token.end())
+        following = delimiter.group(1) if delimiter else ""
+        if name in {"@import", "-moz-binding"} or (
+            name in {"behavior", "javascript"} and following == ":"
+        ) or name.startswith("javascript:"):
+            raise HtmlSafetyError(f"CSS 含主动或外部引用：{name}")
+        if following != "(":
+            continue
+        if name == "expression" or name in _CSS_RESOURCE_FUNCTIONS:
+            raise HtmlSafetyError(f"CSS 含不允许的函数：{name}")
+        if name != "url":
+            continue
+
+        match = _CSS_URL_VALUE_RE.match(text, delimiter.end())
+        if match is None:
+            raise HtmlSafetyError("CSS url() 格式不合法。")
+        url_end = match.end()
+        quoted = match.group("double") or match.group("single")
+        value = _decode_css_escapes(quoted[1:-1] if quoted else match.group("unquoted")).strip()
         if value.startswith("#"):
             continue
+        if not allow_data_images:
+            raise HtmlSafetyError("SVG data URI 的 CSS 引用只允许页内 # 锚点。")
         _validate_data_uri(value, allow_svg=True)
 
 
-def _reject_bogus_markup(source: str) -> None:
-    """HTML5 把 <!...> 当 bogus comment，止于第一个 >；Python 解析器
-    可能把 <![CDATA[...]]> 整段吞掉。这里直接拒绝该构造，避免分词差异。"""
-    comment_stripped = re.sub(r"<!--.*?-->", "", source, flags=re.S)
-    if "<![" in comment_stripped:
-        raise HtmlSafetyError("不允许使用 <![CDATA[ 或类似的标记声明。")
+def _validate_declarations(source: str) -> None:
+    # 只接受简单注释与 HTML5 doctype，避免校验器与浏览器对边界的解释不同。
+    for marker in re.finditer(r"<[!?]", source):
+        start = marker.start()
+        if not (_DOCTYPE_RE.match(source, start) or _PLAIN_COMMENT_RE.match(source, start)):
+            raise HtmlSafetyError("HTML 只允许标准 doctype 和不含标记的完整注释。")
 
 
 class _CardHTMLParser(HTMLParser):
@@ -223,21 +289,12 @@ class _CardHTMLParser(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.scripts: list[tuple[dict[str, str], str]] = []
         self.styles: list[str] = []
-        self.residuals: list[str] = []
         self.unclosed_script = False
         self.unclosed_style = False
         self._script_attrs: dict[str, str] | None = None
         self._script_parts: list[str] = []
         self._style_parts: list[str] = []
         self._in_style = False
-
-    def unknown_decl(self, data) -> None:
-        # CDATA 之外的标记声明也按 HTML5 bogus comment 处理：第一个 > 之后
-        # 的残余内容重新送入解析，避免解析器吞掉活动标签。
-        raw = "<![" + data + "]]>" if data[:5].upper() == "CDATA" else "<!" + data + ">"
-        gt = raw.find(">")
-        if gt != -1 and gt + 1 < len(raw):
-            self.residuals.append(raw[gt + 1 :])
 
     def handle_starttag(self, tag, attrs) -> None:
         self._validate_tag(tag, attrs)
@@ -322,37 +379,25 @@ class _CardHTMLParser(HTMLParser):
 
 def validate_card_html(source: str) -> None:
     """校验卡片 HTML；发现主动内容或外部资源时抛出 HtmlSafetyError。"""
-    _reject_bogus_markup(source)
-    parsers: list[_CardHTMLParser] = []
-    pending: list[str] = [source]
-    while pending:
-        fragment = pending.pop(0)
-        parser = _CardHTMLParser()
-        parser.feed(fragment)
-        parser.close()
-        parser.finish()
-        parsers.append(parser)
-        pending.extend(parser.residuals)
-        if len(parsers) > 20:
-            raise HtmlSafetyError("标记声明嵌套过深。")
-
-    scripts = [item for parser in parsers for item in parser.scripts]
-    styles = [css for parser in parsers for css in parser.styles]
-    if any(parser.unclosed_script for parser in parsers):
+    _validate_declarations(source)
+    parser = _CardHTMLParser()
+    parser.feed(source)
+    parser.close()
+    parser.finish()
+    if parser.unclosed_script:
         raise HtmlSafetyError("HTML 存在未闭合的 <script>。")
-    if any(parser.unclosed_style for parser in parsers):
+    if parser.unclosed_style:
         raise HtmlSafetyError("HTML 存在未闭合的 <style>。")
-    for css in styles:
+    for css in parser.styles:
         _validate_css(css)
 
-    comment_stripped = re.sub(r"<!--.*?-->", "", source, flags=re.S)
-    raw_script_starts = len(re.findall(r"<script\b", comment_stripped, flags=re.I))
-    if raw_script_starts != len(scripts):
+    raw_script_starts = len(re.findall(r"<script\b", source, flags=re.I))
+    if raw_script_starts != len(parser.scripts):
         raise HtmlSafetyError("检测到未被解析器识别的 script 标签。")
 
     executable: list[tuple[dict[str, str], str]] = []
     json_scripts: list[tuple[dict[str, str], str]] = []
-    for attrs, content in scripts:
+    for attrs, content in parser.scripts:
         script_type = attrs.get("type", "").strip().lower()
         if script_type == JSON_SCRIPT_TYPE:
             if attrs.get("id") == AUDIT_RESULT_ID and not content.strip():

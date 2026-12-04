@@ -7,8 +7,9 @@
 - 独立验证对交付 HTML 复检同一组规则；导出后 HTML 被篡改时验证失败，不签发 `CARD_DELIVERY_VERIFIED`。
 - 浏览器导出移除不必要的 `--allow-file-access-from-files`，增加 DNS 阻断与不可用代理作为第二道网络隔离。
 - 模板审计脚本的错误文案避免与“律师姓名/专业标签”占位符同名，防止正文替换误伤审计脚本哈希。
+- 只允许标准 HTML doctype 和完整的纯文本注释，防止浏览器与校验器对标记边界解释不一致。
 - 拒绝 `<![CDATA[` 等标记声明，消除 `html.parser` 与浏览器对 bogus comment 的分词差异；增加裸 `<script` 计数兜底。
-- CSS 检查先解码 `\XX` 转义再判断 `@import`、`url()`、`expression()` 和 `javascript:`；data URI 改为严格 MIME + 逗号校验，SVG payload 扫描主动内容。
+- CSS 检查先解码 `\XX` 转义再判断 `@import`、`url()`、`expression()` 和 `javascript:`；data URI 改为严格 MIME + 逗号校验，CSS 注释按字符串边界处理。SVG 纹理支持百分号编码与 base64，解码后检查 XML 及资源引用。
 
 ### 验证
 - `python3 scripts/test_active_content.py`：模板通过；额外 script、远程 img、onerror、javascript URL、iframe、meta refresh、CSS 远程 url、篡改审计脚本全部阻断；导出在浏览器前返回 3。

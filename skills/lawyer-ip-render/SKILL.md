@@ -198,6 +198,6 @@ YYYYMMDD-HHMM-主题/
 
 - 卡片正文按纯文本处理；所有动态文字必须 HTML 转义，换行只使用受控 `<br>`。
 - 导出前执行主动内容检查：除模板自带的固定审计脚本外，拒绝额外 `script`、`on*` 事件属性、`javascript:`、`iframe/object/embed`、远程 `src/href`、`meta refresh` 和 CSS 远程 `url()`；检查失败时在启动浏览器前终止。
-- 拒绝 `<![CDATA[` 等标记声明；CSS 会先解码转义再检查 `@import`、`url()`、`expression()` 和 `javascript:`；data URI 必须带逗号并只允许受控图片类型。
+- HTML 只允许标准 doctype 和完整的纯文本注释。CSS 会识别字符串边界并解码转义，阻断外部资源与主动内容。图片 data URI 必须使用受控类型。CSS 中的 SVG 纹理须为合法的静态 SVG，内部引用仅允许 `#` 锚点。
 - 独立验证对交付 HTML 复检同一组规则；导出后 HTML 被篡改时验证失败，不签发 `CARD_DELIVERY_VERIFIED`。
 - 浏览器导出使用临时网络隔离（DNS 阻断 + 不可用代理），不启用 `--allow-file-access-from-files`；网络隔离是第二道防线，不替代输入校验。
