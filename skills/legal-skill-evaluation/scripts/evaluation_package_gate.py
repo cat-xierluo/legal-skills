@@ -20,9 +20,10 @@ CONSTRAINT_IDS = [CONSTRAINT_COVERAGE, CONSTRAINT_BINDING, CONSTRAINT_CLOSURE]
 CASE_TYPES = {"familiar", "peer-unfamiliar", "missing-context"}
 DIMENSION_IDS = {f"DIM-{index}" for index in range(1, 7)}
 TASTE_IDS = {f"TASTE-{index}" for index in range(1, 9)}
+REGRESSION_CHECKS = ("fail_to_pass", "pass_to_pass")
+UNSCORED_STATUSES = ("not-applicable", "not-verified")
+DELIVERY_STAGE_STATUSES = ("met", "partial", "not-met", "not-verified")
 RECOMMENDATIONS = {"enter-workflow", "revise-and-retest", "blocked", "adopt-with-notes"}
-# 进入工作流的推荐（不含 blocked/revise）：enter-workflow 需 DOMAIN_VERIFIED；
-# adopt-with-notes 用于指令型/未签发 DOMAIN_VERIFIED 但运行已闭环的场景。
 WORKFLOW_RECOMMENDATIONS = {"enter-workflow", "adopt-with-notes"}
 FORMAL_MARKERS = {
     "HARNESS_REVIEW_VERIFIED",
@@ -71,6 +72,22 @@ def canonical_hash(value: Any) -> str:
 
 def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def resolve_evidence_path(root: Path, raw_path: Any, *, relative_only: bool = False) -> Path:
+    if not nonempty_text(raw_path):
+        raise GateInputError("evidence path must be a non-empty string")
+    if relative_only and Path(raw_path).is_absolute():
+        raise GateInputError("evidence path must be relative to the evidence root")
+    root = root.resolve()
+    try:
+        path = (root / raw_path).resolve()
+        path.relative_to(root)
+    except (ValueError, RuntimeError) as exc:
+        raise GateInputError(f"evidence path escapes evidence root: {raw_path}") from exc
+    if not path.is_file():
+        raise GateInputError(f"evidence file does not exist: {raw_path}")
+    return path
 
 
 def candidate_files(root: Path, scope: str) -> tuple[Path, list[Path]]:
@@ -266,16 +283,377 @@ def add_error(
     )
 
 
-def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, Any]:
+def usage_scope(
+    verdict: dict[str, Any], errors: list[dict[str, str]]
+) -> dict[str, list[str]]:
+    raw = verdict.get("usage_scope")
+    if not isinstance(raw, dict):
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-024", "verdict.usage_scope is required")
+        return {"available": [], "excluded": [], "conditions": []}
+
+    scope: dict[str, list[str]] = {}
+    for key in ("available", "excluded", "conditions"):
+        values = raw.get(key)
+        if not isinstance(values, list) or not all(
+            isinstance(value, str) and value.strip() for value in values
+        ):
+            add_error(
+                errors, CONSTRAINT_CLOSURE, "CLOSE-024",
+                f"verdict.usage_scope.{key} must be an array of non-empty strings",
+            )
+            scope[key] = []
+            continue
+        scope[key] = [value.strip() for value in values]
+        if len(set(scope[key])) != len(scope[key]):
+            add_error(
+                errors, CONSTRAINT_CLOSURE, "CLOSE-024",
+                f"verdict.usage_scope.{key} must not contain duplicates",
+            )
+    if set(scope["available"]) & set(scope["excluded"]):
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-024", "available and excluded uses overlap")
+    if verdict.get("recommendation") in ("enter-workflow", "adopt-with-notes") and not scope["available"]:
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-024", "adoption requires available uses")
+    if verdict.get("recommendation") == "adopt-with-notes" and not scope["conditions"]:
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-024", "limited adoption requires conditions")
+    if verdict.get("recommendation") == "blocked" and scope["available"]:
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-024", "a blocked recommendation cannot list available uses")
+    return scope
+
+
+def blocked_uses(
+    issues: list[tuple[str, Any]], known_uses: set[str], errors: list[dict[str, str]]
+) -> set[str]:
+    blocked: set[str] = set()
+    for label, issue in issues:
+        impact = issue.get("use_impact") if isinstance(issue, dict) else None
+        if not isinstance(impact, dict):
+            add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-025", f"{label}.use_impact is required")
+            continue
+        affected = impact.get("affected_uses")
+        level = impact.get("level")
+        reason = impact.get("reason")
+        if (
+            level not in ("blocking", "non-blocking")
+            or not isinstance(reason, str)
+            or not reason.strip()
+            or not isinstance(affected, list)
+            or not affected
+            or not all(isinstance(use, str) and use.strip() in known_uses for use in affected)
+        ):
+            add_error(
+                errors, CONSTRAINT_CLOSURE, "CLOSE-025",
+                f"{label}.use_impact needs a valid level, reason, and uses named in usage_scope",
+            )
+            continue
+        if level == "blocking":
+            blocked.update(use.strip() for use in affected)
+    return blocked
+
+
+def nonempty_text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def validate_release_regression(
+    regression: dict[str, Any], candidate_sha: Any, errors: list[dict[str, str]]
+) -> None:
+    receipts = regression.get("receipts", [])
+    passed: set[str] = set()
+    if not isinstance(receipts, list):
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-026", "regression.receipts must be an array")
+        receipts = []
+    for index, receipt in enumerate(receipts):
+        check = receipt.get("check") if isinstance(receipt, dict) else None
+        if (
+            check not in REGRESSION_CHECKS
+            or receipt.get("status") != "pass"
+            or regression.get(check) != "pass"
+            or not nonempty_text(receipt.get("reference"))
+            or not is_sha256(receipt.get("candidate_sha256"))
+            or not is_sha256(candidate_sha)
+            or receipt["candidate_sha256"].lower() != candidate_sha.lower()
+        ):
+            add_error(
+                errors, CONSTRAINT_CLOSURE, "CLOSE-026",
+                f"regression.receipts[{index}] must reference a passing check on this candidate",
+            )
+            continue
+        passed.add(check)
+
+    reasons = regression.get("not_applicable_reasons", {})
+    if not isinstance(reasons, dict):
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-026", "regression.not_applicable_reasons must be an object")
+        reasons = {}
+    for check in REGRESSION_CHECKS:
+        status = regression.get(check)
+        if status == "pass" and check in passed:
+            continue
+        if status == "not-applicable" and nonempty_text(reasons.get(check)):
+            continue
+        add_error(
+            errors, CONSTRAINT_CLOSURE, "CLOSE-026",
+            f"release approval requires {check} to pass with a candidate-bound receipt or have a reason for not-applicable",
+        )
+
+
+def validate_unscored_assessment(
+    assessment: dict[str, Any], status: str, label: str, errors: list[dict[str, str]]
+) -> None:
+    reason = assessment.get("not_applicable_reason")
+    pending = assessment.get("pending_evidence")
+    if status == "not-applicable":
+        if not nonempty_text(reason) or pending is not None:
+            add_error(
+                errors, CONSTRAINT_COVERAGE, "COV-022",
+                f"{label} marked not-applicable needs a reason and cannot list pending evidence",
+            )
+    elif not nonempty_text(pending) or reason is not None:
+        add_error(
+            errors, CONSTRAINT_COVERAGE, "COV-022",
+            f"{label} marked not-verified needs pending evidence instead of a not-applicable reason",
+        )
+
+
+def validate_scored_assessment(
+    assessment: dict[str, Any], label: str, errors: list[dict[str, str]]
+) -> None:
+    if any(assessment.get(field) is not None for field in ("not_applicable_reason", "pending_evidence")):
+        add_error(
+            errors, CONSTRAINT_COVERAGE, "COV-022",
+            f"{label} has a result and cannot also list an inapplicability reason or pending evidence",
+        )
+
+
+def incomplete_delivery_stage(
+    stage: Any, label: str, errors: list[dict[str, str]]
+) -> bool:
+    if (
+        not isinstance(stage, dict)
+        or stage.get("status") not in DELIVERY_STAGE_STATUSES
+        or not all(nonempty_text(stage.get(field)) for field in ("expected", "observed", "evidence"))
+    ):
+        add_error(
+            errors, CONSTRAINT_COVERAGE, "COV-024",
+            f"{label} needs an expected deliverable, observed stage, evidence, and a valid status",
+        )
+        return False
+    incomplete = stage["status"] != "met"
+    follow_up = stage.get("follow_up")
+    if (incomplete or follow_up is not None) and (
+        not isinstance(follow_up, dict)
+        or not all(nonempty_text(follow_up.get(field)) for field in ("owner", "action"))
+    ):
+        add_error(
+            errors, CONSTRAINT_COVERAGE, "COV-025",
+            f"{label}.follow_up needs an owner and an action for the remaining work",
+        )
+    return incomplete
+
+
+def validate_plan(plan: Any, errors: list[dict[str, str]]) -> str | None:
+    def report(code: str, message: str) -> None:
+        add_error(errors, CONSTRAINT_COVERAGE, code, message)
+
+    initial_errors = len(errors)
+    if not isinstance(plan, dict):
+        report("PLAN-001", "evaluation_plan must be an object")
+        return None
+    if not all(nonempty_text(plan.get(key)) for key in ("purpose", "purpose_source")):
+        report("PLAN-001", "evaluation_plan needs a purpose and its source in the candidate")
+    uses = plan.get("uses")
+    if not isinstance(uses, dict) or not uses:
+        report("PLAN-002", "evaluation_plan.uses must be a non-empty object")
+        uses = {}
+    for use, spec in uses.items():
+        if (
+            not nonempty_text(use) or use.strip() != use
+            or not isinstance(spec, dict)
+            or not all(nonempty_text(spec.get(key)) for key in ("deliverable", "acceptance"))
+        ):
+            report("PLAN-002", f"planned use {use!r} needs a deliverable and an acceptance criterion")
+    planned_cases = plan.get("cases")
+    if not isinstance(planned_cases, dict) or not planned_cases:
+        report("PLAN-003", "evaluation_plan.cases must be a non-empty object")
+        planned_cases = {}
+    for case_id, spec in planned_cases.items():
+        if (
+            not nonempty_text(case_id) or case_id.strip() != case_id
+            or not isinstance(spec, dict) or not nonempty_text(spec.get("expected_stage"))
+            or not nonempty_text(spec.get("use")) or spec["use"] not in uses
+            or not is_sha256(spec.get("input_sha256"))
+        ):
+            report("PLAN-003", f"planned case {case_id!r} needs a planned use, expected stage, and input SHA-256")
+    return canonical_hash(plan) if len(errors) == initial_errors else None
+
+
+def read_usage_artifact(
+    item: dict[str, Any],
+    case: dict[str, Any],
+    plan_sha: str,
+    evidence_root: Path,
+) -> dict[str, str]:
+    run_id = item["run_id"]
+    refs = case.get("run_receipts")
+    if not isinstance(refs, list) or run_id not in refs:
+        raise GateInputError("run_id is missing from the case's run receipts")
+    manifest = resolve_evidence_path(evidence_root, item["manifest"], relative_only=True)
+    artifact = resolve_evidence_path(evidence_root, item["artifact"], relative_only=True)
+    if artifact == manifest:
+        raise GateInputError("the run manifest cannot be used as the delivered artifact")
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    entries = data.get("runs") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        raise GateInputError("run manifest must contain a runs array")
+    matches = [run for run in entries if isinstance(run, dict) and run.get("id") == run_id]
+    if len(matches) != 1:
+        raise GateInputError("run manifest must contain exactly one record for run_id")
+    run = matches[0]
+    binding = {
+        "case_id": case["id"],
+        "plan_sha256": plan_sha,
+        "candidate_sha256": case["candidate_sha256"],
+        "input_sha256": case["input_sha256"],
+        "output_sha256": case["output_sha256"],
+    }
+    for key, value in binding.items():
+        if run.get(key) != value:
+            raise GateInputError(f"run receipt {key} does not match the evaluation")
+    if run.get("execution_status") != "executed-pass":
+        raise GateInputError("the planned use needs an executed-pass run")
+    runner = run.get("runner")
+    if not isinstance(runner, dict) or not all(
+        nonempty_text(runner.get(key)) for key in ("id", "command")
+    ):
+        raise GateInputError("run receipt must identify the runner and its invocation")
+    if "exit_code" in runner and (type(runner["exit_code"]) is not int or runner["exit_code"] != 0):
+        raise GateInputError("the evaluation runner exit_code must be 0 when recorded")
+    assertions = run.get("assertions")
+    if not isinstance(assertions, list) or not assertions or not all(
+        isinstance(check, dict)
+        and nonempty_text(check.get("id"))
+        and check.get("observed") == "pass"
+        and nonempty_text(check.get("evidence"))
+        for check in assertions
+    ):
+        raise GateInputError("the run needs passing acceptance assertions with evidence")
+    artifacts = run.get("artifacts")
+    if not isinstance(artifacts, list):
+        raise GateInputError("run receipt must list its input and output artifacts")
+    input_hash, output_hash = case["input_sha256"], case["output_sha256"]
+    has_input = False
+    has_output = False
+    for entry in artifacts:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("role") == "input" and entry.get("sha256") == input_hash:
+            input_path = resolve_evidence_path(evidence_root, entry.get("path"), relative_only=True)
+            has_input |= input_path not in (artifact, manifest) and file_hash(input_path) == input_hash
+        if entry.get("role") == "output" and entry.get("path") == item["artifact"]:
+            has_output |= entry.get("sha256") == output_hash and file_hash(artifact) == output_hash
+    if not has_input or not has_output:
+        raise GateInputError("the run needs the case-bound input and the selected output with matching hashes")
+    return {**item, "artifact_sha256": output_hash}
+
+
+def validate_planned_usage(
+    plan: Any,
+    cases_by_id: dict[str, dict[str, Any]],
+    verdict: dict[str, Any],
+    scope: dict[str, list[str]],
+    evidence_root: Path | None,
+    errors: list[dict[str, str]],
+) -> dict[str, Any]:
+    plan_sha = validate_plan(plan, errors)
+    result: dict[str, Any] = {"plan_sha256": plan_sha, "verified_uses": {}}
+    if plan_sha is None:
+        return result
+    uses = set(scope["available"]) | set(scope["excluded"])
+    if uses != plan["uses"].keys():
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-027", "usage_scope must classify every planned use")
+    planned_cases = plan["cases"]
+    if planned_cases.keys() != cases_by_id.keys():
+        add_error(errors, CONSTRAINT_COVERAGE, "PLAN-004", "case IDs must match the evaluation plan")
+    for case_id, spec in planned_cases.items():
+        case = cases_by_id.get(case_id)
+        if case is None:
+            continue
+        stage = case.get("delivery_stage")
+        if (
+            not isinstance(stage, dict) or stage.get("expected") != spec["expected_stage"]
+            or case.get("input_sha256") != spec["input_sha256"]
+        ):
+            add_error(
+                errors, CONSTRAINT_COVERAGE, "PLAN-004",
+                f"case {case_id!r} input SHA-256 or expected stage differs from the plan",
+            )
+
+    evidence = verdict.get("usage_evidence")
+    if not isinstance(evidence, dict) or evidence.keys() != set(scope["available"]):
+        add_error(
+            errors, CONSTRAINT_CLOSURE, "CLOSE-028",
+            "verdict.usage_evidence must cover exactly the available uses",
+        )
+        return result
+    if evidence and evidence_root is None:
+        add_error(errors, CONSTRAINT_BINDING, "BIND-036", "available uses require --evidence-root")
+        return result
+    for use, items in evidence.items():
+        if not isinstance(items, list) or not items:
+            add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-028", f"available use {use!r} needs evidence")
+            continue
+        verified = []
+        seen_cases = set()
+        for index, item in enumerate(items):
+            label = f"verdict.usage_evidence[{use!r}][{index}]"
+            if not isinstance(item, dict) or not all(
+                nonempty_text(item.get(key))
+                for key in ("case_id", "manifest", "run_id", "artifact", "observation")
+            ):
+                add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-028", f"{label} needs a case, run, artifact, and observation")
+                continue
+            case_id = item["case_id"]
+            case = cases_by_id.get(case_id, {})
+            planned = planned_cases.get(case_id, {})
+            stage = case.get("delivery_stage")
+            if (
+                case_id in seen_cases or planned.get("use") != use
+                or not isinstance(stage, dict) or stage.get("status") != "met"
+                or stage.get("expected") != planned.get("expected_stage")
+                or case.get("candidate_binding") != "current-candidate"
+                or not all(is_sha256(case.get(key)) for key in ("candidate_sha256", "input_sha256", "output_sha256"))
+            ):
+                add_error(
+                    errors, CONSTRAINT_CLOSURE, "CLOSE-029",
+                    f"{label} needs a distinct current-candidate case that met its planned stage for this use",
+                )
+                continue
+            seen_cases.add(case_id)
+            try:
+                verified.append(read_usage_artifact(item, case, plan_sha, evidence_root))
+            except (GateInputError, OSError, ValueError) as exc:
+                add_error(errors, CONSTRAINT_BINDING, "BIND-036", f"{label}: {exc}")
+        if len(verified) == len(items):
+            result["verified_uses"][use] = verified
+    return result
+
+
+def validate(
+    package: dict[str, Any],
+    candidate_root: Path | None,
+    evidence_root: Path | None = None,
+) -> dict[str, Any]:
     errors: list[dict[str, str]] = []
     schema_version = package.get("schema_version")
-    strict_provenance = schema_version == "1.1"
-    if schema_version not in {"1.0", "1.1"}:
+    strict_provenance = schema_version in ("1.1", "1.2", "1.3", "1.4")
+    scoped_usage = schema_version in ("1.2", "1.3", "1.4")
+    staged_evaluation = schema_version in ("1.3", "1.4")
+    planned_evaluation = schema_version == "1.4"
+    if schema_version not in ("1.0", "1.1", "1.2", "1.3", "1.4"):
         add_error(
             errors,
             CONSTRAINT_COVERAGE,
             "COV-000",
-            "schema_version must be 1.0 or 1.1",
+            "schema_version must be 1.0, 1.1, 1.2, 1.3, or 1.4",
         )
     mode = package.get("mode")
     if mode not in {"quick", "standard", "release"}:
@@ -320,13 +698,13 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
             "candidate and generic gate hash scopes do not match",
         )
     if strict_provenance and "hash_scope" not in candidate:
-        add_error(errors, CONSTRAINT_BINDING, "BIND-013", "schema 1.1 requires candidate.hash_scope")
+        add_error(errors, CONSTRAINT_BINDING, "BIND-013", f"schema {schema_version} requires candidate.hash_scope")
     if strict_provenance and "candidate_hash_scope" not in generic:
         add_error(
             errors,
             CONSTRAINT_BINDING,
             "BIND-014",
-            "schema 1.1 requires generic_gate.candidate_hash_scope",
+            f"schema {schema_version} requires generic_gate.candidate_hash_scope",
         )
     if not is_sha256(candidate_sha):
         add_error(errors, CONSTRAINT_BINDING, "BIND-003", "candidate.sha256 is not a SHA-256 value")
@@ -349,12 +727,16 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
 
     case_types: list[str] = []
     case_ids: list[str] = []
+    cases_by_id: dict[str, dict[str, Any]] = {}
     input_hashes: list[str] = []
     unbound_case_count = 0
     dimension_coverage_count = 0
     taste_coverage_count = 0
     bound_hash_count = int(is_sha256(candidate_sha)) + int(is_sha256(generic_sha))
-    weak_output = False
+    low_dimensions: list[tuple[str, dict[str, Any]]] = []
+    pending_assessments: list[tuple[str, dict[str, Any]]] = []
+    incomplete_stages: list[tuple[str, dict[str, Any]]] = []
+    taste_failed = False
     legal_redline_count = 0
 
     for index, case in enumerate(cases):
@@ -367,6 +749,7 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
             add_error(errors, CONSTRAINT_COVERAGE, "COV-018", f"{label}.id is required")
         else:
             case_ids.append(case_id)
+            cases_by_id[case_id] = case
         case_type = case.get("type")
         if isinstance(case_type, str):
             case_types.append(case_type)
@@ -423,7 +806,7 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
                 errors,
                 CONSTRAINT_BINDING,
                 "BIND-019",
-                f"schema 1.1 requires {label}.candidate_binding",
+                f"schema {schema_version} requires {label}.candidate_binding",
             )
         if (
             strict_provenance
@@ -434,7 +817,7 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
                 errors,
                 CONSTRAINT_BINDING,
                 "BIND-020",
-                f"schema 1.1 requires {label}.candidate_sha256",
+                f"schema {schema_version} requires {label}.candidate_sha256",
             )
 
         receipts = case.get("run_receipts")
@@ -445,32 +828,60 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
         ):
             add_error(errors, CONSTRAINT_BINDING, "BIND-009", f"{label}.run_receipts must contain a receipt")
 
+        if staged_evaluation:
+            stage = case.get("delivery_stage")
+            stage_label = f"{label}.delivery_stage"
+            if incomplete_delivery_stage(stage, stage_label, errors):
+                incomplete_stages.append((stage_label, stage))
+
         dimensions = case.get("dimensions")
         if not isinstance(dimensions, list):
             dimensions = []
             add_error(errors, CONSTRAINT_COVERAGE, "COV-005", f"{label}.dimensions must be an array")
-        dimension_ids = {
-            item.get("id")
-            for item in dimensions
+        dimension_id_list = [
+            item["id"] for item in dimensions
             if isinstance(item, dict) and isinstance(item.get("id"), str)
-        }
+        ]
+        dimension_ids = set(dimension_id_list)
+        if len(dimension_ids) != len(dimension_id_list):
+            add_error(errors, CONSTRAINT_COVERAGE, "COV-020", f"{label} dimension IDs must be unique")
         dimension_coverage_count += len(dimension_ids & DIMENSION_IDS)
         if mode in {"standard", "release"} and dimension_ids != DIMENSION_IDS:
             add_error(errors, CONSTRAINT_COVERAGE, "COV-006", f"{label} must cover DIM-1 through DIM-6 exactly")
-        for item in dimensions:
+        for dimension_index, item in enumerate(dimensions):
             if not isinstance(item, dict):
                 add_error(errors, CONSTRAINT_COVERAGE, "COV-007", f"{label} contains a non-object dimension")
                 continue
+            item_label = f"{label}.dimensions[{dimension_index}]"
             rating = item.get("rating")
-            reason = item.get("not_applicable_reason")
             evidence = item.get("evidence")
-            if rating is None:
-                if not isinstance(reason, str) or not reason.strip():
+            if rating is None and staged_evaluation:
+                status = item.get("status")
+                if "rating" not in item or status not in UNSCORED_STATUSES:
+                    add_error(
+                        errors, CONSTRAINT_COVERAGE, "COV-023",
+                        f"{item_label} needs a rating or an explicit not-applicable or not-verified status with a null rating",
+                    )
+                else:
+                    validate_unscored_assessment(item, status, item_label, errors)
+                    if status == "not-verified":
+                        pending_assessments.append((item_label, item))
+            elif rating is None:
+                if not nonempty_text(item.get("not_applicable_reason")):
                     add_error(errors, CONSTRAINT_COVERAGE, "COV-008", f"{label} N/A dimension needs a reason")
             elif isinstance(rating, bool) or not isinstance(rating, int) or not 1 <= rating <= 5:
                 add_error(errors, CONSTRAINT_COVERAGE, "COV-009", f"{label} dimension rating must be 1-5 or null")
-            elif rating <= 2:
-                weak_output = True
+            else:
+                if staged_evaluation:
+                    if item.get("status", "rated") != "rated":
+                        add_error(
+                            errors, CONSTRAINT_COVERAGE, "COV-023",
+                            f"{item_label} numerical rating requires rated status",
+                        )
+                    else:
+                        validate_scored_assessment(item, item_label, errors)
+                if rating <= 2:
+                    low_dimensions.append((item_label, item))
             if not isinstance(evidence, str) or not evidence.strip():
                 add_error(errors, CONSTRAINT_COVERAGE, "COV-010", f"{label} dimension evidence is required")
 
@@ -478,22 +889,37 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
         if not isinstance(taste, list):
             taste = []
             add_error(errors, CONSTRAINT_COVERAGE, "COV-011", f"{label}.taste must be an array")
-        taste_ids = {
-            item.get("id")
-            for item in taste
+        taste_id_list = [
+            item["id"] for item in taste
             if isinstance(item, dict) and isinstance(item.get("id"), str)
-        }
+        ]
+        taste_ids = set(taste_id_list)
+        if len(taste_ids) != len(taste_id_list):
+            add_error(errors, CONSTRAINT_COVERAGE, "COV-021", f"{label} taste IDs must be unique")
         taste_coverage_count += len(taste_ids & TASTE_IDS)
         if mode in {"standard", "release"} and taste_ids != TASTE_IDS:
             add_error(errors, CONSTRAINT_COVERAGE, "COV-012", f"{label} must cover TASTE-1 through TASTE-8 exactly")
-        for item in taste:
+        for taste_index, item in enumerate(taste):
             if not isinstance(item, dict):
                 add_error(errors, CONSTRAINT_COVERAGE, "COV-013", f"{label} contains a non-object taste result")
                 continue
-            if item.get("status") not in {"pass", "fail"}:
-                add_error(errors, CONSTRAINT_COVERAGE, "COV-014", f"{label} taste status must be pass or fail")
-            if item.get("status") == "fail":
-                weak_output = True
+            status = item.get("status")
+            item_label = f"{label}.taste[{taste_index}]"
+            if staged_evaluation and status in UNSCORED_STATUSES:
+                validate_unscored_assessment(item, status, item_label, errors)
+                if status == "not-verified":
+                    pending_assessments.append((item_label, item))
+            elif status in ("pass", "fail"):
+                if status == "fail":
+                    taste_failed = True
+                if staged_evaluation:
+                    validate_scored_assessment(item, item_label, errors)
+            else:
+                statuses = ("pass", "fail", *UNSCORED_STATUSES) if staged_evaluation else ("pass", "fail")
+                add_error(
+                    errors, CONSTRAINT_COVERAGE, "COV-014",
+                    f"{item_label} status must be one of {', '.join(statuses)}",
+                )
             if not isinstance(item.get("evidence"), str) or not item["evidence"].strip():
                 add_error(errors, CONSTRAINT_COVERAGE, "COV-015", f"{label} taste evidence is required")
 
@@ -515,7 +941,7 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
             errors,
             CONSTRAINT_BINDING,
             "BIND-021",
-            "schema 1.1 requires distinct input bundles for the three case types",
+            f"schema {schema_version} requires distinct input bundles for the three case types",
         )
     if mode in {"standard", "release"} and unique_case_types != CASE_TYPES:
         add_error(errors, CONSTRAINT_COVERAGE, "COV-016", "standard and release modes require all three case types")
@@ -551,7 +977,7 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
             errors,
             CONSTRAINT_BINDING,
             "BIND-022",
-            "schema 1.1 requires generic_gate.raw_hard_findings",
+            f"schema {schema_version} requires generic_gate.raw_hard_findings",
         )
     if strict_provenance and not isinstance(raw_findings, list):
         raw_findings = []
@@ -559,14 +985,14 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
             errors,
             CONSTRAINT_BINDING,
             "BIND-022",
-            "schema 1.1 requires generic_gate.raw_hard_findings to be an array",
+            f"schema {schema_version} requires generic_gate.raw_hard_findings to be an array",
         )
     if strict_provenance and "finding_adjudications" not in generic:
         add_error(
             errors,
             CONSTRAINT_BINDING,
             "BIND-023",
-            "schema 1.1 requires generic_gate.finding_adjudications",
+            f"schema {schema_version} requires generic_gate.finding_adjudications",
         )
     if strict_provenance and not isinstance(adjudications, list):
         adjudications = []
@@ -574,7 +1000,7 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
             errors,
             CONSTRAINT_BINDING,
             "BIND-023",
-            "schema 1.1 requires generic_gate.finding_adjudications to be an array",
+            f"schema {schema_version} requires generic_gate.finding_adjudications to be an array",
         )
     raw_ids = finding_ids(raw_findings) if isinstance(raw_findings, list) else set()
     if strict_provenance:
@@ -651,23 +1077,39 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
     if not isinstance(regression, dict):
         regression = {}
         add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-007", "regression must be an object")
-    valid_regression = {"pass", "fail", "not-run", "not-applicable"}
-    regression_results = [
-        regression.get("fail_to_pass"),
-        regression.get("pass_to_pass"),
-    ]
+    valid_regression = ("pass", "fail", "not-run", "not-applicable")
+    regression_results = [regression.get(check) for check in REGRESSION_CHECKS]
     if any(item not in valid_regression for item in regression_results):
         add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-008", "regression results use an invalid status")
-    # "fail" 表示未闭环失败；"not-run" 是未测（无基线），不视为阻断工作流的 open failure。
-    regression_open = any(item == "fail" for item in regression_results)
+    regression_open = "fail" in regression_results
 
     recommendation = verdict.get("recommendation")
     if recommendation not in RECOMMENDATIONS:
         add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-009", "verdict.recommendation is invalid")
     if blocker_present and recommendation != "blocked":
         add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-010", "a blocker requires the blocked recommendation")
-    if (weak_output or repair_units or regression_open) and recommendation in WORKFLOW_RECOMMENDATIONS:
-        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-011", "open failures cannot enter the workflow")
+    if mode == "release" and recommendation == "enter-workflow":
+        validate_release_regression(regression, candidate_sha, errors)
+    weak_output = bool(low_dimensions or taste_failed)
+    open_failure = bool(weak_output or repair_units or regression_open)
+    scope = None
+    scope_conflict = False
+    if scoped_usage:
+        scope = usage_scope(verdict, errors)
+        available = set(scope["available"])
+        issues = low_dimensions + pending_assessments + incomplete_stages + [
+            (f"repair_units[{index}]", issue) for index, issue in enumerate(repair_units)
+        ]
+        affected = blocked_uses(issues, available | set(scope["excluded"]), errors)
+        scope_conflict = bool(available & affected)
+        if recommendation == "adopt-with-notes":
+            open_failure = taste_failed or regression_open or scope_conflict
+    if scope_conflict or (open_failure and recommendation in WORKFLOW_RECOMMENDATIONS):
+        message = (
+            "open failures conflict with the recommended use"
+            if scoped_usage else "open failures cannot enter the workflow"
+        )
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-011", message)
     if mode == "quick" and recommendation == "enter-workflow":
         add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-012", "quick mode cannot recommend enter-workflow")
     if mode == "release" and unbound_case_count:
@@ -731,6 +1173,14 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
         if marker in marker_set and generic.get(field) != marker:
             add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-019", f"{marker} lacks a matching generic gate status")
 
+    usage_evidence = None
+    if planned_evaluation and scope is not None:
+        usage_evidence = validate_planned_usage(
+            package.get("evaluation_plan"), cases_by_id, verdict, scope, evidence_root, errors,
+        )
+        if errors:
+            usage_evidence["verified_uses"] = {}
+
     closure_errors = [
         item for item in errors if item["constraint_id"] == CONSTRAINT_CLOSURE
     ]
@@ -767,6 +1217,14 @@ def validate(package: dict[str, Any], candidate_root: Path | None) -> dict[str, 
             "closure_consistent": not closure_errors,
         },
     }
+    if staged_evaluation:
+        observables[CONSTRAINT_CLOSURE]["pending_assessment_count"] = len(pending_assessments)
+        observables[CONSTRAINT_CLOSURE]["incomplete_stage_count"] = len(incomplete_stages)
+    observables[CONSTRAINT_CLOSURE]["usage_evidence"] = usage_evidence
+    if scope is not None:
+        observables[CONSTRAINT_CLOSURE]["usage_scope"] = scope
+        observables[CONSTRAINT_CLOSURE]["usage_scope_conflict"] = scope_conflict
+        observables[CONSTRAINT_CLOSURE]["formal_markers"] = sorted(marker_set)
     return {
         "errors": errors,
         "measurements": measurements,
@@ -789,6 +1247,18 @@ def command_hash(args: argparse.Namespace) -> None:
     )
 
 
+def command_check_plan(args: argparse.Namespace) -> None:
+    try:
+        plan = json.loads(Path(args.input).expanduser().read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        emit({"status": "error", "message": str(exc)}, 2)
+    errors: list[dict[str, str]] = []
+    plan_sha = validate_plan(plan, errors)
+    if errors:
+        emit({"status": "fail", "errors": errors}, 3)
+    emit({"status": "pass", "plan_sha256": plan_sha}, 0)
+
+
 def command_check(args: argparse.Namespace) -> None:
     input_path = Path(args.input)
     fixture_root = Path(args.fixture_root) if args.fixture_root else None
@@ -797,6 +1267,7 @@ def command_check(args: argparse.Namespace) -> None:
         result = validate(
             package,
             Path(args.candidate_root) if args.candidate_root else None,
+            (Path(args.evidence_root) if args.evidence_root else input_path.parent).expanduser().resolve(),
         )
     except (GateInputError, OSError) as exc:
         emit({"status": "error", "message": str(exc)}, 2)
@@ -882,9 +1353,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     hash_parser.set_defaults(handler=command_hash)
 
+    plan_parser = subparsers.add_parser("check-plan", help="check the plan before executing cases")
+    plan_parser.add_argument("--input", required=True)
+    plan_parser.set_defaults(handler=command_check_plan)
+
     check_parser = subparsers.add_parser("check", help="validate an evaluation package")
     check_parser.add_argument("--input", required=True)
     check_parser.add_argument("--candidate-root")
+    check_parser.add_argument("--evidence-root", help="root of case artifacts and run manifests (default: input file directory)")
     check_parser.add_argument(
         "--fixture-root",
         help="解析 fixture_base 的备用根目录；当 fixture 不随输入文件同目录时用于解耦路径耦合",

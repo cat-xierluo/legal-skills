@@ -15,6 +15,7 @@ from evaluation_package_gate import (
     file_hash,
     is_sha256,
     load_package,
+    resolve_evidence_path,
 )
 
 
@@ -35,19 +36,6 @@ def add_error(errors: list[dict[str, str]], code: str, message: str) -> None:
 
 def nonempty_text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
-
-
-def resolve_evidence_path(root: Path, raw_path: Any) -> Path:
-    if not nonempty_text(raw_path):
-        raise GateInputError("evidence path must be a non-empty string")
-    candidate = (root / str(raw_path)).resolve()
-    try:
-        candidate.relative_to(root)
-    except ValueError as exc:
-        raise GateInputError(f"evidence path escapes evidence root: {raw_path}") from exc
-    if not candidate.is_file():
-        raise GateInputError(f"evidence file does not exist: {raw_path}")
-    return candidate
 
 
 def validate_artifacts(

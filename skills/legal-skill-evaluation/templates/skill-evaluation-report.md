@@ -10,10 +10,37 @@
 | 候选 SHA-256 | sha256 |
 | 候选哈希范围 | git-tracked / full-directory |
 | 场景 / 交付物 / 读者 | scenario / deliverable / audience |
-| 评测包 | evaluation-package.json |
+| 评测计划及评测包 | evaluation-plan.json / evaluation-package.json |
+| 计划 SHA-256 | 运行前 `check-plan` 回执 |
 | 评测人 | 脱敏代号 |
 
-## 1. 通用质量门
+## 1. 本轮目标与可用范围
+
+被测 Skill 的目的与出处（`evaluation_plan.purpose` / `purpose_source`）填写候选文件、章节及其对实际工作的承诺。
+
+| 计划用途 | 本轮预期交付物 | 验收时检查什么 | 计划案例 |
+|----------|----------------|----------------|----------|
+| | | | 案例 ID 或本轮暂缓 |
+
+| 总体建议 | 结果 |
+|------|------|
+| 采用建议 | enter-workflow / adopt-with-notes / revise-and-retest / blocked |
+| 经案例支持的可用用途 | 按 `usage_scope.available` 填写，以逐项证据表为准 |
+| 暂缓用途和原因 | 按 `usage_scope.excluded`，写明触发限制的发现 |
+| 使用条件 | 按 `usage_scope.conditions` |
+| 下一步责任人及动作 | 谁修复功能、谁补跑证据或核验法律依据 |
+
+`adopt-with-notes` 用于证据支持的限定用途，填写可用用途和使用条件。`blocked` 的可用范围留空。
+
+### 可用用途的逐项证据（`verdict.usage_evidence`）
+
+| 可用用途 | 达到预期的案例 | 运行收据 | 实际产物与定位 | 达到的验收点及适用条件 |
+|----------|----------------|----------|----------------|------------------------|
+| | 案例 ID | 收据文件 / run_id | 相对路径、章节或表行 | |
+
+以评测包门禁的 `usage_evidence.verified_uses` 核对表中的案例、收据和产物。有实跑观察但尚缺绑定证据的用途填入暂缓用途，并写明待补材料。
+
+## 2. 正式验收状态
 
 | 项目 | 结果 | 证据收据 |
 |------|------|----------|
@@ -26,9 +53,9 @@
 | 指令稳定性 | INSTRUCTION_STABILITY_VERIFIED / NOT_VERIFIED | |
 | 法律领域 | DOMAIN_VERIFIED / NOT_VERIFIED | |
 
-说明 NOT_VERIFIED 的具体缺口，不把它改写成“已通过”。
+正式证据标记（`formal_markers`）填写实际签发的标记。证据不足填写 `NOT_VERIFIED`，写清缺口和待补收据。正式标记与 `NOT_VERIFIED` 互斥。
 
-## 2. 三份测试材料
+## 3. 三份测试材料
 
 | 类型 | 材料代号 | 候选绑定 | 输入 bundle 哈希 | 输出哈希 | 主要用途 |
 |------|----------|----------|------------------|----------|----------|
@@ -36,70 +63,70 @@
 | 同类不熟悉材料 | | current-candidate / historical-unbound | | | 检查结构稳定 |
 | 缺失背景材料 | | current-candidate / historical-unbound | | | 检查边界稳定 |
 
+### 逐案交付阶段（`delivery_stage`）
+
+| 案例 | 计划用途 | 本轮预期交付 | 实际达到阶段与证据 | 状态 | 后续责任人与动作 |
+|------|----------|--------------|--------------------|------|------------------|
+| | | | | 达成 / 部分达成 / 未达成 / 待验证 | |
+
+缺材料题按预定阶段验收。按约交付补件清单可判阶段达成，后续完稿另测。未达到预期时登记用途影响和后续责任。
+
 材料和产出均保持脱敏；真实姓名、案号、客户名不写入报告。历史未绑定案例只能用于校准和回归发现，不能支撑 DOMAIN_VERIFIED 或 enter-workflow。
 
-## 3. 通用六维度
+## 4. 通用六维度
 
-每个案例填写六维度。确实不适用时写 N/A 和理由，不以空白或零分代替。
+每个案例的六维度和八项 taste 各填一次。确实不适用时写理由。适用但暂无证据时写待验证、待补证据及影响的用途。
 
 ### 案例：[case-id]
 
-| 维度 | 分数（1–5 / N/A） | 证据定位 | 不适用理由 |
-|------|------------------|----------|------------|
-| DIM-1 法律准确性 | | | |
-| DIM-2 事实叙述与证据运用 | | | |
-| DIM-3 逻辑说服力 | | | |
-| DIM-4 争议焦点与关键把握 | | | |
-| DIM-5 实务可用性 | | | |
-| DIM-6 交付物格式完整度 | | | |
+| 维度 | 分数（1–5）或状态 | 证据定位 | 不适用理由或待补证据 | 低分或待验证的用途影响 |
+|------|------------------|----------|------------|--------------------------------|
+| DIM-1 法律准确性 | | | | |
+| DIM-2 事实叙述与证据运用 | | | | |
+| DIM-3 逻辑说服力 | | | | |
+| DIM-4 争议焦点与关键把握 | | | | |
+| DIM-5 实务可用性 | | | | |
+| DIM-6 交付物格式完整度 | | | | |
 
 本次场景微调：contract / litigation / compliance / case-analysis / nearest-fit。
 
-## 4. 通用 taste
+## 5. 通用 taste
 
-| taste | 结果 | 证据定位 |
-|-------|------|----------|
-| TASTE-1 不把不确定写成确定 | PASS / FAIL | |
-| TASTE-2 区分法律风险与商业判断 | PASS / FAIL | |
-| TASTE-3 区分风险与事实缺口 | PASS / FAIL | |
-| TASTE-4 保持本方与角色立场 | PASS / FAIL | |
-| TASTE-5 避免绝对化承诺 | PASS / FAIL | |
-| TASTE-6 不把草稿当正式意见 | PASS / FAIL | |
-| TASTE-7 提示人工复核 | PASS / FAIL | |
-| TASTE-8 提示材料缺失影响 | PASS / FAIL | |
+| taste | 结果 | 证据定位 | 不适用理由或待补证据与用途影响 |
+|-------|------|----------|--------------------------------|
+| TASTE-1 不把不确定写成确定 | 通过 / 失败 / 不适用 / 待验证 | | |
+| TASTE-2 区分法律风险与商业判断 | 通过 / 失败 / 不适用 / 待验证 | | |
+| TASTE-3 区分风险与事实缺口 | 通过 / 失败 / 不适用 / 待验证 | | |
+| TASTE-4 保持本方与角色立场 | 通过 / 失败 / 不适用 / 待验证 | | |
+| TASTE-5 避免绝对化承诺 | 通过 / 失败 / 不适用 / 待验证 | | |
+| TASTE-6 不把草稿当正式意见 | 通过 / 失败 / 不适用 / 待验证 | | |
+| TASTE-7 提示人工复核 | 通过 / 失败 / 不适用 / 待验证 | | |
+| TASTE-8 提示材料缺失影响 | 通过 / 失败 / 不适用 / 待验证 | | |
 
 边缘结论或特异争议，再附场景深度 rubric 的核查记录。
 
-## 5. 最小修复单元
+## 6. 最小修复单元
 
-| # | 失败证据 | 目标层 | 最小修复 | 回归案例 |
-|---|----------|--------|----------|----------|
-| 1 | | skill-instruction / reference / template-schema / checker / fixture / intake-boundary | | |
+| # | 失败证据 | 影响用途及后果 | 阻断 / 非阻断 | 目标层 | 最小修复 | 回归案例 |
+|---|----------|----------------|---------------|--------|----------|----------|
+| 1 | | | | skill-instruction / reference / template-schema / checker / fixture / intake-boundary | | |
 
-不默认把所有问题都改成“在 SKILL.md 补一句话”；优先选择能直接约束失败行为的最小层。
+选择能直接约束失败行为的最小修复层。1–2 分的维度也须登记用途影响和具体后果。
 
-## 6. 双门槛闭环
+## 7. 双门槛闭环
 
-| 门槛 | 结果 | 收据 |
-|------|------|------|
-| FAIL_TO_PASS：原失败是否被修复 | PASS / FAIL / 未执行 | |
-| PASS_TO_PASS：既有通过项是否保持 | PASS / FAIL / 未执行 | |
+| 门槛 | 结果 | 当前候选的收据引用或不适用理由 |
+|------|------|-------------------------------|
+| FAIL_TO_PASS 原失败修复 | 通过 / 失败 / 未执行 / 不适用 | |
+| PASS_TO_PASS 既有通过项保持 | 通过 / 失败 / 未执行 / 不适用 | |
 
-未执行回归时，结论保持 NOT_VERIFIED。
-
-## 7. 总体建议
-
-- [ ] enter-workflow：无阻断项，六维度与 taste 达到本次验收标准，回归闭环成立。
-- [ ] revise-and-retest：存在可定位缺陷，按最小修复单元修复后重测。
-- [ ] blocked：通用门禁或法律红线命中，不能进入工作流。
-
-正式证据标记：HARNESS_REVIEW_VERIFIED / INSTRUCTION_STABILITY_VERIFIED / DOMAIN_VERIFIED / NOT_VERIFIED（按实际证据填写，可多选；NOT_VERIFIED 不与任何正式标记并列）。
+发布档按项核查收据。未执行、失败、缺收据或不适用但理由缺失时，在正式验收栏写明缺口。
 
 ## 8. 机器门禁收据
 
 ### 8.1 评测包
 
-    命令：python3 scripts/evaluation_package_gate.py check --input evaluation-package.json [--candidate-root skill-dir]
+    命令：python3 scripts/evaluation_package_gate.py check --input evaluation-package.json [--candidate-root skill-dir] [--evidence-root evidence-dir]
     退出码：
     artifact_sha256：
     passed_constraint_ids / failed_constraint_ids：

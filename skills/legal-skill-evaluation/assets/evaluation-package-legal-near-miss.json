@@ -30,6 +30,11 @@
     },
     {
       "op": "set",
+      "path": ["cases", 0, "dimensions", 5, "status"],
+      "value": "not-applicable"
+    },
+    {
+      "op": "set",
       "path": [
         "cases",
         0,
