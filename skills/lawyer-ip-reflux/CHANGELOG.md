@@ -1,5 +1,10 @@
 # 变更日志
 
+## [0.2.1] - 2026-12-04
+
+### 文档
+- `next_topic_leads` 写入当前项目 `lawyer-ip/content-jobs/` 或 `lawyer-ip/state/`，不写 Skill 安装目录；不读取其他项目状态。
+
 ## [0.2.0] - 2026-08-11
 
 ### 变更

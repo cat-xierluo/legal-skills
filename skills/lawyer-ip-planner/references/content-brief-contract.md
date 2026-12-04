@@ -8,7 +8,7 @@
 |---|---|---|
 | `brief_version` | 全部 | 当前固定为 `2` |
 | `content_job_id` | `lawyer-ip-planner` | 本次图文内容的唯一标识；回流沿用 |
-| `position_snapshot` | `lawyer-ip-planner` | `lawyer-ip-position` 的路径、版本、受众和主视角摘要 |
+| `position_snapshot` | `lawyer-ip-planner` | 当前项目 `lawyer-ip/state/position.yaml` 的路径、项目标识、版本、受众和主视角摘要 |
 | `audience` / `positioning` | `lawyer-ip-planner` | 从本套件定位快照读取后为本次内容具体化 |
 | `platform` | `lawyer-ip-planner` | `xhs-card` / `moments` / `wechat-long` / `poster` 等 |
 | `main_task` / `suggested_angle` / `must_avoid` | `lawyer-ip-planner` | 传播任务、切入方向和硬红线 |
@@ -76,7 +76,8 @@ planning_ready
 brief_version: 2
 content_job_id: ip-20260811-ai-compliance-001
 position_snapshot:
-  source: ../lawyer-ip-position/assets/position.yaml
+  source: <项目>/lawyer-ip/state/position.yaml
+  project: <项目标识>
   version: 2026-08-11
   audience: AI 创业公司法务与产品负责人
   stance: 中立
@@ -100,3 +101,9 @@ publisher_profile:
 master_version: v1
 status: planning_ready
 ```
+
+## 七、项目状态路径
+
+- `position_snapshot.source` 必须指向当前项目的 `lawyer-ip/state/position.yaml`；不得指向 Skill 安装目录、其他项目或示例文件。
+- `position_snapshot.project` 由 Position 状态的 `project` 字段原样带入，用于确认本次 brief 属于哪个项目。
+- 安装目录只保留示例与空白模板；没有项目状态目录时，Planner 退回 Position 初始化，不回退安装目录。

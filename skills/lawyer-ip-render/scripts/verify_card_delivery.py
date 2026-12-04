@@ -16,6 +16,8 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
+from html_safety import validate_card_html
+
 
 CANVASES = {
     "3:4": {"width": 1080, "height": 1440, "ratio": "3:4"},
@@ -193,11 +195,16 @@ def dump_dom(
         "--no-default-browser-check",
         "--disable-extensions",
         "--disable-sync",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-default-apps",
+        "--host-resolver-rules=MAP * ~NOTFOUND",
+        "--proxy-server=http://127.0.0.1:9",
+        "--proxy-bypass-list=<-loopback>",
         "--disable-breakpad",
         "--disable-crash-reporter",
         "--password-store=basic",
         "--use-mock-keychain",
-        "--allow-file-access-from-files",
         "--run-all-compositor-stages-before-draw",
         "--virtual-time-budget=1600",
         "--force-device-scale-factor=1",
@@ -299,6 +306,7 @@ def main() -> int:
             checks.append("HTML 哈希与当前 manifest 一致")
 
         source = html_path.read_text(encoding="utf-8")
+        validate_card_html(source)
         ratio_match = re.search(
             r"<html\b[^>]*\bdata-vc-default-ratio=[\"']([^\"']+)[\"']",
             source,

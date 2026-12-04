@@ -1,9 +1,9 @@
 ---
 name: lawyer-ip-planner
-description: 律师IP图文 Skill 套件的 Planner 节点。应在本目录 lawyer-ip-position 已提供本地定位快照后，把主题与素材放在同一轮判断中，生成 content_brief.md、素材边界和内容计划。不要用于读取其他套件状态、定位诊断、直接成稿、人工复核、渲染、发布或自动回流。
+description: 律师IP图文 Skill 套件的 Planner 节点。应在当前项目的 lawyer-ip-position 已提供定位快照后，把主题与素材放在同一轮判断中，生成 content_brief.md、素材边界和内容计划，并维护项目级 lawyer-ip/state/planning-board.yaml。不要用于读取其他套件状态、定位诊断、直接成稿、人工复核、渲染、发布或自动回流。
 license: CC-BY-NC
 metadata:
-  version: "0.3.1"
+  version: "0.4.0"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -11,24 +11,35 @@ metadata:
 
 ## 唯一职责
 
-本 Skill 合并原来的 Topic 与 Material：不把“讲什么”和“凭什么讲、能讲到哪里”拆成两次交接。它读取本目录 `lawyer-ip-position/assets/position.yaml` 的快照，维护 `assets/planning-board.yaml`，并生成图文链唯一的 `content_brief.md`（v2）。
+本 Skill 合并原来的 Topic 与 Material：不把“讲什么”和“凭什么讲、能讲到哪里”拆成两次交接。它读取当前项目 `<项目>/lawyer-ip/state/position.yaml` 的快照，维护 `<项目>/lawyer-ip/state/planning-board.yaml`，并生成图文链唯一的 `content_brief.md`（v2）。Skill 安装目录只保留 `planning-board.example.yaml`（参考）和 `planning-board.template.yaml`（空白初始化模板），不保存运行状态。
 
 它不读取其他套件的 Planner、Position 或 handoff；其他套件只能作为方法论参考，不能成为本 Skill 的运行时前置条件。
 
+## 项目状态目录
+
+与 Position 共用当前项目的 `lawyer-ip/state/`。按 Position 的解析规则确定项目；没有项目状态目录时退回 Position 初始化，不回退 Skill 安装目录。
+
+- `position.yaml` 只读；`planning-board.yaml` 由本 Skill 维护。
+- 同一项目内 `content_job_id` 必须唯一；生成前检查 `plans` 列表，重复时拒绝或生成新 ID。
+- 更新 board 使用原子写入（临时文件 + 替换）；同一项目并行任务先获取 `<state>/planning-board.yaml.lock`，不得覆盖其他任务记录。
+- 安装目录只读；不得读取其他项目状态或示例文件作为真实计划。
+
+可用 `python3 scripts/lawyer_ip_state.py --project <项目> init-board` 初始化 board；生成 `content_job_id` 前用 `python3 scripts/lawyer_ip_state.py --project <项目> assert-unique --job-id <id>` 检查；更新 board 使用原子写入。
+
 ## 输入
 
-- 必需：本目录 Position 的 `position_snapshot`；以及主题、问题、材料或它们的组合。对外内容还须有律师已确认的项目级 `publisher_profile`。
+- 必需：当前项目的 Position 状态路径（`<项目>/lawyer-ip/state/position.yaml`）与 `position_snapshot`；以及主题、问题、材料或它们的组合。对外内容还须有律师已确认的项目级 `publisher_profile`。
 - 可选：法规、案例、旧文、讲座转录、客户问题摘要、运营反馈。
 
 只有链接或题目时，明确标为“原文未展开”或“待补支撑材料”；不能假装已核验原始内容。
 
 ## 工作流
 
-1. **读取本地 Position 与发布身份**：确认目标受众、内容主线、平台角色、主视角和公开边界；对外内容从项目级身份源读取律师已确认的 `publisher_profile`。若定位仍待确认，暂停规划或把限制写入计划；身份未确认则退回 Position 首次使用闸门。
-2. **建立内容计划**：生成 `content_job_id`，识别输入是主题驱动、材料驱动或混合输入，并判断单条、组稿或系列。
+1. **读取当前项目状态与发布身份**：从 `<项目>/lawyer-ip/state/` 读取 Position 与 `publisher_profile`，确认目标受众、内容主线、平台角色、主视角和公开边界。若定位仍待确认，暂停规划或把限制写入计划；身份未确认则退回 Position 首次使用闸门。没有项目状态目录时退回 Position 初始化，不回退 Skill 安装目录。
+2. **建立内容计划**：生成 `content_job_id`，先检查当前项目 board 中是否重复；识别输入是主题驱动、材料驱动或混合输入，并判断单条、组稿或系列。
 3. **同时筛选主题与素材**：每项素材登记来源、跟包强度、公开性、脱敏状态和时效；同时确定 `main_task`、`suggested_angle`、`platform` 和 `must_avoid`。
 4. **处理缺口**：素材不足、来源不明或公开性不清时写入 `material_gaps`；下游 Draft 不得自行补写。
-5. **落盘并交接**：更新 `assets/planning-board.yaml`，将已确认 `publisher_profile` 原样写入 v2 `content_brief.md` 后交给 `lawyer-ip-draft`；并不替律师完成复核或发布确认。
+5. **落盘并交接**：更新 `<项目>/lawyer-ip/state/planning-board.yaml`，使用原子写入；将已确认 `publisher_profile` 原样写入 v2 `content_brief.md`，`position_snapshot.source` 指向当前项目状态文件并记录 `project` 标识，再交给 `lawyer-ip-draft`；并不替律师完成复核或发布确认。
 
 ## 硬约束
 
@@ -36,12 +47,21 @@ metadata:
 - `must_avoid` 必须非空，或明确写“无（律师已确认）”。
 - 客户/案件材料只登记可追溯的脱敏摘要、来源和公开边界；不把客户正文全文放进素材包。
 - `review`、`blocked` 或 `pending` 材料不能被标作可公开事实。
-- `position_snapshot.source` 必须指向本目录 `lawyer-ip-position/assets/position.yaml`；不得指向其他目录。
+- `position_snapshot.source` 必须指向当前项目的 `<项目>/lawyer-ip/state/position.yaml`；不得指向 Skill 安装目录、其他项目或示例文件。brief 同时记录 `project` 标识。
+- 同一项目内 `content_job_id` 必须唯一；并行任务不得覆盖其他任务的计划或审计记录。
+- 运行状态只能写入当前项目的 `lawyer-ip/state/`；安装目录只读。没有项目状态目录时退回 Position 初始化或询问律师，不静默回退安装目录。
 - `publisher_profile` 只能来自律师确认的项目级身份源；不得从素材、作者简介、旧卡片或文件名补写，且不把身份源写回 Skill 安装目录。
+
+## 所需权限与安全说明
+
+- `scripts/lawyer_ip_state.py` 只访问当前项目的 `lawyer-ip/state/`，用于初始化 planning board、检查 `content_job_id` 唯一性和原子写入。
+- 不访问网络、不读取凭证；`os.unlink` 只清理自身写入的临时文件；安装目录只读。
+- 没有项目目录时停止并询问律师，不回退安装目录。
 
 ## 输出验收
 
 - `content_brief.md` 符合 [`references/content-brief-contract.md`](references/content-brief-contract.md) v2；
-- `content_job_id`、`position_snapshot`、主题判断、素材边界与缺口一次性交接；
+- `content_job_id`、`position_snapshot`（含项目标识）、主题判断、素材边界与缺口一次性交接；
+- `planning-board.yaml` 位于当前项目状态目录，包含本次 brief 的记录；安装目录未被修改；
 - 对外 brief 的 `publisher_profile` 与项目级已确认身份源逐字段一致；
 - 规划看板可追溯本次 brief，但不含自动发布或自动回写命令。

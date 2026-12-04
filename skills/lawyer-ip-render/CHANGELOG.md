@@ -1,5 +1,18 @@
 # 变更日志
 
+## [0.7.2] - 2026-12-04
+
+### 修复
+- 导出前增加主动内容检查：除模板自带的固定审计脚本外，拒绝额外 `script`、`on*` 事件属性、`javascript:`、`iframe/object/embed`、远程 `src/href`、`meta refresh` 和 CSS 远程 `url()`；检查失败时在启动浏览器前终止。
+- 独立验证对交付 HTML 复检同一组规则；导出后 HTML 被篡改时验证失败，不签发 `CARD_DELIVERY_VERIFIED`。
+- 浏览器导出移除不必要的 `--allow-file-access-from-files`，增加 DNS 阻断与不可用代理作为第二道网络隔离。
+- 模板审计脚本的错误文案避免与“律师姓名/专业标签”占位符同名，防止正文替换误伤审计脚本哈希。
+
+### 验证
+- `python3 scripts/test_active_content.py`：模板通过；额外 script、远程 img、onerror、javascript URL、iframe、meta refresh、CSS 远程 url、篡改审计脚本全部阻断；导出在浏览器前返回 3。
+- `python3 scripts/test_card_contract.py --case all`、`test_approval_gates.py`、`test_forbidden_patterns.py` 通过。
+- `python3 scripts/test_template_layout.py` 在沙箱外用本机 Chrome 通过（`CARD_LAYOUT_POSITIVE_VERIFIED`）。
+
 ## [0.7.1] - 2026-09-30
 
 ### 修复

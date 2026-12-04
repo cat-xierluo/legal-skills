@@ -1,0 +1,13 @@
+# 空白模板：复制到 <项目>/lawyer-ip/state/planning-board.yaml 后填写。
+# position_source 必须指向当前项目的 lawyer-ip/state/position.yaml。
+version: "<待填写>"
+project: "<待填写：项目名称或标识>"
+owner_skill: lawyer-ip-planner
+position_source: "<项目>/lawyer-ip/state/position.yaml"
+plans: []
+rules:
+  require_position_snapshot: true
+  combine_topic_and_material: true
+  require_must_avoid: true
+  require_source_materials: true
+  allow_automatic_publish: false

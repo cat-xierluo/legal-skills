@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 - 2026-12-04
+
+- 运行状态从 Skill 安装目录迁到当前项目的 `lawyer-ip/state/planning-board.yaml`；安装目录只保留 `planning-board.example.yaml`（参考）和 `planning-board.template.yaml`（空白初始化模板）。
+- `position_snapshot.source` 改为当前项目 `lawyer-ip/state/position.yaml`，brief 新增 `project` 标识；删除“必须指向安装目录 assets/position.yaml”的限制。
+- 同一项目内 `content_job_id` 必须唯一；更新 board 使用原子写入，并行任务先获取 `planning-board.yaml.lock`。
+- 新增 `scripts/lawyer_ip_state.py` 与 `scripts/test_state_contract.py`，提供项目状态初始化、唯一 ID 检查和原子写入。
+- 验证：`python3 scripts/test_state_contract.py` 覆盖两项目隔离、只读安装目录、示例不被当作真实定位、重复 `content_job_id` 阻断和原子写入。
+
 ## 0.3.1 - 2026-08-23
 
 - 打包：套件级契约 `content-brief-contract.md` / `publisher-identity-contract.md` 从套件根迁入本技能 `references/`，支持单技能安装；Position / Draft / Render 改经 `../lawyer-ip-planner/references/` 引用。

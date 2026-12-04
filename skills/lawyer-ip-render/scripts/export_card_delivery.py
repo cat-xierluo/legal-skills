@@ -15,6 +15,8 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
+from html_safety import HtmlSafetyError, validate_card_html
+
 
 CANVASES = {
     "3:4": {"width": 1080, "height": 1440, "ratio": "3:4"},
@@ -400,9 +402,14 @@ def export_png(
         "--no-default-browser-check",
         "--disable-extensions",
         "--disable-sync",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-default-apps",
+        "--host-resolver-rules=MAP * ~NOTFOUND",
+        "--proxy-server=http://127.0.0.1:9",
+        "--proxy-bypass-list=<-loopback>",
         "--password-store=basic",
         "--use-mock-keychain",
-        "--allow-file-access-from-files",
         "--run-all-compositor-stages-before-draw",
         f"--virtual-time-budget={wait_ms}",
         f"--force-device-scale-factor={png_scale}",
@@ -451,6 +458,10 @@ def main() -> int:
         if not source_html.is_file():
             raise DeliveryError(f"找不到 HTML：{source_html}")
         html_text = source_html.read_text(encoding="utf-8")
+        try:
+            validate_card_html(html_text)
+        except HtmlSafetyError as exc:
+            raise DeliveryError(f"HTML 主动内容检查失败：{exc}") from exc
         validate_visible_text_escapes(html_text)
         cards = parse_cards(html_text)
         manifest = load_manifest(source_manifest)

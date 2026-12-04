@@ -22,6 +22,7 @@ from export_card_delivery import (  # noqa: E402
     validate_publisher_profile,
     validate_visible_text_escapes,
 )
+from html_safety import validate_card_html  # noqa: E402
 
 
 def expect_blocked(action, label: str) -> None:
@@ -80,6 +81,7 @@ def load_template_cards() -> list[dict[str, str]]:
 def run_positive() -> int:
     cards = load_template_cards()
     template = (SCRIPT_DIR.parent / "assets" / "xhs-card-template.html").read_text(encoding="utf-8")
+    validate_card_html(template)
     validate_visible_text_escapes(template)
     assert PNG_SCALE == 2
     profile_3_4 = validate_handoff(approved_manifest("3:4"), cards)

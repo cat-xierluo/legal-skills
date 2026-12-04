@@ -367,12 +367,12 @@
           const nameNodes = Array.from(card.querySelectorAll("[data-vc-publisher-name]"));
           const tagNodes = Array.from(card.querySelectorAll("[data-vc-publisher-tag]"));
           if (!publisherName || !publisherTag) errors.push(`第${index}页缺少发布身份根属性`);
-          if (nameNodes.length !== 1) errors.push(`第${index}页必须恰好有1处可见律师姓名`);
-          if (tagNodes.length !== 1) errors.push(`第${index}页必须恰好有1处可见专业标签`);
-          if (nameNodes[0] && (nameNodes[0].textContent || "").trim() !== publisherName) errors.push(`第${index}页可见律师姓名与根属性不一致`);
-          if (tagNodes[0] && (tagNodes[0].textContent || "").trim() !== publisherTag) errors.push(`第${index}页可见专业标签与根属性不一致`);
-          if (nameNodes[0] && !nameNodes[0].closest(".vc-footer")) errors.push(`第${index}页律师姓名不在页脚`);
-          if (tagNodes[0] && !tagNodes[0].closest(".vc-header")) errors.push(`第${index}页专业标签不在页眉`);
+          if (nameNodes.length !== 1) errors.push(`第${index}页必须恰好有1处可见署名`);
+          if (tagNodes.length !== 1) errors.push(`第${index}页必须恰好有1处可见专业标识`);
+          if (nameNodes[0] && (nameNodes[0].textContent || "").trim() !== publisherName) errors.push(`第${index}页可见署名与根属性不一致`);
+          if (tagNodes[0] && (tagNodes[0].textContent || "").trim() !== publisherTag) errors.push(`第${index}页可见专业标识与根属性不一致`);
+          if (nameNodes[0] && !nameNodes[0].closest(".vc-footer")) errors.push(`第${index}页署名不在页脚`);
+          if (tagNodes[0] && !tagNodes[0].closest(".vc-header")) errors.push(`第${index}页专业标识不在页眉`);
           if (!card.dataset.vcDensity) errors.push(`第${index}页缺少密度策略`);
           if (Math.abs(root.width - profile.width) > 1 || Math.abs(root.height - profile.height) > 1) errors.push(`第${index}页画布不是${profile.width}×${profile.height}`);
           const zones = Array.from(card.querySelectorAll(":scope > [data-vc-zone]"));

@@ -1,9 +1,9 @@
 ---
 name: lawyer-ip-position
-description: 律师IP图文 Skill 套件的 Position 节点。用于为随书图文分发明确服务对象、核心问题、内容主线、平台角色、表达边界和账号主视角，并维护本目录的 assets/position.yaml。不要用于视频 IP 套件的定位状态、选题与素材规划、成稿、人工复核、渲染或发布。
+description: 律师IP图文 Skill 套件的 Position 节点。用于为随书图文分发明确服务对象、核心问题、内容主线、平台角色、表达边界和账号主视角，并维护当前项目的 lawyer-ip/state/position.yaml。不要用于视频 IP 套件的定位状态、选题与素材规划、成稿、人工复核、渲染或发布。
 license: CC-BY-NC
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -13,7 +13,18 @@ metadata:
 
 本 Skill 只回答：**这套图文内容持续为谁解决什么问题，并以什么边界和视角表达。**
 
-它维护 `assets/position.yaml`，为本目录的 `lawyer-ip-planner` 提供可追溯的 `position_snapshot`。该文件属于“律师IP图文 Skill 套件”；可借鉴通用 IP 定位方法，但不读取、写入或复用其他套件的状态文件。
+它维护当前项目的 `<项目>/lawyer-ip/state/position.yaml`，为本项目的 `lawyer-ip-planner` 提供可追溯的 `position_snapshot`。Skill 安装目录只保留 `position.example.yaml`（参考）和 `position.template.yaml`（空白初始化模板），不保存运行状态。可借鉴通用 IP 定位方法，但不读取、写入或复用其他套件的状态文件。
+
+## 项目状态目录
+
+运行状态不属于 Skill 安装目录。按以下顺序确定当前项目：
+
+1. 律师明确指定的项目目录；
+2. `LAWYER_IP_PROJECT_DIR` 环境变量；
+3. 当前工作目录中的 `lawyer-ip/state/`（如果已存在）；
+4. 都没有时，询问律师本次项目目录；不得回退到 Skill 安装目录，也不得读取其他项目状态。
+
+首次使用时，从 `position.template.yaml` 初始化空白状态到 `<项目>/lawyer-ip/state/position.yaml`；不要复制 `position.example.yaml` 作为真实定位。可执行 `mkdir -p <项目>/lawyer-ip/state && cp assets/position.template.yaml <项目>/lawyer-ip/state/position.yaml`。若检测到旧版安装目录中的 `assets/position.yaml`，先询问律师是否迁移到当前项目；迁移后不再写回安装目录。
 
 ## 适用与不适用
 
@@ -30,23 +41,28 @@ metadata:
 
 ## 工作流
 
-1. **首次使用先确认发布身份**：若当前项目没有律师已确认的 `publisher_profile`，先逐项询问 `display_name` / `professional_tag` / `share_scope`，按总控节点 [`../lawyer-ip-planner/references/publisher-identity-contract.md`](../lawyer-ip-planner/references/publisher-identity-contract.md) §六保存到律师指定位置或项目工作目录；不得默认、推断或写入 Skill 安装目录。
-2. **整理五维信息**：服务对象、核心问题、内容主线、平台角色、记忆点/表达边界。
-3. **收窄并标注不确定性**：主线超过一条或受众相互冲突时，说明取舍依据，保留待确认项；不替律师拍板。
-4. **写入本地 Position 状态**：更新 `assets/position.yaml` 的版本、受众、主视角、主线、平台角色和公开边界。发布身份仍由项目级 `publisher_profile.yaml` 单独维护，不混入定位状态。
-5. **交出定位快照**：向本目录 `lawyer-ip-planner` 提供路径、版本、受众、主视角、本轮边界摘要和已确认发布身份源；不初始化或代写主题、素材、平台稿。
+1. **确认项目状态目录**：按上述规则确定当前项目；没有时询问律师。首次使用从 `position.template.yaml` 初始化空白状态，不复制示例作为真实定位。
+2. **首次使用先确认发布身份**：若当前项目没有律师已确认的 `publisher_profile`，先逐项询问 `display_name` / `professional_tag` / `share_scope`，按总控节点 [`../lawyer-ip-planner/references/publisher-identity-contract.md`](../lawyer-ip-planner/references/publisher-identity-contract.md) §六保存到 `<项目>/lawyer-ip/state/publisher_profile.yaml`（或律师明确指定的项目状态目录）；不得默认、推断或写入 Skill 安装目录。
+3. **整理五维信息**：服务对象、核心问题、内容主线、平台角色、记忆点/表达边界。
+4. **收窄并标注不确定性**：主线超过一条或受众相互冲突时，说明取舍依据，保留待确认项；不替律师拍板。
+5. **写入项目 Position 状态**：更新 `<项目>/lawyer-ip/state/position.yaml` 的版本、项目标识、受众、主视角、主线、平台角色和公开边界。发布身份仍由项目级 `publisher_profile.yaml` 单独维护，不混入定位状态。
+6. **交出定位快照**：向本项目 `lawyer-ip-planner` 提供路径、版本、项目标识、受众、主视角、本轮边界摘要和已确认发布身份源；不初始化或代写主题、素材、平台稿。
 
 ## 硬约束
 
 - `content_mainline` 必须是一条可连续表达的专业主线；多条候选须标明尚待律师确认。
 - `target_audience.stance` 只能为 `劳动者方`、`公司方`、`中立` 或待确认；未知时不用语义推断。
 - `public_boundaries` 至少包含不承诺、保密/脱敏和个案表达边界；缺项时显式标为待补充。
+- 运行状态只能写入当前项目的 `lawyer-ip/state/`；Skill 安装目录只读。没有项目目录时询问律师，不回退安装目录，不读取其他项目状态。
+- `project` 必须填写为律师确认的项目名称或标识；不得使用示例值。
+- 旧版安装目录状态只能在律师明确同意后迁移到当前项目；迁移后不得继续写回安装目录。
 - 首次使用且没有已确认 `publisher_profile` 时不得直接交接；换人使用须重新确认发布身份，并在后续 `律师复核记录.md` 留痕。
 - 本 Skill 不依赖其他套件的任何状态文件。日后如需与其他套件合并，应另立迁移决策并显式映射字段，不能通过隐式共享文件处理。
 
 ## 输出验收
 
-- `assets/position.yaml` 为合法 YAML，含 `version`、`target_audience`、`content_mainline`、`platform_roles`、`public_boundaries`；
-- 交给 Planner 的 `position_snapshot` 能定位到本 Skill 的状态文件和版本；
+- `<项目>/lawyer-ip/state/position.yaml` 为合法 YAML，含 `version`、`project`、`target_audience`、`content_mainline`、`platform_roles`、`public_boundaries`；
+- 交给 Planner 的 `position_snapshot` 能定位到当前项目状态文件、项目标识和版本；
+- 安装目录未被修改；没有项目状态目录时已明确询问，未静默回退；
 - 对外内容的首次交接同时给出项目级发布身份源，且三个字段均有律师明确确认；
 - 未确认内容均保留为待确认，不伪造成既定定位。
