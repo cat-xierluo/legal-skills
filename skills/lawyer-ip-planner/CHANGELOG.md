@@ -5,8 +5,8 @@
 - 运行状态从 Skill 安装目录迁到当前项目的 `lawyer-ip/state/planning-board.yaml`；安装目录只保留 `planning-board.example.yaml`（参考）和 `planning-board.template.yaml`（空白初始化模板）。
 - `position_snapshot.source` 改为当前项目 `lawyer-ip/state/position.yaml`，brief 新增 `project` 标识；删除“必须指向安装目录 assets/position.yaml”的限制。
 - 同一项目内 `content_job_id` 必须唯一；`upsert-plan` 在同一把锁内完成读取、判重、追加和原子写回，消除并行丢更新和 TOCTOU。
-- 新增 `scripts/lawyer_ip_state.py` 与 `scripts/test_state_contract.py`，提供项目状态初始化、项目标识门禁、唯一 ID 检查和原子写入；文件锁使用 `fcntl`，仅支持 macOS/Linux。
-- 验证：`python3 scripts/test_state_contract.py` 覆盖两项目隔离、只读安装目录、示例不被当作真实定位、重复 `content_job_id` 阻断、原子写入、内联映射 ID 识别和双进程并发写入。
+- 新增 `scripts/lawyer_ip_state.py` 与 `scripts/test_state_contract.py`，提供项目状态初始化、项目标识门禁、单条计划和编号一致性校验、唯一 ID 检查及原子写入；文件锁使用 `fcntl`，仅支持 macOS/Linux。
+- 验证：`python3 scripts/test_state_contract.py` 覆盖两项目隔离、只读安装目录、示例不被当作真实定位、计划片段编号不符、重复 `content_job_id` 阻断、原子写入、内联映射 ID 识别和双进程并发写入。
 
 ## 0.3.1 - 2026-08-23
 

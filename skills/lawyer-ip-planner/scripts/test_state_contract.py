@@ -204,6 +204,38 @@ def run() -> int:
         except state.StateError:
             pass
 
+        before = board_e.read_bytes()
+        rejected = [
+            ("job-other", "- content_job_id: job-e", "须与"),
+            ("job-e", "- content_job_id: job-e", "已存在"),
+            ("job-new", "- content_job_id: job-new\n- content_job_id: job-other", "仅含一条"),
+            ("job-new", "- platform: xhs-card", "非空字符串"),
+            ("job-new", "- content_job_id: job-other\n  content_job_id: job-new", "重复的 YAML 字段"),
+        ]
+        for job_id, plan, expected_error in rejected:
+            try:
+                state.upsert_plan(project_e, job_id, plan)
+            except state.StateError as exc:
+                if expected_error not in str(exc):
+                    print(f"[FAIL] 拒绝原因不符：{exc}", file=sys.stderr)
+                    failures += 1
+            else:
+                print(f"[FAIL] 未阻断无效计划：{plan}", file=sys.stderr)
+                failures += 1
+            if board_e.read_bytes() != before:
+                print("[FAIL] 拒绝后看板发生变化", file=sys.stderr)
+                failures += 1
+
+        state.upsert_plan(
+            project_e,
+            "job-new",
+            '- platform: xhs-card\n  content_job_id: "job-new"\n',
+        )
+        state.upsert_plan(project_e, "job-flow", "[{content_job_id: job-flow}]")
+        if state.existing_job_ids(board_e.read_text(encoding="utf-8")) != ["job-e", "job-new", "job-flow"]:
+            print("[FAIL] 带引号、非首字段的合法计划未被正确追加", file=sys.stderr)
+            failures += 1
+
         project_f = root / "project-f"
         project_f.mkdir()
         state_f = state.initialize_board(project_f, install)

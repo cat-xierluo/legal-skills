@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import sys
 import tempfile
 from pathlib import Path
@@ -18,16 +17,15 @@ try:
 except ImportError:  # pragma: no cover - Windows
     fcntl = None
 
+try:
+    import yaml
+except ImportError:
+    yaml = None
+
 
 STATE_DIR = Path("lawyer-ip") / "state"
 BOARD_NAME = "planning-board.yaml"
 BOARD_TEMPLATE = "planning-board.template.yaml"
-PROJECT_PLACEHOLDER = "<待填写：项目名称或标识>"
-_JOB_ID_PATTERNS = (
-    re.compile(r"^\s*-\s*content_job_id:\s*[\"']?([^\"'\s#]+)", re.MULTILINE),
-    re.compile(r"^\s*content_job_id:\s*[\"']?([^\"'\s#]+)", re.MULTILINE),
-    re.compile(r"^\s*-\s*\{[^\n]*?\bcontent_job_id:\s*[\"']?([^\"'\s,}]+)", re.MULTILINE),
-)
 
 
 class StateError(RuntimeError):
@@ -43,24 +41,53 @@ def _require_fcntl() -> None:
         raise StateError("当前平台不支持文件锁；请使用 macOS/Linux 或串行写入。")
 
 
-def existing_job_ids(text: str) -> list[str]:
-    ids: list[str] = []
-    for pattern in _JOB_ID_PATTERNS:
-        for value in pattern.findall(text):
-            if value not in ids:
-                ids.append(value)
+def _load_yaml(text: str, label: str):
+    if yaml is None or int(yaml.__version__.split(".", 1)[0]) < 6:
+        raise StateError("读写规划看板需要 PyYAML 6.0 或更高版本。")
+
+    class UniqueKeyLoader(yaml.SafeLoader):
+        def construct_mapping(self, node, deep=False):
+            mapping = super().construct_mapping(node, deep=deep)
+            if len(mapping) != len(node.value):
+                raise StateError(f"{label} 含重复的 YAML 字段。")
+            return mapping
+
+    loader = UniqueKeyLoader(text)
+    try:
+        return loader.get_single_data()
+    except yaml.YAMLError as exc:
+        raise StateError(f"{label} 的 YAML 格式无效。") from exc
+    finally:
+        loader.dispose()
+
+
+def _plan_id(plan) -> str:
+    value = plan.get("content_job_id") if isinstance(plan, dict) else None
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise StateError("每条计划须包含非空字符串 content_job_id。")
+    return value
+
+
+def _load_board(text: str) -> tuple[dict, list]:
+    board = _load_yaml(text, BOARD_NAME)
+    if not isinstance(board, dict) or "plans" not in board:
+        raise StateError(f"{BOARD_NAME} 缺少 plans 列表。")
+    plans = board["plans"] if board["plans"] is not None else []
+    if not isinstance(plans, list):
+        raise StateError(f"{BOARD_NAME} 的 plans 须为列表。")
+    return board, plans
+
+
+def _unique_job_ids(plans: list) -> list[str]:
+    ids = [_plan_id(plan) for plan in plans]
+    if len(set(ids)) != len(ids):
+        raise StateError(f"{BOARD_NAME} 已有重复的 content_job_id，请核对后再写入。")
     return ids
 
 
-def _project_id(text: str) -> str:
-    match = re.search(r"^project:\s*[\"']?([^\"'\n#]+)", text, re.MULTILINE)
-    return match.group(1).strip() if match else ""
-
-
-def _ensure_project_filled(text: str) -> None:
-    project = _project_id(text)
-    if not project or project == PROJECT_PLACEHOLDER or "待填写" in project:
-        raise StateError("请先在 planning-board.yaml 填写 project 标识，再写入计划。")
+def existing_job_ids(text: str) -> list[str]:
+    _, plans = _load_board(text)
+    return _unique_job_ids(plans)
 
 
 def _lock_path(path: Path) -> Path:
@@ -143,8 +170,6 @@ def _append_plan(text: str, plan_block: str) -> str:
     if plans_index is None:
         raise StateError("planning-board.yaml 缺少 plans: 列表。")
     block = plan_block.rstrip("\n")
-    if not block.strip():
-        raise StateError("计划内容为空。")
     indented = "\n".join(
         "  " + part if part.strip() else part for part in block.splitlines()
     ) + "\n"
@@ -156,7 +181,10 @@ def _append_plan(text: str, plan_block: str) -> str:
         if lines[index].strip() and not lines[index][:1].isspace():
             end = index
             break
-    return "".join(lines[:end]) + indented + "".join(lines[end:])
+    prefix = "".join(lines[:end])
+    if not prefix.endswith("\n"):
+        prefix += "\n"
+    return prefix + indented + "".join(lines[end:])
 
 
 def upsert_plan(project: Path | str, job_id: str, plan_block: str) -> None:
@@ -168,10 +196,28 @@ def upsert_plan(project: Path | str, job_id: str, plan_block: str) -> None:
     with open(_lock_path(board), "a", encoding="utf-8") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
         text = board.read_text(encoding="utf-8")
-        _ensure_project_filled(text)
-        if job_id in existing_job_ids(text):
-            raise StateError(f"content_job_id 已存在于当前项目：{job_id}")
-        _atomic_write_text_unlocked(board, _append_plan(text, plan_block))
+        current, plans = _load_board(text)
+        project_id = current.get("project")
+        if not isinstance(project_id, str) or not project_id.strip() or "待填写" in project_id:
+            raise StateError("请先在 planning-board.yaml 填写 project 标识，再写入计划。")
+
+        incoming = _load_yaml(plan_block, "计划片段")
+        if not isinstance(incoming, list) or len(incoming) != 1:
+            raise StateError("计划片段须为仅含一条计划的 YAML 列表。")
+        plan = incoming[0]
+        plan_id = _plan_id(plan)
+        if job_id != plan_id:
+            raise StateError("命令行 --job-id 须与计划片段的 content_job_id 一致。")
+        if plan_id in _unique_job_ids(plans):
+            raise StateError(f"content_job_id 已存在于当前项目：{plan_id}")
+
+        entry = yaml.safe_dump([plan], allow_unicode=True, sort_keys=False)
+        updated = _append_plan(text, entry)
+        expected = {**current, "plans": [*plans, plan]}
+        updated_board, _ = _load_board(updated)
+        if updated_board != expected:
+            raise StateError("追加后看板结构与预期不符，请核对 YAML 列表格式。")
+        _atomic_write_text_unlocked(board, updated)
 
 
 def build_parser() -> argparse.ArgumentParser:
