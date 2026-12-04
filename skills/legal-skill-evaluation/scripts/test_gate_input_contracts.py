@@ -3,6 +3,7 @@
 
 import copy
 import json
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ import unittest
 
 import evaluation_package_gate as package_gate
 import semantic_micro_case_gate as semantic_gate
+from evaluation_run_ledger import RunLedger, RunLedgerError
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -339,7 +341,9 @@ class PlannedUsageTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
-        self.evidence_root = Path(self.directory.name)
+        self.evidence_root = Path(self.directory.name) / "evidence"
+        self.evidence_root.mkdir()
+        self.ledger = RunLedger(Path(self.directory.name) / "review.sqlite")
         self.package = package_gate.load_package(ROOT / "config/evaluation-package.example.json")
         self.plan = self.package["evaluation_plan"]
         self.case = self.package["cases"][2]
@@ -357,7 +361,6 @@ class PlannedUsageTests(unittest.TestCase):
         }
         self.package["verdict"]["usage_evidence"][self.use] = [self.item]
         (self.evidence_root / "input.md").write_text("合同提及附件二，未提供。")
-        (self.evidence_root / "output.md").write_text("缺件：附件二。请补交后复核验收。")
         self.run = {
             "id": self.item["run_id"],
             "execution_status": "executed-pass",
@@ -367,21 +370,28 @@ class PlannedUsageTests(unittest.TestCase):
             "candidate_sha256": self.case["candidate_sha256"],
             "artifacts": [],
         }
+        input_sha = package_gate.file_hash(self.evidence_root / "input.md")
+        self.plan["cases"][self.case["id"]]["input_sha256"] = input_sha
+        self.run["plan_sha256"] = package_gate.canonical_hash(self.plan)
+        case_inputs = {case_id: case["input_sha256"] for case_id, case in self.plan["cases"].items()}
+        freeze = self.ledger.freeze(self.run["plan_sha256"], case_inputs)
+        self.pinned_plan = package_gate.canonical_hash(freeze)
+        started = self.ledger.start(self.run["id"], self.case["id"], self.case["candidate_sha256"], input_sha)
+        self.run["start_receipt_sha256"] = package_gate.canonical_hash(started)
+        (self.evidence_root / "output.md").write_text("缺件：附件二。请补交后复核验收。")
         for role in ("input", "output"):
             path = f"{role}.md"
             digest = package_gate.file_hash(self.evidence_root / path)
             self.case[f"{role}_sha256"] = self.run[f"{role}_sha256"] = digest
             self.run["artifacts"].append({"role": role, "path": path, "sha256": digest})
-        self.plan["cases"][self.case["id"]]["input_sha256"] = self.case["input_sha256"]
-        self.run["plan_sha256"] = package_gate.canonical_hash(self.plan)
-
+        self.ledger.finish(self.run["id"], self.run)
 
     def write_manifest(self):
         (self.evidence_root / "runs.json").write_text(json.dumps({"runs": [self.run]}))
 
     def validate(self):
         self.write_manifest()
-        return package_gate.validate(self.package, None, self.evidence_root)
+        return package_gate.validate(self.package, None, self.evidence_root, self.ledger, self.pinned_plan)
 
     def assert_rejected(self, code):
         result = self.validate()
@@ -427,6 +437,49 @@ class PlannedUsageTests(unittest.TestCase):
         stage["expected"] = original_stage
         self.plan["uses"][self.use]["acceptance"] = "临时重写验收点"
         self.assert_rejected("BIND-036")
+
+    def test_rewriting_both_plan_and_run_receipt_fails_against_pre_run_freeze(self):
+        self.assertEqual([], self.validate()["errors"])
+        self.plan["uses"][self.use]["acceptance"] = "事后放宽验收要求"
+        self.run["plan_sha256"] = package_gate.canonical_hash(self.plan)
+        self.assert_rejected("BIND-037")
+
+    def test_changed_run_record_after_finish_fails_even_when_plan_is_unchanged(self):
+        self.run["runner"]["command"] = "把仍然看似合法的命令写入旧收据"
+        self.assert_rejected("BIND-037")
+
+    def test_run_order_is_validated_against_the_reviewer_ledger(self):
+        order = self.validate()["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"][self.use][0]["run_order"]
+        self.assertLess(order["plan_sequence"], order["start_sequence"])
+        self.assertLess(order["start_sequence"], order["finish_sequence"])
+        # A ledger imported with a finish before its start must not verify.
+        with sqlite3.connect(self.ledger.path) as db:
+            db.execute("UPDATE events SET sequence = 0 WHERE kind = 'run-finished'")
+        self.assert_rejected("BIND-037")
+
+    def test_plan_cannot_be_refrozen_or_replaced_by_another_ledger(self):
+        inputs = {self.case["id"]: self.case["input_sha256"]}
+        with self.assertRaises(FileExistsError):
+            self.ledger.freeze(self.run["plan_sha256"], inputs)
+        replacement = RunLedger(Path(self.directory.name) / "replacement.sqlite")
+        replacement.freeze(self.run["plan_sha256"], inputs)
+        with self.assertRaisesRegex(RunLedgerError, "no run-started"):
+            replacement.finish(self.run["id"], self.run)
+        start = replacement.start(
+            self.run["id"], self.case["id"], self.case["candidate_sha256"], self.case["input_sha256"],
+        )
+        self.run["start_receipt_sha256"] = package_gate.canonical_hash(start)
+        replacement.finish(self.run["id"], self.run)
+        self.ledger = replacement
+        self.assert_rejected("BIND-037")
+
+    def test_available_use_needs_ledger_and_pinned_receipt(self):
+        original = self.ledger
+        self.ledger = None
+        self.assert_rejected("BIND-037")
+        self.ledger = original
+        self.pinned_plan = None
+        self.assert_rejected("BIND-037")
 
     def test_swapping_case_input_without_updating_the_plan_is_rejected(self):
         self.case["input_sha256"] = "7" * 64

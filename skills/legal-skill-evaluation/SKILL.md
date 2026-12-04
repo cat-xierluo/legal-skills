@@ -64,11 +64,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 为 `cases` 中每个案例预先绑定主要用途 `use` 和该输入应达到的阶段 `expected_stage`。缺背景材料可以预定补件清单或条件分析。案件分析底稿按承办律师复核分析路径所需内容验收，终稿、签发、格式或工具调用按候选实际承诺和本轮运行条件另测。
 
-步骤 4 备齐材料后，记录各案例的 `input_sha256`，在第一次运行前把计划保存为独立 JSON，检查并保存输出的计划哈希：
-
-    python3 scripts/evaluation_package_gate.py check-plan --input /path/to/evaluation-plan.json
-
-`evaluation-plan.json` 的根对象就是 `evaluation_plan` 的值。运行后，把原计划嵌入评测包，按案例记录实际交付。预期阶段、验收点或输入有变化时，保留旧计划与收据，按新计划重新收集支持可用用途的运行证据。
+步骤 4 备齐材料后，把 `evaluation_plan` 保存为独立 JSON，并在第一次运行前用 `check-plan --run-ledger` 冻结计划。由复核方单独保存台账和计划回执摘要。运行后把原计划嵌入评测包。预期阶段、验收点或输入变化时，保留旧计划及回执，并按新计划复跑。按[执行回执操作](references/plan-run-evidence.md)登记并核对事件。
 
 ### 步骤 2：绑定候选快照
 
@@ -107,7 +103,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 ### 步骤 5：运行候选并保存收据
 
-使用已检查的计划，对每份材料运行同一候选 Skill。收据保存计划哈希、输入和输出哈希、运行命令或会话标识、产出路径和必要日志。对照计划的验收点检查每项断言，记录实际观察。
+按已冻结的计划，对每份材料运行同一候选 Skill。实际调用前登记开跑，产出后登记收尾并封存运行收据。收据保存计划哈希、开跑回执哈希、输入和输出哈希、运行命令或会话标识、产出路径和必要日志。对照计划的验收点检查每项断言，记录实际观察。
 
 - 命令式 Skill：由 `*_micro_probe.py` 子进程调用，收据含返回码与产物路径。
 - 指令型 Skill：由 LLM agent 以材料为输入真实运行候选，产出写入 `runs/`；快速模式可复用候选既有真实运行产物（须标注来源与候选哈希，不得冒充本次运行），not-run 案例在 suite 中标 `not-run` 并补计划。
@@ -166,7 +162,10 @@ capability suite 中已经执行的案例另写结构化运行收据。收据逐
 运行：
 
     python3 scripts/evaluation_package_gate.py check --input /path/to/evaluation-package.json \
-      --candidate-root /path/to/skill --evidence-root /path/to/evaluation-root
+      --candidate-root /path/to/skill --evidence-root /path/to/evaluation-root \
+      --run-ledger /path/to/review/run-ledger.sqlite --plan-receipt-sha256 "$pinned_plan_receipt"
+
+有可用用途时，台账和运行前保存的计划回执摘要必填。历史回放及可用用途为空的评测包可直接校验。
 
 按 templates/skill-evaluation-report.md 生成可读报告。使用评测包门禁回执的 `usage_evidence.verified_uses` 填写可用用途及对应案例、收据和产物。没有通过的新用途列入暂缓，并记录缺失证据。
 
@@ -188,7 +187,7 @@ schema 1.4 的报告字段
 
 - `verdict.usage_scope` 逐项归类计划中的用途，填写 `available`、`excluded` 和 `conditions`。以实际可执行的功能为单位，例如“查看已命中的来源原文”。
 - `verdict.usage_evidence` 按可用用途名称分组，每项至少列一个达到预定阶段的实际案例。每条填写 `case_id`、`manifest`（运行收据 JSON 路径）、`run_id`（须出现在案例的 `run_receipts`）、`artifact`（该案实际交付的输出文件）和 `observation`（文件中的位置及符合验收点的表现）。证据不足的用途暂缓。
-- 运行收据 JSON 的 `runs[]` 对应条目记录 `id`（等于所引用的 `run_id`）、`case_id`、`plan_sha256`、`candidate_sha256`、`input_sha256`、`output_sha256`、`execution_status: executed-pass`，以及 `runner.id`、`runner.command`、`assertions[]` 和 `artifacts[]`。若记录 `runner.exit_code`，评测运行器须返回 0。每项验收断言写 `id`、`observed: pass` 和 `evidence`。命令式技能预期拒绝输入的案例，由评测运行器核对预期的错误码并报告断言结果。`artifacts` 的输入项和输出项各带 `role`（`input` 或 `output`）、`path` 和 `sha256`。可在同一份能力运行收据中记录计划哈希。证据路径以 `--evidence-root` 为根，默认使用评测包目录。门禁复算输入与指定产物的文件哈希，评测人逐项核对 `observation` 是否满足验收点。历史复验缺少当时的计划绑定收据时，记下能回查的观察和待补证据。
+- 运行收据 JSON 的 `runs[]` 对应条目记录 `id`（等于所引用的 `run_id`）、`case_id`、`plan_sha256`、`start_receipt_sha256`、`candidate_sha256`、`input_sha256`、`output_sha256`、`execution_status: executed-pass`，以及 `runner.id`、`runner.command`、`assertions[]` 和 `artifacts[]`。若记录 `runner.exit_code`，评测运行器须返回 0。每项验收断言写 `id`、`observed: pass` 和 `evidence`。命令式技能预期拒绝输入的案例，由评测运行器核对预期的错误码并报告断言结果。`artifacts` 的输入项和输出项各带 `role`（`input` 或 `output`）、`path` 和 `sha256`。可在同一份能力运行收据中记录计划哈希。证据路径以 `--evidence-root` 为根，默认使用评测包目录。门禁复算输入与指定产物的文件哈希，评测人逐项核对 `observation` 是否满足验收点。历史复验缺少当时的计划绑定收据时，记下能回查的观察和待补证据。
 - 修复项与 1–2 分的维度都填写 `use_impact`，包括 `level`（`blocking` 或 `non-blocking`）、`affected_uses`（引用上述用途名称）和 `reason`（说明使用后果）。阻断项影响的用途须从可用范围中移出。
 - `cases[].delivery_stage` 写 `expected`、`observed`、`evidence` 以及 `status`（`met`、`partial`、`not-met`、`not-verified`）。未达到预期时补 `follow_up.owner`、`follow_up.action` 与 `use_impact`。按约交付补件清单可记 `met`，其后的终稿可另登记为后续工作。
 - 维度可评分时填写 1–5 分。`not-applicable` 和 `not-verified` 的维度填写 `rating: null`。两类状态也可用于 taste。`not-applicable` 须有 `not_applicable_reason`。`not-verified` 须有 `pending_evidence` 与 `use_impact`。关键待证项所涉及的用途暂缓采用。
@@ -204,7 +203,7 @@ schema 1.4 的报告字段
 标准或发布评测包必须把候选哈希及其范围、通用门禁、每个当前案例、输入 bundle 和输出绑定到同一候选与同一轮运行；历史未绑定案例必须显式降级，不得复用为当前验收收据。
 
 <!-- skill-lint:constraint EVAL-CLOSURE -->
-总体建议须与通用门禁、法律红线、用途影响、taste 和回归结果一致。通用阻断或法律红线要求 `blocked`。`enter-workflow` 仍须满足完整验收条件，发布档还须通过双回归门禁。`adopt-with-notes` 允许记录非阻断改进和暂缓用途的缺陷，前提是可用范围内无已知阻断、无 taste 失败、无已失败的回归。schema 1.4 中每项可用用途均须引用达到预期阶段的同用途案例、运行收据和实际产物。
+总体建议须与通用门禁、法律红线、用途影响、taste 和回归结果一致。通用阻断或法律红线要求 `blocked`。`enter-workflow` 仍须满足完整验收条件，发布档还须通过双回归门禁。`adopt-with-notes` 允许记录非阻断改进和暂缓用途的缺陷，前提是可用范围内无已知阻断、无 taste 失败、无已失败的回归。schema 1.4 中每项可用用途均须引用达到预期阶段的同用途案例、运行收据和实际产物，并通过独立台账的执行顺序校验。
 
 ## 结论与正式标记
 

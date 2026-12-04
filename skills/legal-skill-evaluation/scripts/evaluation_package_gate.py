@@ -7,10 +7,13 @@ import argparse
 import copy
 import hashlib
 import json
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+from evaluation_run_ledger import RunLedger, RunLedgerError, canonical_hash
 
 
 CONSTRAINT_COVERAGE = "EVAL-REPORT-COVERAGE"
@@ -58,16 +61,6 @@ def is_sha256(value: Any) -> bool:
     if not isinstance(value, str) or len(value) != 64:
         return False
     return all(char in "0123456789abcdefABCDEF" for char in value)
-
-
-def canonical_hash(value: Any) -> str:
-    raw = json.dumps(
-        value,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
 
 
 def file_hash(path: Path) -> str:
@@ -486,12 +479,23 @@ def validate_plan(plan: Any, errors: list[dict[str, str]]) -> str | None:
     return canonical_hash(plan) if len(errors) == initial_errors else None
 
 
+def read_run_record(manifest: Path, run_id: str) -> dict:
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    entries = data.get("runs") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        raise GateInputError("run manifest must contain a runs array")
+    matches = [run for run in entries if isinstance(run, dict) and run.get("id") == run_id]
+    if len(matches) != 1:
+        raise GateInputError("run manifest must contain exactly one record for run_id")
+    return matches[0]
+
+
 def read_usage_artifact(
     item: dict[str, Any],
     case: dict[str, Any],
     plan_sha: str,
     evidence_root: Path,
-) -> dict[str, str]:
+) -> tuple[dict[str, str], dict]:
     run_id = item["run_id"]
     refs = case.get("run_receipts")
     if not isinstance(refs, list) or run_id not in refs:
@@ -500,14 +504,7 @@ def read_usage_artifact(
     artifact = resolve_evidence_path(evidence_root, item["artifact"], relative_only=True)
     if artifact == manifest:
         raise GateInputError("the run manifest cannot be used as the delivered artifact")
-    data = json.loads(manifest.read_text(encoding="utf-8"))
-    entries = data.get("runs") if isinstance(data, dict) else None
-    if not isinstance(entries, list):
-        raise GateInputError("run manifest must contain a runs array")
-    matches = [run for run in entries if isinstance(run, dict) and run.get("id") == run_id]
-    if len(matches) != 1:
-        raise GateInputError("run manifest must contain exactly one record for run_id")
-    run = matches[0]
+    run = read_run_record(manifest, run_id)
     binding = {
         "case_id": case["id"],
         "plan_sha256": plan_sha,
@@ -552,7 +549,7 @@ def read_usage_artifact(
             has_output |= entry.get("sha256") == output_hash and file_hash(artifact) == output_hash
     if not has_input or not has_output:
         raise GateInputError("the run needs the case-bound input and the selected output with matching hashes")
-    return {**item, "artifact_sha256": output_hash}
+    return {**item, "artifact_sha256": output_hash}, run
 
 
 def validate_planned_usage(
@@ -561,6 +558,8 @@ def validate_planned_usage(
     verdict: dict[str, Any],
     scope: dict[str, list[str]],
     evidence_root: Path | None,
+    ledger: RunLedger | None,
+    plan_receipt_sha: str | None,
     errors: list[dict[str, str]],
 ) -> dict[str, Any]:
     plan_sha = validate_plan(plan, errors)
@@ -629,9 +628,20 @@ def validate_planned_usage(
                 continue
             seen_cases.add(case_id)
             try:
-                verified.append(read_usage_artifact(item, case, plan_sha, evidence_root))
+                artifact_evidence, run = read_usage_artifact(item, case, plan_sha, evidence_root)
             except (GateInputError, OSError, ValueError) as exc:
                 add_error(errors, CONSTRAINT_BINDING, "BIND-036", f"{label}: {exc}")
+                continue
+            try:
+                if ledger is None or not is_sha256(plan_receipt_sha):
+                    raise RunLedgerError("available uses require a reviewer-held ledger and pinned plan receipt")
+                if ledger.path.is_relative_to(evidence_root.resolve()):
+                    raise RunLedgerError("the reviewer's ledger must be outside the submitted evidence root")
+                order = ledger.verify(run, plan_sha, plan_receipt_sha)
+            except (RunLedgerError, OSError, ValueError, sqlite3.Error) as exc:
+                add_error(errors, CONSTRAINT_BINDING, "BIND-037", f"{label}: {exc}")
+                continue
+            verified.append({**artifact_evidence, "run_order": order})
         if len(verified) == len(items):
             result["verified_uses"][use] = verified
     return result
@@ -641,6 +651,8 @@ def validate(
     package: dict[str, Any],
     candidate_root: Path | None,
     evidence_root: Path | None = None,
+    ledger: RunLedger | None = None,
+    plan_receipt_sha: str | None = None,
 ) -> dict[str, Any]:
     errors: list[dict[str, str]] = []
     schema_version = package.get("schema_version")
@@ -1176,7 +1188,8 @@ def validate(
     usage_evidence = None
     if planned_evaluation and scope is not None:
         usage_evidence = validate_planned_usage(
-            package.get("evaluation_plan"), cases_by_id, verdict, scope, evidence_root, errors,
+            package.get("evaluation_plan"), cases_by_id, verdict, scope, evidence_root,
+            ledger, plan_receipt_sha, errors,
         )
         if errors:
             usage_evidence["verified_uses"] = {}
@@ -1256,7 +1269,35 @@ def command_check_plan(args: argparse.Namespace) -> None:
     plan_sha = validate_plan(plan, errors)
     if errors:
         emit({"status": "fail", "errors": errors}, 3)
-    emit({"status": "pass", "plan_sha256": plan_sha}, 0)
+    result = {"status": "pass", "plan_sha256": plan_sha}
+    if args.run_ledger:
+        try:
+            receipt = RunLedger(Path(args.run_ledger)).freeze(
+                plan_sha, {case_id: case["input_sha256"] for case_id, case in plan["cases"].items()},
+            )
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            emit({"status": "error", "message": str(exc)}, 2)
+        result.update(plan_receipt=receipt, plan_receipt_sha256=canonical_hash(receipt))
+    emit(result, 0)
+
+
+def command_record_run(args: argparse.Namespace) -> None:
+    try:
+        ledger = RunLedger(Path(args.run_ledger))
+        if not nonempty_text(args.run_id):
+            raise GateInputError("run_id is required")
+        if args.command == "start-run":
+            snapshot = candidate_snapshot(Path(args.candidate_root), args.scope)
+            receipt = ledger.start(
+                args.run_id, args.case_id, snapshot["candidate_sha256"],
+                file_hash(Path(args.input).expanduser()),
+            )
+        else:
+            run = read_run_record(Path(args.manifest).expanduser(), args.run_id)
+            receipt = ledger.finish(args.run_id, run)
+    except (GateInputError, RunLedgerError, OSError, ValueError, sqlite3.Error) as exc:
+        emit({"status": "error", "message": str(exc)}, 2)
+    emit({"status": "pass", "receipt": receipt, "receipt_sha256": canonical_hash(receipt)}, 0)
 
 
 def command_check(args: argparse.Namespace) -> None:
@@ -1268,6 +1309,8 @@ def command_check(args: argparse.Namespace) -> None:
             package,
             Path(args.candidate_root) if args.candidate_root else None,
             (Path(args.evidence_root) if args.evidence_root else input_path.parent).expanduser().resolve(),
+            RunLedger(Path(args.run_ledger)) if args.run_ledger else None,
+            args.plan_receipt_sha256,
         )
     except (GateInputError, OSError) as exc:
         emit({"status": "error", "message": str(exc)}, 2)
@@ -1355,11 +1398,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     plan_parser = subparsers.add_parser("check-plan", help="check the plan before executing cases")
     plan_parser.add_argument("--input", required=True)
+    plan_parser.add_argument("--run-ledger", help="create the reviewer's ledger at plan freeze")
     plan_parser.set_defaults(handler=command_check_plan)
+
+    start_parser = subparsers.add_parser("start-run", help="record the start before executing a case")
+    start_parser.add_argument("--case-id", required=True)
+    start_parser.add_argument("--input", required=True)
+    start_parser.add_argument("--candidate-root", required=True)
+    start_parser.add_argument("--scope", choices=sorted(CANDIDATE_HASH_SCOPES), default="full-directory")
+    finish_parser = subparsers.add_parser("finish-run", help="seal the run receipt after execution")
+    finish_parser.add_argument("--manifest", required=True)
+    for run_parser in (start_parser, finish_parser):
+        run_parser.add_argument("--run-ledger", required=True)
+        run_parser.add_argument("--run-id", required=True)
+        run_parser.set_defaults(handler=command_record_run)
 
     check_parser = subparsers.add_parser("check", help="validate an evaluation package")
     check_parser.add_argument("--input", required=True)
     check_parser.add_argument("--candidate-root")
+    check_parser.add_argument("--run-ledger", help="read the reviewer-held run ledger")
+    check_parser.add_argument("--plan-receipt-sha256", help="plan receipt hash pinned by the reviewer before execution")
     check_parser.add_argument("--evidence-root", help="root of case artifacts and run manifests (default: input file directory)")
     check_parser.add_argument(
         "--fixture-root",

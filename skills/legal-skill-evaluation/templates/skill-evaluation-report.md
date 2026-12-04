@@ -12,6 +12,7 @@
 | 场景 / 交付物 / 读者 | scenario / deliverable / audience |
 | 评测计划及评测包 | evaluation-plan.json / evaluation-package.json |
 | 计划 SHA-256 | 运行前 `check-plan` 回执 |
+| 计划回执 SHA-256 | 复核方首次保存的摘要 |
 | 评测人 | 脱敏代号 |
 
 ## 1. 本轮目标与可用范围
@@ -34,9 +35,9 @@
 
 ### 可用用途的逐项证据（`verdict.usage_evidence`）
 
-| 可用用途 | 达到预期的案例 | 运行收据 | 实际产物与定位 | 达到的验收点及适用条件 |
-|----------|----------------|----------|----------------|------------------------|
-| | 案例 ID | 收据文件 / run_id | 相对路径、章节或表行 | |
+| 可用用途 | 达到预期的案例 | 运行收据及执行顺序 | 实际产物与定位 | 达到的验收点及适用条件 |
+|----------|----------------|-------------------|----------------|------------------------|
+| | 案例 ID | 收据文件 / run_id，台账中冻结、开跑、收尾的事件序号 | 相对路径、章节或表行 | |
 
 以评测包门禁的 `usage_evidence.verified_uses` 核对表中的案例、收据和产物。有实跑观察但尚缺绑定证据的用途填入暂缓用途，并写明待补材料。
 
@@ -126,7 +127,7 @@
 
 ### 8.1 评测包
 
-    命令：python3 scripts/evaluation_package_gate.py check --input evaluation-package.json [--candidate-root skill-dir] [--evidence-root evidence-dir]
+    命令：python3 scripts/evaluation_package_gate.py check --input evaluation-package.json [--candidate-root skill-dir] [--evidence-root evidence-dir] [--run-ledger review-ledger] [--plan-receipt-sha256 pinned-sha]
     退出码：
     artifact_sha256：
     passed_constraint_ids / failed_constraint_ids：
