@@ -41,6 +41,7 @@
 | 2026-12-01 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.4（源码） | 分支清理补 ignored 材料保护与手工盘点盲区；worktree 超过 20 棵时在收口报告里提醒。源码待发布。 |
 | 2026-12-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.5（源码） | 明确申请件、证书、逐类项目和图样交接口径，商品清单支持可选单类别校验。源码待发布。 |
 | 2026-11-30 | 新上传 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.0 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
+| 2026-12-01 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.9（源码） | 本地 RapidOCR 与 Paddle 双层后端接入交付质量门禁：关键词未命中时不再写出输出 PDF，也不保留半成品。源码待发布。 |
 | 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.8（源码） | 纠偏只接受确实变直的校正；本地 OCR 增加页数与可检索页交付门禁，失败不覆盖旧输出；新增按页段拆分文书。 |
 
 </details>

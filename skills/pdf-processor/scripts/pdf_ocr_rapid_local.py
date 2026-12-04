@@ -19,6 +19,8 @@ from __future__ import annotations
 import collections
 import collections.abc
 import shutil
+import tempfile
+import time
 from pathlib import Path
 
 from pdf_runtime import print_dependency_help
@@ -227,7 +229,20 @@ def build_rapid_engine():
     return RapidOCR()
 
 
-def run_rapidocr_local_backend(args, fallback_backend=None):
+def _split_quality_keywords(raw: str) -> list[str]:
+    """Split acceptance keywords on commas only; spaces may be significant."""
+    if not raw:
+        return []
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def run_rapidocr_local_backend(
+    args,
+    fallback_backend=None,
+    *,
+    skip_quality_check=False,
+    quality_verifier=None,
+):
     """RapidOCR + PyMuPDF 透明文字层：本地双层 PDF 生成。"""
     if not ensure_rapidocr_available():
         raise RuntimeError("本地 RapidOCR 双层引擎不可用")
@@ -270,6 +285,7 @@ def run_rapidocr_local_backend(args, fallback_backend=None):
 
     engine = build_rapid_engine()
 
+    started = time.monotonic()
     doc = fitz.open(args.input)
     font = fitz.Font("cjk")
     inserted_pages = 0
@@ -316,29 +332,53 @@ def run_rapidocr_local_backend(args, fallback_backend=None):
             inserted_pages += 1
             inserted_blocks += page_inserted
 
+    output_path = Path(args.output)
+    temporary_output = None
+    if not skip_quality_check:
+        temporary_output = Path(tempfile.mkdtemp(prefix="pdf-ocr-rapid-")) / "output.pdf"
+    written_path = temporary_output or output_path
+
     if inserted_pages == 0:
         doc.close()
         src = Path(args.input).resolve()
-        dst = Path(args.output).resolve()
-        if src != dst:
-            shutil.copy2(src, dst)
+        if src != written_path.resolve():
+            shutil.copy2(src, written_path)
         if not args.quiet:
             print("未新增 OCR 文本层，已原样输出。")
+    else:
+        try:
+            doc.subset_fonts()
+        except Exception:
+            pass
+
+        doc.save(written_path, garbage=3, deflate=True)
+        doc.close()
+
+    try:
+        shutil.copystat(args.input, written_path)
+    except Exception:
+        pass
+
+    if not skip_quality_check:
+        if quality_verifier is None:
+            raise RuntimeError("RapidOCR 本地后端缺少质量门禁校验器")
+
+        quality_verifier(
+            args.input,
+            written_path,
+            min_searchable_ratio=getattr(args, "quality_min_searchable_ratio", 1.0),
+            keywords=_split_quality_keywords(getattr(args, "quality_keywords", None) or ""),
+            min_keyword_hit_rate=getattr(args, "quality_min_keyword_hit_rate", 1.0),
+            quality_report=getattr(args, "quality_report", None),
+            runtime_sec=time.monotonic() - started,
+            quiet=args.quiet,
+            reported_output_path=args.output,
+        )
+        temporary_output.replace(output_path)
+
+    if inserted_pages == 0:
         args.backend_used = "rapidocr_local"
         return
-
-    try:
-        doc.subset_fonts()
-    except Exception:
-        pass
-
-    doc.save(args.output, garbage=3, deflate=True)
-    doc.close()
-
-    try:
-        shutil.copystat(args.input, args.output)
-    except Exception:
-        pass
 
     if not args.quiet:
         print("\n本地 RapidOCR 双层完成:")
