@@ -7,9 +7,12 @@
 - 独立验证对交付 HTML 复检同一组规则；导出后 HTML 被篡改时验证失败，不签发 `CARD_DELIVERY_VERIFIED`。
 - 浏览器导出移除不必要的 `--allow-file-access-from-files`，增加 DNS 阻断与不可用代理作为第二道网络隔离。
 - 模板审计脚本的错误文案避免与“律师姓名/专业标签”占位符同名，防止正文替换误伤审计脚本哈希。
+- 拒绝 `<![CDATA[` 等标记声明，消除 `html.parser` 与浏览器对 bogus comment 的分词差异；增加裸 `<script` 计数兜底。
+- CSS 检查先解码 `\XX` 转义再判断 `@import`、`url()`、`expression()` 和 `javascript:`；data URI 改为严格 MIME + 逗号校验，SVG payload 扫描主动内容。
 
 ### 验证
 - `python3 scripts/test_active_content.py`：模板通过；额外 script、远程 img、onerror、javascript URL、iframe、meta refresh、CSS 远程 url、篡改审计脚本全部阻断；导出在浏览器前返回 3。
+- 同一测试新增 CDATA、CSS 转义、data MIME 伪造、data 缺逗号、SVG data URI 含 script 用例；篡改 HTML 的 `verify_card_delivery.py` 返回 2 且浏览器未启动。
 - `python3 scripts/test_card_contract.py --case all`、`test_approval_gates.py`、`test_forbidden_patterns.py` 通过。
 - `python3 scripts/test_template_layout.py` 在沙箱外用本机 Chrome 通过（`CARD_LAYOUT_POSITIVE_VERIFIED`）。
 

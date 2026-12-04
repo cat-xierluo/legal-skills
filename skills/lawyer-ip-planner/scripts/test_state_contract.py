@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import multiprocessing
 import sys
 import tempfile
 from pathlib import Path
@@ -17,6 +18,15 @@ import lawyer_ip_state as state  # noqa: E402
 
 PLANNER_ASSETS = SCRIPT_DIR.parent / "assets"
 POSITION_ASSETS = SCRIPT_DIR.parent.parent / "lawyer-ip-position" / "assets"
+
+
+def _upsert_worker(project: str, job_id: str, barrier) -> None:
+    barrier.wait()
+    state.upsert_plan(
+        project,
+        job_id,
+        f"- content_job_id: {job_id}\n  platform: xhs-card\n",
+    )
 
 
 def seed_position(project: Path, stance: str) -> Path:
@@ -123,6 +133,85 @@ def run() -> int:
         leftovers = [path.name for path in state_a.iterdir() if path.name.endswith(".tmp")]
         if leftovers:
             print(f"[FAIL] 原子写入残留临时文件：{leftovers}", file=sys.stderr)
+            failures += 1
+        if not (state_a / (state.BOARD_NAME + ".lock")).exists():
+            print("[FAIL] 缺少 planning-board.yaml.lock", file=sys.stderr)
+            failures += 1
+
+        if state.existing_job_ids(
+            "plans:\n  - {content_job_id: job-x, platform: xhs}\n"
+        ) != ["job-x"]:
+            print("[FAIL] 内联映射 content_job_id 未识别", file=sys.stderr)
+            failures += 1
+
+        project_d = root / "project-d"
+        project_d.mkdir()
+        state_d = state.initialize_board(project_d, install)
+        board_d = state_d / state.BOARD_NAME
+        board_d.write_text(
+            board_d.read_text(encoding="utf-8").replace(
+                'project: "<待填写：项目名称或标识>"',
+                'project: "project-d"',
+            ),
+            encoding="utf-8",
+        )
+        ctx = multiprocessing.get_context("spawn")
+        barrier = ctx.Barrier(2)
+        processes = [
+            ctx.Process(target=_upsert_worker, args=(str(project_d), job_id, barrier))
+            for job_id in ("job-a", "job-b")
+        ]
+        for process in processes:
+            process.start()
+        for process in processes:
+            process.join(timeout=20)
+        if any(process.exitcode != 0 for process in processes):
+            print(
+                f"[FAIL] 并发写入进程失败：{[process.exitcode for process in processes]}",
+                file=sys.stderr,
+            )
+            failures += 1
+        ids = sorted(state.existing_job_ids(board_d.read_text(encoding="utf-8")))
+        if ids != ["job-a", "job-b"]:
+            print(f"[FAIL] 并发写入丢失或重复计划：{ids}", file=sys.stderr)
+            failures += 1
+
+        project_e = root / "project-e"
+        project_e.mkdir()
+        state_e = state.initialize_board(project_e, install)
+        board_e = state_e / state.BOARD_NAME
+        try:
+            state.upsert_plan(project_e, "job-e", "- content_job_id: job-e\n")
+            print("[FAIL] 未填写 project 仍允许写入", file=sys.stderr)
+            failures += 1
+        except state.StateError:
+            pass
+        board_e.write_text(
+            board_e.read_text(encoding="utf-8").replace(
+                'project: "<待填写：项目名称或标识>"',
+                'project: "project-e"',
+            ),
+            encoding="utf-8",
+        )
+        state.upsert_plan(project_e, "job-e", "- content_job_id: job-e\n")
+        if "job-e" not in state.existing_job_ids(board_e.read_text(encoding="utf-8")):
+            print("[FAIL] upsert_plan 未追加计划", file=sys.stderr)
+            failures += 1
+        try:
+            state.upsert_plan(project_e, "job-e", "- content_job_id: job-e\n")
+            print("[FAIL] 重复计划未被 upsert_plan 阻断", file=sys.stderr)
+            failures += 1
+        except state.StateError:
+            pass
+
+        project_f = root / "project-f"
+        project_f.mkdir()
+        state_f = state.initialize_board(project_f, install)
+        board_f = state_f / state.BOARD_NAME
+        board_f.write_text('version: "9"\n', encoding="utf-8")
+        state.initialize_board(project_f, install)
+        if board_f.read_text(encoding="utf-8") != 'version: "9"\n':
+            print("[FAIL] initialize_board 覆盖了已有 board", file=sys.stderr)
             failures += 1
 
     if failures == 0:

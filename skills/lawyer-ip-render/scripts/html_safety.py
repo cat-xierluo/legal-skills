@@ -8,23 +8,18 @@
 from __future__ import annotations
 
 import functools
-import hashlib
 import re
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote
 
 
 TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "assets" / "xhs-card-template.html"
 AUDIT_RESULT_ID = "vc-audit-result"
 JSON_SCRIPT_TYPE = "application/json"
 EXECUTABLE_SCRIPT_TYPES = {"", "text/javascript", "application/javascript", "module"}
-SAFE_IMAGE_PREFIXES = (
-    "data:image/png",
-    "data:image/jpeg",
-    "data:image/gif",
-    "data:image/webp",
-)
-SAFE_CSS_IMAGE_PREFIXES = SAFE_IMAGE_PREFIXES + ("data:image/svg+xml",)
+SAFE_IMAGE_MIMES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
+SAFE_CSS_IMAGE_MIMES = SAFE_IMAGE_MIMES | {"image/svg+xml"}
 URL_ATTRS = {
     "src",
     "href",
@@ -59,7 +54,6 @@ ALLOWED_ATTRS = {
     "colgroup": {"span"},
     "ol": {"start", "reversed", "type"},
     "li": {"value"},
-    "time": {"datetime"},
 }
 
 _SCRIPT_RE = re.compile(r"<script\b([^>]*)>(.*?)</script>", flags=re.I | re.S)
@@ -74,6 +68,34 @@ _CSS_RESOURCE_FUNCTIONS = (
     "cross-fade(",
     "element(",
     "paint(",
+)
+_CSS_ESCAPE_RE = re.compile(
+    r"\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?|\\(\r\n|[\r\n\f])|\\(.)",
+    re.S,
+)
+_DATA_URI_RE = re.compile(
+    r"^data:([a-z0-9.+-]+/[a-z0-9.+-]+)((?:;[a-z0-9=.+-]+)*),",
+    re.I,
+)
+_SVG_FORBIDDEN = (
+    "<script",
+    "onload=",
+    "onclick=",
+    "onerror=",
+    "onmouseover=",
+    "javascript:",
+    "<foreignobject",
+    "<iframe",
+    "<embed",
+    "<object",
+    "<use",
+    "<animate",
+    "<set",
+    "xlink:href",
+    "href=\"http",
+    "href='http",
+    "url(http",
+    "url(//",
 )
 
 
@@ -105,33 +127,75 @@ def canonical_audit_script() -> str:
     raise HtmlSafetyError("模板缺少内置审计脚本。")
 
 
-@functools.lru_cache(maxsize=1)
-def canonical_audit_script_sha256() -> str:
-    return hashlib.sha256(
-        _normalize_script(canonical_audit_script()).encode("utf-8")
-    ).hexdigest()
+def _decode_css_escapes(text: str) -> str:
+    """解码 CSS 的 \\XX 转义，避免转义后的 url()/@import 漏检。"""
+
+    def replace(match: re.Match[str]) -> str:
+        hex_digits, newline, char = match.groups()
+        if hex_digits:
+            try:
+                codepoint = int(hex_digits, 16)
+            except ValueError:
+                return "\ufffd"
+            if codepoint == 0 or codepoint > 0x10FFFF:
+                return "\ufffd"
+            return chr(codepoint)
+        if newline:
+            return ""
+        return char or ""
+
+    return _CSS_ESCAPE_RE.sub(replace, text)
+
+
+def _decode_data_payload(header: str, payload: str) -> str:
+    if ";base64" in header.lower():
+        try:
+            return base64.b64decode(payload, validate=True).decode("utf-8", "replace")
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise HtmlSafetyError("data: 资源不是合法的 base64。") from exc
+    try:
+        return unquote(payload)
+    except Exception as exc:
+        raise HtmlSafetyError("data: 资源无法解码。") from exc
+
+
+def _validate_svg_payload(text: str) -> None:
+    lowered = text.lower()
+    for pattern in _SVG_FORBIDDEN:
+        if pattern in lowered:
+            raise HtmlSafetyError(f"data:image/svg+xml 含主动内容：{pattern}")
+
+
+def _validate_data_uri(value: str, allow_svg: bool = False) -> None:
+    match = _DATA_URI_RE.match(value)
+    if not match:
+        raise HtmlSafetyError(f"data: 资源格式不合法：{_truncate(value)}")
+    mime = match.group(1).lower()
+    allowed = SAFE_CSS_IMAGE_MIMES if allow_svg else SAFE_IMAGE_MIMES
+    if mime not in allowed:
+        raise HtmlSafetyError(f"data: 资源类型不允许：{mime}")
+    if mime == "image/svg+xml":
+        header, payload = value.split(",", 1)
+        _validate_svg_payload(_decode_data_payload(header, payload))
 
 
 def _validate_url(value: str, attr: str, tag: str) -> None:
     value = (value or "").strip()
-    lower = value.lower()
     if tag == "img" and attr == "src":
-        if not lower.startswith(SAFE_IMAGE_PREFIXES):
-            raise HtmlSafetyError(
-                f"<img src> 只允许内嵌 data:image/png|jpeg|gif|webp：{_truncate(value)}"
-            )
+        _validate_data_uri(value, allow_svg=False)
         return
     if tag == "a" and attr == "href":
         if value.startswith("#"):
             return
         raise HtmlSafetyError(f"<a href> 只允许页内 # 锚点：{_truncate(value)}")
-    if lower.startswith(SAFE_CSS_IMAGE_PREFIXES) or value.startswith("#"):
+    if value.startswith("#"):
         return
-    raise HtmlSafetyError(f"{tag} 的 {attr} 含外部或主动资源：{_truncate(value)}")
+    _validate_data_uri(value, allow_svg=False)
 
 
 def _validate_css(text: str) -> None:
     text = _CSS_COMMENT_RE.sub(" ", text)
+    text = _decode_css_escapes(text)
     lowered = text.lower()
     for pattern in ("@import", "expression(", "behavior:", "-moz-binding", "javascript:"):
         if pattern in lowered:
@@ -141,9 +205,17 @@ def _validate_css(text: str) -> None:
             raise HtmlSafetyError(f"CSS 含资源加载函数：{function}")
     for match in _CSS_URL_RE.finditer(text):
         value = next(group for group in match.groups() if group is not None).strip()
-        if value.lower().startswith(SAFE_CSS_IMAGE_PREFIXES) or value.startswith("#"):
+        if value.startswith("#"):
             continue
-        raise HtmlSafetyError(f"CSS url() 含外部资源：{_truncate(value)}")
+        _validate_data_uri(value, allow_svg=True)
+
+
+def _reject_bogus_markup(source: str) -> None:
+    """HTML5 把 <!...> 当 bogus comment，止于第一个 >；Python 解析器
+    可能把 <![CDATA[...]]> 整段吞掉。这里直接拒绝该构造，避免分词差异。"""
+    comment_stripped = re.sub(r"<!--.*?-->", "", source, flags=re.S)
+    if "<![" in comment_stripped:
+        raise HtmlSafetyError("不允许使用 <![CDATA[ 或类似的标记声明。")
 
 
 class _CardHTMLParser(HTMLParser):
@@ -151,12 +223,21 @@ class _CardHTMLParser(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.scripts: list[tuple[dict[str, str], str]] = []
         self.styles: list[str] = []
+        self.residuals: list[str] = []
         self.unclosed_script = False
         self.unclosed_style = False
         self._script_attrs: dict[str, str] | None = None
         self._script_parts: list[str] = []
         self._style_parts: list[str] = []
         self._in_style = False
+
+    def unknown_decl(self, data) -> None:
+        # CDATA 之外的标记声明也按 HTML5 bogus comment 处理：第一个 > 之后
+        # 的残余内容重新送入解析，避免解析器吞掉活动标签。
+        raw = "<![" + data + "]]>" if data[:5].upper() == "CDATA" else "<!" + data + ">"
+        gt = raw.find(">")
+        if gt != -1 and gt + 1 < len(raw):
+            self.residuals.append(raw[gt + 1 :])
 
     def handle_starttag(self, tag, attrs) -> None:
         self._validate_tag(tag, attrs)
@@ -241,20 +322,37 @@ class _CardHTMLParser(HTMLParser):
 
 def validate_card_html(source: str) -> None:
     """校验卡片 HTML；发现主动内容或外部资源时抛出 HtmlSafetyError。"""
-    parser = _CardHTMLParser()
-    parser.feed(source)
-    parser.close()
-    parser.finish()
-    if parser.unclosed_script:
+    _reject_bogus_markup(source)
+    parsers: list[_CardHTMLParser] = []
+    pending: list[str] = [source]
+    while pending:
+        fragment = pending.pop(0)
+        parser = _CardHTMLParser()
+        parser.feed(fragment)
+        parser.close()
+        parser.finish()
+        parsers.append(parser)
+        pending.extend(parser.residuals)
+        if len(parsers) > 20:
+            raise HtmlSafetyError("标记声明嵌套过深。")
+
+    scripts = [item for parser in parsers for item in parser.scripts]
+    styles = [css for parser in parsers for css in parser.styles]
+    if any(parser.unclosed_script for parser in parsers):
         raise HtmlSafetyError("HTML 存在未闭合的 <script>。")
-    if parser.unclosed_style:
+    if any(parser.unclosed_style for parser in parsers):
         raise HtmlSafetyError("HTML 存在未闭合的 <style>。")
-    for css in parser.styles:
+    for css in styles:
         _validate_css(css)
+
+    comment_stripped = re.sub(r"<!--.*?-->", "", source, flags=re.S)
+    raw_script_starts = len(re.findall(r"<script\b", comment_stripped, flags=re.I))
+    if raw_script_starts != len(scripts):
+        raise HtmlSafetyError("检测到未被解析器识别的 script 标签。")
 
     executable: list[tuple[dict[str, str], str]] = []
     json_scripts: list[tuple[dict[str, str], str]] = []
-    for attrs, content in parser.scripts:
+    for attrs, content in scripts:
         script_type = attrs.get("type", "").strip().lower()
         if script_type == JSON_SCRIPT_TYPE:
             if attrs.get("id") == AUDIT_RESULT_ID and not content.strip():

@@ -90,7 +90,7 @@ metadata:
 
 ### Step 3 · 生成规范 HTML
 
-复制 `assets/xhs-card-template.html` 到任务工作区后替换占位内容。所有动态文字按纯文本处理并做 HTML 转义；需要换行时只用 `<br>`；不得把素材原文、模型输出或用户输入当作 HTML 直接插入。保留：
+复制 `assets/xhs-card-template.html` 到任务工作区后替换占位内容。所有动态文字按纯文本处理并做 HTML 转义；需要换行时只用 `<br>`；不得把素材原文、模型输出或用户输入当作 HTML 直接插入。模板内置审计脚本必须原样保留（包括空白），否则导出会被拒绝。保留：
 
 - 每页根节点 `.vc-card[data-vc-card][data-vc-role]`
 - 每页根节点的 `data-vc-skeleton` 与 `data-vc-density`
@@ -198,5 +198,6 @@ YYYYMMDD-HHMM-主题/
 
 - 卡片正文按纯文本处理；所有动态文字必须 HTML 转义，换行只使用受控 `<br>`。
 - 导出前执行主动内容检查：除模板自带的固定审计脚本外，拒绝额外 `script`、`on*` 事件属性、`javascript:`、`iframe/object/embed`、远程 `src/href`、`meta refresh` 和 CSS 远程 `url()`；检查失败时在启动浏览器前终止。
+- 拒绝 `<![CDATA[` 等标记声明；CSS 会先解码转义再检查 `@import`、`url()`、`expression()` 和 `javascript:`；data URI 必须带逗号并只允许受控图片类型。
 - 独立验证对交付 HTML 复检同一组规则；导出后 HTML 被篡改时验证失败，不签发 `CARD_DELIVERY_VERIFIED`。
 - 浏览器导出使用临时网络隔离（DNS 阻断 + 不可用代理），不启用 `--allow-file-access-from-files`；网络隔离是第二道防线，不替代输入校验。

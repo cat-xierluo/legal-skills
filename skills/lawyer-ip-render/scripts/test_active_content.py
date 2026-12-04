@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -15,6 +17,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 import export_card_delivery  # noqa: E402
 from html_safety import HtmlSafetyError, validate_card_html  # noqa: E402
 from test_card_contract import approved_manifest  # noqa: E402
+import verify_card_delivery  # noqa: E402
 
 
 def template_source() -> str:
@@ -29,6 +32,17 @@ def run() -> int:
         print("ACTIVE_CONTENT_POSITIVE_VERIFIED")
     except HtmlSafetyError as exc:
         print(f"[FAIL] 模板被误拒：{exc}", file=sys.stderr)
+        failures += 1
+    try:
+        validate_card_html(
+            template.replace(
+                "</style>",
+                "body{background:url(data:image/png;base64,AAAA)}</style>",
+            )
+        )
+        print("ACTIVE_CONTENT_POSITIVE_DATA_PNG_VERIFIED")
+    except HtmlSafetyError as exc:
+        print(f"[FAIL] 合法 data:image/png 被误拒：{exc}", file=sys.stderr)
         failures += 1
 
     cases = {
@@ -59,6 +73,42 @@ def run() -> int:
         "CSS 远程 url": template.replace(
             "</style>",
             "body{background:url(http://127.0.0.1:8000/pixel.png)}</style>",
+        ),
+        "CDATA 后注入 script": template.replace(
+            "</body>",
+            "<![CDATA[><script>alert(1)</script>]]></body>",
+        ),
+        "CDATA 内含 script": template.replace(
+            "</body>",
+            "<![CDATA[<script>alert(1)</script>]]></body>",
+        ),
+        "CSS 转义 url": template.replace(
+            "</style>",
+            "body{background:\\75 rl(http://127.0.0.1:8000/pixel.png)}</style>",
+        ),
+        "CSS 转义 @import": template.replace(
+            "</style>",
+            '\\40 import "http://127.0.0.1:8000/pixel.css";</style>',
+        ),
+        "CSS 转义 javascript": template.replace(
+            "</style>",
+            "a{background:\\6a avascript:alert(1)}</style>",
+        ),
+        "CSS 转义 expression": template.replace(
+            "</style>",
+            "body{width:\\65 xpression(alert(1))}</style>",
+        ),
+        "data MIME 伪造": template.replace(
+            "</style>",
+            "body{background:url(data:image/pngx;base64,AAAA)}</style>",
+        ),
+        "data 缺逗号": template.replace(
+            "</style>",
+            "body{background:url(data:image/png;base64)}</style>",
+        ),
+        "SVG data URI 含 script": template.replace(
+            "</style>",
+            "body{background:url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%3E%3Cscript%3Ealert(1)%3C/script%3E%3C/svg%3E\")}</style>",
         ),
         "篡改审计脚本": template.replace(
             'document.documentElement.dataset.vcAudit = result.ok ? "pass" : "fail";',
@@ -115,6 +165,48 @@ def run() -> int:
                 failures += 1
         finally:
             export_card_delivery.find_browser = original_browser
+            sys.argv = original_argv
+
+    with tempfile.TemporaryDirectory(prefix="lawyer-card-verify-") as temp_dir:
+        root = Path(temp_dir)
+        html_path = root / "00-整套卡片预览.html"
+        records = root / "03-生成记录"
+        records.mkdir()
+        html_path.write_text(cases["额外 script"], encoding="utf-8")
+        manifest = approved_manifest()
+        manifest["rendering"] = {
+            "canvas": {"ratio": "3:4", "width": 1080, "height": 1440},
+            "png_scale": 1,
+            "publisher_profile": manifest["publisher_profile"],
+            "html": {"sha256": "0" * 64},
+            "cards": [],
+        }
+        (records / "卡片_manifest.json").write_text(
+            json.dumps(manifest, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        original_browser = verify_card_delivery.find_browser
+        original_argv = sys.argv[:]
+        verify_card_delivery.find_browser = lambda explicit=None: (_ for _ in ()).throw(
+            AssertionError("browser should not start")
+        )
+        sys.argv = ["verify", str(root), "--no-open"]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(
+                io.StringIO()
+            ):
+                code = verify_card_delivery.main()
+        except AssertionError as exc:
+            print(f"[FAIL] 验证器在主动内容检查前启动浏览器：{exc}", file=sys.stderr)
+            failures += 1
+        else:
+            if code == 2 and "CARD_DELIVERY_VERIFIED" not in out.getvalue():
+                print("ACTIVE_CONTENT_VERIFY_TAMPER_BLOCKED")
+            else:
+                print(f"[FAIL] 篡改 HTML 未被验证器阻断：code={code}", file=sys.stderr)
+                failures += 1
+        finally:
+            verify_card_delivery.find_browser = original_browser
             sys.argv = original_argv
 
     return 1 if failures else 0

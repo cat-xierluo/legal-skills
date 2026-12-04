@@ -20,11 +20,12 @@ metadata:
 与 Position 共用当前项目的 `lawyer-ip/state/`。按 Position 的解析规则确定项目；没有项目状态目录时退回 Position 初始化，不回退 Skill 安装目录。
 
 - `position.yaml` 只读；`planning-board.yaml` 由本 Skill 维护。
-- 同一项目内 `content_job_id` 必须唯一；生成前检查 `plans` 列表，重复时拒绝或生成新 ID。
-- 更新 board 使用原子写入（临时文件 + 替换）；同一项目并行任务先获取 `<state>/planning-board.yaml.lock`，不得覆盖其他任务记录。
+- 同一项目内 `content_job_id` 必须唯一；最终写入必须通过 `upsert-plan`，在同一把锁内完成读取、判重、追加和原子写回。
+- 不要手工读取 board 后再覆盖写；`assert-unique` 只是只读预检查，不能替代 `upsert-plan`。
+- `planning-board.yaml.lock` 是并行互斥锁文件，可保留。
 - 安装目录只读；不得读取其他项目状态或示例文件作为真实计划。
 
-可用 `python3 scripts/lawyer_ip_state.py --project <项目> init-board` 初始化 board；生成 `content_job_id` 前用 `python3 scripts/lawyer_ip_state.py --project <项目> assert-unique --job-id <id>` 检查；更新 board 使用原子写入。
+可用 `python3 scripts/lawyer_ip_state.py --project <项目> init-board` 初始化 board；先在 board 中填写 `project` 标识，再用 `python3 scripts/lawyer_ip_state.py --project <项目> upsert-plan --job-id <id> --plan-file <计划片段.yaml>` 追加计划。
 
 ## 输入
 
@@ -54,8 +55,9 @@ metadata:
 
 ## 所需权限与安全说明
 
-- `scripts/lawyer_ip_state.py` 只访问当前项目的 `lawyer-ip/state/`，用于初始化 planning board、检查 `content_job_id` 唯一性和原子写入。
+- `scripts/lawyer_ip_state.py` 只访问当前项目的 `lawyer-ip/state/`，用于初始化 planning board、在锁内判重并原子追加计划。
 - 不访问网络、不读取凭证；`os.unlink` 只清理自身写入的临时文件；安装目录只读。
+- 文件锁使用 `fcntl`，仅支持 macOS/Linux；Windows 需串行写入或自行加锁。
 - 没有项目目录时停止并询问律师，不回退安装目录。
 
 ## 输出验收
