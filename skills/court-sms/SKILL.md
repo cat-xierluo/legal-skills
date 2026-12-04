@@ -60,7 +60,7 @@ python3 "$SKILL_DIR/scripts/env_check.py"
 
 | 字段 | 含义 / 动作 |
 |---|---|
-| `case_selection_required` | 同名、重复案号或当前案卷不符。核对实际归属后，用 `--case-dir` 选定既有案卷，或在确认是独立新案时用 `--new-case` 重做计划 |
+| `case_selection_required` | 同名、重复案号、当前案卷无可核对案号或案号不符。核对实际归属后，用 `--case-dir` 选定既有案卷，或在确认是独立新案时用 `--new-case` 重做计划 |
 | `case_number_required` | 保留暂存，核对完整案号 |
 | `base_missing` | 保留暂存，指定或修正私密案件库根目录 |
 

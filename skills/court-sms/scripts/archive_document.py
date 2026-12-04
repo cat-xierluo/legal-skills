@@ -249,9 +249,12 @@ def plan(manifest_path: Path, case_no: str, parties: List[str], root: Optional[P
         raise ValueError("已存在同案号候选，须明确选择已有案卷")
     elif base_info["basis"] == "cwd_is_case_dir":
         known_numbers = case_dir_numbers(base, read_case_meta(base))
-        if not known_numbers or case_no in known_numbers:
+        if case_no in known_numbers:
             case_dir = base
             match.update(dir=str(base), by="cwd_is_case_dir")
+        elif not known_numbers:
+            return {**out, "status": "case_selection_required",
+                    "next": "当前案件目录无可核对的案号。先核对归属，确认后以 --case-dir 选择目录"}
         else:
             return {**out, "status": "case_selection_required",
                     "next": "当前案卷的案号不同，核对关联后以 --case-dir 选择目录"}
