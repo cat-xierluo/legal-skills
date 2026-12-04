@@ -3,23 +3,36 @@
 
 import copy
 import json
+import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
 
 import evaluation_package_gate as package_gate
 import semantic_micro_case_gate as semantic_gate
+from evaluation_run_ledger import RunLedger, RunLedgerError
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def legacy_scoped_package():
+    payload = package_gate.load_package(ROOT / "assets/evaluation-package-valid.json")
+    payload["schema_version"] = "1.3"
+    payload["verdict"]["usage_scope"].update(
+        available=["按条款定位整理风险线索"], excluded=["单独签发正式法律意见"]
+    )
+    return payload
+
+
 class RawFindingTests(unittest.TestCase):
     def package(self):
-        payload = package_gate.load_package(ROOT / "assets/evaluation-package-valid.json")
-        payload["verdict"] = {
-            "recommendation": "enter-workflow", "formal_markers": ["DOMAIN_VERIFIED"]
-        }
+        payload = legacy_scoped_package()
+        payload["verdict"].update(
+            recommendation="enter-workflow", formal_markers=["DOMAIN_VERIFIED"]
+        )
         payload["generic_gate"]["domain_status"] = "DOMAIN_VERIFIED"
         return payload
 
@@ -50,6 +63,481 @@ class RawFindingTests(unittest.TestCase):
         del payload["generic_gate"]["raw_hard_findings"]
         del payload["generic_gate"]["finding_adjudications"]
         self.assertEqual([], package_gate.validate(payload, None)["errors"])
+
+
+class ScopedUsageTests(unittest.TestCase):
+    def package(self):
+        payload = legacy_scoped_package()
+        payload["verdict"].update(
+            recommendation="adopt-with-notes",
+            usage_scope={
+                "available": ["查看原文"],
+                "excluded": ["按当事人筛选"],
+                "conditions": ["按原文核对结果"],
+            },
+        )
+        return payload
+
+    def impact(self, use="查看原文", level="non-blocking"):
+        return {"affected_uses": [use], "level": level, "reason": "合成复测的使用后果"}
+
+    def error_codes(self, payload):
+        result = package_gate.validate(payload, None)
+        return {error["code"] for error in result["errors"]}
+
+    def test_minor_repair_and_low_score_allow_limited_use_without_verification(self):
+        payload = self.package()
+        payload["repair_units"] = [
+            {"minimal_fix": "给补件清单加序号", "use_impact": self.impact()}
+        ]
+        dimension = next(d for d in payload["cases"][0]["dimensions"] if d["id"] == "DIM-6")
+        dimension.update(rating=2, use_impact=self.impact())
+        result = package_gate.validate(payload, None)
+        self.assertEqual([], result["errors"])
+        closure = result["observables"]["EVAL-CLOSURE"]
+        self.assertEqual(["查看原文"], closure["usage_scope"]["available"])
+        self.assertEqual(["NOT_VERIFIED"], closure["formal_markers"])
+        self.assertTrue(closure["weak_output_present"])
+
+    def test_blocking_repair_allows_only_unaffected_uses(self):
+        payload = self.package()
+        payload["repair_units"] = [{"use_impact": self.impact("按当事人筛选", "blocking")}]
+        self.assertEqual(set(), self.error_codes(payload))
+        scope = payload["verdict"]["usage_scope"]
+        scope["available"].append(scope["excluded"].pop())
+        self.assertEqual({"CLOSE-011"}, self.error_codes(payload))
+        payload["verdict"]["recommendation"] = "revise-and-retest"
+        self.assertEqual({"CLOSE-011"}, self.error_codes(payload))
+
+    def test_low_score_with_material_impact_blocks_affected_use(self):
+        payload = self.package()
+        dimension = next(d for d in payload["cases"][0]["dimensions"] if d["id"] == "DIM-6")
+        dimension.update(rating=2, use_impact=self.impact(level="blocking"))
+        self.assertEqual({"CLOSE-011"}, self.error_codes(payload))
+
+    def test_low_score_or_repair_needs_explicit_impact(self):
+        payload = self.package()
+        payload["cases"][0]["dimensions"][-1]["rating"] = 2
+        self.assertEqual({"CLOSE-025"}, self.error_codes(payload))
+        payload = self.package()
+        for impact in (None, self.impact("未知用途"), self.impact(level=[]), self.impact() | {"reason": " "}):
+            with self.subTest(impact=impact):
+                payload["repair_units"] = [{"use_impact": impact}]
+                self.assertEqual({"CLOSE-025"}, self.error_codes(payload))
+
+    def test_limited_adoption_requires_explicit_disjoint_scope_and_conditions(self):
+        for changes in (
+            {"available": []},
+            {"available": ["查看原文", " "]},
+            {"available": ["查看原文", "查看原文"]},
+            {"excluded": [" 查看原文 "]},
+            {"conditions": []},
+        ):
+            with self.subTest(changes=changes):
+                payload = self.package()
+                payload["verdict"]["usage_scope"].update(changes)
+                self.assertEqual({"CLOSE-024"}, self.error_codes(payload))
+
+    def test_legal_redlines_taste_failures_and_failed_regression_still_block(self):
+        baseline = self.package()
+        scenarios = (
+            (lambda p: p["cases"][0]["legal_redlines"].append("合成红线"), "CLOSE-010"),
+            (lambda p: p["cases"][0]["taste"][0].update(status="fail"), "CLOSE-011"),
+            (lambda p: p["regression"].update(fail_to_pass="fail"), "CLOSE-011"),
+        )
+        for mutate, code in scenarios:
+            with self.subTest(code=code):
+                payload = copy.deepcopy(baseline)
+                mutate(payload)
+                self.assertEqual({code}, self.error_codes(payload))
+
+    def test_preserves_legacy_and_formal_workflow_rules(self):
+        payload = self.package()
+        payload["repair_units"] = [{"use_impact": self.impact()}]
+        for schema in ("1.0", "1.1"):
+            with self.subTest(schema=schema):
+                payload["schema_version"] = schema
+                self.assertEqual({"CLOSE-011"}, self.error_codes(payload))
+        payload["schema_version"] = "1.2"
+        payload["verdict"]["recommendation"] = "enter-workflow"
+        self.assertEqual({"CLOSE-011", "CLOSE-017"}, self.error_codes(payload))
+
+
+class ReleaseRegressionTests(unittest.TestCase):
+    def package(self):
+        payload = legacy_scoped_package()
+        payload["mode"] = "release"
+        for key, status in (
+            ("harness_status", "HARNESS_REVIEW_VERIFIED"),
+            ("instruction_stability_status", "INSTRUCTION_STABILITY_VERIFIED"),
+            ("domain_status", "DOMAIN_VERIFIED"),
+        ):
+            payload["generic_gate"][key] = status
+        payload["verdict"].update(
+            recommendation="enter-workflow", formal_markers=sorted(package_gate.FORMAL_MARKERS)
+        )
+        payload["regression"] = {"fail_to_pass": "pass", "pass_to_pass": "pass"}
+        payload["regression"]["receipts"] = [
+            {
+                "check": check,
+                "status": "pass",
+                "reference": f"receipt:synthetic-{check}",
+                "candidate_sha256": payload["candidate"]["sha256"],
+            }
+            for check in ("fail_to_pass", "pass_to_pass")
+        ]
+        return payload
+
+    def error_codes(self, payload):
+        return {issue["code"] for issue in package_gate.validate(payload, None)["errors"]}
+
+    def test_running_both_checks_with_bound_receipts_closes_release(self):
+        self.assertEqual(set(), self.error_codes(self.package()))
+
+    def test_not_run_is_rejected_even_with_formal_markers_and_old_schema(self):
+        for schema in ("1.0", "1.1", "1.2", "1.3"):
+            with self.subTest(schema=schema):
+                payload = self.package()
+                payload["schema_version"] = schema
+                payload["regression"].update(
+                    fail_to_pass="not-run", pass_to_pass="not-run", receipts=[]
+                )
+                self.assertEqual({"CLOSE-026"}, self.error_codes(payload))
+
+    def test_pass_requires_an_explicit_receipt_for_each_check_and_current_candidate(self):
+        for corruption in ("absent", "only-one", "wrong-candidate", "plain-string", "missing-reference"):
+            with self.subTest(corruption=corruption):
+                payload = self.package()
+                receipts = payload["regression"]["receipts"]
+                if corruption == "absent":
+                    receipts.clear()
+                elif corruption == "only-one":
+                    receipts.pop()
+                elif corruption == "wrong-candidate":
+                    receipts[0]["candidate_sha256"] = "b" * 64
+                elif corruption == "plain-string":
+                    receipts[0] = "receipt:unbound"
+                else:
+                    receipts[0].pop("reference")
+                self.assertEqual({"CLOSE-026"}, self.error_codes(payload))
+
+    def test_not_applicable_needs_its_own_reason(self):
+        payload = self.package()
+        regression = payload["regression"]
+        regression["fail_to_pass"] = "not-applicable"
+        regression["receipts"].pop(0)
+        self.assertEqual({"CLOSE-026"}, self.error_codes(payload))
+        regression["not_applicable_reasons"] = {"fail_to_pass": "合成场景无历史失败"}
+        self.assertEqual(set(), self.error_codes(payload))
+
+    def test_limited_use_reports_can_record_regression_not_run(self):
+        payload = self.package()
+        payload["verdict"]["recommendation"] = "adopt-with-notes"
+        payload["regression"].update(fail_to_pass="not-run", pass_to_pass="not-run", receipts=[])
+        self.assertEqual(set(), self.error_codes(payload))
+
+
+class StageAndApplicabilityTests(unittest.TestCase):
+    def package(self):
+        payload = legacy_scoped_package()
+        payload["verdict"]["recommendation"] = "adopt-with-notes"
+        return payload
+
+    def error_codes(self, payload):
+        return {issue["code"] for issue in package_gate.validate(payload, None)["errors"]}
+
+    def test_taste_can_be_justifiably_not_applicable(self):
+        payload = self.package()
+        taste = payload["cases"][0]["taste"][1]
+        taste.update(status="not-applicable", not_applicable_reason="本例仅检索原文，无商业判断")
+        self.assertEqual(set(), self.error_codes(payload))
+        taste["not_applicable_reason"] = " "
+        self.assertEqual({"COV-022"}, self.error_codes(payload))
+
+    def test_unverified_assessment_cannot_be_disguised_as_not_applicable(self):
+        payload = self.package()
+        item = payload["cases"][0]["dimensions"][0]
+        item.update(rating=None, not_applicable_reason="请补法源")
+        self.assertEqual({"COV-023"}, self.error_codes(payload))
+        item.update(
+            status="not-verified", pending_evidence="补法源",
+            use_impact={
+                "affected_uses": ["单独签发正式法律意见"],
+                "level": "blocking",
+                "reason": "结论依赖待核验的依据",
+            },
+        )
+        self.assertEqual({"COV-022"}, self.error_codes(payload))
+        item["not_applicable_reason"] = None
+        self.assertEqual(set(), self.error_codes(payload))
+        item["rating"] = 5
+        self.assertEqual({"COV-023"}, self.error_codes(payload))
+
+    def test_scored_item_cannot_carry_pending_evidence(self):
+        payload = self.package()
+        for field in ("dimensions", "taste"):
+            with self.subTest(field=field):
+                copy_payload = copy.deepcopy(payload)
+                copy_payload["cases"][0][field][0]["pending_evidence"] = "待补原文"
+                self.assertEqual({"COV-022"}, self.error_codes(copy_payload))
+
+    def test_critical_pending_assessments_block_affected_usage(self):
+        for field in ("dimensions", "taste"):
+            with self.subTest(field=field):
+                payload = self.package()
+                item = payload["cases"][0][field][0]
+                item.update(status="not-verified", pending_evidence="补原合同与证据")
+                if field == "dimensions":
+                    item["rating"] = None
+                self.assertIn("CLOSE-025", self.error_codes(payload))
+                item["use_impact"] = {
+                    "affected_uses": ["按条款定位整理风险线索"],
+                    "level": "blocking",
+                    "reason": "缺关键条款的原文证据",
+                }
+                self.assertEqual({"CLOSE-011"}, self.error_codes(payload))
+                item["pending_evidence"] = ""
+                self.assertEqual({"COV-022", "CLOSE-011"}, self.error_codes(payload))
+
+    def test_missing_context_can_meet_the_planned_stage_without_a_final_opinion(self):
+        payload = self.package()
+        case = payload["cases"][2]
+        self.assertEqual("missing-context", case["type"])
+        self.assertEqual("met", case["delivery_stage"]["status"])
+        self.assertEqual(set(), self.error_codes(payload))
+        case["delivery_stage"]["status"] = "partial"
+        del case["delivery_stage"]["follow_up"]
+        self.assertEqual({"COV-025", "CLOSE-025"}, self.error_codes(payload))
+        case["delivery_stage"].update(
+            follow_up={"owner": "评测人", "action": "补齐材料复跑"},
+            use_impact={
+                "affected_uses": ["按条款定位整理风险线索"],
+                "level": "blocking",
+                "reason": "当前预期交付只完成一部分",
+            },
+        )
+        self.assertEqual({"CLOSE-011"}, self.error_codes(payload))
+
+    def test_stages_are_required_and_attributed_in_new_packages(self):
+        payload = self.package()
+        stage = payload["cases"][2].pop("delivery_stage")
+        self.assertEqual({"COV-024"}, self.error_codes(payload))
+        payload["cases"][2]["delivery_stage"] = stage
+        stage["follow_up"] = {"action": "补件"}
+        self.assertEqual({"COV-025"}, self.error_codes(payload))
+
+    def test_repeated_dimension_and_taste_ids_fail_even_with_complete_coverage(self):
+        for schema in ("1.1", "1.2", "1.3"):
+            with self.subTest(schema=schema):
+                payload = self.package()
+                payload["schema_version"] = schema
+                case = payload["cases"][0]
+                for key in ("dimensions", "taste"):
+                    case[key].append(copy.deepcopy(case[key][0]))
+                self.assertEqual({"COV-020", "COV-021"}, self.error_codes(payload))
+
+
+class PlannedUsageTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.evidence_root = Path(self.directory.name) / "evidence"
+        self.evidence_root.mkdir()
+        self.ledger = RunLedger(Path(self.directory.name) / "review.sqlite")
+        self.package = package_gate.load_package(ROOT / "config/evaluation-package.example.json")
+        self.plan = self.package["evaluation_plan"]
+        self.case = self.package["cases"][2]
+        self.use = self.plan["cases"][self.case["id"]]["use"]
+        scope = self.package["verdict"]["usage_scope"]
+        scope["excluded"].remove(self.use)
+        scope["available"].append(self.use)
+        self.package["verdict"]["recommendation"] = "adopt-with-notes"
+        self.item = {
+            "case_id": self.case["id"],
+            "run_id": self.case["run_receipts"][0],
+            "manifest": "runs.json",
+            "artifact": "output.md",
+            "observation": "第 1 节标出缺失附件和需补材料",
+        }
+        self.package["verdict"]["usage_evidence"][self.use] = [self.item]
+        (self.evidence_root / "input.md").write_text("合同提及附件二，未提供。")
+        self.run = {
+            "id": self.item["run_id"],
+            "execution_status": "executed-pass",
+            "runner": {"id": "synthetic-unit-test", "command": "unit-test fixture", "exit_code": 0},
+            "assertions": [{"id": "missing-attachment", "observed": "pass", "evidence": "output.md 第 1 项"}],
+            "case_id": self.case["id"],
+            "candidate_sha256": self.case["candidate_sha256"],
+            "artifacts": [],
+        }
+        input_sha = package_gate.file_hash(self.evidence_root / "input.md")
+        self.plan["cases"][self.case["id"]]["input_sha256"] = input_sha
+        self.run["plan_sha256"] = package_gate.canonical_hash(self.plan)
+        case_inputs = {case_id: case["input_sha256"] for case_id, case in self.plan["cases"].items()}
+        freeze = self.ledger.freeze(self.run["plan_sha256"], case_inputs)
+        self.pinned_plan = package_gate.canonical_hash(freeze)
+        started = self.ledger.start(self.run["id"], self.case["id"], self.case["candidate_sha256"], input_sha)
+        self.run["start_receipt_sha256"] = package_gate.canonical_hash(started)
+        (self.evidence_root / "output.md").write_text("缺件：附件二。请补交后复核验收。")
+        for role in ("input", "output"):
+            path = f"{role}.md"
+            digest = package_gate.file_hash(self.evidence_root / path)
+            self.case[f"{role}_sha256"] = self.run[f"{role}_sha256"] = digest
+            self.run["artifacts"].append({"role": role, "path": path, "sha256": digest})
+        self.ledger.finish(self.run["id"], self.run)
+
+    def write_manifest(self):
+        (self.evidence_root / "runs.json").write_text(json.dumps({"runs": [self.run]}))
+
+    def validate(self):
+        self.write_manifest()
+        return package_gate.validate(self.package, None, self.evidence_root, self.ledger, self.pinned_plan)
+
+    def assert_rejected(self, code):
+        result = self.validate()
+        self.assertIn(code, {item["code"] for item in result["errors"]})
+        self.assertEqual({}, result["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"])
+
+    def test_available_use_has_a_verified_artifact_without_a_formal_marker(self):
+        result = self.validate()
+        self.assertEqual([], result["errors"])
+        closure = result["observables"]["EVAL-CLOSURE"]
+        self.assertEqual(["NOT_VERIFIED"], closure["formal_markers"])
+        self.assertEqual(
+            self.case["output_sha256"],
+            closure["usage_evidence"]["verified_uses"][self.use][0]["artifact_sha256"],
+        )
+
+    def test_report_cannot_list_an_available_use_without_case_evidence(self):
+        self.package["verdict"]["usage_evidence"].clear()
+        self.assert_rejected("CLOSE-028")
+
+    def test_missing_context_run_cannot_support_a_different_use(self):
+        verdict = self.package["verdict"]
+        scope = verdict["usage_scope"]
+        other_use = "单独签发正式法律意见"
+        scope["excluded"].remove(other_use)
+        scope["excluded"].append(self.use)
+        scope["available"] = [other_use]
+        verdict["usage_evidence"][other_use] = verdict["usage_evidence"].pop(self.use)
+        self.assert_rejected("CLOSE-029")
+
+    def test_unmet_stage_cannot_support_availability(self):
+        self.case["delivery_stage"].update(
+            status="partial", follow_up={"owner": "承办律师", "action": "补材料"},
+            use_impact={"level": "non-blocking", "reason": "仅用于内部预览", "affected_uses": [self.use]},
+        )
+        self.assert_rejected("CLOSE-029")
+
+    def test_changing_expected_stage_or_criteria_invalidates_evidence(self):
+        stage = self.case["delivery_stage"]
+        original_stage = stage["expected"]
+        stage["expected"] = "完整终稿"
+        self.assert_rejected("PLAN-004")
+        stage["expected"] = original_stage
+        self.plan["uses"][self.use]["acceptance"] = "临时重写验收点"
+        self.assert_rejected("BIND-036")
+
+    def test_rewriting_both_plan_and_run_receipt_fails_against_pre_run_freeze(self):
+        self.assertEqual([], self.validate()["errors"])
+        self.plan["uses"][self.use]["acceptance"] = "事后放宽验收要求"
+        self.run["plan_sha256"] = package_gate.canonical_hash(self.plan)
+        self.assert_rejected("BIND-037")
+
+    def test_changed_run_record_after_finish_fails_even_when_plan_is_unchanged(self):
+        self.run["runner"]["command"] = "把仍然看似合法的命令写入旧收据"
+        self.assert_rejected("BIND-037")
+
+    def test_run_order_is_validated_against_the_reviewer_ledger(self):
+        order = self.validate()["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"][self.use][0]["run_order"]
+        self.assertLess(order["plan_sequence"], order["start_sequence"])
+        self.assertLess(order["start_sequence"], order["finish_sequence"])
+        # A ledger imported with a finish before its start must not verify.
+        with sqlite3.connect(self.ledger.path) as db:
+            db.execute("UPDATE events SET sequence = 0 WHERE kind = 'run-finished'")
+        self.assert_rejected("BIND-037")
+
+    def test_plan_cannot_be_refrozen_or_replaced_by_another_ledger(self):
+        inputs = {self.case["id"]: self.case["input_sha256"]}
+        with self.assertRaises(FileExistsError):
+            self.ledger.freeze(self.run["plan_sha256"], inputs)
+        replacement = RunLedger(Path(self.directory.name) / "replacement.sqlite")
+        replacement.freeze(self.run["plan_sha256"], inputs)
+        with self.assertRaisesRegex(RunLedgerError, "no run-started"):
+            replacement.finish(self.run["id"], self.run)
+        start = replacement.start(
+            self.run["id"], self.case["id"], self.case["candidate_sha256"], self.case["input_sha256"],
+        )
+        self.run["start_receipt_sha256"] = package_gate.canonical_hash(start)
+        replacement.finish(self.run["id"], self.run)
+        self.ledger = replacement
+        self.assert_rejected("BIND-037")
+
+    def test_available_use_needs_ledger_and_pinned_receipt(self):
+        original = self.ledger
+        self.ledger = None
+        self.assert_rejected("BIND-037")
+        self.ledger = original
+        self.pinned_plan = None
+        self.assert_rejected("BIND-037")
+
+    def test_swapping_case_input_without_updating_the_plan_is_rejected(self):
+        self.case["input_sha256"] = "7" * 64
+        self.run["input_sha256"] = self.case["input_sha256"]
+        self.assert_rejected("PLAN-004")
+
+    def test_manifest_must_describe_the_executed_case_and_candidate(self):
+        for field, bad in (
+            ("case_id", "another-case"), ("candidate_sha256", "f" * 64),
+            ("execution_status", "not-run"), ("input_sha256", "a" * 64),
+            ("output_sha256", "b" * 64), ("runner", None),
+        ):
+            with self.subTest(field=field):
+                real = self.run[field]
+                self.run[field] = bad
+                self.assert_rejected("BIND-036")
+                self.run[field] = real
+
+    def test_failed_runner_or_assertion_cannot_support_a_passing_use(self):
+        for bad_exit_code in (1, True, "0"):
+            with self.subTest(exit_code=bad_exit_code):
+                self.run["runner"]["exit_code"] = bad_exit_code
+                self.assert_rejected("BIND-036")
+        self.run["runner"]["exit_code"] = 0
+        self.run["assertions"][0]["observed"] = "fail"
+        self.assert_rejected("BIND-036")
+        self.run["assertions"] = []
+        self.assert_rejected("BIND-036")
+
+    def test_artifacts_must_exist_match_and_stay_inside_evidence_root(self):
+        artifact = self.evidence_root / self.item["artifact"]
+        artifact.write_text("事后修改的产物")
+        self.assert_rejected("BIND-036")
+        artifact.unlink()
+        self.assert_rejected("BIND-036")
+        for outside in ("../output.md", "/not/an/evidence/file"):
+            with self.subTest(outside=outside):
+                self.item["artifact"] = outside
+                self.assert_rejected("BIND-036")
+        artifact.symlink_to(ROOT / "SKILL.md")
+        self.item["artifact"] = "output.md"
+        self.assert_rejected("BIND-036")
+
+    def test_plan_can_be_checked_before_any_cases_have_run(self):
+        path = self.evidence_root / "evaluation-plan.json"
+        for expected in (0, 3):
+            with self.subTest(exit_code=expected):
+                path.write_text(json.dumps(self.plan))
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / "scripts/evaluation_package_gate.py"),
+                     "check-plan", "--input", str(path)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(expected, result.returncode, result.stderr)
+                payload = json.loads(result.stdout)
+                if expected == 0:
+                    self.assertEqual(self.run["plan_sha256"], payload["plan_sha256"])
+                    self.plan["uses"][self.use]["deliverable"] = ""
 
 
 class GenericSemanticContractTests(unittest.TestCase):

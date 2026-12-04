@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-04 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.15（源码） | 按用途制定评测计划，可用用途逐一绑定实际案例和产物。发布验收核对双回归收据。源码待发布。 |
 | 2026-12-04 | 更新 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.1（源码） | 渲染主动内容防护与 Position / Planner 项目级状态隔离。源码待发布。 |
 | 2026-12-03 | 更新 | [case-progress](skills/case-progress/) | v0.10.0（源码） | 确认后从同版案内材料登记一条待办，并可重复核对回执。 |
 | 2026-12-03 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.2（源码） | 修复买卖合同起诉状的给付价款串入利息行。 |
@@ -41,9 +42,6 @@
 | 2026-12-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.3.4（源码） | 按当前运行环境发现可用检索能力，统一核验和回填。源码待发布。 |
 | 2026-12-01 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.4（源码） | 分支清理补 ignored 材料保护与手工盘点盲区；worktree 超过 20 棵时在收口报告里提醒。源码待发布。 |
 | 2026-12-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.5（源码） | 明确申请件、证书、逐类项目和图样交接口径，商品清单支持可选单类别校验。源码待发布。 |
-| 2026-11-30 | 新上传 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.0 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
-| 2026-12-01 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.9（源码） | 本地 RapidOCR 与 Paddle 双层后端接入交付质量门禁：关键词未命中时不再写出输出 PDF，也不保留半成品。源码待发布。 |
-| 2026-11-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.8（源码） | 纠偏只接受确实变直的校正；本地 OCR 增加页数与可检索页交付门禁，失败不覆盖旧输出；新增按页段拆分文书。 |
 
 </details>
 
@@ -378,10 +376,10 @@
 <tr>
 <td><a href="skills/legal-skill-evaluation/"><strong>legal-skill-evaluation</strong></a></td>
 <td>专业·Skill开发</td>
-<td style="word-break:break-word">法律 Skill 分层质量评测：消费 skill-lint 通用质量结论，再用三份测试材料、通用六维度、场景微调与律师 taste 评估法律产出并定位最小修复单元；含评测包结构化契约、运行收据门禁与指令稳定性边界</td>
+<td style="word-break:break-word">法律 Skill 分层质量评测：消费 skill-lint 通用质量结论，再用三份测试材料、通用六维度、场景微调与律师 taste 评估法律产出并定位最小修复单元；按用途约定交付，并在评测包中将可用用途绑定到运行案例和实际产物</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.14</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a></td>
+<td style="text-align:center">v0.8.15</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a><br>源码 v0.8.15 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-skill-design-evaluation/">法律 Skill 对齐与评测</a></td></tr>
 <tr>
 <td><a href="skills/case-dashboard/"><strong>case-dashboard</strong></a></td>
