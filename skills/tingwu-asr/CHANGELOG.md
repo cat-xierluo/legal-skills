@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 - `transcribe.py --json`：进度和上传日志改走 stderr，stdout 只输出一个可整体解析的 JSON 数组（逐文件 `status`/`result`/`error`）。此前单文件混入日志、多文件输出多个 JSON 文档，都无法直接 `json.loads`。
 - 批量转录任一文件失败时进程退出码改为 1（此前打印 `0/2 成功` 仍返回 0）；`--json` 模式同样适用。
 - 输入文件不存在或 URL 下载失败时，逐项记为 `failed` 并计入退出码（此前混合批次里缺失文件被静默跳过，其余成功即返回 0）。
-- 新增 `scripts/tests/test_transcribe_cli.py` 9 项离线回归，覆盖单文件、批量、全部失败、输入缺失、URL 失败与 Markdown 路径。
+- 单文件转录失败改为记为 `failed` 并退出 1（此前抛出未捕获异常的回溯）。
+- `--json` 下客户端初始化失败的错误也走 stderr，stdout 保持为空；`--json` 与 `--check-auth` 改为互斥。
+- 新增 `scripts/tests/test_transcribe_cli.py` 13 项离线回归，覆盖单文件、批量、全部失败、输入缺失、URL 失败、初始化失败与 Markdown 路径。
 
 ## [0.4.8] - 2026-10-28
 

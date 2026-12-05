@@ -21,9 +21,11 @@ import transcribe  # noqa: E402
 
 class OfflineClient:
     failing = False
+    init_fails = False
 
     def __init__(self, cookie_path=None):
-        pass
+        if self.init_fails:
+            raise FileNotFoundError("Cookie 文件不存在: synthetic")
 
     def generate_put_link(self, path, **params):
         if self.failing:
@@ -73,9 +75,10 @@ class TranscribeCliTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.media = [make_wav(self.root / f"sample-{index}.wav") for index in (1, 2)]
 
-    def run_cli(self, *arguments, failing=False):
+    def run_cli(self, *arguments, failing=False, init_fails=False):
         stdout, stderr = io.StringIO(), io.StringIO()
         OfflineClient.failing = failing
+        OfflineClient.init_fails = init_fails
         with patch.object(transcribe, "TingwuClient", OfflineClient), \
              patch.object(sys, "argv", ["transcribe.py", *map(str, arguments)]), \
              contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), \
@@ -112,6 +115,31 @@ class TranscribeCliTests(unittest.TestCase):
         self.assertEqual([item["status"] for item in payload], ["failed", "failed"])
         self.assertTrue(all("synthetic provider unavailable" in item["error"] for item in payload))
         self.assertFalse(list(self.root.glob("*.md")))
+
+    def test_json_single_file_failure_is_recorded_and_exits_nonzero(self):
+        code, stdout, stderr = self.run_cli(self.media[0], "--json", "--force", "--no-archive", "--no-lab", "--no-summary", failing=True)
+        self.assertEqual(code, 1, stderr)
+        payload = json.loads(stdout)
+        self.assertEqual(payload, [{"file": "sample-1.wav", "status": "failed",
+                                    "error": "synthetic provider unavailable"}])
+        self.assertNotIn("Traceback", stderr)
+
+    def test_plain_single_file_failure_exits_nonzero_without_traceback(self):
+        code, stdout, stderr = self.run_cli(self.media[0], "--force", "--no-archive", "--no-lab", "--no-summary", failing=True)
+        self.assertEqual(code, 1)
+        self.assertIn("失败: sample-1.wav - synthetic provider unavailable", stdout)
+        self.assertNotIn("Traceback", stderr)
+
+    def test_json_client_init_failure_leaves_stdout_empty_and_reports_on_stderr(self):
+        code, stdout, stderr = self.run_cli(self.media[0], "--json", init_fails=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(stdout, "")
+        self.assertIn("Cookie 文件不存在: synthetic", stderr)
+
+    def test_json_and_check_auth_are_mutually_exclusive(self):
+        code, stdout, stderr = self.run_cli(self.media[0], "--json", "--check-auth")
+        self.assertEqual(code, 2)
+        self.assertIn("not allowed with", stderr)
 
     def test_plain_batch_all_failed_exits_nonzero(self):
         code, stdout, stderr = self.run_cli(*self.media, "--force", "--no-archive", "--no-lab", "--no-summary", failing=True)

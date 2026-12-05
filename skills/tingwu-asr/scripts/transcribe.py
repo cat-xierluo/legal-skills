@@ -98,7 +98,6 @@ def main():
     parser.add_argument("--speakers", type=int, default=2,
                         help="说话人分离: 2=区分发言人(默认,实测唯一有效值,分2人); 0=不区分; 1=单人。注:3/4 实测无效(不分离)")
     parser.add_argument("--batch", action="store_true", help="批量转录目录下所有音视频文件")
-    parser.add_argument("--check-auth", action="store_true", help="检查登录状态")
     parser.add_argument("--cookie", help="Cookie 文件路径 (默认: config/cookies.json)")
     parser.add_argument("--poll-interval", type=int, default=10, help="轮询间隔秒数 (默认: 10)")
     parser.add_argument("--poll-timeout", type=int, default=3600, help="轮询超时秒数 (默认: 3600)")
@@ -107,47 +106,47 @@ def main():
     parser.add_argument("--no-summary", action="store_true", help="不自动生成 AI 总结")
     parser.add_argument("--ppt", action="store_true", help="下载 PPT 幻灯片图片并嵌入 Markdown（仅视频有效）")
     parser.add_argument("--async", action="store_true", help="异步模式：上传后立即返回，用 poll_tasks.py 查询结果")
-    parser.add_argument("--json", action="store_true", help="输出原始 JSON 结果")
     parser.add_argument("--parallel", type=int, default=3, help="并行转录的最大文件数 (默认: 3)")
     parser.add_argument("--force", action="store_true", help="强制重新上传，即使已有转录结果")
+    output_mode = parser.add_mutually_exclusive_group()
+    output_mode.add_argument("--check-auth", action="store_true", help="检查登录状态")
+    output_mode.add_argument("--json", action="store_true", help="输出原始 JSON 结果")
 
     args = parser.parse_args()
 
+    # 机器可读模式：从初始化开始就把人读日志切到 stderr，stdout 只留一份 JSON 数组。
+    json_stdout = sys.stdout
+    if args.json:
+        sys.stdout = sys.stderr
     try:
-        client = TingwuClient(cookie_path=args.cookie)
-    except FileNotFoundError as e:
-        print(f"错误: {e}")
-        sys.exit(1)
-
-    if args.check_auth:
-        auth = client.check_auth()
-        if auth["valid"]:
-            print("登录状态: 有效")
-            print(json.dumps(auth["user"], ensure_ascii=False, indent=2))
-        else:
-            print(f"登录状态: 无效 — {auth['error']}")
-            print("请运行: python3 scripts/login.py")
+        try:
+            client = TingwuClient(cookie_path=args.cookie)
+        except FileNotFoundError as e:
+            print(f"错误: {e}")
             sys.exit(1)
-        return
 
-    if not args.paths:
-        parser.print_help()
-        sys.exit(1)
+        if args.check_auth:
+            auth = client.check_auth()
+            if auth["valid"]:
+                print("登录状态: 有效")
+                print(json.dumps(auth["user"], ensure_ascii=False, indent=2))
+            else:
+                print(f"登录状态: 无效 — {auth['error']}")
+                print("请运行: python3 scripts/login.py")
+                sys.exit(1)
+            return
 
-    lang = LANG_MAP.get(args.lang, args.lang)
+        if not args.paths:
+            parser.print_help()
+            sys.exit(1)
+
+        lang = LANG_MAP.get(args.lang, args.lang)
+        outcomes = _run(client, args, lang)
+    finally:
+        sys.stdout = json_stdout
 
     if args.json:
-        # 机器可读模式：人读日志全部走 stderr，stdout 只留一份 JSON 数组。
-        json_stdout = sys.stdout
-        sys.stdout = sys.stderr
-        try:
-            outcomes = _run(client, args, lang)
-        finally:
-            sys.stdout = json_stdout
         print(json.dumps(outcomes, ensure_ascii=False, indent=2))
-        sys.exit(1 if any(item["status"] == "failed" for item in outcomes) else 0)
-
-    outcomes = _run(client, args, lang)
     if any(item["status"] == "failed" for item in outcomes):
         sys.exit(1)
 
@@ -249,8 +248,14 @@ def _run(client, args, lang):
         print(f"找到 {len(all_files)} 个文件，开始并行转录（最大并发数: {args.parallel}）...")
         results = _transcribe_parallel(client, all_files, args, lang)
     else:
-        results = [{"success": True, "file": all_files[0],
-                    "result": _transcribe_one(client, all_files[0], args, lang)}]
+        file_path = all_files[0]
+        try:
+            results = [{"success": True, "file": file_path,
+                        "result": _transcribe_one(client, file_path, args, lang)}]
+        except Exception as e:
+            if not args.json:
+                print(f"\n失败: {file_path.name} - {e}")
+            results = [{"success": False, "file": file_path, "error": str(e)}]
     outcomes = collection_failures + skipped_items + redownload_outcomes
     for item in results:
         if item["success"]:
