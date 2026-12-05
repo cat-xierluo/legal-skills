@@ -2,17 +2,19 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-skill-evaluation",
-    "version": "0.8.1"
+    "version": "0.8.16"
   },
   "producer": {
     "id": "legal-evaluation-workflow",
     "implementation_paths": [
       "SKILL.md",
-      "references/universal-dimensions.md",
-      "references/scenario-tuning-notes.md",
-      "templates/skill-evaluation-report.md",
+      "config/capability-run-receipts.example.json",
       "config/evaluation-package.example.json",
-      "config/capability-run-receipts.example.json"
+      "references/plan-run-evidence.md",
+      "references/scenario-tuning-notes.md",
+      "references/universal-dimensions.md",
+      "scripts/evaluation_run_ledger.py",
+      "templates/skill-evaluation-report.md"
     ]
   },
   "artifacts": [
@@ -58,7 +60,10 @@
         "evaluation-valid",
         "evaluation-legal-near-miss",
         "evaluation-missing-dimension",
-        "historical-template-omission"
+        "historical-template-omission",
+        "evaluation-duplicate-ids",
+        "evaluation-stage-follow-up-missing",
+        "evaluation-plan-input-mismatch"
       ],
       "historical_failure_known": true
     },
@@ -76,7 +81,8 @@
       "case_ids": [
         "evaluation-valid",
         "evaluation-stale-candidate",
-        "evaluation-scope-mismatch"
+        "evaluation-scope-mismatch",
+        "evaluation-available-without-ledger"
       ],
       "historical_failure_known": false
     },
@@ -95,7 +101,10 @@
         "evaluation-valid",
         "evaluation-false-pass",
         "historical-unbound-false-pass",
-        "evaluation-out-of-scope-false-pass"
+        "evaluation-out-of-scope-false-pass",
+        "evaluation-release-regression-not-run",
+        "evaluation-usage-evidence-missing",
+        "evaluation-usage-cross-case"
       ],
       "historical_failure_known": true
     }
@@ -260,6 +269,132 @@
         {
           "artifact_id": "evaluation-package",
           "path": "assets/evaluation-package-out-of-scope-false-pass.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-release-regression-not-run",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-CLOSURE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-release-regression-not-run.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-usage-evidence-missing",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-CLOSURE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-usage-evidence-missing.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-usage-cross-case",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-CLOSURE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-usage-cross-case.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-duplicate-ids",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-REPORT-COVERAGE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-duplicate-ids.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-stage-follow-up-missing",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-REPORT-COVERAGE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-stage-follow-up-missing.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-plan-input-mismatch",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-REPORT-COVERAGE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-plan-input-mismatch.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-available-without-ledger",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-available-without-ledger.json"
         }
       ],
       "expected": "blocked",

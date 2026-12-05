@@ -1,0 +1,58 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "recommendation"
+      ],
+      "value": "adopt-with-notes"
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "usage_scope",
+        "available"
+      ],
+      "value": [
+        "按条款定位整理风险线索"
+      ]
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "usage_scope",
+        "excluded"
+      ],
+      "value": [
+        "识别缺失附件并列出补件要求",
+        "单独签发正式法律意见"
+      ]
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "usage_evidence"
+      ],
+      "value": {
+        "按条款定位整理风险线索": [
+          {
+            "case_id": "case-missing",
+            "manifest": "runs.json",
+            "run_id": "receipt:case-missing:run-1",
+            "artifact": "output.md",
+            "observation": "把缺材料案当作熟悉案的证据"
+          }
+        ]
+      }
+    }
+  ],
+  "fixture_metadata": {
+    "kind": "negative",
+    "purpose": "用其他用途的案例为可用用途作证，须被拒绝"
+  }
+}

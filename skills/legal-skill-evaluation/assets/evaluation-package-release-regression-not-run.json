@@ -1,0 +1,84 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": [
+        "mode"
+      ],
+      "value": "release"
+    },
+    {
+      "op": "set",
+      "path": [
+        "generic_gate",
+        "harness_status"
+      ],
+      "value": "HARNESS_REVIEW_VERIFIED"
+    },
+    {
+      "op": "set",
+      "path": [
+        "generic_gate",
+        "instruction_stability_status"
+      ],
+      "value": "INSTRUCTION_STABILITY_VERIFIED"
+    },
+    {
+      "op": "set",
+      "path": [
+        "generic_gate",
+        "domain_status"
+      ],
+      "value": "DOMAIN_VERIFIED"
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "recommendation"
+      ],
+      "value": "enter-workflow"
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "formal_markers"
+      ],
+      "value": [
+        "HARNESS_REVIEW_VERIFIED",
+        "INSTRUCTION_STABILITY_VERIFIED",
+        "DOMAIN_VERIFIED"
+      ]
+    },
+    {
+      "op": "set",
+      "path": [
+        "regression",
+        "fail_to_pass"
+      ],
+      "value": "not-run"
+    },
+    {
+      "op": "set",
+      "path": [
+        "regression",
+        "pass_to_pass"
+      ],
+      "value": "not-run"
+    },
+    {
+      "op": "set",
+      "path": [
+        "regression",
+        "receipts"
+      ],
+      "value": []
+    }
+  ],
+  "fixture_metadata": {
+    "kind": "negative",
+    "purpose": "发布档正式采用但双回归未运行，须被拒绝"
+  }
+}

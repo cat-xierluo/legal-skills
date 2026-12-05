@@ -68,6 +68,24 @@ class GateFixtureTests(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertEqual("pass", payload["status"])
 
+    def test_schema_1_4_held_out_mutations_isolate_their_constraint(self) -> None:
+        expectations = {
+            "evaluation-package-release-regression-not-run.json": ("EVAL-CLOSURE", {"CLOSE-026"}),
+            "evaluation-package-usage-evidence-missing.json": ("EVAL-CLOSURE", {"CLOSE-028"}),
+            "evaluation-package-usage-cross-case.json": ("EVAL-CLOSURE", {"CLOSE-029"}),
+            "evaluation-package-duplicate-ids.json": ("EVAL-REPORT-COVERAGE", {"COV-020", "COV-021"}),
+            "evaluation-package-stage-follow-up-missing.json": ("EVAL-REPORT-COVERAGE", {"COV-025"}),
+            "evaluation-package-plan-input-mismatch.json": ("EVAL-REPORT-COVERAGE", {"PLAN-004"}),
+            "evaluation-package-available-without-ledger.json": ("EVAL-EVIDENCE-BINDING", {"BIND-037"}),
+        }
+        for fixture, (constraint, codes) in expectations.items():
+            with self.subTest(fixture=fixture):
+                code, payload = self.run_gate(fixture)
+                self.assertEqual(3, code, payload)
+                self.assertEqual([constraint], payload["failed_constraint_ids"])
+                self.assertTrue(codes <= {item["code"] for item in payload["errors"]}, payload["errors"])
+                self.assertEqual({}, payload["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"])
+
     def test_missing_dimension_fails_coverage(self) -> None:
         code, payload = self.run_gate("evaluation-package-missing-dimension.json")
         self.assertEqual(3, code)

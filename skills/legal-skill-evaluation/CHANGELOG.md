@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## [v0.8.16] - 2026-12-05
+
+### 修复
+
+- 稳定性合同的 Skill 版本从 0.8.1 同步到当前版本。此前合同与 frontmatter 不一致，skill-lint 的静态审查直接判合同无效（ISG-007）。
+- 合同的生产者路径补入 `references/plan-run-evidence.md` 与 `scripts/evaluation_run_ledger.py`，把运行前计划和台账纳入候选绑定。
+- 新增 7 个 held-out 变异用例，覆盖 0.8.14–0.8.15 新增的门禁：发布档双回归未运行、可用用途缺证据、跨用途取证、维度与 taste ID 重复、阶段未达成缺后续责任人、计划输入与案例不一致、用途证据齐备但缺复核方台账。每个用例只隔离一个约束。
+- `test_evaluation_package_gate.py` 新增 1 项数据驱动测试，逐个核对退出码、命中约束和错误码。
+
+### 验证
+
+- skill-lint `instruction_stability_gate.py assess`：合同结构已解析（3 条硬约束、16 个用例），ISG-007 消除；候选外签名基线仍为 NOT_VERIFIED。
+- 全套 92 项单测，两项历史合同快照失败继续单列。
+
 ## [v0.8.15] - 2026-12-04
 
 ### 修复
