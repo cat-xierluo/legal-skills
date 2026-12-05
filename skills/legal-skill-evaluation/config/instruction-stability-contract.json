@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-skill-evaluation",
-    "version": "0.8.16"
+    "version": "0.8.17"
   },
   "producer": {
     "id": "legal-evaluation-workflow",
@@ -84,7 +84,8 @@
         "evaluation-valid",
         "evaluation-stale-candidate",
         "evaluation-scope-mismatch",
-        "evaluation-available-without-ledger"
+        "evaluation-available-without-ledger",
+        "evaluation-companion-missing"
       ],
       "historical_failure_known": false
     },
@@ -397,6 +398,24 @@
         {
           "artifact_id": "evaluation-package",
           "path": "assets/evaluation-package-available-without-ledger.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-companion-missing",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-companion-missing.json"
         }
       ],
       "expected": "blocked",

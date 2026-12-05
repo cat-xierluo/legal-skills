@@ -1,7 +1,7 @@
 ---
 name: legal-skill-evaluation
 description: 法律 Skill 分层质量评测工具。消费 skill-lint 的通用质量结论，再用三份测试材料、通用六维度、场景微调和律师 taste 评估法律产出，并定位最小修复单元。本技能应在审查、回归验证或发布验收法律 Skill 时使用。不要用于代替通用 Skill lint、正式法律意见或跨场景排名。
-version: "0.8.16"
+version: "0.8.17"
 license: CC-BY-NC
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -187,7 +187,8 @@ schema 1.4 的报告字段
 
 - `verdict.usage_scope` 逐项归类计划中的用途，填写 `available`、`excluded` 和 `conditions`。以实际可执行的功能为单位，例如“查看已命中的来源原文”。
 - `verdict.usage_evidence` 按可用用途名称分组，每项至少列一个达到预定阶段的实际案例。每条填写 `case_id`、`manifest`（运行收据 JSON 路径）、`run_id`（须出现在案例的 `run_receipts`）、`artifact`（该案实际交付的输出文件）和 `observation`（文件中的位置及符合验收点的表现）。证据不足的用途暂缓。
-- 运行收据 JSON 的 `runs[]` 对应条目记录 `id`（等于所引用的 `run_id`）、`case_id`、`plan_sha256`、`start_receipt_sha256`、`candidate_sha256`、`input_sha256`、`output_sha256`、`execution_status: executed-pass`，以及 `runner.id`、`runner.command`、`assertions[]` 和 `artifacts[]`。若记录 `runner.exit_code`，评测运行器须返回 0。每项验收断言写 `id`、`observed: pass` 和 `evidence`。命令式技能预期拒绝输入的案例，由评测运行器核对预期的错误码并报告断言结果。`artifacts` 的输入项和输出项各带 `role`（`input` 或 `output`）、`path` 和 `sha256`。可在同一份能力运行收据中记录计划哈希。证据路径以 `--evidence-root` 为根，默认使用评测包目录。门禁复算输入与指定产物的文件哈希，评测人逐项核对 `observation` 是否满足验收点。历史复验缺少当时的计划绑定收据时，记下能回查的观察和待补证据。
+- 运行收据 JSON 的 `runs[]` 对应条目记录 `id`（等于所引用的 `run_id`）、`case_id`、`plan_sha256`、`start_receipt_sha256`、`candidate_sha256`、`input_sha256`、`output_sha256`、`execution_status: executed-pass`，以及 `runner.id`、`runner.command`、`assertions[]` 和 `artifacts[]`。若记录 `runner.exit_code`，评测运行器须返回 0。每项验收断言写 `id`、`observed: pass` 和 `evidence`。命令式技能预期拒绝输入的案例，由评测运行器核对预期的错误码并报告断言结果。可在同一份能力运行收据中记录计划哈希。
+- `artifacts[]` 的每项带 `role`（`input`、`output` 或 `supporting`）、`path` 和 `sha256`。交付由多个文件组成时，把本轮验收所需的配套输出及支持文件逐项登记。路径以 `--evidence-root` 为根，默认使用评测包目录。门禁复算收据内每个登记文件，任一缺失或哈希不符都拒绝该用途。`artifacts_verified` 为通过复算的登记条目数。评测人对照验收点核对文件登记是否完整及 `observation` 是否成立。历史复验缺少当时的计划绑定收据时，记下能回查的观察和待补证据。
 - 修复项与 1–2 分的维度都填写 `use_impact`，包括 `level`（`blocking` 或 `non-blocking`）、`affected_uses`（引用上述用途名称）和 `reason`（说明使用后果）。阻断项影响的用途须从可用范围中移出。
 - `cases[].delivery_stage` 写 `expected`、`observed`、`evidence` 以及 `status`（`met`、`partial`、`not-met`、`not-verified`）。未达到预期时补 `follow_up.owner`、`follow_up.action` 与 `use_impact`。按约交付补件清单可记 `met`，其后的终稿可另登记为后续工作。
 - 维度可评分时填写 1–5 分。`not-applicable` 和 `not-verified` 的维度填写 `rating: null`。两类状态也可用于 taste。`not-applicable` 须有 `not_applicable_reason`。`not-verified` 须有 `pending_evidence` 与 `use_impact`。关键待证项所涉及的用途暂缓采用。

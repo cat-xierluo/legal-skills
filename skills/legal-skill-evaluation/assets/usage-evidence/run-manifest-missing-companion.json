@@ -1,0 +1,32 @@
+{
+  "runs": [
+    {
+      "id": "receipt:case-missing:run-1",
+      "case_id": "case-missing",
+      "plan_sha256": "ce475b66fef65241ccbc1554675146673d26dc7b65bc26763ad9a3d64d32d68f",
+      "candidate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "input_sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02",
+      "output_sha256": "7b26b26804b60292e7d402736ba312512582084ae3b66d625ef230b1847d4a62",
+      "execution_status": "executed-pass",
+      "runner": {"id": "synthetic-fixture", "command": "synthetic fixture"},
+      "assertions": [{"id": "missing-attachment", "observed": "pass", "evidence": "usage-evidence/output.md"}],
+      "artifacts": [
+        {
+          "role": "input",
+          "path": "usage-evidence/input.md",
+          "sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02"
+        },
+        {
+          "role": "output",
+          "path": "usage-evidence/output.md",
+          "sha256": "7b26b26804b60292e7d402736ba312512582084ae3b66d625ef230b1847d4a62"
+        },
+        {
+          "role": "supporting",
+          "path": "usage-evidence/missing-review-notes.txt",
+          "sha256": "ea6d24098d31d74869f246cd8042b1ebdf606014892e2a12de467186e9657291"
+        }
+      ]
+    }
+  ]
+}
