@@ -2,7 +2,7 @@
 name: tingwu-asr
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.4.8"
+version: "0.4.9"
 license: MIT
 description: 使用阿里云通义听悟进行云端音频/视频转录。本技能应在用户需要云端语音转文字、长音频转录、本地 ASR 不可用或需要更高精度时使用。不适用于无网络环境或需要完全离线的场景。
 ---
@@ -111,6 +111,7 @@ python3 skills/tingwu-asr/scripts/transcribe.py /path/to/audio1.mp3 /path/to/aud
 - `--parallel N` 并行转录的最大文件数 (默认: 3)
 - `--force` 强制重新上传，即使该文件已有转录结果（默认会跳过已转录的文件）
 - `-o output.md` 指定输出路径（单文件模式）
+- `--json` 机器可读模式：stdout 只输出一个 JSON 数组，进度与上传日志全部走 stderr；该模式下不落盘 Markdown。数组每个元素对应一个输入文件，`status` 为 `completed`（含 `result`）、`failed`（含 `error`）、`skipped`（已有结果或正在转录）或 `submitted`（异步）。文件不存在、URL 下载失败和单文件转录失败也记为 `failed`，不再抛出未捕获异常。任一文件失败时进程退出码为 1。初始化失败（如 Cookie 缺失）时退出码同为 1，错误在 stderr，stdout 为空。`--json` 与 `--check-auth` 互斥。
 - `--no-archive` 不保存归档
 - `--no-lab` 不获取智能分析（关键词/议程/重点等）
 - `--ppt` 下载 PPT 幻灯片图片并嵌入 Markdown（仅视频有效）

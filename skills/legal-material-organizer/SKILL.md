@@ -3,7 +3,7 @@ name: legal-material-organizer
 description: 对律师收到的新案件材料执行下载、清点、解包、处理分流、内容注解、归类命名和路径回写；单个可读文件、混合目录、压缩包、聊天导出、图片、PDF、音视频和办公文档均由本技能先入库。不要用于直接形成案情结论、争议焦点、证据证明目的或正式法律意见。
 license: CC-BY-NC
 metadata:
-  version: "0.17.0"
+  version: "0.17.1"
   author: "杨卫薪律师（微信ywxlaw）"
   homepage: "https://github.com/cat-xierluo/legal-skills"
 ---
@@ -279,6 +279,7 @@ python3 scripts/scan_materials.py "/path/to/chat.html" --chat-html-download
 - 下载资源数为 0、下载失败或被拒绝，却未写入复核原因。
 - OCR/ASR/视觉理解失败，却把材料标记为已理解。
 - 移动或重命名后，文件总数、路径映射或 Markdown 引用无法对账。
+- 回写或整理后，清单登记的可读产物在磁盘上被改动、删除，或与清单指纹不一致。
 - 输出混淆原文、AI 归纳和法律判断。
 - 真实材料、运行归档、缓存或具名 benchmark 进入 Skill 发布包。
 
@@ -289,8 +290,10 @@ python3 scripts/scan_materials.py "/path/to/chat.html" --chat-html-download
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py' -v
 python3 scripts/validate_release.py
-python3 scripts/check_material_manifest.py --input "/path/to/materials_manifest.json"
+python3 scripts/check_material_manifest.py --input "/path/to/materials_manifest.json" --verify-files
 ```
+
+`--verify-files` 按清单登记的路径和 SHA-256 重新核对磁盘上的变体文件：产物被改动、删除或换成符号链接时验收失败。不带该参数只核对清单内部结构，回执会标明 `files-unverified`，不能据此宣称产物仍与清单一致。
 
 公开候选冒烟测试可使用 [examples/mixed-material-pack](examples/mixed-material-pack/README.md)；该示例只包含合成材料，用于验证扫描、manifest 生成和处理任务导出。
 

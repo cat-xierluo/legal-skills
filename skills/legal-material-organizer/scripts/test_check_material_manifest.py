@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import subprocess
 import tempfile
 import unittest
@@ -111,6 +112,103 @@ class MaterialManifestCheckerTest(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def _writeback_fixture(self, root: Path) -> tuple[Path, Path]:
+        source = root / "input"
+        source.mkdir()
+        (source / "sample.pdf").write_bytes(b"%PDF-1.4 synthetic")
+        archive = root / "metadata"
+        work = root / "work"
+        scan = subprocess.run(
+            ["python3", str(SCANNER), str(source), "--no-write-md",
+             "--archive-dir", str(archive), "--work-dir", str(work)],
+            check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(scan.returncode, 0, scan.stdout + scan.stderr)
+        manifest, = archive.rglob("materials_manifest.json")
+        handoff = SKILL_ROOT / "scripts" / "material_processing_handoff.py"
+        export = subprocess.run(
+            ["python3", str(handoff), "export", "--manifest", str(manifest)],
+            check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(export.returncode, 0, export.stdout + export.stderr)
+        task, = json.loads(export.stdout)["tasks"]
+        output = work / "readable.md"
+        work.mkdir(exist_ok=True)
+        output.write_text("合成提取文本", encoding="utf-8")
+        result_path = root / "result.json"
+        result_path.write_text(json.dumps({
+            "schema_version": 1, "material_id": task["material_id"],
+            "candidate_id": task["candidate_id"], "status": "completed",
+            "capability": "text_extract", "producer": "synthetic-reader",
+            "output_path": str(output), "variant_kind": "clean_markdown",
+            "readability_status": "readable",
+        }, ensure_ascii=False), encoding="utf-8")
+        record = subprocess.run(
+            ["python3", str(handoff), "record", "--manifest", str(manifest), "--result", str(result_path)],
+            check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(record.returncode, 0, record.stdout + record.stderr)
+        return manifest, output
+
+    def run_checker_args(self, *args: str) -> tuple[subprocess.CompletedProcess[str], dict]:
+        result = subprocess.run(
+            ["python3", str(CHECKER), *args],
+            check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        payload = json.loads(result.stdout.strip().splitlines()[-1])
+        return result, payload
+
+    def test_verify_files_passes_while_output_matches_writeback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, output = self._writeback_fixture(Path(tmp))
+            result, payload = self.run_checker_args("--input", str(manifest), "--verify-files")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("files-checked=", result.stdout.splitlines()[0])
+            self.assertEqual(payload["observables"]["files-checked"], 2)
+            self.assertEqual(
+                hashlib.sha256(output.read_bytes()).hexdigest(),
+                next(v for v in json.loads(manifest.read_text())["variants"] if v["variant_kind"] == "clean_markdown")["file_hash"],
+            )
+
+    def test_verify_files_rejects_edited_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, output = self._writeback_fixture(Path(tmp))
+            output.write_text("回写后被其他编辑器改动的文本", encoding="utf-8")
+            result, payload = self.run_checker_args("--input", str(manifest), "--verify-files")
+            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+            self.assertIn("PROCESSING-CLOSURE", payload["failed_constraint_ids"])
+            self.assertIn("变体文件内容与清单指纹不一致", result.stdout)
+            self.assertNotIn("DOMAIN_VERIFIED", result.stdout)
+
+    def test_verify_files_rejects_missing_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, output = self._writeback_fixture(Path(tmp))
+            output.unlink()
+            result, payload = self.run_checker_args("--input", str(manifest), "--verify-files")
+            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+            self.assertIn("PROCESSING-CLOSURE", payload["failed_constraint_ids"])
+            self.assertIn("变体文件不存在", result.stdout)
+
+    def test_verify_files_rejects_output_replaced_by_symlink(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest, output = self._writeback_fixture(root)
+            held = root / "held.md"
+            output.rename(held)
+            output.symlink_to(held)
+            result, payload = self.run_checker_args("--input", str(manifest), "--verify-files")
+            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+            self.assertIn("变体文件不存在或不是普通文件", result.stdout)
+
+    def test_structural_check_without_verify_files_declares_scope(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, output = self._writeback_fixture(Path(tmp))
+            output.unlink()
+            result, payload = self.run_checker_args("--input", str(manifest))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("files-unverified", result.stdout.splitlines()[0])
+            self.assertEqual(payload["observables"]["files-checked"], 0)
 
     def test_three_runs_preserve_contract_observables(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

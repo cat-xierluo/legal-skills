@@ -483,7 +483,7 @@ def _prepare_request_target(url: str) -> tuple[str, list[str], str, int, str]:
 
 def _request_headers(host: str) -> dict[str, str]:
     return {
-        "User-Agent": "legal-material-organizer/0.17.0",
+        "User-Agent": "legal-material-organizer/0.17.1",
         "Host": host,
         "Accept": "*/*",
         "Connection": "close",

@@ -1,5 +1,13 @@
 # 变更日志
 
+## [0.17.1] - 2026-12-05
+
+### 修复
+
+- `check_material_manifest.py` 新增 `--verify-files`：按清单登记的路径和 SHA-256 重新核对磁盘上的变体文件，产物被改动、删除或替换为符号链接时分别报 `PROCESSING-CLOSURE` 或 `TRACEABILITY-INTEGRITY` 失败。此前验收只核对清单内部引用，产物漂移后仍输出 `DOMAIN_VERIFIED`。
+- 不带 `--verify-files` 时回执标记 `files-unverified`，与实际复算了文件的 `files-checked=N` 区分。完成验收命令已改为带该参数。
+- 新增 5 项回归：回写后一致通过、改动产物、删除产物、符号链接替换、结构检查的范围声明。
+
 ## [0.17.0] - 2026-11-21
 
 ### 变更

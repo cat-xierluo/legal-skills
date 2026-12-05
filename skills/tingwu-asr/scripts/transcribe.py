@@ -98,7 +98,6 @@ def main():
     parser.add_argument("--speakers", type=int, default=2,
                         help="说话人分离: 2=区分发言人(默认,实测唯一有效值,分2人); 0=不区分; 1=单人。注:3/4 实测无效(不分离)")
     parser.add_argument("--batch", action="store_true", help="批量转录目录下所有音视频文件")
-    parser.add_argument("--check-auth", action="store_true", help="检查登录状态")
     parser.add_argument("--cookie", help="Cookie 文件路径 (默认: config/cookies.json)")
     parser.add_argument("--poll-interval", type=int, default=10, help="轮询间隔秒数 (默认: 10)")
     parser.add_argument("--poll-timeout", type=int, default=3600, help="轮询超时秒数 (默认: 3600)")
@@ -107,34 +106,56 @@ def main():
     parser.add_argument("--no-summary", action="store_true", help="不自动生成 AI 总结")
     parser.add_argument("--ppt", action="store_true", help="下载 PPT 幻灯片图片并嵌入 Markdown（仅视频有效）")
     parser.add_argument("--async", action="store_true", help="异步模式：上传后立即返回，用 poll_tasks.py 查询结果")
-    parser.add_argument("--json", action="store_true", help="输出原始 JSON 结果")
     parser.add_argument("--parallel", type=int, default=3, help="并行转录的最大文件数 (默认: 3)")
     parser.add_argument("--force", action="store_true", help="强制重新上传，即使已有转录结果")
+    output_mode = parser.add_mutually_exclusive_group()
+    output_mode.add_argument("--check-auth", action="store_true", help="检查登录状态")
+    output_mode.add_argument("--json", action="store_true", help="输出原始 JSON 结果")
 
     args = parser.parse_args()
 
+    # 机器可读模式：从初始化开始就把人读日志切到 stderr，stdout 只留一份 JSON 数组。
+    json_stdout = sys.stdout
+    if args.json:
+        sys.stdout = sys.stderr
     try:
-        client = TingwuClient(cookie_path=args.cookie)
-    except FileNotFoundError as e:
-        print(f"错误: {e}")
-        sys.exit(1)
-
-    if args.check_auth:
-        auth = client.check_auth()
-        if auth["valid"]:
-            print("登录状态: 有效")
-            print(json.dumps(auth["user"], ensure_ascii=False, indent=2))
-        else:
-            print(f"登录状态: 无效 — {auth['error']}")
-            print("请运行: python3 scripts/login.py")
+        try:
+            client = TingwuClient(cookie_path=args.cookie)
+        except FileNotFoundError as e:
+            print(f"错误: {e}")
             sys.exit(1)
-        return
 
-    if not args.paths:
-        parser.print_help()
+        if args.check_auth:
+            auth = client.check_auth()
+            if auth["valid"]:
+                print("登录状态: 有效")
+                print(json.dumps(auth["user"], ensure_ascii=False, indent=2))
+            else:
+                print(f"登录状态: 无效 — {auth['error']}")
+                print("请运行: python3 scripts/login.py")
+                sys.exit(1)
+            return
+
+        if not args.paths:
+            parser.print_help()
+            sys.exit(1)
+
+        lang = LANG_MAP.get(args.lang, args.lang)
+        outcomes = _run(client, args, lang)
+    finally:
+        sys.stdout = json_stdout
+
+    if args.json:
+        print(json.dumps(outcomes, ensure_ascii=False, indent=2))
+    if any(item["status"] == "failed" for item in outcomes):
         sys.exit(1)
 
-    lang = LANG_MAP.get(args.lang, args.lang)
+
+def _run(client, args, lang):
+    """收集文件并执行转录，返回逐文件结果列表。"""
+    collection_failures = []
+    skipped_items = []
+    redownload_outcomes = []
 
     # 收集所有文件(支持 URL 自动下载:小宇宙/YouTube/B站等)
     all_files = []
@@ -143,7 +164,8 @@ def main():
             try:
                 all_files.extend(_download_url(path_str, verbose=True))
             except Exception as e:
-                print(f"下载失败,跳过 {path_str}: {e}")
+                print(f"下载失败: {path_str}: {e}")
+                collection_failures.append({"file": path_str, "status": "failed", "error": f"下载失败: {e}"})
             continue
         target = Path(path_str)
         if args.batch and target.is_dir():
@@ -153,11 +175,14 @@ def main():
         else:
             if not target.exists():
                 print(f"文件不存在: {target}")
+                collection_failures.append({"file": target.name, "status": "failed", "error": f"文件不存在: {target}"})
                 continue
             all_files.append(target)
 
     if not all_files:
         print("没有找到音视频文件")
+        if collection_failures:
+            return collection_failures
         sys.exit(1)
 
     # 去重检查：跳过已转录或正在转录的文件；本地输出缺失时从云端重新下载
@@ -174,11 +199,13 @@ def main():
             if dup_status in ("pending", "transcribing"):
                 tid = dup.get("trans_id", "?")
                 print(f"  跳过 {f.name} — 正在转录中 (任务 {tid})")
+                skipped_items.append({"file": f.name, "status": "skipped", "reason": "transcribing", "trans_id": tid})
             elif dup_status == "completed":
                 local_output = dup.get("result", {}).get("output_path")
                 if local_output and Path(local_output).exists():
                     prev_spk = dup.get("role_split_num", "?")
                     print(f"  跳过 {f.name} — 已有转录结果")
+                    skipped_items.append({"file": f.name, "status": "skipped", "reason": "already-completed", "output_path": local_output})
                     if prev_spk != args.speakers:
                         print(f"    (上次说话人={prev_spk}, 本次={args.speakers} — 如需重转请加 --force)")
                     else:
@@ -192,7 +219,10 @@ def main():
             if prev_spk != args.speakers:
                 print(f"    (云端说话人={prev_spk}, 本次={args.speakers}，如需新参数请加 --force)")
             try:
-                _transcribe_one(client, f, args, lang, existing_task=task)
+                redownload_outcomes.append({
+                    "file": f.name, "status": "completed",
+                    "result": _transcribe_one(client, f, args, lang, existing_task=task)["result"],
+                })
             except Exception as e:
                 print(f"  云端下载失败 ({e})，将重新上传")
                 deduped.append(f)
@@ -201,23 +231,42 @@ def main():
             print(f"\n去重: 跳过 {skipped} 个，云端下载 {len(redownload)} 个，剩余 {len(deduped)} 个待上传")
         if not deduped and not redownload:
             print("所有文件均已处理完成，无需重复操作。")
-            return
+            return collection_failures + skipped_items
         all_files = deduped
         if not all_files:
-            return
+            return collection_failures + skipped_items + redownload_outcomes
 
     # 异步模式不支持并行
     if getattr(args, 'async'):
+        submitted = []
         for file_path in all_files:
-            _submit_async(client, file_path, args, lang)
-        return
+            submitted.append(_submit_async(client, file_path, args, lang))
+        return collection_failures + skipped_items + redownload_outcomes + submitted
 
     # 并行转录
     if len(all_files) > 1:
         print(f"找到 {len(all_files)} 个文件，开始并行转录（最大并发数: {args.parallel}）...")
-        _transcribe_parallel(client, all_files, args, lang)
+        results = _transcribe_parallel(client, all_files, args, lang)
     else:
-        _transcribe_one(client, all_files[0], args, lang)
+        file_path = all_files[0]
+        try:
+            results = [{"success": True, "file": file_path,
+                        "result": _transcribe_one(client, file_path, args, lang)}]
+        except Exception as e:
+            if not args.json:
+                print(f"\n失败: {file_path.name} - {e}")
+            results = [{"success": False, "file": file_path, "error": str(e)}]
+    outcomes = collection_failures + skipped_items + redownload_outcomes
+    for item in results:
+        if item["success"]:
+            outcomes.append({
+                "file": item["file"].name, "status": "completed",
+                "result": item["result"]["result"],
+                "output_paths": item["result"].get("output_paths", []),
+            })
+        else:
+            outcomes.append({"file": item["file"].name, "status": "failed", "error": item["error"]})
+    return outcomes
 
 
 def _submit_async(client, file_path, args, lang):
@@ -253,6 +302,7 @@ def _submit_async(client, file_path, args, lang):
     print(f"任务已保存到: {pending_path}")
     print(f"查询状态: python3 scripts/poll_tasks.py")
     print(f"后台监控: python3 scripts/poll_tasks.py --monitor")
+    return {"file": file_path.name, "status": "submitted", "trans_id": task["trans_id"]}
 
 
 def _transcribe_parallel(client, files, args, lang):
@@ -326,9 +376,8 @@ def _transcribe_one(client, file_path, args, lang, verbose=True, existing_task=N
             poll_timeout=args.poll_timeout,
         )
 
-    # JSON 模式下直接输出并返回
+    # JSON 模式下不落盘，由调用方统一输出
     if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
         return {"result": result, "output_paths": []}
 
     trans_result = result["result"]
