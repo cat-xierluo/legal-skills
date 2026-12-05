@@ -34,14 +34,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.1（源码） | 材料清单验收新增 `--verify-files`，按登记的 SHA-256 回查磁盘产物，改动、删除或符号链接替换均判失败。源码待发布。 |
+| 2026-12-05 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.9（源码） | `--json` 只输出可解析的 JSON 数组、日志走 stderr；批量转录有失败时退出码为 1。源码待发布。 |
 | 2026-12-04 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.15（源码） | 按用途制定评测计划，可用用途逐一绑定实际案例和产物。发布验收核对双回归收据。源码待发布。 |
 | 2026-12-04 | 更新 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.1（源码） | 渲染主动内容防护与 Position / Planner 项目级状态隔离。源码待发布。 |
 | 2026-12-03 | 更新 | [case-progress](skills/case-progress/) | v0.10.0（源码） | 确认后从同版案内材料登记一条待办，并可重复核对回执。 |
 | 2026-12-03 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.2（源码） | 修复买卖合同起诉状的给付价款串入利息行。 |
 | 2026-12-02 | 新上传 | [print-manager](skills/print-manager/) | v1.0.0（源码） | 发现和诊断 macOS 打印机，检查彩色、驱动与队列选项。 |
 | 2026-12-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.3.4（源码） | 按当前运行环境发现可用检索能力，统一核验和回填。源码待发布。 |
-| 2026-12-01 | 更新 | [git-workflow](skills/git-workflow/) | v1.27.4（源码） | 分支清理补 ignored 材料保护与手工盘点盲区；worktree 超过 20 棵时在收口报告里提醒。源码待发布。 |
-| 2026-12-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.5（源码） | 明确申请件、证书、逐类项目和图样交接口径，商品清单支持可选单类别校验。源码待发布。 |
 
 </details>
 
@@ -139,8 +139,8 @@
 <td>工具·材料整理</td>
 <td style="word-break:break-word">作为单个文件、目录、压缩包、聊天导出件和外链等新材料的第一入口，完成下载、预处理分流、归类命名和路径回写；不直接形成案情结论</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.17.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-material-organizer-0.17.0.zip">已发布 v0.17.0</a></td>
+<td style="text-align:center">v0.17.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-material-organizer-0.17.0.zip">已发布 v0.17.0</a><br>源码 v0.17.1 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>。</td>
 </tr>
 <tr>
@@ -164,8 +164,8 @@
 <td>工具·ASR</td>
 <td style="word-break:break-word">阿里云通义听悟云端语音转录，适用于长音频、高精度场景，支持说话人分离和 AI 摘要生成</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.4.8</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/tingwu-asr-0.4.8.zip">已发布 v0.4.8</a></td>
+<td style="text-align:center">v0.4.9</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/tingwu-asr-0.4.8.zip">已发布 v0.4.8</a><br>源码 v0.4.9 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>

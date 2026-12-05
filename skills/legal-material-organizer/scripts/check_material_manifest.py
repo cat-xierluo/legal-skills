@@ -60,6 +60,43 @@ def _list(value: Any) -> list[dict[str, Any]]:
     return value if isinstance(value, list) and all(isinstance(item, dict) for item in value) else []
 
 
+def verify_recorded_files(data: dict[str, Any], violations: dict[str, list[str]]) -> int:
+    """按清单登记的路径和 SHA-256 重新核对磁盘上的变体文件，返回实际复算的文件数。"""
+    missing_material_ids = {
+        str(item.get("material_id", ""))
+        for item in _list(data.get("materials"))
+        if str(item.get("lifecycle_status", "active")) == "missing"
+    }
+    completed_output_ids = {
+        str(item.get("output_variant_id", ""))
+        for item in _list(data.get("processing_runs"))
+        if str(item.get("status", "")) == "completed"
+    }
+    checked = 0
+    for variant in _list(data.get("variants")):
+        variant_id = str(variant.get("variant_id", ""))
+        if str(variant.get("material_id", "")) in missing_material_ids:
+            continue
+        bucket = "PROCESSING-CLOSURE" if variant_id in completed_output_ids else "TRACEABILITY-INTEGRITY"
+        raw_path = variant.get("file_path")
+        expected_hash = variant.get("file_hash")
+        if (
+            not isinstance(raw_path, str) or not raw_path.strip()
+            or not isinstance(expected_hash, str)
+            or re.fullmatch(r"[0-9a-f]{64}", expected_hash) is None
+        ):
+            violations[bucket].append(f"无法回查变体文件，清单缺少路径或 SHA-256: {variant_id}")
+            continue
+        path = Path(raw_path)
+        if path.is_symlink() or not path.is_file():
+            violations[bucket].append(f"变体文件不存在或不是普通文件: {variant_id}")
+            continue
+        checked += 1
+        if _sha256(path) != expected_hash:
+            violations[bucket].append(f"变体文件内容与清单指纹不一致: {variant_id}")
+    return checked
+
+
 def _has_material_payload_key(value: Any) -> bool:
     stack = [value]
     while stack:
@@ -316,6 +353,11 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="校验法律材料 manifest 的存储、引用、不确定性路由和处理闭环")
     parser.add_argument("--input", required=True, help="materials_manifest.json 路径")
+    parser.add_argument(
+        "--verify-files",
+        action="store_true",
+        help="按清单登记的路径和 SHA-256 重新核对磁盘上的变体文件；交付验收时必用",
+    )
     args = parser.parse_args()
     path = Path(args.input)
     try:
@@ -327,6 +369,9 @@ def main() -> int:
         parse_error = ""
 
     violations, derived = validate_manifest(data)
+    files_checked = 0
+    if data is not None and args.verify_files:
+        files_checked = verify_recorded_files(data, violations)
     if parse_error:
         for constraint_id in CONSTRAINT_IDS:
             violations[constraint_id].append(f"manifest 无法读取: {parse_error}")
@@ -347,10 +392,11 @@ def main() -> int:
         }, ensure_ascii=False, sort_keys=True))
         return 3
 
+    file_scope = f"files-checked={files_checked}" if args.verify_files else "files-unverified"
     print(
         "DOMAIN_VERIFIED "
         "scope=manifest-storage-traceability-uncertainty-processing-closure "
-        f"artifact_sha256={artifact_hash}"
+        f"{file_scope} artifact_sha256={artifact_hash}"
     )
     print(json.dumps({
         "passed_constraint_ids": list(CONSTRAINT_IDS),
@@ -361,6 +407,7 @@ def main() -> int:
             "material-id-set": derived["material_ids"],
             "uncertainty-route-set": derived["uncertainty_routes"],
             "processing-closure-set": derived["processing_closures"],
+            "files-checked": files_checked,
         },
     }, ensure_ascii=False, sort_keys=True))
     return 0

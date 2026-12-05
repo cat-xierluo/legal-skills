@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
+## [0.4.9] - 2026-12-05
+
+### 修复
+- `transcribe.py --json`：进度和上传日志改走 stderr，stdout 只输出一个可整体解析的 JSON 数组（逐文件 `status`/`result`/`error`）。此前单文件混入日志、多文件输出多个 JSON 文档，都无法直接 `json.loads`。
+- 批量转录任一文件失败时进程退出码改为 1（此前打印 `0/2 成功` 仍返回 0）；`--json` 模式同样适用。
+- 输入文件不存在或 URL 下载失败时，逐项记为 `failed` 并计入退出码（此前混合批次里缺失文件被静默跳过，其余成功即返回 0）。
+- 新增 `scripts/tests/test_transcribe_cli.py` 9 项离线回归，覆盖单文件、批量、全部失败、输入缺失、URL 失败与 Markdown 路径。
+
 ## [0.4.8] - 2026-10-28
 
 ### 修复
