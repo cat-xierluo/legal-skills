@@ -3,12 +3,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+from evaluation_package_gate import load_package
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -17,7 +20,7 @@ ASSETS = ROOT / "assets"
 
 
 class GateFixtureTests(unittest.TestCase):
-    def run_gate(self, fixture: str) -> tuple[int, dict]:
+    def run_gate(self, fixture: str | Path, *options: str) -> tuple[int, dict]:
         result = subprocess.run(
             [
                 sys.executable,
@@ -25,30 +28,18 @@ class GateFixtureTests(unittest.TestCase):
                 "check",
                 "--input",
                 str(ASSETS / fixture),
+                *options,
             ],
             capture_output=True,
             text=True,
             check=False,
+            cwd=ROOT,
         )
         self.assertTrue(result.stdout.strip(), result.stderr)
         return result.returncode, json.loads(result.stdout)
 
     def run_stability_gate(self, fixture: str) -> tuple[int, dict]:
-        result = subprocess.run(
-            [
-                sys.executable,
-                str(GATE),
-                "check",
-                "--input",
-                str(ASSETS / fixture),
-                "--stability-protocol",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertTrue(result.stdout.strip(), result.stderr)
-        return result.returncode, json.loads(result.stdout)
+        return self.run_gate(fixture, "--stability-protocol")
 
     def test_valid_package_passes(self) -> None:
         code, payload = self.run_gate("evaluation-package-valid.json")
@@ -68,7 +59,7 @@ class GateFixtureTests(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertEqual("pass", payload["status"])
 
-    def test_schema_1_4_held_out_mutations_isolate_their_constraint(self) -> None:
+    def test_public_mutations_only_report_the_intended_errors(self) -> None:
         expectations = {
             "evaluation-package-release-regression-not-run.json": ("EVAL-CLOSURE", {"CLOSE-026"}),
             "evaluation-package-usage-evidence-missing.json": ("EVAL-CLOSURE", {"CLOSE-028"}),
@@ -79,12 +70,87 @@ class GateFixtureTests(unittest.TestCase):
             "evaluation-package-available-without-ledger.json": ("EVAL-EVIDENCE-BINDING", {"BIND-037"}),
         }
         for fixture, (constraint, codes) in expectations.items():
-            with self.subTest(fixture=fixture):
-                code, payload = self.run_gate(fixture)
+            with self.subTest(fixture=fixture), tempfile.TemporaryDirectory() as directory:
+                staged = Path(directory) / "staged.json"
+                staged.write_bytes((ASSETS / fixture).read_bytes())
+                code, payload = self.run_gate(staged, "--fixture-root", "assets")
                 self.assertEqual(3, code, payload)
                 self.assertEqual([constraint], payload["failed_constraint_ids"])
-                self.assertTrue(codes <= {item["code"] for item in payload["errors"]}, payload["errors"])
-                self.assertEqual({}, payload["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"])
+                self.assertEqual(codes, {item["code"] for item in payload["errors"]}, payload["errors"])
+                usage = payload["observables"]["EVAL-CLOSURE"]["usage_evidence"]
+                if usage is not None:
+                    self.assertEqual({}, usage["verified_uses"])
+
+    def test_public_cases_match_contract_when_staged_with_new_names(self) -> None:
+        contract = json.loads((ROOT / "config/instruction-stability-contract.json").read_text(encoding="utf-8"))
+        checker, = contract["checkers"]
+        violation_counts = {
+            "EVAL-REPORT-COVERAGE": "coverage-violation-count",
+            "EVAL-EVIDENCE-BINDING": "binding-violation-count",
+        }
+        for case in contract["cases"]:
+            with self.subTest(case=case["id"]), tempfile.TemporaryDirectory() as directory:
+                artifact, = case["artifacts"]
+                staged = Path(directory) / "staged.json"
+                data = (ROOT / artifact["path"]).read_bytes()
+                staged.write_bytes(data)
+                args = [
+                    str(staged) if arg == "{artifact:evaluation-package}" else arg
+                    for arg in checker["args"]
+                ]
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / checker["implementation"]), *args],
+                    cwd=ROOT, capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(case["expected_exit_code"], result.returncode, result.stdout + result.stderr)
+                payload = json.loads(result.stdout)
+                self.assertEqual({"evaluation-package": hashlib.sha256(data).hexdigest()}, payload["artifact_sha256"])
+                if case["expected"] == "blocked":
+                    self.assertEqual(case["constraint_ids"], payload["failed_constraint_ids"])
+                else:
+                    self.assertEqual(
+                        {item["id"] for item in contract["constraints"]},
+                        set(payload["passed_constraint_ids"]),
+                    )
+                for constraint, measurements in payload["measurements"].items():
+                    if constraint in violation_counts:
+                        count = measurements[violation_counts[constraint]]
+                        if case["expected"] == "blocked":
+                            self.assertGreater(count, 0)
+                        else:
+                            self.assertEqual(0, count)
+
+    def test_explicit_evidence_root_and_regular_packages_keep_their_own_root(self) -> None:
+        fixture = ASSETS / "evaluation-package-available-without-ledger.json"
+        with tempfile.TemporaryDirectory() as directory:
+            staged = Path(directory) / "staged.json"
+            staged.write_bytes(fixture.read_bytes())
+            code, payload = self.run_gate(staged, "--fixture-root", "assets", "--evidence-root", directory)
+            self.assertEqual(3, code, payload)
+            self.assertEqual({"BIND-036"}, {item["code"] for item in payload["errors"]})
+
+            package = load_package(fixture)
+            staged.write_text(json.dumps(package), encoding="utf-8")
+            code, payload = self.run_gate(staged, "--fixture-root", "assets")
+            self.assertEqual(3, code, payload)
+            self.assertEqual({"BIND-036"}, {item["code"] for item in payload["errors"]})
+
+    def test_release_fixture_passes_when_only_regression_receipts_are_repaired(self) -> None:
+        package = load_package(ASSETS / "evaluation-package-release-regression-not-run.json")
+        for check in ("fail_to_pass", "pass_to_pass"):
+            package["regression"][check] = "pass"
+            package["regression"]["receipts"].append({
+                "check": check,
+                "status": "pass",
+                "reference": f"receipt:synthetic-{check}",
+                "candidate_sha256": package["candidate"]["sha256"],
+            })
+        with tempfile.TemporaryDirectory() as directory:
+            staged = Path(directory) / "staged.json"
+            staged.write_text(json.dumps(package), encoding="utf-8")
+            code, payload = self.run_gate(staged)
+        self.assertEqual(0, code, payload)
+        self.assertEqual([], payload["errors"])
 
     def test_missing_dimension_fails_coverage(self) -> None:
         code, payload = self.run_gate("evaluation-package-missing-dimension.json")

@@ -39,6 +39,8 @@
         "check",
         "--input",
         "{artifact:evaluation-package}",
+        "--fixture-root",
+        "assets",
         "--stability-protocol"
       ],
       "timeout_seconds": 30
@@ -413,12 +415,28 @@
         "expected": 18
       },
       {
+        "id": "coverage-violation-count",
+        "checker_id": "evaluation-package-gate",
+        "constraint_id": "EVAL-REPORT-COVERAGE",
+        "value_type": "integer",
+        "condition": "equals",
+        "expected": 0
+      },
+      {
         "id": "candidate-hash-match",
         "checker_id": "evaluation-package-gate",
         "constraint_id": "EVAL-EVIDENCE-BINDING",
         "value_type": "boolean",
         "condition": "equals",
         "expected": true
+      },
+      {
+        "id": "binding-violation-count",
+        "checker_id": "evaluation-package-gate",
+        "constraint_id": "EVAL-EVIDENCE-BINDING",
+        "value_type": "integer",
+        "condition": "equals",
+        "expected": 0
       },
       {
         "id": "closure-consistent",
