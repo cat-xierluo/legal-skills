@@ -436,6 +436,15 @@ class PlannedUsageTests(unittest.TestCase):
                 self.run["artifacts"][-1] = bad
                 self.assert_rejected("BIND-036")
 
+    def test_duplicate_artifact_entries_are_rejected(self):
+        companion = self.run["artifacts"][-1]
+        for duplicate in (companion, {**companion, "role": "output"}):
+            with self.subTest(role=duplicate["role"]):
+                self.run["artifacts"].append(duplicate)
+                self.assert_rejected("BIND-036")
+                self.run["artifacts"].pop()
+        self.assertEqual(4, self.validate()["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"][self.use][0]["artifacts_verified"])
+
     def test_report_cannot_list_an_available_use_without_case_evidence(self):
         self.package["verdict"]["usage_evidence"].clear()
         self.assert_rejected("CLOSE-028")

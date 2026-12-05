@@ -85,7 +85,8 @@
         "evaluation-stale-candidate",
         "evaluation-scope-mismatch",
         "evaluation-available-without-ledger",
-        "evaluation-companion-missing"
+        "evaluation-companion-missing",
+        "evaluation-artifact-duplicate"
       ],
       "historical_failure_known": false
     },
@@ -416,6 +417,24 @@
         {
           "artifact_id": "evaluation-package",
           "path": "assets/evaluation-package-companion-missing.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-artifact-duplicate",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-duplicate-artifact.json"
         }
       ],
       "expected": "blocked",
