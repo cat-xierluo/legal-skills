@@ -1,0 +1,15 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": ["generic_gate", "evidence_receipts"],
+      "value": ["usage-evidence/missing-receipt.json"]
+    }
+  ],
+  "fixture_metadata": {
+    "kind": "mutation",
+    "purpose": "通用门收据路径在证据目录内无法定位，不得视为可回查",
+    "expected_failed_constraint": "EVAL-EVIDENCE-BINDING"
+  }
+}

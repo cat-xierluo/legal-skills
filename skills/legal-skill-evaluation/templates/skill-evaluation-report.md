@@ -54,7 +54,7 @@
 | 指令稳定性 | INSTRUCTION_STABILITY_VERIFIED / NOT_VERIFIED | |
 | 法律领域 | DOMAIN_VERIFIED / NOT_VERIFIED | |
 
-正式证据标记（`formal_markers`）填写实际签发的标记。证据不足填写 `NOT_VERIFIED`，写清缺口和待补收据。正式标记与 `NOT_VERIFIED` 互斥。
+正式证据标记（`formal_markers`）填写实际签发的标记。证据不足填写 `NOT_VERIFIED`，写清缺口和待补收据。正式标记与 `NOT_VERIFIED` 互斥。证据收据列填写 `generic_gate.evidence_receipts` 中可在证据目录内定位的相对路径；只有可追溯标识的项不得标为正式标记。
 
 ## 3. 三份测试材料
 

@@ -577,6 +577,141 @@ class PlannedUsageTests(unittest.TestCase):
                     self.plan["uses"][self.use]["deliverable"] = ""
 
 
+class GateReceiptTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        base = Path(self.directory.name)
+        self.evidence_root = base / "evidence"
+        self.candidate_root = base / "candidate"
+        self.evidence_root.mkdir()
+        (self.candidate_root / "scripts").mkdir(parents=True)
+        (self.candidate_root / "SKILL.md").write_text("---\nname: synthetic\n---\n", encoding="utf-8")
+        (self.candidate_root / "scripts/run.py").write_text("print('ok')\n", encoding="utf-8")
+        self.package = package_gate.load_package(ROOT / "config/evaluation-package.example.json")
+        self.package["candidate"]["path"] = str(self.candidate_root)
+        self.bind_candidate()
+
+    def bind_candidate(self):
+        digest = package_gate.candidate_snapshot(self.candidate_root, "full-directory")["candidate_sha256"]
+        self.package["candidate"]["sha256"] = digest
+        self.package["generic_gate"]["candidate_sha256"] = digest
+        for case in self.package["cases"]:
+            case["candidate_sha256"] = digest
+
+    def validate(self, candidate_root="bound"):
+        root = self.candidate_root if candidate_root == "bound" else candidate_root
+        return package_gate.validate(self.package, root, self.evidence_root)
+
+    def codes(self, candidate_root="bound"):
+        return {item["code"] for item in self.validate(candidate_root)["errors"]}
+
+    def claim_harness_review(self):
+        self.package["generic_gate"]["harness_status"] = "HARNESS_REVIEW_VERIFIED"
+        self.package["verdict"]["formal_markers"] = ["HARNESS_REVIEW_VERIFIED"]
+
+    def write_snapshot(self, name="skill-lint/harness-review.json"):
+        files = [
+            {
+                "path": path.relative_to(self.candidate_root).as_posix(),
+                "sha256": package_gate.file_hash(path),
+            }
+            for path in sorted(self.candidate_root.rglob("*")) if path.is_file()
+        ]
+        # Same shape as skill-lint harness_evidence_gate.py snapshot output.
+        payload = {
+            "schema_version": 2,
+            "candidate": {"files": files, "aggregate_sha256": package_gate.canonical_hash(files)},
+            "review": {"overall": "pending"},
+        }
+        path = self.evidence_root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        return name
+
+    def receipts(self, *values):
+        self.package["generic_gate"]["evidence_receipts"] = list(values)
+
+    def test_unverified_statuses_keep_opaque_and_located_receipts(self):
+        self.assertEqual(set(), self.codes())
+        located = self.write_snapshot()
+        self.receipts("receipt:skill-lint-summary", located)
+        self.assertEqual(set(), self.codes())
+
+    def test_path_receipts_must_resolve_inside_the_evidence_root(self):
+        for bad in ("missing.json", "../outside.json", "/etc/hosts", "", None):
+            with self.subTest(receipt=bad):
+                self.receipts(bad)
+                self.assertEqual({"BIND-038"}, self.codes())
+                self.assertIn("BIND-038", {item["code"] for item in package_gate.validate(self.package, None, None)["errors"]})
+        self.package["generic_gate"]["evidence_receipts"] = "receipt:summary"
+        self.assertEqual({"BIND-038"}, self.codes())
+
+    def test_formal_markers_need_a_receipt_file_under_the_evidence_root(self):
+        self.claim_harness_review()
+        for values, expected in (
+            ([], {"BIND-039"}),
+            (["receipt:harness-review"], {"BIND-039"}),
+            (["missing.json"], {"BIND-038", "BIND-039"}),
+        ):
+            with self.subTest(receipts=values):
+                self.receipts(*values)
+                self.assertEqual(expected, self.codes())
+        note = self.evidence_root / "acceptance.md"
+        note.write_text("合成验收记录占位，不代表任何真实签发。", encoding="utf-8")
+        self.receipts("acceptance.md")
+        self.assertEqual(set(), self.codes())
+        observables = self.validate()["observables"][package_gate.CONSTRAINT_BINDING]["gate_receipts"]
+        self.assertEqual({"declared": 1, "located": ["acceptance.md"], "opaque": [], "formal_claim": True}, observables)
+
+    def test_manifest_receipt_is_rechecked_file_by_file(self):
+        self.claim_harness_review()
+        self.receipts(self.write_snapshot())
+        self.assertEqual(set(), self.codes())
+        script = self.candidate_root / "scripts/run.py"
+        original = script.read_bytes()
+        for name, change in (
+            ("changed", lambda: script.write_bytes(original + b"\n")),
+            ("deleted", script.unlink),
+        ):
+            with self.subTest(change=name):
+                change()
+                self.bind_candidate()
+                self.assertEqual({"BIND-040"}, self.codes())
+                script.write_bytes(original)
+        self.bind_candidate()
+        self.assertEqual(set(), self.codes())
+
+    def test_manifest_receipt_needs_candidate_root_and_well_formed_json(self):
+        self.claim_harness_review()
+        self.receipts(self.write_snapshot())
+        self.assertEqual({"BIND-040"}, self.codes(candidate_root=None))
+        path = self.evidence_root / "skill-lint/harness-review.json"
+        snapshot = json.loads(path.read_text(encoding="utf-8"))
+        for name, mutate in (
+            ("invalid-json", lambda data: "{ not json"),
+            ("empty-manifest", lambda data: json.dumps({**data, "candidate": {"files": []}})),
+            ("missing-hash", lambda data: json.dumps({**data, "candidate": {"files": [{"path": "SKILL.md"}]}})),
+            ("absolute-path", lambda data: json.dumps({**data, "candidate": {"files": [{"path": "/etc/hosts", "sha256": "0" * 64}]}})),
+            ("escaping-path", lambda data: json.dumps({**data, "candidate": {"files": [{"path": "../outside.py", "sha256": "0" * 64}]}})),
+        ):
+            with self.subTest(receipt=name):
+                path.write_text(mutate(snapshot), encoding="utf-8")
+                self.assertEqual({"BIND-040"}, self.codes())
+
+    def test_unverified_packages_are_not_bound_to_manifest_receipts(self):
+        self.receipts(self.write_snapshot())
+        (self.candidate_root / "scripts/run.py").write_text("print('changed')\n", encoding="utf-8")
+        codes = {item["code"] for item in package_gate.validate(self.package, None, self.evidence_root)["errors"]}
+        self.assertEqual(set(), codes)
+
+    def test_legacy_schemas_keep_their_receipt_handling(self):
+        self.claim_harness_review()
+        self.receipts("missing.json")
+        self.package["schema_version"] = "1.3"
+        self.assertTrue(self.codes().isdisjoint({"BIND-038", "BIND-039", "BIND-040"}))
+
+
 class GenericSemanticContractTests(unittest.TestCase):
     def check(self, assertions, output="confirmation", case_id="CASE-SYNTHETIC"):
         with tempfile.TemporaryDirectory() as temp:

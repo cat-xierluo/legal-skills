@@ -1,0 +1,20 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": ["generic_gate", "harness_status"],
+      "value": "HARNESS_REVIEW_VERIFIED"
+    },
+    {
+      "op": "set",
+      "path": ["verdict", "formal_markers"],
+      "value": ["HARNESS_REVIEW_VERIFIED"]
+    }
+  ],
+  "fixture_metadata": {
+    "kind": "mutation",
+    "purpose": "正式标记只挂不透明标识、没有证据目录内的收据文件，不得通过",
+    "expected_failed_constraint": "EVAL-EVIDENCE-BINDING"
+  }
+}

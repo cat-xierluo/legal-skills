@@ -1,0 +1,15 @@
+{
+  "fixture_base": "evaluation-formal-marker-without-receipt.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": ["generic_gate", "evidence_receipts"],
+      "value": ["usage-evidence/harness-review-pending.json"]
+    }
+  ],
+  "fixture_metadata": {
+    "kind": "mutation",
+    "purpose": "正式标记引用带候选清单的收据却无法对照当前候选，不得通过",
+    "expected_failed_constraint": "EVAL-EVIDENCE-BINDING"
+  }
+}

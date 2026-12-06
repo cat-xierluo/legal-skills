@@ -70,6 +70,9 @@ class GateFixtureTests(unittest.TestCase):
             "evaluation-package-available-without-ledger.json": ("EVAL-EVIDENCE-BINDING", {"BIND-037"}),
             "evaluation-package-companion-missing.json": ("EVAL-EVIDENCE-BINDING", {"BIND-036"}),
             "evaluation-package-duplicate-artifact.json": ("EVAL-EVIDENCE-BINDING", {"BIND-036"}),
+            "evaluation-gate-receipt-missing.json": ("EVAL-EVIDENCE-BINDING", {"BIND-038"}),
+            "evaluation-formal-marker-without-receipt.json": ("EVAL-EVIDENCE-BINDING", {"BIND-039"}),
+            "evaluation-formal-manifest-without-candidate.json": ("EVAL-EVIDENCE-BINDING", {"BIND-040"}),
         }
         for fixture, (constraint, codes) in expectations.items():
             with self.subTest(fixture=fixture), tempfile.TemporaryDirectory() as directory:

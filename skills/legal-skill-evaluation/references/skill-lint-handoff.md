@@ -1,6 +1,6 @@
 # 与 skill-lint 的版本化对接协议
 
-协议版本：legal-skill-evaluation-handoff/2
+协议版本：legal-skill-evaluation-handoff/3
 
 skill-lint 是通用 Skill 质量判则与门禁的权威来源；legal-skill-evaluation 消费其候选绑定结论，并继续执行法律产出质量评测。两者不复制规则，也不互相冒充正式验证者。
 
@@ -42,6 +42,13 @@ skill-lint 是通用 Skill 质量判则与门禁的权威来源；legal-skill-ev
 - instruction_stability_status：只消费外部评估者基于基线、留出集和多次运行签发的正式结果。
 - domain_status：法律领域验收完成后才可由合格领域评估者签发；通用 lint 不代签。
 - NOT_VERIFIED：表示证据不足，不等于失败，也不等于通过。
+
+### 收据回查
+
+- `evidence_receipts` 优先写证据目录内的相对路径。只有目录外另有留痕时才写 `receipt:` 或 URL 这类可追溯标识。
+- schema 1.4 评测包声明正式标记时，至少一份收据须能在证据目录内定位；只有可追溯标识不得支撑正式标记。未声明正式标记的评测包不受此限。
+- JSON 收据若带 `candidate.files` 清单（Harness 证据快照的格式），评测包门禁逐文件对照 `--candidate-root`。清单内文件缺失或哈希不符说明收据陈旧；未提供候选目录时同样拒绝。
+- 清单对照只覆盖收据已登记的文件。候选新增文件、稳定性签名是否有效、领域验收记录是否由合格评估者签署，仍须复跑 skill-lint 或由复核人查阅原件。
 
 ## 三、阻断与继续评测
 

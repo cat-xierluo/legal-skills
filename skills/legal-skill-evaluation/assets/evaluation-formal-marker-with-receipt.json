@@ -1,0 +1,14 @@
+{
+  "fixture_base": "evaluation-formal-marker-without-receipt.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": ["generic_gate", "evidence_receipts"],
+      "value": ["usage-evidence/formal-acceptance-record.md"]
+    }
+  ],
+  "fixture_metadata": {
+    "kind": "positive",
+    "purpose": "正式标记引用位于证据目录内的非清单类收据时通过门禁"
+  }
+}

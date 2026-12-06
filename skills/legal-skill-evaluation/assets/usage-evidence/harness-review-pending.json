@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "candidate": {
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "07c26b02e91f3d269e87ad586bc2f589c6f88c7d2c571b6172b0b36e5a17d719"
+      }
+    ],
+    "aggregate_sha256": "2d0a1f3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7"
+  },
+  "review": {
+    "overall": "pending"
+  }
+}

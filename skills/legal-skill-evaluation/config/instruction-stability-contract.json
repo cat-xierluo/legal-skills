@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-skill-evaluation",
-    "version": "0.8.17"
+    "version": "0.8.18"
   },
   "producer": {
     "id": "legal-evaluation-workflow",
@@ -86,7 +86,11 @@
         "evaluation-scope-mismatch",
         "evaluation-available-without-ledger",
         "evaluation-companion-missing",
-        "evaluation-artifact-duplicate"
+        "evaluation-artifact-duplicate",
+        "evaluation-gate-receipt-missing",
+        "evaluation-formal-marker-without-receipt",
+        "evaluation-formal-manifest-without-candidate",
+        "evaluation-formal-marker-with-receipt"
       ],
       "historical_failure_known": false
     },
@@ -439,6 +443,78 @@
       ],
       "expected": "blocked",
       "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-gate-receipt-missing",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-gate-receipt-missing.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-formal-marker-without-receipt",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-formal-marker-without-receipt.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-formal-manifest-without-candidate",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-formal-manifest-without-candidate.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-formal-marker-with-receipt",
+      "kind": "positive",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-formal-marker-with-receipt.json"
+        }
+      ],
+      "expected": "pass",
+      "expected_exit_code": 0
     }
   ],
   "stability": {
