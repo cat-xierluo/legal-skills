@@ -1,0 +1,16 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {"op": "set", "path": ["cases", 2, "delivery_stage", "status"], "value": "partial"},
+    {"op": "remove", "path": ["cases", 2, "delivery_stage", "follow_up"]},
+    {
+      "op": "set",
+      "path": ["cases", 2, "delivery_stage", "use_impact"],
+      "value": {
+        "level": "non-blocking",
+        "affected_uses": ["识别缺失附件并列出补件要求"],
+        "reason": "仅用于内部预览"
+      }
+    }
+  ]
+}

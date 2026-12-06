@@ -222,8 +222,15 @@ def load_package(
     seen: set[Path] | None = None,
     fixture_root: Path | None = None,
 ) -> dict[str, Any]:
+    package, _ = _load_package_with_origin(path, set() if seen is None else seen, fixture_root)
+    return package
+
+
+def _load_package_with_origin(
+    path: Path, visited: set[Path], fixture_root: Path | None,
+) -> tuple[dict[str, Any], Path]:
+    origin = path.parent.expanduser().resolve()
     resolved = path.expanduser().resolve()
-    visited = set() if seen is None else seen
     if resolved in visited:
         raise GateInputError(f"fixture cycle detected at {resolved}")
     visited.add(resolved)
@@ -238,19 +245,17 @@ def load_package(
     if not isinstance(raw, dict):
         raise GateInputError("top-level JSON value must be an object")
     if "fixture_base" not in raw:
-        return raw
+        return raw, origin
 
     base_value = raw.get("fixture_base")
     mutations = raw.get("mutations", [])
     if not isinstance(base_value, str) or not isinstance(mutations, list):
         raise GateInputError("fixture_base must be a string and mutations must be a list")
-    # fixture_base 解析：优先相对输入文件所在目录（向后兼容），
-    # 若在该处不存在且显式传入 --fixture-root，则回退到 fixture_root 解析。
-    # 此改动解耦「fixture 必须和输入文件同目录」的路径耦合（F-5 误伤修复）。
     base_path = resolved.parent / base_value
     if not base_path.exists() and fixture_root is not None:
-        base_path = Path(fixture_root).expanduser().resolve() / base_value
-    base = load_package(base_path, visited, fixture_root)
+        origin = fixture_root.expanduser().resolve()
+        base_path = origin / base_value
+    base, _ = _load_package_with_origin(base_path, visited, fixture_root)
     package = copy.deepcopy(base)
     for mutation in mutations:
         if not isinstance(mutation, dict):
@@ -258,7 +263,7 @@ def load_package(
         apply_mutation(package, mutation)
     if isinstance(raw.get("fixture_metadata"), dict):
         package["_fixture_metadata"] = raw["fixture_metadata"]
-    return package
+    return package, origin
 
 
 def add_error(
@@ -1304,11 +1309,11 @@ def command_check(args: argparse.Namespace) -> None:
     input_path = Path(args.input)
     fixture_root = Path(args.fixture_root) if args.fixture_root else None
     try:
-        package = load_package(input_path, fixture_root=fixture_root)
+        package, origin = _load_package_with_origin(input_path, set(), fixture_root)
         result = validate(
             package,
             Path(args.candidate_root) if args.candidate_root else None,
-            (Path(args.evidence_root) if args.evidence_root else input_path.parent).expanduser().resolve(),
+            Path(args.evidence_root).expanduser().resolve() if args.evidence_root else origin,
             RunLedger(Path(args.run_ledger)) if args.run_ledger else None,
             args.plan_receipt_sha256,
         )
@@ -1322,7 +1327,10 @@ def command_check(args: argparse.Namespace) -> None:
             CONSTRAINT_COVERAGE: {
                 "dimension-coverage-count": result["measurements"][
                     "dimension_coverage_count"
-                ]
+                ],
+                "coverage-violation-count": sum(
+                    issue["constraint_id"] == CONSTRAINT_COVERAGE for issue in result["errors"]
+                ),
             },
             CONSTRAINT_BINDING: {
                 "candidate-hash-match": (
@@ -1330,7 +1338,10 @@ def command_check(args: argparse.Namespace) -> None:
                     == result["observables"][CONSTRAINT_BINDING][
                         "generic_candidate_sha256"
                     ]
-                )
+                ),
+                "binding-violation-count": sum(
+                    issue["constraint_id"] == CONSTRAINT_BINDING for issue in result["errors"]
+                ),
             },
             CONSTRAINT_CLOSURE: {
                 "closure-consistent": result["observables"][CONSTRAINT_CLOSURE][
@@ -1421,7 +1432,7 @@ def build_parser() -> argparse.ArgumentParser:
     check_parser.add_argument("--evidence-root", help="root of case artifacts and run manifests (default: input file directory)")
     check_parser.add_argument(
         "--fixture-root",
-        help="解析 fixture_base 的备用根目录；当 fixture 不随输入文件同目录时用于解耦路径耦合",
+        help="暂存 fixture 的备用基准及证据目录；显式 --evidence-root 优先",
     )
     check_parser.add_argument(
         "--stability-protocol",

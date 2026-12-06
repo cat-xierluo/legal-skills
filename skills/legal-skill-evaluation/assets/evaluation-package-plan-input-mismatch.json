@@ -1,0 +1,10 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": ["evaluation_plan", "cases", "case-familiar", "input_sha256"],
+      "value": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}

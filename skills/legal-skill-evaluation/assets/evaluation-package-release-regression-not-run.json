@@ -1,0 +1,97 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {"op": "set", "path": ["schema_version"], "value": "1.3"},
+    {"op": "remove", "path": ["evaluation_plan"]},
+    {"op": "remove", "path": ["verdict", "usage_evidence"]},
+    {
+      "op": "set",
+      "path": ["verdict", "usage_scope", "available"],
+      "value": ["按条款定位整理风险线索"]
+    },
+    {
+      "op": "set",
+      "path": ["verdict", "usage_scope", "excluded"],
+      "value": ["识别缺失附件并列出补件要求", "单独签发正式法律意见"]
+    },
+    {
+      "op": "set",
+      "path": [
+        "mode"
+      ],
+      "value": "release"
+    },
+    {
+      "op": "set",
+      "path": [
+        "generic_gate",
+        "harness_status"
+      ],
+      "value": "HARNESS_REVIEW_VERIFIED"
+    },
+    {
+      "op": "set",
+      "path": [
+        "generic_gate",
+        "instruction_stability_status"
+      ],
+      "value": "INSTRUCTION_STABILITY_VERIFIED"
+    },
+    {
+      "op": "set",
+      "path": [
+        "generic_gate",
+        "domain_status"
+      ],
+      "value": "DOMAIN_VERIFIED"
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "recommendation"
+      ],
+      "value": "enter-workflow"
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "formal_markers"
+      ],
+      "value": [
+        "HARNESS_REVIEW_VERIFIED",
+        "INSTRUCTION_STABILITY_VERIFIED",
+        "DOMAIN_VERIFIED"
+      ]
+    },
+    {
+      "op": "set",
+      "path": [
+        "regression",
+        "fail_to_pass"
+      ],
+      "value": "not-run"
+    },
+    {
+      "op": "set",
+      "path": [
+        "regression",
+        "pass_to_pass"
+      ],
+      "value": "not-run"
+    },
+    {
+      "op": "set",
+      "path": [
+        "regression",
+        "receipts"
+      ],
+      "value": []
+    }
+  ],
+  "fixture_metadata": {
+    "kind": "negative",
+    "purpose": "用兼容的 schema 1.3 评测包隔离发布档双回归缺失，不引入 1.4 的台账前置条件"
+  }
+}

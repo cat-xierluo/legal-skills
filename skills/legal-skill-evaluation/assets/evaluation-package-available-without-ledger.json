@@ -1,0 +1,45 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {"op": "set", "path": ["verdict", "recommendation"], "value": "adopt-with-notes"},
+    {
+      "op": "set",
+      "path": ["verdict", "usage_scope", "available"],
+      "value": ["识别缺失附件并列出补件要求"]
+    },
+    {
+      "op": "set",
+      "path": ["verdict", "usage_scope", "excluded"],
+      "value": ["按条款定位整理风险线索", "单独签发正式法律意见"]
+    },
+    {
+      "op": "set",
+      "path": ["evaluation_plan", "cases", "case-missing", "input_sha256"],
+      "value": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02"
+    },
+    {
+      "op": "set",
+      "path": ["cases", 2, "input_sha256"],
+      "value": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02"
+    },
+    {
+      "op": "set",
+      "path": ["cases", 2, "output_sha256"],
+      "value": "7b26b26804b60292e7d402736ba312512582084ae3b66d625ef230b1847d4a62"
+    },
+    {"op": "set", "path": ["cases", 2, "delivery_stage", "evidence"], "value": "usage-evidence/output.md"},
+    {
+      "op": "set",
+      "path": ["verdict", "usage_evidence", "识别缺失附件并列出补件要求"],
+      "value": [
+        {
+          "case_id": "case-missing",
+          "manifest": "usage-evidence/run-manifest.json",
+          "run_id": "receipt:case-missing:run-1",
+          "artifact": "usage-evidence/output.md",
+          "observation": "补件清单第 1 项列出附件二"
+        }
+      ]
+    }
+  ]
+}

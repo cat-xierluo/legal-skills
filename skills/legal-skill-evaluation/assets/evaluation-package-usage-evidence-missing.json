@@ -1,0 +1,40 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "recommendation"
+      ],
+      "value": "adopt-with-notes"
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "usage_scope",
+        "available"
+      ],
+      "value": [
+        "按条款定位整理风险线索"
+      ]
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "usage_scope",
+        "excluded"
+      ],
+      "value": [
+        "识别缺失附件并列出补件要求",
+        "单独签发正式法律意见"
+      ]
+    }
+  ],
+  "fixture_metadata": {
+    "kind": "negative",
+    "purpose": "声明可用用途但没有逐项案例证据，须被拒绝"
+  }
+}
