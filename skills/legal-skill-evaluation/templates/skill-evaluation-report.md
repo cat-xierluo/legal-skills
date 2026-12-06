@@ -31,7 +31,7 @@
 | 使用条件 | 按 `usage_scope.conditions` |
 | 下一步责任人及动作 | 谁修复功能、谁补跑证据或核验法律依据 |
 
-`adopt-with-notes` 用于证据支持的限定用途，填写可用用途和使用条件。`blocked` 的可用范围留空。
+`adopt-with-notes` 用于证据支持的限定用途，填写可用用途和使用条件。存在范围外硬发现时，限定采用还须保持 `NOT_VERIFIED`，并在使用条件中写明人工复核。`blocked` 的可用范围留空。
 
 ### 可用用途的逐项证据（`verdict.usage_evidence`）
 

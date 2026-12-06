@@ -50,6 +50,45 @@ IGNORED_PARTS = {".git", "__pycache__", ".DS_Store"}
 # Opaque receipt identifiers such as "receipt:zip-sha256" are traced outside the evidence root.
 RECEIPT_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
 MANIFEST_ENTRY_FIELDS = {"path", "sha256"}
+# Before parked findings allow limited adoption, a usage condition must state an affirmative review
+# requirement. Anything that only mentions review, leaves the decision open, or waives review fails closed.
+REVIEW_REQUIRED = re.compile(
+    r"(?:须|必须|必需|需要|需|应当|应该|应|一律)[^。；，,]{0,10}(?:复核|人工)"
+    r"|(?:每次|每份|每项|所有|任何|一律|均|都|须|需|应|必须|要)[^。；，,]{0,6}(?:经|经过|通过)[^。；，,]{0,6}(?:复核|人工)"
+    r"|(?:复核|人工)[^。；，,]{0,8}(?:后|方可|才能|合格|通过|前提|条件)"
+    r"|(?:复核|人工)[^。；，,]{0,6}(?:不得|不能|不可|严禁|禁止|勿)"
+    r"|\b(?:must|shall|required to|needs? to be|has to be)\b[^.;；。]{0,24}\breview"
+    r"|\breview(?:ed|al)?\s+by\b"
+    r"|\breview(?:ed|al)?\b[^.;；。]{0,16}\bapproved by\b"
+    r"|\bsubject to\b[^.;；。]{0,24}\breview"
+    r"|\brequire[sd]?\b[^.;；。]{0,16}\breview"
+    r"|\breview\b[^.;；。]{0,16}\b(?:required|mandatory)\b",
+    re.IGNORECASE,
+)
+# A statement that review already happened describes the past, not a requirement for future outputs.
+REVIEW_COMPLETED = re.compile(
+    r"(?:已经|业经|曾|均已|此前|已)[^。；，,]{0,3}(?:复核|人工)"
+    r"|\b(?:already|previously|was|were|has been|have been|had been)\b[^.;；。]{0,12}\breviewed\b",
+    re.IGNORECASE,
+)
+# A prohibition attached to the review term makes review a precondition even when a negation precedes it.
+REVIEW_GATE = re.compile(r"(?:复核|人工)[^。；，,]{0,6}(?:不得|不能|不可|严禁|禁止|勿)")
+# Wording that leaves whether to review to somebody's decision, the situation, or an uncertain modality.
+REVIEW_OPTIONAL = re.compile(
+    r"是否|与否|视情况|酌情|自行决定|由[^。；，,]{0,10}决定|取决于|按情况|视[^。；，,]{0,4}而定|不强求|非强制|建议|可考虑|随意|任意"
+    r"|\b(?:might|could|may|maybe|perhaps|possibly|probably|likely|appears?|seems?|should|would|discretion|optional|optionally"
+    r"|if needed|as needed|where appropriate|when necessary|may be|can be)\b",
+    re.IGNORECASE,
+)
+# A negation or waiver around the review term, unless the gate above turns it into a precondition.
+NEGATED_REVIEW = re.compile(
+    r"(?:不|未|没|无|非|免)[^。；，,]{0,2}(?:复核|人工)"
+    r"|无需|无须|不必|不需|没有|免除|免复核|不要求|非必需|不经|未经|没经|可不|略过|跳过"
+    r"|(?:复核|人工)[^。；，,]{0,8}(?:可选|可省|省略|非必需|不必要|不需要|不必|不是必须|非必须|可免|可跳过|可略)"
+    r"|\b(?:no|not|without|never|skip|skips|skipped|skipping|waive|waived|waiver|exempt|exempted|exemption|dispense|dispensed|dispensing|unreviewed)\b[^.;；。]{0,24}\breview"
+    r"|\breview\b[^.;；。]{0,24}\b(?:not|never|optional|unnecessary|unneeded|waived|skipped|exempt|exemption|discretion)\b",
+    re.IGNORECASE,
+)
 
 
 class GateInputError(Exception):
@@ -781,6 +820,38 @@ def validate_planned_usage(
     return result
 
 
+def requires_human_review(conditions: list[str]) -> bool:
+    for condition in conditions:
+        if not REVIEW_REQUIRED.search(condition):
+            continue
+        if REVIEW_COMPLETED.search(condition):
+            continue
+        if REVIEW_OPTIONAL.search(condition):
+            continue
+        if NEGATED_REVIEW.search(condition) and not REVIEW_GATE.search(condition):
+            continue
+        return True
+    return False
+
+
+def validate_parked_adoption(
+    conditions: list[str], marker_set: set[str], errors: list[dict[str, str]]
+) -> bool:
+    """Let schema 1.4 park hard findings for limited adoption only under the review guardrails."""
+    before = len(errors)
+    if marker_set != {"NOT_VERIFIED"}:
+        add_error(
+            errors, CONSTRAINT_CLOSURE, "CLOSE-030",
+            "limited adoption with out-of-scope hard findings must keep NOT_VERIFIED formal markers",
+        )
+    if not requires_human_review(conditions):
+        add_error(
+            errors, CONSTRAINT_CLOSURE, "CLOSE-031",
+            "limited adoption with out-of-scope hard findings needs a usage condition that requires human review",
+        )
+    return len(errors) == before
+
+
 def validate(
     package: dict[str, Any],
     candidate_root: Path | None,
@@ -1272,13 +1343,25 @@ def validate(
             "CLOSE-021",
             "historical-unbound case evidence cannot support enter-workflow",
         )
+    parked_guardrails_met = False
     if out_of_scope_finding_count and recommendation in WORKFLOW_RECOMMENDATIONS:
-        add_error(
-            errors,
-            CONSTRAINT_CLOSURE,
-            "CLOSE-023",
-            "out-of-scope hard findings cannot support enter-workflow",
-        )
+        if recommendation == "adopt-with-notes" and planned_evaluation and scope is not None:
+            raw_markers = verdict.get("formal_markers")
+            claimed = (
+                set(raw_markers)
+                if isinstance(raw_markers, list) and all(isinstance(item, str) for item in raw_markers)
+                else set()
+            )
+            parked_guardrails_met = validate_parked_adoption(scope["conditions"], claimed, errors)
+        else:
+            add_error(
+                errors,
+                CONSTRAINT_CLOSURE,
+                "CLOSE-023",
+                "out-of-scope hard findings cannot support enter-workflow"
+                if recommendation == "enter-workflow"
+                else "out-of-scope hard findings cannot support limited adoption before schema 1.4",
+            )
 
     markers = verdict.get("formal_markers")
     if not isinstance(markers, list) or not markers:
@@ -1369,6 +1452,7 @@ def validate(
             "weak_output_present": weak_output,
             "regression_open": regression_open,
             "closure_consistent": not closure_errors,
+            "parked_adoption_guardrails_met": parked_guardrails_met,
         },
     }
     if staged_evaluation:
