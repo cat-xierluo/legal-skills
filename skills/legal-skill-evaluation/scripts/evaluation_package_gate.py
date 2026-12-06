@@ -573,6 +573,14 @@ def validate_plan(plan: Any, errors: list[dict[str, str]], *, sealed: bool = Fal
             for check_id, check in checks.items()
         ) or {check["path"] for check in checks.values()} != set(outputs):
             report("PLAN-005", f"planned case {case_id!r} needs named checks covering exactly its outputs")
+            continue
+        reference_hashes = spec.get("reference_sha256", {})
+        comparison_files = {check["same_as"] for check in checks.values() if check["kind"] == "same_bytes"}
+        if not isinstance(reference_hashes, dict) or any(
+            path not in comparison_files or not is_sha256(digest)
+            for path, digest in reference_hashes.items()
+        ):
+            report("PLAN-005", f"planned case {case_id!r} needs SHA-256 values keyed by same_bytes comparison paths")
     return canonical_hash(plan) if len(errors) == initial_errors else None
 
 
@@ -666,11 +674,16 @@ def zip_member_text(text: str, name: str) -> str:
     return text
 
 
-def evaluate_check(check: dict[str, Any], registered: dict[str, tuple[Path, str]]) -> None:
+def evaluate_check(
+    check: dict[str, Any], registered: dict[str, tuple[Path, str]], *, reference_sha256: str | None = None,
+) -> None:
     kind, reference = check["kind"], check["path"]
     path, digest = registered[reference]
     if kind == "same_bytes":
-        if digest != registered[check["same_as"]][1]:
+        comparison_sha = registered[check["same_as"]][1]
+        if reference_sha256 is not None and comparison_sha != reference_sha256.lower():
+            raise GateInputError("comparison file SHA-256 differs from the frozen reference or case input")
+        if digest != comparison_sha:
             raise GateInputError("bytes differ from the comparison artifact")
         return
     if kind == "zip":
@@ -802,9 +815,14 @@ def read_usage_artifact(
         recorded_ids = {assertion["id"] for assertion in assertions}
         if len(recorded_ids) != len(assertions) or checks.keys() - recorded_ids:
             raise ReceiptError("BIND-046", "the run must record each planned check once as a passing assertion")
+        reference_hashes = planned_case.get("reference_sha256", {})
         for check_id, check in checks.items():
+            comparison = check.get("same_as")
+            reference_sha = reference_hashes.get(comparison)
+            if comparison is not None and comparison not in planned_outputs and reference_sha is None:
+                reference_sha = input_hash
             try:
-                evaluate_check(check, registered)
+                evaluate_check(check, registered, reference_sha256=reference_sha)
             except (GateInputError, OSError, ValueError, KeyError, RuntimeError, EOFError,
                     ET.ParseError, zipfile.BadZipFile, zlib.error) as exc:
                 raise ReceiptError("BIND-045", f"planned check {check_id!r} could not be confirmed: {exc}") from exc
