@@ -190,7 +190,7 @@ capability suite 中已经执行的案例另写结构化运行收据。收据逐
 schema 1.4 的报告字段
 
 - `verdict.usage_scope` 逐项归类计划中的用途，填写 `available`、`excluded` 和 `conditions`。以实际可执行的功能为单位，例如“查看已命中的来源原文”。
-- 存在 `out-of-scope` 裁决又给出 `adopt-with-notes` 时，`formal_markers` 只能是 `NOT_VERIFIED`，`conditions` 至少一条写明人工复核（含“复核”“人工”或 `review`），“无需复核”一类否定表述不算。缺任一项即拒绝。
+- 存在 `out-of-scope` 裁决又给出 `adopt-with-notes` 时，`formal_markers` 只能是 `NOT_VERIFIED`，`conditions` 至少一条明确要求人工复核，例如“输出须经承办律师复核后使用”。只提到复核、把是否复核留给人或情况决定、或写“无需复核”的，都不算。缺任一项即拒绝。
 - `verdict.usage_evidence` 按可用用途名称分组，每项至少列一个达到预定阶段的实际案例。每条填写 `case_id`、`manifest`（运行收据 JSON 路径）、`run_id`（须出现在案例的 `run_receipts`）、`artifact`（该案实际交付的输出文件）和 `observation`（文件中的位置及符合验收点的表现）。证据不足的用途暂缓。
 - 运行收据 JSON 的 `runs[]` 对应条目记录 `id`（等于所引用的 `run_id`）、`case_id`、`plan_sha256`、`start_receipt_sha256`、`candidate_sha256`、`input_sha256`、`output_sha256`、`execution_status: executed-pass`，以及 `runner.id`、`runner.command`、`assertions[]` 和 `artifacts[]`。若记录 `runner.exit_code`，评测运行器须返回 0。每项验收断言写 `id`、`observed: pass` 和 `evidence`。命令式技能预期拒绝输入的案例，由评测运行器核对预期的错误码并报告断言结果。可在同一份能力运行收据中记录计划哈希。
 - `artifacts[]` 的每项带 `role`（`input`、`output` 或 `supporting`）、`path` 和 `sha256`。交付由多个文件组成时，把本轮验收所需的配套输出及支持文件逐项登记，同一文件只登记一次并只赋一个角色。路径以 `--evidence-root` 为根，默认使用评测包目录。门禁复算收据内每个登记文件，任一缺失、重复或哈希不符都拒绝该用途。`artifacts_verified` 为通过复算的登记条目数。评测人对照验收点核对文件登记是否完整及 `observation` 是否成立。历史复验缺少当时的计划绑定收据时，记下能回查的观察和待补证据。

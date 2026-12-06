@@ -768,6 +768,10 @@ class ParkedAdoptionTests(unittest.TestCase):
             "不经过律师复核",
             "暂不安排人工复核",
             "人工复核由使用者自行决定",
+            "是否复核由使用者决定",
+            "复核与否由使用者决定",
+            "由使用者决定是否复核",
+            "复核",
             "No human review is needed before use",
             "Review by counsel is not required",
             "Review-free output",
@@ -777,6 +781,9 @@ class ParkedAdoptionTests(unittest.TestCase):
             "Human review may be waived",
             "exempt from review",
             "unreviewed output",
+            "exempted from review",
+            "exemption from review",
+            "review exemption",
         ):
             with self.subTest(condition=text):
                 conditions[:] = ["承办律师核对原合同与法律依据", text]

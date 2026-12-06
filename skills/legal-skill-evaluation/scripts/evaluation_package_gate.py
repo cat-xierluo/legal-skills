@@ -50,20 +50,36 @@ IGNORED_PARTS = {".git", "__pycache__", ".DS_Store"}
 # Opaque receipt identifiers such as "receipt:zip-sha256" are traced outside the evidence root.
 RECEIPT_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
 MANIFEST_ENTRY_FIELDS = {"path", "sha256"}
-# A usage condition must name human review in one of these ways before parked findings allow limited adoption.
-HUMAN_REVIEW_MARKERS = ("复核", "人工", "review")
-# A condition that negates the need for review does not count as a review requirement.
+# Before parked findings allow limited adoption, a usage condition must state an affirmative review
+# requirement. Anything that only mentions review, leaves the decision open, or waives review fails closed.
+REVIEW_REQUIRED = re.compile(
+    r"(?:须|必须|必需|需要|需|应当|应该|应|一律)[^。；，,]{0,10}(?:复核|人工)"
+    r"|(?:经|经过|通过)[^。；，,]{0,6}(?:复核|人工)"
+    r"|由[^。；，,]{0,10}复核"
+    r"|(?:复核|人工)[^。；，,]{0,8}(?:后|方可|才能|合格|通过|前提|条件)"
+    r"|(?:复核|人工)[^。；，,]{0,6}(?:不得|不能|不可|严禁|禁止|勿)"
+    r"|\b(?:must|shall|required to|needs? to be|has to be)\b[^.;；。]{0,24}\breview"
+    r"|\breview(?:ed|al)?\s+by\b"
+    r"|\bsubject to\b[^.;；。]{0,24}\breview"
+    r"|\brequire[sd]?\b[^.;；。]{0,16}\breview"
+    r"|\breview\b[^.;；。]{0,16}\b(?:required|mandatory)\b",
+    re.IGNORECASE,
+)
+# A prohibition attached to the review term makes review a precondition even when a negation precedes it.
+REVIEW_GATE = re.compile(r"(?:复核|人工)[^。；，,]{0,6}(?:不得|不能|不可|严禁|禁止|勿)")
+# Wording that leaves whether to review to somebody's decision or to the situation.
+REVIEW_OPTIONAL = re.compile(
+    r"是否|与否|视情况|酌情|自行决定|由[^。；，,]{0,10}决定|取决于|按情况|视[^。；，,]{0,4}而定|不强求|非强制|建议|可考虑|随意|任意"
+    r"|\b(?:discretion|optional|optionally|if needed|as needed|where appropriate|when necessary|may be|can be)\b",
+    re.IGNORECASE,
+)
+# A negation or waiver around the review term, unless the gate above turns it into a precondition.
 NEGATED_REVIEW = re.compile(
-    # Chinese: a negation right before the review term, a named waiver anywhere, or optionality after it.
     r"(?:不|未|没|无|非|免)[^。；，,]{0,2}(?:复核|人工)"
     r"|无需|无须|不必|不需|没有|免除|免复核|不要求|非必需|不经|未经|没经|可不|略过|跳过"
-    r"|(?:复核|人工)[^。；，,]{0,8}(?:可选|可省|省略|非必需|不必要|不需要|不必|不是必须|非必须|可免|可跳过|可略|自行决定|视情况|酌情)"
-    # English: negation, waiver or optionality around "review".
-    r"|\b(?:no|not|without|never|skip|skips|skipped|skipping|waive|waived|waiver|exempt|dispense|dispensed|dispensing|unreviewed)\b[^.;；。]{0,24}\breview"
-    r"|\breview[-\s]?(?:free|optional)\b"
-    r"|\boptional\b[^.;；。]{0,24}\breview"
-    r"|\bunreviewed\b|\bnon[-\s]?reviewed\b"
-    r"|\breview\b[^.;；。]{0,24}\b(?:not|never|optional|unnecessary|unneeded|waived|skipped|discretion)\b",
+    r"|(?:复核|人工)[^。；，,]{0,8}(?:可选|可省|省略|非必需|不必要|不需要|不必|不是必须|非必须|可免|可跳过|可略)"
+    r"|\b(?:no|not|without|never|skip|skips|skipped|skipping|waive|waived|waiver|exempt|exempted|exemption|dispense|dispensed|dispensing|unreviewed)\b[^.;；。]{0,24}\breview"
+    r"|\breview\b[^.;；。]{0,24}\b(?:not|never|optional|unnecessary|unneeded|waived|skipped|exempt|exemption|discretion)\b",
     re.IGNORECASE,
 )
 
@@ -799,11 +815,13 @@ def validate_planned_usage(
 
 def requires_human_review(conditions: list[str]) -> bool:
     for condition in conditions:
-        lowered = condition.lower()
-        if NEGATED_REVIEW.search(lowered):
+        if not REVIEW_REQUIRED.search(condition):
             continue
-        if any(marker in lowered for marker in HUMAN_REVIEW_MARKERS):
-            return True
+        if REVIEW_OPTIONAL.search(condition):
+            continue
+        if NEGATED_REVIEW.search(condition) and not REVIEW_GATE.search(condition):
+            continue
+        return True
     return False
 
 
