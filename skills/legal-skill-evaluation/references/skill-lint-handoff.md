@@ -89,3 +89,5 @@ skill-lint 是通用 Skill 质量判则与门禁的权威来源；legal-skill-ev
 - `out-of-scope`：finding 对发布或稳定性验收有效，但本轮明确只做标准校准且保持 `NOT_VERIFIED`。
 
 裁决不会签发正式标记。需要进入发布验收时，重新按发布模式运行通用门禁；此前标为 `out-of-scope` 的 finding 必须重新进入阻断清单或取得正式证据关闭。
+
+`out-of-scope` 的 finding 不得支撑 `enter-workflow`。schema 1.4 评测包可以据此给出 `adopt-with-notes`，前提是可用用途均有实跑证据、正式标记保持 `NOT_VERIFIED`、使用条件写明人工复核。schema 1.3 及以前的评测包没有用途证据校验，仍不得据此限定采用。

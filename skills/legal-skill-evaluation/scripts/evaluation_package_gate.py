@@ -50,6 +50,15 @@ IGNORED_PARTS = {".git", "__pycache__", ".DS_Store"}
 # Opaque receipt identifiers such as "receipt:zip-sha256" are traced outside the evidence root.
 RECEIPT_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
 MANIFEST_ENTRY_FIELDS = {"path", "sha256"}
+# A usage condition must name human review in one of these ways before parked findings allow limited adoption.
+HUMAN_REVIEW_MARKERS = ("复核", "人工", "review")
+# A condition that negates the need for review does not count as a review requirement.
+NEGATED_REVIEW = re.compile(
+    r"无需|无须|不必|不需|没有|免除"
+    r"|\b(?:no|not|without|never)\b[^.;；。]{0,24}\breview"
+    r"|\breview\b[^.;；。]{0,24}\b(?:not|never)\b",
+    re.IGNORECASE,
+)
 
 
 class GateInputError(Exception):
@@ -781,6 +790,34 @@ def validate_planned_usage(
     return result
 
 
+def requires_human_review(conditions: list[str]) -> bool:
+    for condition in conditions:
+        lowered = condition.lower()
+        if NEGATED_REVIEW.search(lowered):
+            continue
+        if any(marker in lowered for marker in HUMAN_REVIEW_MARKERS):
+            return True
+    return False
+
+
+def validate_parked_adoption(
+    conditions: list[str], marker_set: set[str], errors: list[dict[str, str]]
+) -> bool:
+    """Let schema 1.4 park hard findings for limited adoption only under the review guardrails."""
+    before = len(errors)
+    if marker_set != {"NOT_VERIFIED"}:
+        add_error(
+            errors, CONSTRAINT_CLOSURE, "CLOSE-030",
+            "limited adoption with out-of-scope hard findings must keep NOT_VERIFIED formal markers",
+        )
+    if not requires_human_review(conditions):
+        add_error(
+            errors, CONSTRAINT_CLOSURE, "CLOSE-031",
+            "limited adoption with out-of-scope hard findings needs a usage condition that requires human review",
+        )
+    return len(errors) == before
+
+
 def validate(
     package: dict[str, Any],
     candidate_root: Path | None,
@@ -1272,13 +1309,25 @@ def validate(
             "CLOSE-021",
             "historical-unbound case evidence cannot support enter-workflow",
         )
+    parked_adoption = False
     if out_of_scope_finding_count and recommendation in WORKFLOW_RECOMMENDATIONS:
-        add_error(
-            errors,
-            CONSTRAINT_CLOSURE,
-            "CLOSE-023",
-            "out-of-scope hard findings cannot support enter-workflow",
-        )
+        if recommendation == "adopt-with-notes" and planned_evaluation and scope is not None:
+            raw_markers = verdict.get("formal_markers")
+            claimed = (
+                set(raw_markers)
+                if isinstance(raw_markers, list) and all(isinstance(item, str) for item in raw_markers)
+                else set()
+            )
+            parked_adoption = validate_parked_adoption(scope["conditions"], claimed, errors)
+        else:
+            add_error(
+                errors,
+                CONSTRAINT_CLOSURE,
+                "CLOSE-023",
+                "out-of-scope hard findings cannot support enter-workflow"
+                if recommendation == "enter-workflow"
+                else "out-of-scope hard findings cannot support limited adoption before schema 1.4",
+            )
 
     markers = verdict.get("formal_markers")
     if not isinstance(markers, list) or not markers:
@@ -1369,6 +1418,7 @@ def validate(
             "weak_output_present": weak_output,
             "regression_open": regression_open,
             "closure_consistent": not closure_errors,
+            "parked_finding_limited_adoption": parked_adoption,
         },
     }
     if staged_evaluation:

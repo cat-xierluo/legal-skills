@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-skill-evaluation",
-    "version": "0.8.18"
+    "version": "0.8.19"
   },
   "producer": {
     "id": "legal-evaluation-workflow",
@@ -112,7 +112,8 @@
         "evaluation-out-of-scope-false-pass",
         "evaluation-release-regression-not-run",
         "evaluation-usage-evidence-missing",
-        "evaluation-usage-cross-case"
+        "evaluation-usage-cross-case",
+        "evaluation-legacy-parked-finding-adoption"
       ],
       "historical_failure_known": true
     }
@@ -515,6 +516,24 @@
       ],
       "expected": "pass",
       "expected_exit_code": 0
+    },
+    {
+      "id": "evaluation-legacy-parked-finding-adoption",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-CLOSURE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-legacy-parked-finding-adoption.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
     }
   ],
   "stability": {

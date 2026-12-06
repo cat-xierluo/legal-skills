@@ -1,0 +1,41 @@
+{
+  "fixture_base": "../config/evaluation-package.example.json",
+  "mutations": [
+    {"op": "set", "path": ["schema_version"], "value": "1.3"},
+    {"op": "remove", "path": ["evaluation_plan"]},
+    {"op": "remove", "path": ["verdict", "usage_evidence"]},
+    {
+      "op": "set",
+      "path": ["verdict", "usage_scope", "available"],
+      "value": ["按条款定位整理风险线索"]
+    },
+    {
+      "op": "set",
+      "path": ["verdict", "usage_scope", "excluded"],
+      "value": ["识别缺失附件并列出补件要求", "单独签发正式法律意见"]
+    },
+    {"op": "set", "path": ["verdict", "recommendation"], "value": "adopt-with-notes"},
+    {
+      "op": "set",
+      "path": ["generic_gate", "raw_hard_findings"],
+      "value": [{"id": "ISG-001", "severity": "hard"}]
+    },
+    {
+      "op": "set",
+      "path": ["generic_gate", "finding_adjudications"],
+      "value": [
+        {
+          "finding_id": "ISG-001",
+          "disposition": "out-of-scope",
+          "reason": "本轮不处理稳定性证据。",
+          "evidence": "评测状态仍为 NOT_VERIFIED。"
+        }
+      ]
+    }
+  ],
+  "fixture_metadata": {
+    "kind": "mutation",
+    "purpose": "schema 1.3 及以前的评测包没有用途证据校验，范围外 finding 仍不得支撑限定采用",
+    "expected_failed_constraint": "EVAL-CLOSURE"
+  }
+}

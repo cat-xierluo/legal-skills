@@ -712,6 +712,115 @@ class GateReceiptTests(unittest.TestCase):
         self.assertTrue(self.codes().isdisjoint({"BIND-038", "BIND-039", "BIND-040"}))
 
 
+class ParkedAdoptionTests(unittest.TestCase):
+    """Limited adoption may park hard findings only with verified uses, NOT_VERIFIED and human review."""
+
+    def setUp(self):
+        PlannedUsageTests.setUp(self)
+
+    write_manifest = PlannedUsageTests.write_manifest
+    validate = PlannedUsageTests.validate
+
+    def codes(self):
+        return {item["code"] for item in self.validate()["errors"]}
+
+    def park_finding(self, disposition="out-of-scope", finding_id="ISG-001"):
+        generic = self.package["generic_gate"]
+        generic["raw_hard_findings"].append({"id": finding_id, "severity": "hard"})
+        generic["finding_adjudications"].append({
+            "finding_id": finding_id,
+            "disposition": disposition,
+            "reason": "合成：本轮不做正式稳定性验收",
+            "evidence": "合成预检收据",
+        })
+
+    def require_review(self, text="输出须经承办律师复核后使用"):
+        self.package["verdict"]["usage_scope"]["conditions"].append(text)
+
+    def test_parked_findings_allow_limited_adoption_when_review_is_required(self):
+        self.park_finding()
+        self.require_review()
+        result = self.validate()
+        self.assertEqual([], result["errors"])
+        closure = result["observables"]["EVAL-CLOSURE"]
+        self.assertTrue(closure["parked_finding_limited_adoption"])
+        self.assertEqual(["NOT_VERIFIED"], closure["formal_markers"])
+        self.assertIn(self.use, closure["usage_evidence"]["verified_uses"])
+
+    def test_review_condition_may_name_review_in_english(self):
+        self.park_finding()
+        self.require_review("Every output is Reviewed by the handling lawyer.")
+        self.assertEqual(set(), self.codes())
+
+    def test_condition_that_waives_review_does_not_count(self):
+        self.park_finding()
+        conditions = self.package["verdict"]["usage_scope"]["conditions"]
+        for text in (
+            "输出无需人工复核即可使用",
+            "输出不必由律师复核",
+            "No human review is needed before use",
+            "Review by counsel is not required",
+        ):
+            with self.subTest(condition=text):
+                conditions[:] = ["承办律师核对原合同与法律依据", text]
+                self.assertEqual({"CLOSE-031"}, self.codes())
+        self.require_review("复核前不得对外发送")
+        self.assertEqual(set(), self.codes())
+
+    def test_parked_findings_need_a_condition_that_requires_human_review(self):
+        self.park_finding()
+        self.assertEqual({"CLOSE-031"}, self.codes())
+
+    def test_parked_findings_cannot_be_adopted_with_a_formal_marker(self):
+        self.park_finding()
+        self.require_review()
+        (self.evidence_root / "acceptance.md").write_text("合成占位，不代表真实签发。", encoding="utf-8")
+        self.package["generic_gate"].update(
+            harness_status="HARNESS_REVIEW_VERIFIED", evidence_receipts=["acceptance.md"],
+        )
+        self.package["verdict"]["formal_markers"] = ["HARNESS_REVIEW_VERIFIED"]
+        result = self.validate()
+        self.assertEqual({"CLOSE-030"}, {item["code"] for item in result["errors"]})
+        self.assertFalse(result["observables"]["EVAL-CLOSURE"]["parked_finding_limited_adoption"])
+
+    def test_parked_findings_still_bar_enter_workflow(self):
+        self.park_finding()
+        self.require_review()
+        self.package["verdict"]["recommendation"] = "enter-workflow"
+        self.assertIn("CLOSE-023", self.codes())
+
+    def test_unresolved_hard_findings_still_force_blocked(self):
+        generic = self.package["generic_gate"]
+        generic["raw_hard_findings"].append({"id": "ISG-009", "severity": "hard"})
+        self.assertEqual({"BIND-030"}, self.codes())
+        generic["hard_findings"].append("ISG-009")
+        self.assertEqual({"CLOSE-010"}, self.codes())
+
+    def test_false_positive_adjudication_does_not_trigger_the_guardrails(self):
+        self.park_finding(disposition="false-positive")
+        self.assertEqual(set(), self.codes())
+
+    def test_parked_adoption_still_needs_verified_use_evidence(self):
+        self.park_finding()
+        self.require_review()
+        self.write_manifest()
+        result = package_gate.validate(self.package, None, self.evidence_root, None, None)
+        codes = {item["code"] for item in result["errors"]}
+        self.assertEqual(
+            {"BIND-037"},
+            {item["code"] for item in result["errors"] if "ledger" in item["message"]},
+        )
+        self.assertNotIn("CLOSE-023", codes)
+
+    def test_legacy_schema_keeps_parked_findings_blocking_adoption(self):
+        self.park_finding()
+        self.require_review()
+        self.package["schema_version"] = "1.3"
+        codes = self.codes()
+        self.assertIn("CLOSE-023", codes)
+        self.assertTrue(codes.isdisjoint({"CLOSE-030", "CLOSE-031"}))
+
+
 class GenericSemanticContractTests(unittest.TestCase):
     def check(self, assertions, output="confirmation", case_id="CASE-SYNTHETIC"):
         with tempfile.TemporaryDirectory() as temp:

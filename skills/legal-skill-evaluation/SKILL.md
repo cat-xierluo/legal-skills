@@ -1,7 +1,7 @@
 ---
 name: legal-skill-evaluation
 description: 法律 Skill 分层质量评测工具。消费 skill-lint 的通用质量结论，再用三份测试材料、通用六维度、场景微调和律师 taste 评估法律产出，并定位最小修复单元。本技能应在审查、回归验证或发布验收法律 Skill 时使用。不要用于代替通用 Skill lint、正式法律意见或跨场景排名。
-version: "0.8.18"
+version: "0.8.19"
 license: CC-BY-NC
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -81,6 +81,8 @@ homepage: https://github.com/cat-xierluo/legal-skills
 把实际取得或复用的 skill-lint 收据保存到证据目录，在 `generic_gate.evidence_receipts` 写其相对路径；只在目录外留有可追溯标识时才写 `receipt:` 或 URL。正式标记按这些收据填写，门禁按「schema 1.4 的报告字段」回查。
 
 通用阻断项非空时，把建议固定为 blocked。仍可继续运行领域案例以收集修复证据，但不能用领域分数冲抵阻断项。保留通用门禁的原始 Hard Findings；人工判定误报、不适用或超出本轮模式时，逐项记录 disposition、理由与证据，不得通过删除原始 finding 形成假通过。
+
+标为 `out-of-scope` 的发现不妨碍 `adopt-with-notes`，但会阻止 `enter-workflow`。此时可用范围只列经实跑证据支持的用途，正式标记保持 `NOT_VERIFIED`，使用条件须写明人工复核。
 
 ### 步骤 3.5：选择接入路径（命令式 vs 指令型）
 
@@ -188,6 +190,7 @@ capability suite 中已经执行的案例另写结构化运行收据。收据逐
 schema 1.4 的报告字段
 
 - `verdict.usage_scope` 逐项归类计划中的用途，填写 `available`、`excluded` 和 `conditions`。以实际可执行的功能为单位，例如“查看已命中的来源原文”。
+- 存在 `out-of-scope` 裁决又给出 `adopt-with-notes` 时，`formal_markers` 只能是 `NOT_VERIFIED`，`conditions` 至少一条写明人工复核（含“复核”“人工”或 `review`），“无需复核”一类否定表述不算。缺任一项即拒绝。
 - `verdict.usage_evidence` 按可用用途名称分组，每项至少列一个达到预定阶段的实际案例。每条填写 `case_id`、`manifest`（运行收据 JSON 路径）、`run_id`（须出现在案例的 `run_receipts`）、`artifact`（该案实际交付的输出文件）和 `observation`（文件中的位置及符合验收点的表现）。证据不足的用途暂缓。
 - 运行收据 JSON 的 `runs[]` 对应条目记录 `id`（等于所引用的 `run_id`）、`case_id`、`plan_sha256`、`start_receipt_sha256`、`candidate_sha256`、`input_sha256`、`output_sha256`、`execution_status: executed-pass`，以及 `runner.id`、`runner.command`、`assertions[]` 和 `artifacts[]`。若记录 `runner.exit_code`，评测运行器须返回 0。每项验收断言写 `id`、`observed: pass` 和 `evidence`。命令式技能预期拒绝输入的案例，由评测运行器核对预期的错误码并报告断言结果。可在同一份能力运行收据中记录计划哈希。
 - `artifacts[]` 的每项带 `role`（`input`、`output` 或 `supporting`）、`path` 和 `sha256`。交付由多个文件组成时，把本轮验收所需的配套输出及支持文件逐项登记，同一文件只登记一次并只赋一个角色。路径以 `--evidence-root` 为根，默认使用评测包目录。门禁复算收据内每个登记文件，任一缺失、重复或哈希不符都拒绝该用途。`artifacts_verified` 为通过复算的登记条目数。评测人对照验收点核对文件登记是否完整及 `observation` 是否成立。历史复验缺少当时的计划绑定收据时，记下能回查的观察和待补证据。
@@ -209,12 +212,14 @@ schema 1.4 的报告字段
 <!-- skill-lint:constraint EVAL-CLOSURE -->
 总体建议须与通用门禁、法律红线、用途影响、taste 和回归结果一致。通用阻断或法律红线要求 `blocked`。`enter-workflow` 仍须满足完整验收条件，发布档还须通过双回归门禁。`adopt-with-notes` 允许记录非阻断改进和暂缓用途的缺陷，前提是可用范围内无已知阻断、无 taste 失败、无已失败的回归。schema 1.4 中每项可用用途均须引用达到预期阶段的同用途案例、运行收据和实际产物，并通过独立台账的执行顺序校验。
 
+存在 `out-of-scope` 裁决时不得 `enter-workflow`。schema 1.4 可按证据限定采用，但须保持 `NOT_VERIFIED` 并在使用条件中写明人工复核。
+
 ## 结论与正式标记
 
 总体建议只使用：
 
 - enter-workflow：没有阻断项，领域验收达到标准，要求的回归已经闭环，并有候选绑定的 DOMAIN_VERIFIED 收据；
-- adopt-with-notes：按证据支持的范围限定采用，列明可用用途和使用条件；
+- adopt-with-notes：按证据支持的范围限定采用，列明可用用途和使用条件；有范围外硬发现时，还须保持 `NOT_VERIFIED` 并写明人工复核；
 - revise-and-retest：问题已定位但仍需修复或重测；
 - blocked：通用门禁或法律红线阻断。
 
