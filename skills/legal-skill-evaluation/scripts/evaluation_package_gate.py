@@ -54,23 +54,30 @@ MANIFEST_ENTRY_FIELDS = {"path", "sha256"}
 # requirement. Anything that only mentions review, leaves the decision open, or waives review fails closed.
 REVIEW_REQUIRED = re.compile(
     r"(?:须|必须|必需|需要|需|应当|应该|应|一律)[^。；，,]{0,10}(?:复核|人工)"
-    r"|(?:经|经过|通过)[^。；，,]{0,6}(?:复核|人工)"
-    r"|由[^。；，,]{0,10}复核"
+    r"|(?:每次|每份|每项|所有|任何|一律|均|都|须|需|应|必须|要)[^。；，,]{0,6}(?:经|经过|通过)[^。；，,]{0,6}(?:复核|人工)"
     r"|(?:复核|人工)[^。；，,]{0,8}(?:后|方可|才能|合格|通过|前提|条件)"
     r"|(?:复核|人工)[^。；，,]{0,6}(?:不得|不能|不可|严禁|禁止|勿)"
     r"|\b(?:must|shall|required to|needs? to be|has to be)\b[^.;；。]{0,24}\breview"
     r"|\breview(?:ed|al)?\s+by\b"
+    r"|\breview(?:ed|al)?\b[^.;；。]{0,16}\bapproved by\b"
     r"|\bsubject to\b[^.;；。]{0,24}\breview"
     r"|\brequire[sd]?\b[^.;；。]{0,16}\breview"
     r"|\breview\b[^.;；。]{0,16}\b(?:required|mandatory)\b",
     re.IGNORECASE,
 )
+# A statement that review already happened describes the past, not a requirement for future outputs.
+REVIEW_COMPLETED = re.compile(
+    r"(?:已经|业经|曾|均已|此前|已)[^。；，,]{0,3}(?:复核|人工)"
+    r"|\b(?:already|previously|was|were|has been|have been|had been)\b[^.;；。]{0,12}\breviewed\b",
+    re.IGNORECASE,
+)
 # A prohibition attached to the review term makes review a precondition even when a negation precedes it.
 REVIEW_GATE = re.compile(r"(?:复核|人工)[^。；，,]{0,6}(?:不得|不能|不可|严禁|禁止|勿)")
-# Wording that leaves whether to review to somebody's decision or to the situation.
+# Wording that leaves whether to review to somebody's decision, the situation, or an uncertain modality.
 REVIEW_OPTIONAL = re.compile(
     r"是否|与否|视情况|酌情|自行决定|由[^。；，,]{0,10}决定|取决于|按情况|视[^。；，,]{0,4}而定|不强求|非强制|建议|可考虑|随意|任意"
-    r"|\b(?:discretion|optional|optionally|if needed|as needed|where appropriate|when necessary|may be|can be)\b",
+    r"|\b(?:might|could|may|maybe|perhaps|possibly|probably|likely|appears?|seems?|should|would|discretion|optional|optionally"
+    r"|if needed|as needed|where appropriate|when necessary|may be|can be)\b",
     re.IGNORECASE,
 )
 # A negation or waiver around the review term, unless the gate above turns it into a precondition.
@@ -816,6 +823,8 @@ def validate_planned_usage(
 def requires_human_review(conditions: list[str]) -> bool:
     for condition in conditions:
         if not REVIEW_REQUIRED.search(condition):
+            continue
+        if REVIEW_COMPLETED.search(condition):
             continue
         if REVIEW_OPTIONAL.search(condition):
             continue
