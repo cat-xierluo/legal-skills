@@ -64,7 +64,11 @@ def is_sha256(value: Any) -> bool:
 
 
 def file_hash(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def resolve_evidence_path(root: Path, raw_path: Any, *, relative_only: bool = False) -> Path:
@@ -500,7 +504,7 @@ def read_usage_artifact(
     case: dict[str, Any],
     plan_sha: str,
     evidence_root: Path,
-) -> tuple[dict[str, str], dict]:
+) -> tuple[dict[str, Any], dict]:
     run_id = item["run_id"]
     refs = case.get("run_receipts")
     if not isinstance(refs, list) or run_id not in refs:
@@ -542,19 +546,28 @@ def read_usage_artifact(
     if not isinstance(artifacts, list):
         raise GateInputError("run receipt must list its input and output artifacts")
     input_hash, output_hash = case["input_sha256"], case["output_sha256"]
-    has_input = False
-    has_output = False
+    has_input = has_output = False
+    verified_paths: set[Path] = set()
     for entry in artifacts:
         if not isinstance(entry, dict):
-            continue
-        if entry.get("role") == "input" and entry.get("sha256") == input_hash:
-            input_path = resolve_evidence_path(evidence_root, entry.get("path"), relative_only=True)
-            has_input |= input_path not in (artifact, manifest) and file_hash(input_path) == input_hash
-        if entry.get("role") == "output" and entry.get("path") == item["artifact"]:
-            has_output |= entry.get("sha256") == output_hash and file_hash(artifact) == output_hash
+            raise GateInputError("run receipt artifacts must each be an object")
+        role, expected_sha = entry.get("role"), entry.get("sha256")
+        if role not in ("input", "output", "supporting") or not is_sha256(expected_sha):
+            raise GateInputError("receipt artifact must declare a valid role and SHA-256")
+        relative = entry.get("path")
+        path = resolve_evidence_path(evidence_root, relative, relative_only=True)
+        if path in verified_paths:
+            raise GateInputError(f"run receipt registers the same artifact twice: {relative}")
+        verified_paths.add(path)
+        if file_hash(path) != expected_sha:
+            raise GateInputError(f"receipt artifact hash does not match file: {relative}")
+        if role == "input" and path not in (artifact, manifest) and expected_sha == input_hash:
+            has_input = True
+        if role == "output" and relative == item["artifact"] and path == artifact and expected_sha == output_hash:
+            has_output = True
     if not has_input or not has_output:
         raise GateInputError("the run needs the case-bound input and the selected output with matching hashes")
-    return {**item, "artifact_sha256": output_hash}, run
+    return {**item, "artifact_sha256": output_hash, "artifacts_verified": len(verified_paths)}, run
 
 
 def validate_planned_usage(

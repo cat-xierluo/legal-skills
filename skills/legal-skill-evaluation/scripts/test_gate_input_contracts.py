@@ -384,6 +384,10 @@ class PlannedUsageTests(unittest.TestCase):
             digest = package_gate.file_hash(self.evidence_root / path)
             self.case[f"{role}_sha256"] = self.run[f"{role}_sha256"] = digest
             self.run["artifacts"].append({"role": role, "path": path, "sha256": digest})
+        for role, name in (("output", "handoff.md"), ("supporting", "observations.txt")):
+            companion = self.evidence_root / name
+            companion.write_text(f"{role}：已核对缺失附件。", encoding="utf-8")
+            self.run["artifacts"].append({"role": role, "path": name, "sha256": package_gate.file_hash(companion)})
         self.ledger.finish(self.run["id"], self.run)
 
     def write_manifest(self):
@@ -403,10 +407,43 @@ class PlannedUsageTests(unittest.TestCase):
         self.assertEqual([], result["errors"])
         closure = result["observables"]["EVAL-CLOSURE"]
         self.assertEqual(["NOT_VERIFIED"], closure["formal_markers"])
-        self.assertEqual(
-            self.case["output_sha256"],
-            closure["usage_evidence"]["verified_uses"][self.use][0]["artifact_sha256"],
-        )
+        entry = closure["usage_evidence"]["verified_uses"][self.use][0]
+        self.assertEqual(self.case["output_sha256"], entry["artifact_sha256"])
+        self.assertEqual(4, entry["artifacts_verified"])
+
+    def test_every_sealed_companion_is_rehashed_and_restored_evidence_passes(self):
+        for name in ("handoff.md", "observations.txt"):
+            with self.subTest(evidence=name):
+                companion = self.evidence_root / name
+                original = companion.read_bytes()
+                companion.write_bytes(original + b"\nchanged")
+                self.assert_rejected("BIND-036")
+                companion.write_bytes(original)
+                held = self.evidence_root.parent / name
+                companion.rename(held)
+                self.assert_rejected("BIND-036")
+                held.rename(companion)
+                self.assertEqual([], self.validate()["errors"])
+
+    def test_extra_artifact_cannot_be_omitted_after_finish(self):
+        self.run["artifacts"].pop()
+        self.assert_rejected("BIND-037")
+
+    def test_invalid_artifact_entry_never_counts_as_evidence(self):
+        companion = self.run["artifacts"][-1]
+        for bad in (None, {**companion, "role": "unknown"}, {**companion, "sha256": "invalid"}):
+            with self.subTest(entry=bad):
+                self.run["artifacts"][-1] = bad
+                self.assert_rejected("BIND-036")
+
+    def test_duplicate_artifact_entries_are_rejected(self):
+        companion = self.run["artifacts"][-1]
+        for duplicate in (companion, {**companion, "role": "output"}):
+            with self.subTest(role=duplicate["role"]):
+                self.run["artifacts"].append(duplicate)
+                self.assert_rejected("BIND-036")
+                self.run["artifacts"].pop()
+        self.assertEqual(4, self.validate()["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"][self.use][0]["artifacts_verified"])
 
     def test_report_cannot_list_an_available_use_without_case_evidence(self):
         self.package["verdict"]["usage_evidence"].clear()
