@@ -1,6 +1,6 @@
 # 与 skill-lint 的版本化对接协议
 
-协议版本：legal-skill-evaluation-handoff/3
+协议版本：legal-skill-evaluation-handoff/4
 
 skill-lint 是通用 Skill 质量判则与门禁的权威来源；legal-skill-evaluation 消费其候选绑定结论，并继续执行法律产出质量评测。两者不复制规则，也不互相冒充正式验证者。
 
@@ -46,9 +46,43 @@ skill-lint 是通用 Skill 质量判则与门禁的权威来源；legal-skill-ev
 ### 收据回查
 
 - `evidence_receipts` 优先写证据目录内的相对路径。只有目录外另有留痕时才写 `receipt:` 或 URL 这类可追溯标识。
-- schema 1.4 评测包声明正式标记时，至少一份收据须能在证据目录内定位；只有可追溯标识不得支撑正式标记。未声明正式标记的评测包不受此限。
-- JSON 收据若带 `candidate.files` 清单（Harness 证据快照的格式），评测包门禁逐文件对照 `--candidate-root`。清单内文件缺失或哈希不符说明收据陈旧；未提供候选目录时同样拒绝。
-- 清单对照只覆盖收据已登记的文件。候选新增文件、稳定性签名是否有效、领域验收记录是否由合格评估者签署，仍须复跑 skill-lint 或由复核人查阅原件。
+- schema 1.4 每项正式标记都需要复核方查过的独立收据。Harness 取 skill-lint 的正式核验记录，指令稳定性取外部评估回执及验签结果，法律领域取合格律师或领域评估者的验收记录。依据各签发方的核验结果登记，仅完成预检或待签发时保持 `NOT_VERIFIED`。
+- 复核方用 `evaluation_package_gate.py hash` 按本轮范围复算候选。在候选目录和提交的证据目录之外保存独立索引，将每个已核实标记对应到 `evidence_receipts` 中的相对路径及该文件的 SHA-256。三项标记分别登记不同收据。
+
+```json
+{
+  "schema_version": 1,
+  "candidate_sha256": "<hash 输出的 candidate_sha256>",
+  "candidate_hash_scope": "git-tracked",
+  "receipts": {
+    "HARNESS_REVIEW_VERIFIED": {
+      "path": "reviews/harness-verify.log",
+      "sha256": "<该收据文件的 SHA-256>"
+    }
+  }
+}
+```
+
+- 复核方校验时带 `--candidate-root` 和 `--formal-review /path/to/formal-review.json`。门禁核候选、逐项对照实际文件与索引的哈希。带 `candidate.files` 的 JSON 收据还会逐文件检查清单。信任来源是复核方独立保管的索引，签发资格、签名和实际验收范围仍由复核方检查。
+- 签发 `DOMAIN_VERIFIED` 前，复核方须审核拟签发的完整评测包，将普通 `check` 输出的 `artifact_sha256` 保存为索引的 `domain_evaluation_sha256`。该值绑定报告内容，适用受众、用途或案例产物改变后须重新核定。使用普通 `check` 输出，`--stability-protocol` 使用的是原始文件哈希。
+- 发布档正式采用时，索引顶层的 `regression` 按 `fail_to_pass` 和 `pass_to_pass` 分别登记。通过的检查写 `path` 和 `sha256`，路径与报告的 `regression.receipts[].reference` 一致，文件放在证据目录内。不适用的检查写 `not_applicable_reason`，与报告中对应理由一致。
+
+```json
+{
+  "domain_evaluation_sha256": "<普通 check 输出的 artifact_sha256>",
+  "regression": {
+    "fail_to_pass": {
+      "path": "reviews/fail-to-pass.json",
+      "sha256": "<该收据文件的 SHA-256>"
+    },
+    "pass_to_pass": {
+      "not_applicable_reason": "<复核方确认的理由>"
+    }
+  }
+}
+```
+
+- `NOT_VERIFIED` 评测沿用通用收据路径检查。schema 1.0–1.3 继续用于回放历史记录。
 
 ## 三、阻断与继续评测
 

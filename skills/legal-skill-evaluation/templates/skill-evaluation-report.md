@@ -54,7 +54,7 @@
 | 指令稳定性 | INSTRUCTION_STABILITY_VERIFIED / NOT_VERIFIED | |
 | 法律领域 | DOMAIN_VERIFIED / NOT_VERIFIED | |
 
-正式证据标记（`formal_markers`）填写实际签发的标记。证据不足填写 `NOT_VERIFIED`，写清缺口和待补收据。正式标记与 `NOT_VERIFIED` 互斥。证据收据列填写 `generic_gate.evidence_receipts` 中可在证据目录内定位的相对路径；只有可追溯标识的项不得标为正式标记。
+正式证据标记（`formal_markers`）填写实际签发的标记。证据不足填写 `NOT_VERIFIED`，写清缺口和待补收据。证据收据列按 `EVAL-EVIDENCE-BINDING.gate_receipts.reviewed` 逐项填写复核方确认的相对路径。
 
 ## 3. 三份测试材料
 
@@ -121,13 +121,13 @@
 | FAIL_TO_PASS 原失败修复 | 通过 / 失败 / 未执行 / 不适用 | |
 | PASS_TO_PASS 既有通过项保持 | 通过 / 失败 / 未执行 / 不适用 | |
 
-发布档按项核查收据。未执行、失败、缺收据或不适用但理由缺失时，在正式验收栏写明缺口。
+发布档在复核方独立索引中逐项登记实际收据或确认的不适用理由，在正式验收栏写明缺口与待核项目。
 
 ## 8. 机器门禁收据
 
 ### 8.1 评测包
 
-    命令：python3 scripts/evaluation_package_gate.py check --input evaluation-package.json [--candidate-root skill-dir] [--evidence-root evidence-dir] [--run-ledger review-ledger] [--plan-receipt-sha256 pinned-sha]
+    命令：python3 scripts/evaluation_package_gate.py check --input evaluation-package.json [--candidate-root skill-dir] [--evidence-root evidence-dir] [--run-ledger review-ledger] [--plan-receipt-sha256 pinned-sha] [--formal-review reviewer-index.json]
     退出码：
     artifact_sha256：
     passed_constraint_ids / failed_constraint_ids：
