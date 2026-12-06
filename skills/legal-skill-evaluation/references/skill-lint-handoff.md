@@ -46,7 +46,7 @@ skill-lint 是通用 Skill 质量判则与门禁的权威来源；legal-skill-ev
 ### 收据回查
 
 - `evidence_receipts` 优先写证据目录内的相对路径。只有目录外另有留痕时才写 `receipt:` 或 URL 这类可追溯标识。
-- schema 1.4 每项正式标记都需要复核方查过的独立收据。Harness 取 skill-lint 的正式核验记录，指令稳定性取外部评估回执及验签结果，法律领域取合格律师或领域评估者的验收记录。依据各签发方的核验结果登记，仅完成预检或待签发时保持 `NOT_VERIFIED`。
+- schema 1.4 起每项正式标记都需要复核方查过的独立收据。Harness 取 skill-lint 的正式核验记录，指令稳定性取外部评估回执及验签结果，法律领域取合格律师或领域评估者的验收记录。依据各签发方的核验结果登记，仅完成预检或待签发时保持 `NOT_VERIFIED`。
 - 复核方用 `evaluation_package_gate.py hash` 按本轮范围复算候选。在候选目录和提交的证据目录之外保存独立索引，将每个已核实标记对应到 `evidence_receipts` 中的相对路径及该文件的 SHA-256。三项标记分别登记不同收据。
 
 ```json
@@ -124,4 +124,4 @@ skill-lint 是通用 Skill 质量判则与门禁的权威来源；legal-skill-ev
 
 裁决不会签发正式标记。需要进入发布验收时，重新按发布模式运行通用门禁；此前标为 `out-of-scope` 的 finding 必须重新进入阻断清单或取得正式证据关闭。
 
-`out-of-scope` 的 finding 不得支撑 `enter-workflow`。schema 1.4 评测包可以据此给出 `adopt-with-notes`，前提是可用用途均有实跑证据、正式标记保持 `NOT_VERIFIED`、使用条件写明人工复核。schema 1.3 及以前的评测包没有用途证据校验，仍不得据此限定采用。
+`out-of-scope` 的 finding 不得支撑 `enter-workflow`。schema 1.4 起评测包可以据此给出 `adopt-with-notes`，前提是可用用途均有实跑证据、正式标记保持 `NOT_VERIFIED`、使用条件写明人工复核。schema 1.3 及以前的评测包没有用途证据校验，仍不得据此限定采用。

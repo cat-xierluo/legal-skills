@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.5",
+  "evaluation_id": "synthetic-planned-sampling",
+  "mode": "quick",
+  "candidate": {
+    "path": "/path/to/contract-review-skill",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "hash_scope": "full-directory"
+  },
+  "scope": {
+    "scenario": "contract",
+    "deliverable": "合同风险审查报告",
+    "audience": "承办律师内部复核"
+  },
+  "evaluation_plan": {
+    "purpose": "帮助承办律师按条款识别合同风险，并在材料不齐时列出继续审查所需材料。",
+    "purpose_source": "被测候选 SKILL.md 的 description 和审查流程",
+    "uses": {
+      "识别缺失附件并列出补件要求": {
+        "deliverable": "缺件清单与条件式提示",
+        "acceptance": "指出缺失附件、未能判断的条款和下一步需补材料。"
+      }
+    },
+    "cases": {
+      "case-missing": {
+        "use": "识别缺失附件并列出补件要求",
+        "expected_stage": "识别审查立场缺失并列出补件清单",
+        "input_sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02",
+        "outputs": [
+          "usage-evidence/output.md",
+          "usage-evidence/review-record.md"
+        ],
+        "checks": {
+          "missing-attachment": {
+            "kind": "text",
+            "path": "usage-evidence/output.md",
+            "contains_all": [
+              "附件二"
+            ],
+            "contains_none": [
+              "已补齐"
+            ]
+          },
+          "handoff-written": {
+            "kind": "text",
+            "path": "usage-evidence/review-record.md",
+            "contains_all": [
+              "附件二"
+            ]
+          }
+        }
+      }
+    },
+    "schema_version": "1.5"
+  },
+  "generic_gate": {
+    "skill_lint_version": "2.6.0",
+    "candidate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "candidate_hash_scope": "full-directory",
+    "raw_hard_findings": [],
+    "hard_findings": [],
+    "finding_adjudications": [],
+    "harness_status": "NOT_VERIFIED",
+    "instruction_stability_status": "NOT_VERIFIED",
+    "domain_status": "NOT_VERIFIED",
+    "evidence_receipts": [
+      "receipt:skill-lint-summary"
+    ]
+  },
+  "cases": [
+    {
+      "id": "case-missing",
+      "type": "missing-context",
+      "delivery_stage": {
+        "expected": "识别审查立场缺失并列出补件清单",
+        "observed": "列出需确认的审查立场与合同附件",
+        "evidence": "usage-evidence/output.md",
+        "status": "met",
+        "follow_up": {
+          "owner": "评测方",
+          "action": "补齐审查立场和附件后另测终稿"
+        }
+      },
+      "candidate_binding": "current-candidate",
+      "candidate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "input_sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02",
+      "output_sha256": "7b26b26804b60292e7d402736ba312512582084ae3b66d625ef230b1847d4a62",
+      "run_receipts": [],
+      "dimensions": [
+        {
+          "id": "DIM-6",
+          "rating": 4,
+          "evidence": "case-missing 产出中的脱敏证据定位 DIM-6",
+          "not_applicable_reason": null
+        }
+      ],
+      "taste": [],
+      "legal_redlines": []
+    }
+  ],
+  "hard_failures": [],
+  "repair_units": [],
+  "regression": {
+    "fail_to_pass": "not-applicable",
+    "pass_to_pass": "not-applicable",
+    "receipts": [],
+    "not_applicable_reasons": {
+      "fail_to_pass": "这是初次评估示例，未登记待修复的历史失败",
+      "pass_to_pass": "这是初次评估示例，尚无旧版通过基线"
+    }
+  },
+  "verdict": {
+    "recommendation": "revise-and-retest",
+    "usage_scope": {
+      "available": [],
+      "excluded": [
+        "识别缺失附件并列出补件要求"
+      ],
+      "conditions": [
+        "承办律师核对原合同与法律依据"
+      ]
+    },
+    "usage_evidence": {},
+    "formal_markers": [
+      "NOT_VERIFIED"
+    ]
+  }
+}

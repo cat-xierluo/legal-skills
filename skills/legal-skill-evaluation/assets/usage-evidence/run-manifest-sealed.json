@@ -1,0 +1,47 @@
+{
+  "runs": [
+    {
+      "id": "receipt:case-missing:run-1",
+      "case_id": "case-missing",
+      "plan_sha256": "a982756303b612d77a6b7dcb13ee95858580cbc1d1b9627e533e4c4b32d66353",
+      "candidate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "input_sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02",
+      "output_sha256": "7b26b26804b60292e7d402736ba312512582084ae3b66d625ef230b1847d4a62",
+      "execution_status": "executed-pass",
+      "runner": {
+        "id": "synthetic-held-out",
+        "command": "synthetic-held-out",
+        "exit_code": 0
+      },
+      "assertions": [
+        {
+          "id": "missing-attachment",
+          "observed": "pass",
+          "evidence": "usage-evidence/output.md"
+        },
+        {
+          "id": "handoff-written",
+          "observed": "pass",
+          "evidence": "usage-evidence/review-record.md"
+        }
+      ],
+      "artifacts": [
+        {
+          "role": "input",
+          "path": "usage-evidence/input.md",
+          "sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02"
+        },
+        {
+          "role": "output",
+          "path": "usage-evidence/output.md",
+          "sha256": "7b26b26804b60292e7d402736ba312512582084ae3b66d625ef230b1847d4a62"
+        },
+        {
+          "role": "output",
+          "path": "usage-evidence/review-record.md",
+          "sha256": "36d36b459e0f0384d1b21184d84e44d3da6310d62ecbbcf81bd0a845e647d791"
+        }
+      ]
+    }
+  ]
+}

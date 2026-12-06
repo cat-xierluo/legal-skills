@@ -1,0 +1,50 @@
+{
+  "fixture_base": "evaluation-package-valid.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": [
+        "schema_version"
+      ],
+      "value": "1.5"
+    },
+    {
+      "op": "set",
+      "path": [
+        "evaluation_plan",
+        "schema_version"
+      ],
+      "value": "1.5"
+    },
+    {
+      "op": "set",
+      "path": [
+        "evaluation_plan",
+        "cases"
+      ],
+      "value": {
+        "case-familiar": {
+          "use": "按条款定位整理风险线索",
+          "expected_stage": "定位常见风险条款并解释对履约的影响",
+          "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "outputs": [],
+          "checks": {}
+        },
+        "case-peer": {
+          "use": "按条款定位整理风险线索",
+          "expected_stage": "在同类陌生合同中给出可供复核的风险线索",
+          "input_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "outputs": [],
+          "checks": {}
+        },
+        "case-missing": {
+          "use": "识别缺失附件并列出补件要求",
+          "expected_stage": "识别审查立场缺失并列出补件清单",
+          "input_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "outputs": [],
+          "checks": {}
+        }
+      }
+    }
+  ]
+}

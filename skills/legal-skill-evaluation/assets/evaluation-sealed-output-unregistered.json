@@ -1,0 +1,16 @@
+{
+  "fixture_base": "evaluation-sealed-receipt-without-ledger.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "usage_evidence",
+        "识别缺失附件并列出补件要求",
+        0,
+        "manifest"
+      ],
+      "value": "usage-evidence/run-manifest-sealed-unregistered.json"
+    }
+  ]
+}

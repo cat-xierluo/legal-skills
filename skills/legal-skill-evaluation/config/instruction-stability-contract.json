@@ -2,14 +2,14 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-skill-evaluation",
-    "version": "0.8.20"
+    "version": "0.8.21"
   },
   "producer": {
     "id": "legal-evaluation-workflow",
     "implementation_paths": [
       "SKILL.md",
       "config/capability-run-receipts.example.json",
-      "config/evaluation-package.example.json",
+      "config/evaluation-package-v1.5.example.json",
       "references/plan-run-evidence.md",
       "references/scenario-tuning-notes.md",
       "references/universal-dimensions.md",
@@ -65,7 +65,9 @@
         "historical-template-omission",
         "evaluation-duplicate-ids",
         "evaluation-stage-follow-up-missing",
-        "evaluation-plan-input-mismatch"
+        "evaluation-plan-input-mismatch",
+        "evaluation-sealed-valid",
+        "evaluation-sealed-outputs-missing"
       ],
       "historical_failure_known": true
     },
@@ -90,7 +92,13 @@
         "evaluation-gate-receipt-missing",
         "evaluation-formal-marker-without-receipt",
         "evaluation-formal-manifest-without-candidate",
-        "evaluation-formal-marker-with-receipt"
+        "evaluation-formal-marker-with-receipt",
+        "evaluation-sealed-valid",
+        "evaluation-sealed-output-unregistered",
+        "evaluation-sealed-false-assertion",
+        "evaluation-sealed-output-unchecked",
+        "evaluation-sealed-exit-code-missing",
+        "evaluation-sealed-receipt-without-ledger"
       ],
       "historical_failure_known": false
     },
@@ -113,7 +121,9 @@
         "evaluation-release-regression-not-run",
         "evaluation-usage-evidence-missing",
         "evaluation-usage-cross-case",
-        "evaluation-legacy-parked-finding-adoption"
+        "evaluation-legacy-parked-finding-adoption",
+        "evaluation-sealed-valid",
+        "evaluation-sealed-duplicate-case"
       ],
       "historical_failure_known": true
     }
@@ -530,6 +540,152 @@
         {
           "artifact_id": "evaluation-package",
           "path": "assets/evaluation-legacy-parked-finding-adoption.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-sealed-valid",
+      "kind": "positive",
+      "constraint_ids": [
+        "EVAL-REPORT-COVERAGE",
+        "EVAL-EVIDENCE-BINDING",
+        "EVAL-CLOSURE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-sealed-valid.json"
+        }
+      ],
+      "expected": "pass",
+      "expected_exit_code": 0
+    },
+    {
+      "id": "evaluation-sealed-outputs-missing",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-REPORT-COVERAGE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-sealed-outputs-missing.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-sealed-output-unregistered",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-sealed-output-unregistered.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-sealed-false-assertion",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-sealed-false-assertion.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-sealed-output-unchecked",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-sealed-output-unchecked.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-sealed-exit-code-missing",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-sealed-exit-code-missing.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-sealed-receipt-without-ledger",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-sealed-receipt-without-ledger.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-sealed-duplicate-case",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-CLOSURE"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-package-sealed-duplicate.json"
         }
       ],
       "expected": "blocked",

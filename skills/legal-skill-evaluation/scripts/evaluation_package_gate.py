@@ -7,10 +7,14 @@ import argparse
 import copy
 import hashlib
 import json
+import math
 import re
 import sqlite3
 import subprocess
 import sys
+import zipfile
+import zlib
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +26,7 @@ CONSTRAINT_BINDING = "EVAL-EVIDENCE-BINDING"
 CONSTRAINT_CLOSURE = "EVAL-CLOSURE"
 CONSTRAINT_IDS = [CONSTRAINT_COVERAGE, CONSTRAINT_BINDING, CONSTRAINT_CLOSURE]
 CASE_TYPES = {"familiar", "peer-unfamiliar", "missing-context"}
+CURRENT_SCHEMA = "1.5"
 DIMENSION_IDS = {f"DIM-{index}" for index in range(1, 7)}
 TASTE_IDS = {f"TASTE-{index}" for index in range(1, 9)}
 REGRESSION_CHECKS = ("fail_to_pass", "pass_to_pass")
@@ -93,6 +98,23 @@ NEGATED_REVIEW = re.compile(
 
 class GateInputError(Exception):
     """Raised when the input cannot be parsed as an evaluation package."""
+
+
+class ReceiptError(GateInputError):
+    """A schema 1.5 run receipt that cannot support its planned deliverable."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+CHECK_FIELDS = {
+    "text": {"contains_all", "contains_none"},
+    "json": {"equals"},
+    "same_bytes": {"same_as"},
+    "zip": {"members_all", "member_contains_all"},
+}
+CHECK_READ_LIMIT = 16 * 1024 * 1024
 
 
 def emit(payload: dict[str, Any], exit_code: int) -> None:
@@ -499,7 +521,7 @@ def incomplete_delivery_stage(
     return incomplete
 
 
-def validate_plan(plan: Any, errors: list[dict[str, str]]) -> str | None:
+def validate_plan(plan: Any, errors: list[dict[str, str]], *, sealed: bool = False) -> str | None:
     def report(code: str, message: str) -> None:
         add_error(errors, CONSTRAINT_COVERAGE, code, message)
 
@@ -507,6 +529,8 @@ def validate_plan(plan: Any, errors: list[dict[str, str]]) -> str | None:
     if not isinstance(plan, dict):
         report("PLAN-001", "evaluation_plan must be an object")
         return None
+    if sealed and plan.get("schema_version") != CURRENT_SCHEMA:
+        report("PLAN-005", f"evaluation_plan.schema_version must be {CURRENT_SCHEMA}")
     if not all(nonempty_text(plan.get(key)) for key in ("purpose", "purpose_source")):
         report("PLAN-001", "evaluation_plan needs a purpose and its source in the candidate")
     uses = plan.get("uses")
@@ -532,7 +556,140 @@ def validate_plan(plan: Any, errors: list[dict[str, str]]) -> str | None:
             or not is_sha256(spec.get("input_sha256"))
         ):
             report("PLAN-003", f"planned case {case_id!r} needs a planned use, expected stage, and input SHA-256")
+            continue
+        if not sealed:
+            continue
+        outputs, checks = spec.get("outputs"), spec.get("checks")
+        if not isinstance(outputs, list) or not all(planned_path(path) for path in outputs) or len(set(outputs)) != len(outputs):
+            report("PLAN-005", f"planned case {case_id!r} needs unique relative output paths")
+            continue
+        if not isinstance(checks, dict) or not all(
+            nonempty_text(check_id) and check_id == check_id.strip() and valid_check(check)
+            for check_id, check in checks.items()
+        ) or {check["path"] for check in checks.values()} != set(outputs):
+            report("PLAN-005", f"planned case {case_id!r} needs named checks covering exactly its outputs")
     return canonical_hash(plan) if len(errors) == initial_errors else None
+
+
+def planned_path(value: Any) -> bool:
+    return (
+        nonempty_text(value) and value == value.strip() and "\\" not in value and "\x00" not in value
+        and not any(part in ("", ".", "..") for part in value.split("/"))
+        and re.match(r"^[A-Za-z]:", value) is None
+    )
+
+
+def string_list(value: Any) -> bool:
+    return isinstance(value, list) and bool(value) and all(nonempty_text(item) for item in value)
+
+
+def strict_json_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in fields:
+            raise GateInputError("JSON contains a repeated field")
+        fields[key] = value
+    return fields
+
+
+def reject_json_constant(value: str) -> None:
+    raise GateInputError(f"JSON contains the non-standard constant {value}")
+
+
+def finite_json_float(source: str) -> float:
+    value = float(source)
+    if not math.isfinite(value):
+        raise GateInputError("JSON number exceeds the supported range")
+    return value
+
+
+def valid_check(check: Any) -> bool:
+    if not isinstance(check, dict):
+        return False
+    kind, path = check.get("kind"), check.get("path")
+    if not isinstance(kind, str) or kind not in CHECK_FIELDS or not planned_path(path):
+        return False
+    fields = set(check) - {"kind", "path"}
+    if not fields or not fields <= CHECK_FIELDS[kind]:
+        return False
+    if kind == "text":
+        return all(string_list(check[field]) for field in fields)
+    if kind == "json":
+        expected = check["equals"]
+        if not isinstance(expected, dict) or not expected:
+            return False
+        try:
+            json.dumps(expected, allow_nan=False)
+        except ValueError:
+            return False
+        return True
+    if kind == "same_bytes":
+        return planned_path(check["same_as"]) and check["same_as"] != path
+    members = check.get("member_contains_all")
+    return (
+        ("members_all" not in fields or string_list(check["members_all"]))
+        and ("member_contains_all" not in fields or (
+            isinstance(members, dict) and bool(members)
+            and all(nonempty_text(name) and string_list(needles) for name, needles in members.items())
+        ))
+    )
+
+
+def read_check_text(stream: Any) -> str:
+    data = stream.read(CHECK_READ_LIMIT + 1)
+    if len(data) > CHECK_READ_LIMIT:
+        raise GateInputError("text checked by the gate exceeds 16 MiB")
+    return data.decode("utf-8")
+
+
+def zip_member_text(text: str, name: str) -> str:
+    if name.lower().endswith((".xml", ".rels")):
+        if "<!DOCTYPE" in text:
+            raise GateInputError("XML members with a document type declaration are unsupported")
+        return " ".join(ET.fromstring(text).itertext())
+    return text
+
+
+def evaluate_check(check: dict[str, Any], registered: dict[str, tuple[Path, str]]) -> None:
+    kind, reference = check["kind"], check["path"]
+    path, digest = registered[reference]
+    if kind == "same_bytes":
+        if digest != registered[check["same_as"]][1]:
+            raise GateInputError("bytes differ from the comparison artifact")
+        return
+    if kind == "zip":
+        members = check.get("member_contains_all", {})
+        with zipfile.ZipFile(path) as archive:
+            names = archive.namelist()
+            for name in set(check.get("members_all", [])) | members.keys():
+                if names.count(name) != 1 or archive.getinfo(name).is_dir():
+                    raise GateInputError(f"ZIP member is missing, duplicated or a directory: {name}")
+            for name, needles in members.items():
+                if archive.getinfo(name).compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                    raise GateInputError(f"unsupported compression for ZIP member: {name}")
+                with archive.open(name) as stream:
+                    text = zip_member_text(read_check_text(stream), name)
+                if any(needle not in text for needle in needles):
+                    raise GateInputError(f"ZIP member text does not match: {name}")
+        return
+    with path.open("rb") as stream:
+        text = read_check_text(stream)
+    if kind == "text":
+        if (
+            any(needle not in text for needle in check.get("contains_all", []))
+            or any(needle in text for needle in check.get("contains_none", []))
+        ):
+            raise GateInputError("text does not meet the planned inclusion or exclusion check")
+    else:
+        data = json.loads(
+            text, object_pairs_hook=strict_json_fields,
+            parse_constant=reject_json_constant, parse_float=finite_json_float,
+        )
+        if not isinstance(data, dict) or any(
+            key not in data or canonical_hash(data[key]) != canonical_hash(value)
+            for key, value in check["equals"].items()
+        ):
+            raise GateInputError("JSON fields differ from the planned values")
 
 
 def read_run_record(manifest: Path, run_id: str) -> dict:
@@ -551,6 +708,8 @@ def read_usage_artifact(
     case: dict[str, Any],
     plan_sha: str,
     evidence_root: Path,
+    *,
+    planned_case: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict]:
     run_id = item["run_id"]
     refs = case.get("run_receipts")
@@ -578,6 +737,8 @@ def read_usage_artifact(
         nonempty_text(runner.get(key)) for key in ("id", "command")
     ):
         raise GateInputError("run receipt must identify the runner and its invocation")
+    if planned_case is not None and "exit_code" not in runner:
+        raise GateInputError("run receipt must record the evaluation runner exit_code")
     if "exit_code" in runner and (type(runner["exit_code"]) is not int or runner["exit_code"] != 0):
         raise GateInputError("the evaluation runner exit_code must be 0 when recorded")
     assertions = run.get("assertions")
@@ -595,6 +756,7 @@ def read_usage_artifact(
     input_hash, output_hash = case["input_sha256"], case["output_sha256"]
     has_input = has_output = False
     verified_paths: set[Path] = set()
+    registered: dict[str, tuple[Path, str]] = {}
     for entry in artifacts:
         if not isinstance(entry, dict):
             raise GateInputError("run receipt artifacts must each be an object")
@@ -608,13 +770,33 @@ def read_usage_artifact(
         verified_paths.add(path)
         if file_hash(path) != expected_sha:
             raise GateInputError(f"receipt artifact hash does not match file: {relative}")
+        registered[relative] = (path, expected_sha)
         if role == "input" and path not in (artifact, manifest) and expected_sha == input_hash:
             has_input = True
         if role == "output" and relative == item["artifact"] and path == artifact and expected_sha == output_hash:
             has_output = True
     if not has_input or not has_output:
         raise GateInputError("the run needs the case-bound input and the selected output with matching hashes")
-    return {**item, "artifact_sha256": output_hash, "artifacts_verified": len(verified_paths)}, run
+    result = {**item, "artifact_sha256": output_hash, "artifacts_verified": len(verified_paths)}
+    if planned_case is not None:
+        planned_outputs, checks = planned_case["outputs"], planned_case["checks"]
+        delivered = {entry["path"] for entry in artifacts if entry["role"] == "output"}
+        for planned in planned_outputs:
+            if planned not in delivered:
+                raise ReceiptError("BIND-044", f"planned output is not registered by the run: {planned}")
+        if item["artifact"] not in planned_outputs:
+            raise ReceiptError("BIND-044", "the selected artifact is not a planned output")
+        recorded_ids = {assertion["id"] for assertion in assertions}
+        if len(recorded_ids) != len(assertions) or checks.keys() - recorded_ids:
+            raise ReceiptError("BIND-046", "the run must record each planned check once as a passing assertion")
+        for check_id, check in checks.items():
+            try:
+                evaluate_check(check, registered)
+            except (GateInputError, OSError, ValueError, KeyError, RuntimeError, EOFError,
+                    ET.ParseError, zipfile.BadZipFile, zlib.error) as exc:
+                raise ReceiptError("BIND-045", f"planned check {check_id!r} could not be confirmed: {exc}") from exc
+        result["assertions_confirmed"] = len(checks)
+    return result, run
 
 
 def receipt_manifest(data: Any) -> list[dict[str, str]] | None:
@@ -834,8 +1016,10 @@ def validate_planned_usage(
     ledger: RunLedger | None,
     plan_receipt_sha: str | None,
     errors: list[dict[str, str]],
+    *,
+    sealed: bool = False,
 ) -> dict[str, Any]:
-    plan_sha = validate_plan(plan, errors)
+    plan_sha = validate_plan(plan, errors, sealed=sealed)
     result: dict[str, Any] = {"plan_sha256": plan_sha, "verified_uses": {}}
     if plan_sha is None:
         return result
@@ -858,6 +1042,19 @@ def validate_planned_usage(
                 errors, CONSTRAINT_COVERAGE, "PLAN-004",
                 f"case {case_id!r} input SHA-256 or expected stage differs from the plan",
             )
+    if sealed:
+        seen_evidence: dict[tuple[Any, Any, Any], str] = {}
+        for case_id, spec in planned_cases.items():
+            current = cases_by_id.get(case_id) or {}
+            key = (current.get("input_sha256"), current.get("output_sha256"), spec.get("use"))
+            if all(isinstance(part, str) and part for part in key):
+                if key in seen_evidence:
+                    add_error(
+                        errors, CONSTRAINT_CLOSURE, "CLOSE-032",
+                        f"case {case_id!r} repeats the evidence of case {seen_evidence[key]!r}",
+                    )
+                else:
+                    seen_evidence[key] = case_id
 
     evidence = verdict.get("usage_evidence")
     if not isinstance(evidence, dict) or evidence.keys() != set(scope["available"]):
@@ -901,7 +1098,12 @@ def validate_planned_usage(
                 continue
             seen_cases.add(case_id)
             try:
-                artifact_evidence, run = read_usage_artifact(item, case, plan_sha, evidence_root)
+                artifact_evidence, run = read_usage_artifact(
+                    item, case, plan_sha, evidence_root, planned_case=planned if sealed else None,
+                )
+            except ReceiptError as exc:
+                add_error(errors, CONSTRAINT_BINDING, exc.code, f"{label}: {exc}")
+                continue
             except (GateInputError, OSError, ValueError) as exc:
                 add_error(errors, CONSTRAINT_BINDING, "BIND-036", f"{label}: {exc}")
                 continue
@@ -959,20 +1161,28 @@ def validate(
     ledger: RunLedger | None = None,
     plan_receipt_sha: str | None = None,
     formal_review: Path | None = None,
+    *,
+    require_current_schema: bool = False,
 ) -> dict[str, Any]:
     errors: list[dict[str, str]] = []
     schema_version = package.get("schema_version")
-    strict_provenance = schema_version in ("1.1", "1.2", "1.3", "1.4")
-    scoped_usage = schema_version in ("1.2", "1.3", "1.4")
-    staged_evaluation = schema_version in ("1.3", "1.4")
-    planned_evaluation = schema_version == "1.4"
-    if schema_version not in ("1.0", "1.1", "1.2", "1.3", "1.4"):
+    strict_provenance = schema_version in ("1.1", "1.2", "1.3", "1.4", "1.5")
+    scoped_usage = schema_version in ("1.2", "1.3", "1.4", "1.5")
+    staged_evaluation = schema_version in ("1.3", "1.4", "1.5")
+    planned_evaluation = schema_version in ("1.4", "1.5")
+    sealed_receipts = schema_version == CURRENT_SCHEMA
+    if schema_version not in ("1.0", "1.1", "1.2", "1.3", "1.4", "1.5"):
         add_error(
             errors,
             CONSTRAINT_COVERAGE,
             "COV-000",
-            "schema_version must be 1.0, 1.1, 1.2, 1.3, or 1.4",
+            "schema_version must be 1.0, 1.1, 1.2, 1.3, 1.4, or 1.5",
         )
+    plan = package.get("evaluation_plan")
+    if not sealed_receipts and (
+        require_current_schema or (isinstance(plan, dict) and plan.get("schema_version") == CURRENT_SCHEMA)
+    ):
+        add_error(errors, CONSTRAINT_COVERAGE, "COV-000", f"current evaluations require schema {CURRENT_SCHEMA}")
     mode = package.get("mode")
     if mode not in {"quick", "standard", "release"}:
         add_error(errors, CONSTRAINT_COVERAGE, "COV-001", "mode must be quick, standard, or release")
@@ -1527,8 +1737,8 @@ def validate(
     usage_evidence = None
     if planned_evaluation and scope is not None:
         usage_evidence = validate_planned_usage(
-            package.get("evaluation_plan"), cases_by_id, verdict, scope, evidence_root,
-            ledger, plan_receipt_sha, errors,
+            plan, cases_by_id, verdict, scope, evidence_root,
+            ledger, plan_receipt_sha, errors, sealed=sealed_receipts,
         )
         if errors:
             usage_evidence["verified_uses"] = {}
@@ -1609,7 +1819,8 @@ def command_check_plan(args: argparse.Namespace) -> None:
     except (OSError, ValueError) as exc:
         emit({"status": "error", "message": str(exc)}, 2)
     errors: list[dict[str, str]] = []
-    plan_sha = validate_plan(plan, errors)
+    sealed = isinstance(plan, dict) and "schema_version" in plan
+    plan_sha = validate_plan(plan, errors, sealed=sealed)
     if errors:
         emit({"status": "fail", "errors": errors}, 3)
     result = {"status": "pass", "plan_sha256": plan_sha}
@@ -1655,6 +1866,7 @@ def command_check(args: argparse.Namespace) -> None:
             RunLedger(Path(args.run_ledger)) if args.run_ledger else None,
             args.plan_receipt_sha256,
             Path(args.formal_review) if args.formal_review else None,
+            require_current_schema=args.require_current_schema,
         )
     except (GateInputError, OSError) as exc:
         emit({"status": "error", "message": str(exc)}, 2)
@@ -1769,6 +1981,7 @@ def build_parser() -> argparse.ArgumentParser:
     check_parser.add_argument("--run-ledger", help="read the reviewer-held run ledger")
     check_parser.add_argument("--plan-receipt-sha256", help="plan receipt hash pinned by the reviewer before execution")
     check_parser.add_argument("--formal-review", help="reviewer-held index for the claimed formal markers")
+    check_parser.add_argument("--require-current-schema", action="store_true", help="reject legacy packages in a new review")
     check_parser.add_argument("--evidence-root", help="root of case artifacts and run manifests (default: input file directory)")
     check_parser.add_argument(
         "--fixture-root",
