@@ -743,7 +743,7 @@ class ParkedAdoptionTests(unittest.TestCase):
         result = self.validate()
         self.assertEqual([], result["errors"])
         closure = result["observables"]["EVAL-CLOSURE"]
-        self.assertTrue(closure["parked_finding_limited_adoption"])
+        self.assertTrue(closure["parked_adoption_guardrails_met"])
         self.assertEqual(["NOT_VERIFIED"], closure["formal_markers"])
         self.assertIn(self.use, closure["usage_evidence"]["verified_uses"])
 
@@ -758,13 +758,22 @@ class ParkedAdoptionTests(unittest.TestCase):
         for text in (
             "输出无需人工复核即可使用",
             "输出不必由律师复核",
+            "输出免复核",
+            "人工复核可选",
+            "复核可省略",
+            "不要求人工复核",
             "No human review is needed before use",
             "Review by counsel is not required",
+            "Review-free output",
+            "Human review is optional before use",
         ):
             with self.subTest(condition=text):
                 conditions[:] = ["承办律师核对原合同与法律依据", text]
                 self.assertEqual({"CLOSE-031"}, self.codes())
         self.require_review("复核前不得对外发送")
+        self.assertEqual(set(), self.codes())
+        conditions.remove("复核前不得对外发送")
+        self.require_review("可选材料由承办律师复核后使用")
         self.assertEqual(set(), self.codes())
 
     def test_parked_findings_need_a_condition_that_requires_human_review(self):
@@ -781,7 +790,7 @@ class ParkedAdoptionTests(unittest.TestCase):
         self.package["verdict"]["formal_markers"] = ["HARNESS_REVIEW_VERIFIED"]
         result = self.validate()
         self.assertEqual({"CLOSE-030"}, {item["code"] for item in result["errors"]})
-        self.assertFalse(result["observables"]["EVAL-CLOSURE"]["parked_finding_limited_adoption"])
+        self.assertFalse(result["observables"]["EVAL-CLOSURE"]["parked_adoption_guardrails_met"])
 
     def test_parked_findings_still_bar_enter_workflow(self):
         self.park_finding()

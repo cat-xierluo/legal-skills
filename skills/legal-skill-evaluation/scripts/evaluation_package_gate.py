@@ -54,9 +54,12 @@ MANIFEST_ENTRY_FIELDS = {"path", "sha256"}
 HUMAN_REVIEW_MARKERS = ("复核", "人工", "review")
 # A condition that negates the need for review does not count as a review requirement.
 NEGATED_REVIEW = re.compile(
-    r"无需|无须|不必|不需|没有|免除"
+    r"无需|无须|不必|不需|没有|免除|免复核|不要求|非必需"
+    r"|(?:复核|人工)[^。；，,]{0,6}(?:可选|可省|省略|非必需)"
+    r"|\breview[-\s]?(?:free|optional)\b"
+    r"|\boptional\b[^.;；。]{0,24}\breview"
     r"|\b(?:no|not|without|never)\b[^.;；。]{0,24}\breview"
-    r"|\breview\b[^.;；。]{0,24}\b(?:not|never)\b",
+    r"|\breview\b[^.;；。]{0,24}\b(?:not|never|optional)\b",
     re.IGNORECASE,
 )
 
@@ -1309,7 +1312,7 @@ def validate(
             "CLOSE-021",
             "historical-unbound case evidence cannot support enter-workflow",
         )
-    parked_adoption = False
+    parked_guardrails_met = False
     if out_of_scope_finding_count and recommendation in WORKFLOW_RECOMMENDATIONS:
         if recommendation == "adopt-with-notes" and planned_evaluation and scope is not None:
             raw_markers = verdict.get("formal_markers")
@@ -1318,7 +1321,7 @@ def validate(
                 if isinstance(raw_markers, list) and all(isinstance(item, str) for item in raw_markers)
                 else set()
             )
-            parked_adoption = validate_parked_adoption(scope["conditions"], claimed, errors)
+            parked_guardrails_met = validate_parked_adoption(scope["conditions"], claimed, errors)
         else:
             add_error(
                 errors,
@@ -1418,7 +1421,7 @@ def validate(
             "weak_output_present": weak_output,
             "regression_open": regression_open,
             "closure_consistent": not closure_errors,
-            "parked_finding_limited_adoption": parked_adoption,
+            "parked_adoption_guardrails_met": parked_guardrails_met,
         },
     }
     if staged_evaluation:
