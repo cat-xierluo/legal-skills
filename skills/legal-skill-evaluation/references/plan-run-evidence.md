@@ -27,7 +27,7 @@
 | `same_bytes` | 任意文件 | `same_as` 为本运行另一登记文件的相对路径 |
 | `zip` | ZIP 容器，如 XLSX | `members_all` 列出必须存在的成员，`member_contains_all` 按成员名列出必需文本。至少一项，XML 成员按解析后的文本比较 |
 
-门禁解析的文本或单个 ZIP 成员上限为 16 MiB。JSON 不接受重复字段和非有限数值。ZIP 成员文本支持不压缩或 Deflate，XML 文本须为 UTF-8 且无 `DOCTYPE`。业务解释和律师判断另记观察与人工复核。
+门禁解析的文本或单个 ZIP 成员上限为 16 MiB。JSON 字段名须唯一，数字须在支持的范围和精度内。ZIP 成员文本支持不压缩或 Deflate，XML 文本须为 UTF-8 且无 `DOCTYPE`。业务解释和律师判断另记观察与人工复核。
 
 用下列命令检查并冻结计划：
 

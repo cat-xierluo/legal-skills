@@ -958,19 +958,26 @@ class SealedReceiptTests(unittest.TestCase):
                     self.planned["outputs"] = outputs
                 self.assert_rejected("PLAN-005")
 
-    def test_check_plan_rejects_an_uncovered_output_before_creating_the_ledger(self):
+    def test_check_plan_rejects_invalid_checks_before_creating_the_ledger(self):
         del self.planned["checks"]["handoff-written"]
+        uncovered = json.dumps(self.plan)
+        self.planned["checks"]["handoff-written"] = {
+            "kind": "json", "path": "handoff.md", "equals": {"amount": "precise amount"},
+        }
+        truncated = json.dumps(self.plan).replace('"precise amount"', '1e-1000')
         path = self.evidence_root / "plan.json"
-        path.write_text(json.dumps(self.plan), encoding="utf-8")
         ledger_path = self.evidence_root.parent / "unfrozen.sqlite"
-        result = subprocess.run(
-            [sys.executable, "-B", str(ROOT / "scripts/evaluation_package_gate.py"),
-             "check-plan", "--input", str(path), "--run-ledger", str(ledger_path)],
-            capture_output=True, text=True, check=False,
-        )
-        self.assertEqual(3, result.returncode, result.stdout)
-        self.assertEqual({"PLAN-005"}, {entry["code"] for entry in json.loads(result.stdout)["errors"]})
-        self.assertFalse(ledger_path.exists())
+        for text, exit_code, diagnostic in ((uncovered, 3, "PLAN-005"), (truncated, 2, "range or precision")):
+            with self.subTest(diagnostic=diagnostic):
+                path.write_text(text, encoding="utf-8")
+                result = subprocess.run(
+                    [sys.executable, "-B", str(ROOT / "scripts/evaluation_package_gate.py"),
+                     "check-plan", "--input", str(path), "--run-ledger", str(ledger_path)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(exit_code, result.returncode, result.stdout)
+                self.assertIn(diagnostic, result.stdout)
+                self.assertFalse(ledger_path.exists())
 
     def test_changing_the_check_and_run_receipt_after_freeze_is_rejected(self):
         self.planned["checks"]["missing-attachment"]["contains_all"] = ["缺件"]
@@ -1056,6 +1063,8 @@ class SealedReceiptTests(unittest.TestCase):
             '{"status":"archived","extra":NaN}',
             '{"status":"archived","extra":{"key":1,"key":2}}',
             '{"status":"archived","extra":1e1000}',
+            '{"status":"archived","extra":1e-1000}',
+            '{"status":"archived","extra":1.0000000000000001}',
         ):
             with self.subTest(text=text):
                 path.write_text(text, encoding="utf-8")

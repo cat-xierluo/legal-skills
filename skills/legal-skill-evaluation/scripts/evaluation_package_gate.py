@@ -15,6 +15,7 @@ import sys
 import zipfile
 import zlib
 import xml.etree.ElementTree as ET
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -297,6 +298,7 @@ def load_package(
 
 def _load_package_with_origin(
     path: Path, visited: set[Path], fixture_root: Path | None,
+    *, precise: bool = False,
 ) -> tuple[dict[str, Any], Path]:
     origin = path.parent.expanduser().resolve()
     resolved = path.expanduser().resolve()
@@ -305,7 +307,10 @@ def _load_package_with_origin(
     visited.add(resolved)
 
     try:
-        raw = json.loads(resolved.read_text(encoding="utf-8"))
+        text = resolved.read_text(encoding="utf-8")
+        raw = read_precise_json(text) if precise else json.loads(text)
+        if not precise and isinstance(raw, dict) and raw.get("schema_version") == CURRENT_SCHEMA:
+            raw = read_precise_json(text)
     except FileNotFoundError as exc:
         raise GateInputError(f"input file not found: {resolved}") from exc
     except json.JSONDecodeError as exc:
@@ -324,7 +329,7 @@ def _load_package_with_origin(
     if not base_path.exists() and fixture_root is not None:
         origin = fixture_root.expanduser().resolve()
         base_path = origin / base_value
-    base, _ = _load_package_with_origin(base_path, visited, fixture_root)
+    base, _ = _load_package_with_origin(base_path, visited, fixture_root, precise=precise)
     package = copy.deepcopy(base)
     for mutation in mutations:
         if not isinstance(mutation, dict):
@@ -598,9 +603,20 @@ def reject_json_constant(value: str) -> None:
 
 def finite_json_float(source: str) -> float:
     value = float(source)
-    if not math.isfinite(value):
-        raise GateInputError("JSON number exceeds the supported range")
+    try:
+        exact = math.isfinite(value) and Decimal(source) == Decimal(str(value))
+    except InvalidOperation:
+        exact = False
+    if not exact:
+        raise GateInputError("JSON number exceeds the supported range or precision")
     return value
+
+
+def read_precise_json(text: str) -> Any:
+    return json.loads(
+        text, object_pairs_hook=strict_json_fields,
+        parse_constant=reject_json_constant, parse_float=finite_json_float,
+    )
 
 
 def valid_check(check: Any) -> bool:
@@ -681,10 +697,7 @@ def evaluate_check(check: dict[str, Any], registered: dict[str, tuple[Path, str]
         ):
             raise GateInputError("text does not meet the planned inclusion or exclusion check")
     else:
-        data = json.loads(
-            text, object_pairs_hook=strict_json_fields,
-            parse_constant=reject_json_constant, parse_float=finite_json_float,
-        )
+        data = read_precise_json(text)
         if not isinstance(data, dict) or any(
             key not in data or canonical_hash(data[key]) != canonical_hash(value)
             for key, value in check["equals"].items()
@@ -1815,11 +1828,14 @@ def command_hash(args: argparse.Namespace) -> None:
 
 def command_check_plan(args: argparse.Namespace) -> None:
     try:
-        plan = json.loads(Path(args.input).expanduser().read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        text = Path(args.input).expanduser().read_text(encoding="utf-8")
+        plan = json.loads(text)
+        sealed = isinstance(plan, dict) and "schema_version" in plan
+        if sealed:
+            plan = read_precise_json(text)
+    except (GateInputError, OSError, ValueError) as exc:
         emit({"status": "error", "message": str(exc)}, 2)
     errors: list[dict[str, str]] = []
-    sealed = isinstance(plan, dict) and "schema_version" in plan
     plan_sha = validate_plan(plan, errors, sealed=sealed)
     if errors:
         emit({"status": "fail", "errors": errors}, 3)
@@ -1858,7 +1874,9 @@ def command_check(args: argparse.Namespace) -> None:
     input_path = Path(args.input)
     fixture_root = Path(args.fixture_root) if args.fixture_root else None
     try:
-        package, origin = _load_package_with_origin(input_path, set(), fixture_root)
+        package, origin = _load_package_with_origin(
+            input_path, set(), fixture_root, precise=args.require_current_schema,
+        )
         result = validate(
             package,
             Path(args.candidate_root) if args.candidate_root else None,
