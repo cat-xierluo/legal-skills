@@ -29,6 +29,11 @@
       "op": "set",
       "path": ["verdict", "formal_markers"],
       "value": ["DOMAIN_VERIFIED"]
+    },
+    {
+      "op": "set",
+      "path": ["generic_gate", "evidence_receipts"],
+      "value": ["usage-evidence/formal-acceptance-record.md"]
     }
   ],
   "fixture_metadata": {

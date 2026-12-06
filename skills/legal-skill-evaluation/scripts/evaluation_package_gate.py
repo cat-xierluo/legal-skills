@@ -7,6 +7,7 @@ import argparse
 import copy
 import hashlib
 import json
+import re
 import sqlite3
 import subprocess
 import sys
@@ -46,6 +47,9 @@ STATUS_BY_FIELD = {
     "domain_status": {"DOMAIN_VERIFIED", "NOT_VERIFIED"},
 }
 IGNORED_PARTS = {".git", "__pycache__", ".DS_Store"}
+# Opaque receipt identifiers such as "receipt:zip-sha256" are traced outside the evidence root.
+RECEIPT_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
+MANIFEST_ENTRY_FIELDS = {"path", "sha256"}
 
 
 class GateInputError(Exception):
@@ -568,6 +572,118 @@ def read_usage_artifact(
     if not has_input or not has_output:
         raise GateInputError("the run needs the case-bound input and the selected output with matching hashes")
     return {**item, "artifact_sha256": output_hash, "artifacts_verified": len(verified_paths)}, run
+
+
+def receipt_manifest(data: Any) -> list[dict[str, str]] | None:
+    """Return the candidate file list recorded by a skill-lint harness evidence receipt."""
+    if not isinstance(data, dict) or not isinstance(data.get("candidate"), dict):
+        return None
+    files = data["candidate"].get("files")
+    if files is None:
+        return None
+    if not isinstance(files, list) or not files:
+        raise GateInputError("receipt candidate.files must be a non-empty array")
+    manifest: list[dict[str, str]] = []
+    for entry in files:
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != MANIFEST_ENTRY_FIELDS
+            or not nonempty_text(entry["path"])
+            or not is_sha256(entry["sha256"])
+        ):
+            raise GateInputError("receipt candidate.files entries need exactly a path and a SHA-256")
+        manifest.append({"path": entry["path"], "sha256": entry["sha256"].lower()})
+    return manifest
+
+
+def read_receipt_manifest(path: Path) -> list[dict[str, str]] | None:
+    """Read a JSON receipt; signed PDF, Markdown or log receipts carry no machine-readable manifest."""
+    if path.suffix.lower() != ".json":
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise GateInputError(f"JSON receipt cannot be read: {exc}") from exc
+    return receipt_manifest(data)
+
+
+def check_receipt_manifest(
+    manifest: list[dict[str, str]],
+    candidate_root: Path,
+    label: str,
+    errors: list[dict[str, str]],
+) -> None:
+    root = candidate_root.expanduser().resolve()
+    for entry in manifest:
+        try:
+            path = resolve_evidence_path(root, entry["path"], relative_only=True)
+            matches = file_hash(path) == entry["sha256"]
+        except (GateInputError, OSError) as exc:
+            add_error(
+                errors, CONSTRAINT_BINDING, "BIND-040",
+                f"{label} does not match the current candidate: {entry['path']}: {exc}",
+            )
+            return
+        if not matches:
+            add_error(
+                errors, CONSTRAINT_BINDING, "BIND-040",
+                f"{label} is stale: candidate file {entry['path']} differs from the recorded manifest",
+            )
+            return
+
+
+def validate_gate_receipts(
+    generic: dict[str, Any],
+    evidence_root: Path | None,
+    candidate_root: Path | None,
+    formal_claim: bool,
+    errors: list[dict[str, str]],
+) -> dict[str, Any]:
+    references = generic.get("evidence_receipts", [])
+    if not isinstance(references, list) or not all(nonempty_text(item) for item in references):
+        add_error(
+            errors, CONSTRAINT_BINDING, "BIND-038",
+            "generic_gate.evidence_receipts must be an array of non-empty strings",
+        )
+        references = []
+    result: dict[str, Any] = {
+        "declared": len(references), "located": [], "opaque": [], "formal_claim": formal_claim,
+    }
+    for index, reference in enumerate(references):
+        label = f"generic_gate.evidence_receipts[{index}]"
+        if RECEIPT_SCHEME.match(reference):
+            result["opaque"].append(reference)
+            continue
+        try:
+            if evidence_root is None:
+                raise GateInputError("locating receipts needs --evidence-root")
+            path = resolve_evidence_path(evidence_root, reference, relative_only=True)
+        except GateInputError as exc:
+            add_error(errors, CONSTRAINT_BINDING, "BIND-038", f"{label} cannot be located: {exc}")
+            continue
+        result["located"].append(reference)
+        if not formal_claim:
+            continue
+        try:
+            manifest = read_receipt_manifest(path)
+        except (GateInputError, OSError) as exc:
+            add_error(errors, CONSTRAINT_BINDING, "BIND-040", f"{label} is not a usable receipt: {exc}")
+            continue
+        if manifest is None:
+            continue
+        if candidate_root is None:
+            add_error(
+                errors, CONSTRAINT_BINDING, "BIND-040",
+                f"{label} records a candidate manifest, which needs --candidate-root to recheck",
+            )
+            continue
+        check_receipt_manifest(manifest, candidate_root, label, errors)
+    if formal_claim and not result["located"]:
+        add_error(
+            errors, CONSTRAINT_BINDING, "BIND-039",
+            "formal markers need at least one receipt file located under the evidence root",
+        )
+    return result
 
 
 def validate_planned_usage(
@@ -1203,6 +1319,12 @@ def validate(
         if marker in marker_set and generic.get(field) != marker:
             add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-019", f"{marker} lacks a matching generic gate status")
 
+    gate_receipts = None
+    if planned_evaluation:
+        gate_receipts = validate_gate_receipts(
+            generic, evidence_root, candidate_root, bool(marker_set - {"NOT_VERIFIED"}), errors,
+        )
+
     usage_evidence = None
     if planned_evaluation and scope is not None:
         usage_evidence = validate_planned_usage(
@@ -1239,6 +1361,7 @@ def validate(
             "candidate_hash_scope": candidate_scope,
             "generic_candidate_hash_scope": generic_scope,
             "unbound_case_count": unbound_case_count,
+            "gate_receipts": gate_receipts,
         },
         CONSTRAINT_CLOSURE: {
             "recommendation": recommendation,
