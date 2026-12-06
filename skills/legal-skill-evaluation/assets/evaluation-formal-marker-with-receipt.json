@@ -8,7 +8,7 @@
     }
   ],
   "fixture_metadata": {
-    "kind": "positive",
-    "purpose": "正式标记引用位于证据目录内的非清单类收据时通过门禁"
+    "kind": "mutation",
+    "purpose": "可定位的说明文件缺少复核方逐项确认，不足以支撑正式标记"
   }
 }

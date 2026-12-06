@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-skill-evaluation",
-    "version": "0.8.19"
+    "version": "0.8.20"
   },
   "producer": {
     "id": "legal-evaluation-workflow",
@@ -501,7 +501,7 @@
     },
     {
       "id": "evaluation-formal-marker-with-receipt",
-      "kind": "positive",
+      "kind": "mutation",
       "constraint_ids": [
         "EVAL-EVIDENCE-BINDING"
       ],
@@ -514,8 +514,8 @@
           "path": "assets/evaluation-formal-marker-with-receipt.json"
         }
       ],
-      "expected": "pass",
-      "expected_exit_code": 0
+      "expected": "blocked",
+      "expected_exit_code": 3
     },
     {
       "id": "evaluation-legacy-parked-finding-adoption",

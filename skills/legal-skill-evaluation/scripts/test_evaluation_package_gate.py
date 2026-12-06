@@ -73,6 +73,7 @@ class GateFixtureTests(unittest.TestCase):
             "evaluation-gate-receipt-missing.json": ("EVAL-EVIDENCE-BINDING", {"BIND-038"}),
             "evaluation-formal-marker-without-receipt.json": ("EVAL-EVIDENCE-BINDING", {"BIND-039"}),
             "evaluation-formal-manifest-without-candidate.json": ("EVAL-EVIDENCE-BINDING", {"BIND-040"}),
+            "evaluation-formal-marker-with-receipt.json": ("EVAL-EVIDENCE-BINDING", {"BIND-041"}),
             "evaluation-legacy-parked-finding-adoption.json": ("EVAL-CLOSURE", {"CLOSE-023"}),
         }
         for fixture, (constraint, codes) in expectations.items():

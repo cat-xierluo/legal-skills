@@ -1,7 +1,7 @@
 ---
 name: legal-skill-evaluation
 description: 法律 Skill 分层质量评测工具。消费 skill-lint 的通用质量结论，再用三份测试材料、通用六维度、场景微调和律师 taste 评估法律产出，并定位最小修复单元。本技能应在审查、回归验证或发布验收法律 Skill 时使用。不要用于代替通用 Skill lint、正式法律意见或跨场景排名。
-version: "0.8.19"
+version: "0.8.20"
 license: CC-BY-NC
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -78,7 +78,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 按 references/skill-lint-handoff.md 判断已有 skill-lint 收据能否复用。正式或发布评测优先运行当前 skill-lint；快速模式可使用 references/regularity-checklist.md 分流，但保持 NOT_VERIFIED。
 
-把实际取得或复用的 skill-lint 收据保存到证据目录，在 `generic_gate.evidence_receipts` 写其相对路径；只在目录外留有可追溯标识时才写 `receipt:` 或 URL。正式标记按这些收据填写，门禁按「schema 1.4 的报告字段」回查。
+把实际取得或复用的 skill-lint 收据保存到证据目录，在 `generic_gate.evidence_receipts` 写其相对路径。目录外的留痕可写 `receipt:` 或 URL。复核方按[交接协议](references/skill-lint-handoff.md#收据回查)逐项确认正式收据，独立保存索引。
 
 通用阻断项非空时，把建议固定为 blocked。仍可继续运行领域案例以收集修复证据，但不能用领域分数冲抵阻断项。保留通用门禁的原始 Hard Findings；人工判定误报、不适用或超出本轮模式时，逐项记录 disposition、理由与证据，不得通过删除原始 finding 形成假通过。
 
@@ -194,11 +194,11 @@ schema 1.4 的报告字段
 - `verdict.usage_evidence` 按可用用途名称分组，每项至少列一个达到预定阶段的实际案例。每条填写 `case_id`、`manifest`（运行收据 JSON 路径）、`run_id`（须出现在案例的 `run_receipts`）、`artifact`（该案实际交付的输出文件）和 `observation`（文件中的位置及符合验收点的表现）。证据不足的用途暂缓。
 - 运行收据 JSON 的 `runs[]` 对应条目记录 `id`（等于所引用的 `run_id`）、`case_id`、`plan_sha256`、`start_receipt_sha256`、`candidate_sha256`、`input_sha256`、`output_sha256`、`execution_status: executed-pass`，以及 `runner.id`、`runner.command`、`assertions[]` 和 `artifacts[]`。若记录 `runner.exit_code`，评测运行器须返回 0。每项验收断言写 `id`、`observed: pass` 和 `evidence`。命令式技能预期拒绝输入的案例，由评测运行器核对预期的错误码并报告断言结果。可在同一份能力运行收据中记录计划哈希。
 - `artifacts[]` 的每项带 `role`（`input`、`output` 或 `supporting`）、`path` 和 `sha256`。交付由多个文件组成时，把本轮验收所需的配套输出及支持文件逐项登记，同一文件只登记一次并只赋一个角色。路径以 `--evidence-root` 为根，默认使用评测包目录。门禁复算收据内每个登记文件，任一缺失、重复或哈希不符都拒绝该用途。`artifacts_verified` 为通过复算的登记条目数。评测人对照验收点核对文件登记是否完整及 `observation` 是否成立。历史复验缺少当时的计划绑定收据时，记下能回查的观察和待补证据。
-- `generic_gate.evidence_receipts` 写证据目录内的相对路径，或 `receipt:`、URL 这类可追溯标识。相对路径须能在 `--evidence-root` 下定位。声明任何正式标记时，至少引用一份位于证据目录内的收据文件，只有可追溯标识不够。引用的 JSON 收据若带 `candidate.files` 清单（如 skill-lint 的 Harness 证据快照），门禁逐文件对照 `--candidate-root`；文件缺失、哈希不符或未提供候选目录都拒绝该收据。清单对照只能发现已登记文件的改动，候选新增文件须靠复跑 skill-lint 发现。稳定性签名收据、领域验收记录等内容不由门禁判读，复核人须查阅原件。
+- `generic_gate.evidence_receipts` 的相对路径须能在 `--evidence-root` 下定位。声明正式标记时，复核方同时提供 `--candidate-root` 和独立保管的 `--formal-review` 索引。门禁按标记核对候选和各自的收据哈希，结果见 `EVAL-EVIDENCE-BINDING.gate_receipts.reviewed`。复核方须核实上游验签或律师验收原件，[交接协议](references/skill-lint-handoff.md#收据回查)说明操作。
 - 修复项与 1–2 分的维度都填写 `use_impact`，包括 `level`（`blocking` 或 `non-blocking`）、`affected_uses`（引用上述用途名称）和 `reason`（说明使用后果）。阻断项影响的用途须从可用范围中移出。
 - `cases[].delivery_stage` 写 `expected`、`observed`、`evidence` 以及 `status`（`met`、`partial`、`not-met`、`not-verified`）。未达到预期时补 `follow_up.owner`、`follow_up.action` 与 `use_impact`。按约交付补件清单可记 `met`，其后的终稿可另登记为后续工作。
 - 维度可评分时填写 1–5 分。`not-applicable` 和 `not-verified` 的维度填写 `rating: null`。两类状态也可用于 taste。`not-applicable` 须有 `not_applicable_reason`。`not-verified` 须有 `pending_evidence` 与 `use_impact`。关键待证项所涉及的用途暂缓采用。
-- 发布档正式采用的 `regression.receipts` 按检查记录 `check`（`fail_to_pass` 或 `pass_to_pass`）、`status: pass`、`reference` 和 `candidate_sha256`。确实不适用的检查在 `regression.not_applicable_reasons` 按检查名填写理由。机器门禁核对收据引用和候选对应关系，复核人要查阅实际收据。
+- 发布档正式采用的 `regression.receipts` 按检查记录 `check`（`fail_to_pass` 或 `pass_to_pass`）、`status: pass`、收据的相对路径 `reference` 和 `candidate_sha256`。确实不适用的检查在 `regression.not_applicable_reasons` 按检查名填写理由。复核方在独立索引里确认各项收据或不适用理由，门禁逐项核对。
 - 模板分别展示可用范围与正式验收状态。限定采用须写明用途和条件，正式标记按实际证据填写。
 
 ## 不可降级约束
@@ -208,6 +208,8 @@ schema 1.4 的报告字段
 
 <!-- skill-lint:constraint EVAL-EVIDENCE-BINDING -->
 标准或发布评测包必须把候选哈希及其范围、通用门禁、每个当前案例、输入 bundle 和输出绑定到同一候选与同一轮运行；历史未绑定案例必须显式降级，不得复用为当前验收收据。
+schema 1.4 的每项正式标记须对应复核方独立核定的当前候选收据，并可对照索引复算文件哈希。
+领域验收对应当前评测包的 `artifact_sha256`，报告内容或验收范围发生变化后由复核方重新核定。
 
 <!-- skill-lint:constraint EVAL-CLOSURE -->
 总体建议须与通用门禁、法律红线、用途影响、taste 和回归结果一致。通用阻断或法律红线要求 `blocked`。`enter-workflow` 仍须满足完整验收条件，发布档还须通过双回归门禁。`adopt-with-notes` 允许记录非阻断改进和暂缓用途的缺陷，前提是可用范围内无已知阻断、无 taste 失败、无已失败的回归。schema 1.4 中每项可用用途均须引用达到预期阶段的同用途案例、运行收据和实际产物，并通过独立台账的执行顺序校验。

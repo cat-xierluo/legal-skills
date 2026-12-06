@@ -400,10 +400,10 @@ def nonempty_text(value: Any) -> bool:
 
 
 def validate_release_regression(
-    regression: dict[str, Any], candidate_sha: Any, errors: list[dict[str, str]]
-) -> None:
+    regression: dict[str, Any], candidate_sha: Any, errors: list[dict[str, str]], *, exact_receipts: bool = False
+) -> dict[str, dict[str, str]]:
     receipts = regression.get("receipts", [])
-    passed: set[str] = set()
+    passed: dict[str, str] = {}
     if not isinstance(receipts, list):
         add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-026", "regression.receipts must be an array")
         receipts = []
@@ -411,6 +411,7 @@ def validate_release_regression(
         check = receipt.get("check") if isinstance(receipt, dict) else None
         if (
             check not in REGRESSION_CHECKS
+            or (exact_receipts and check in passed)
             or receipt.get("status") != "pass"
             or regression.get(check) != "pass"
             or not nonempty_text(receipt.get("reference"))
@@ -423,22 +424,25 @@ def validate_release_regression(
                 f"regression.receipts[{index}] must reference a passing check on this candidate",
             )
             continue
-        passed.add(check)
+        passed[check] = receipt["reference"]
 
     reasons = regression.get("not_applicable_reasons", {})
     if not isinstance(reasons, dict):
         add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-026", "regression.not_applicable_reasons must be an object")
         reasons = {}
+    expected_review: dict[str, dict[str, str]] = {}
     for check in REGRESSION_CHECKS:
         status = regression.get(check)
         if status == "pass" and check in passed:
-            continue
-        if status == "not-applicable" and nonempty_text(reasons.get(check)):
-            continue
-        add_error(
-            errors, CONSTRAINT_CLOSURE, "CLOSE-026",
-            f"release approval requires {check} to pass with a candidate-bound receipt or have a reason for not-applicable",
-        )
+            expected_review[check] = {"path": passed[check]}
+        elif status == "not-applicable" and nonempty_text(reasons.get(check)):
+            expected_review[check] = {"not_applicable_reason": reasons[check]}
+        else:
+            add_error(
+                errors, CONSTRAINT_CLOSURE, "CLOSE-026",
+                f"release approval requires {check} to pass with a candidate-bound receipt or have a reason for not-applicable",
+            )
+    return expected_review
 
 
 def validate_unscored_assessment(
@@ -725,6 +729,102 @@ def validate_gate_receipts(
     return result
 
 
+def verify_reviewed_file(
+    entry: Any, references: set[str], evidence_root: Path, hashes: set[str]
+) -> dict[str, str]:
+    if not isinstance(entry, dict) or set(entry) != MANIFEST_ENTRY_FIELDS:
+        raise GateInputError("the reviewed receipt needs a path and SHA-256")
+    reference, expected_sha = entry["path"], entry["sha256"]
+    if not nonempty_text(reference) or reference not in references:
+        raise GateInputError("the reviewed path must match a declared receipt")
+    if not is_sha256(expected_sha):
+        raise GateInputError("the reviewed receipt needs a SHA-256 value")
+    receipt = resolve_evidence_path(evidence_root, reference, relative_only=True)
+    actual_sha = file_hash(receipt)
+    if actual_sha != expected_sha.lower():
+        raise GateInputError("the receipt differs from the file that the reviewer checked")
+    if actual_sha in hashes:
+        raise GateInputError("the same receipt cannot support more than one verification")
+    hashes.add(actual_sha)
+    return {"path": reference, "sha256": actual_sha}
+
+
+def verify_reviewed_regression(
+    reviewed: Any,
+    expected: dict[str, dict[str, str]],
+    evidence_root: Path,
+    hashes: set[str],
+    errors: list[dict[str, str]],
+) -> None:
+    if not isinstance(reviewed, dict) or reviewed.keys() != expected.keys():
+        add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-026", "the formal review index must cover both release regressions")
+        return
+    for check, submitted in expected.items():
+        try:
+            entry = reviewed[check]
+            if "path" in submitted:
+                verify_reviewed_file(entry, {submitted["path"]}, evidence_root, hashes)
+            elif entry != submitted:
+                raise GateInputError("the reviewer must confirm this check's not-applicable reason")
+        except (GateInputError, OSError, ValueError, RuntimeError) as exc:
+            add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-026", f"{check}: {exc}")
+
+
+def verify_formal_review(
+    review_path: Path | None,
+    markers: set[str],
+    candidate_identity: dict[str, Any],
+    candidate_root: Path | None,
+    evidence_root: Path | None,
+    located_receipts: list[str],
+    errors: list[dict[str, str]],
+    *,
+    evaluation_sha: str | None,
+    release_regression: dict[str, dict[str, str]] | None,
+) -> dict[str, dict[str, str]]:
+    try:
+        if review_path is None or candidate_root is None or evidence_root is None:
+            raise GateInputError("formal markers need --formal-review, --candidate-root and an evidence root")
+        index = review_path.expanduser().resolve(strict=True)
+        if any(index.is_relative_to(root.resolve()) for root in (candidate_root, evidence_root)):
+            raise GateInputError("the formal review index must be outside the candidate and submitted evidence roots")
+        if not index.is_file():
+            raise GateInputError("the formal review index must be a file")
+        review = json.loads(index.read_text(encoding="utf-8"))
+        if (
+            not isinstance(review, dict)
+            or type(review.get("schema_version")) is not int
+            or review["schema_version"] != 1
+        ):
+            raise GateInputError("the formal review index must use schema_version 1")
+        if any(review.get(key) != expected for key, expected in candidate_identity.items()):
+            raise GateInputError("the formal review index does not match the recomputed candidate and hash scope")
+        receipts = review.get("receipts")
+        if not isinstance(receipts, dict) or not receipts.keys() <= FORMAL_MARKERS:
+            raise GateInputError("the formal review index needs receipts keyed by formal marker")
+    except (GateInputError, OSError, ValueError, RuntimeError) as exc:
+        add_error(errors, CONSTRAINT_BINDING, "BIND-041", str(exc))
+        return {}
+
+    if evaluation_sha is not None and review.get("domain_evaluation_sha256") != evaluation_sha:
+        add_error(
+            errors, CONSTRAINT_BINDING, "BIND-043",
+            "the domain acceptance does not cover this evaluation package",
+        )
+        return {}
+    verified: dict[str, dict[str, str]] = {}
+    verified_hashes: set[str] = set()
+    references = set(located_receipts)
+    for marker in sorted(markers):
+        try:
+            verified[marker] = verify_reviewed_file(receipts.get(marker), references, evidence_root, verified_hashes)
+        except (GateInputError, OSError, ValueError, RuntimeError) as exc:
+            add_error(errors, CONSTRAINT_BINDING, "BIND-042", f"{marker}: {exc}")
+    if release_regression is not None:
+        verify_reviewed_regression(review.get("regression"), release_regression, evidence_root, verified_hashes, errors)
+    return verified
+
+
 def validate_planned_usage(
     plan: Any,
     cases_by_id: dict[str, dict[str, Any]],
@@ -858,6 +958,7 @@ def validate(
     evidence_root: Path | None = None,
     ledger: RunLedger | None = None,
     plan_receipt_sha: str | None = None,
+    formal_review: Path | None = None,
 ) -> dict[str, Any]:
     errors: list[dict[str, str]] = []
     schema_version = package.get("schema_version")
@@ -1305,8 +1406,11 @@ def validate(
         add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-009", "verdict.recommendation is invalid")
     if blocker_present and recommendation != "blocked":
         add_error(errors, CONSTRAINT_CLOSURE, "CLOSE-010", "a blocker requires the blocked recommendation")
+    release_regression = None
     if mode == "release" and recommendation == "enter-workflow":
-        validate_release_regression(regression, candidate_sha, errors)
+        release_regression = validate_release_regression(
+            regression, candidate_sha, errors, exact_receipts=planned_evaluation,
+        )
     weak_output = bool(low_dimensions or taste_failed)
     open_failure = bool(weak_output or repair_units or regression_open)
     scope = None
@@ -1404,9 +1508,21 @@ def validate(
 
     gate_receipts = None
     if planned_evaluation:
+        formal_claims = marker_set & FORMAL_MARKERS
         gate_receipts = validate_gate_receipts(
-            generic, evidence_root, candidate_root, bool(marker_set - {"NOT_VERIFIED"}), errors,
+            generic, evidence_root, candidate_root, bool(formal_claims), errors,
         )
+        if formal_claims:
+            gate_receipts["reviewed"] = (
+                verify_formal_review(
+                    formal_review, formal_claims,
+                    {"candidate_sha256": recomputed_sha, "candidate_hash_scope": candidate_scope},
+                    candidate_root, evidence_root, gate_receipts["located"], errors,
+                    evaluation_sha=canonical_hash(package) if "DOMAIN_VERIFIED" in formal_claims else None,
+                    release_regression=release_regression,
+                )
+                if not errors else {}
+            )
 
     usage_evidence = None
     if planned_evaluation and scope is not None:
@@ -1416,6 +1532,8 @@ def validate(
         )
         if errors:
             usage_evidence["verified_uses"] = {}
+    if errors and gate_receipts is not None and "reviewed" in gate_receipts:
+        gate_receipts["reviewed"] = {}
 
     closure_errors = [
         item for item in errors if item["constraint_id"] == CONSTRAINT_CLOSURE
@@ -1536,6 +1654,7 @@ def command_check(args: argparse.Namespace) -> None:
             Path(args.evidence_root).expanduser().resolve() if args.evidence_root else origin,
             RunLedger(Path(args.run_ledger)) if args.run_ledger else None,
             args.plan_receipt_sha256,
+            Path(args.formal_review) if args.formal_review else None,
         )
     except (GateInputError, OSError) as exc:
         emit({"status": "error", "message": str(exc)}, 2)
@@ -1649,6 +1768,7 @@ def build_parser() -> argparse.ArgumentParser:
     check_parser.add_argument("--candidate-root")
     check_parser.add_argument("--run-ledger", help="read the reviewer-held run ledger")
     check_parser.add_argument("--plan-receipt-sha256", help="plan receipt hash pinned by the reviewer before execution")
+    check_parser.add_argument("--formal-review", help="reviewer-held index for the claimed formal markers")
     check_parser.add_argument("--evidence-root", help="root of case artifacts and run manifests (default: input file directory)")
     check_parser.add_argument(
         "--fixture-root",

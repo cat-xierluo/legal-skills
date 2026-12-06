@@ -18,6 +18,14 @@ from evaluation_run_ledger import RunLedger, RunLedgerError
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def bind_fixture_candidate(package, candidate_root):
+    digest = package_gate.candidate_snapshot(candidate_root, "full-directory")["candidate_sha256"]
+    package["candidate"]["sha256"] = digest
+    package["generic_gate"]["candidate_sha256"] = digest
+    for case in package["cases"]:
+        case["candidate_sha256"] = digest
+
+
 def legacy_scoped_package():
     payload = package_gate.load_package(ROOT / "assets/evaluation-package-valid.json")
     payload["schema_version"] = "1.3"
@@ -338,13 +346,19 @@ class StageAndApplicabilityTests(unittest.TestCase):
 
 
 class PlannedUsageTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self, *, bind_candidate=False):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.evidence_root = Path(self.directory.name) / "evidence"
         self.evidence_root.mkdir()
         self.ledger = RunLedger(Path(self.directory.name) / "review.sqlite")
         self.package = package_gate.load_package(ROOT / "config/evaluation-package.example.json")
+        self.candidate_root = None
+        if bind_candidate:
+            self.candidate_root = Path(self.directory.name) / "candidate"
+            self.candidate_root.mkdir()
+            (self.candidate_root / "SKILL.md").write_text("Synthetic candidate\n", encoding="utf-8")
+            bind_fixture_candidate(self.package, self.candidate_root)
         self.plan = self.package["evaluation_plan"]
         self.case = self.package["cases"][2]
         self.use = self.plan["cases"][self.case["id"]]["use"]
@@ -584,6 +598,7 @@ class GateReceiptTests(unittest.TestCase):
         base = Path(self.directory.name)
         self.evidence_root = base / "evidence"
         self.candidate_root = base / "candidate"
+        self.formal_review = None
         self.evidence_root.mkdir()
         (self.candidate_root / "scripts").mkdir(parents=True)
         (self.candidate_root / "SKILL.md").write_text("---\nname: synthetic\n---\n", encoding="utf-8")
@@ -593,15 +608,11 @@ class GateReceiptTests(unittest.TestCase):
         self.bind_candidate()
 
     def bind_candidate(self):
-        digest = package_gate.candidate_snapshot(self.candidate_root, "full-directory")["candidate_sha256"]
-        self.package["candidate"]["sha256"] = digest
-        self.package["generic_gate"]["candidate_sha256"] = digest
-        for case in self.package["cases"]:
-            case["candidate_sha256"] = digest
+        bind_fixture_candidate(self.package, self.candidate_root)
 
     def validate(self, candidate_root="bound"):
         root = self.candidate_root if candidate_root == "bound" else candidate_root
-        return package_gate.validate(self.package, root, self.evidence_root)
+        return package_gate.validate(self.package, root, self.evidence_root, formal_review=self.formal_review)
 
     def codes(self, candidate_root="bound"):
         return {item["code"] for item in self.validate(candidate_root)["errors"]}
@@ -632,6 +643,22 @@ class GateReceiptTests(unittest.TestCase):
     def receipts(self, *values):
         self.package["generic_gate"]["evidence_receipts"] = list(values)
 
+    def review_receipts(self, **entries):
+        self.formal_review = Path(self.directory.name) / "formal-review.json"
+        contents = {
+            "schema_version": 1,
+            "candidate_sha256": self.package["candidate"]["sha256"],
+            "candidate_hash_scope": self.package["candidate"]["hash_scope"],
+            "receipts": {
+                marker: {"path": name, "sha256": package_gate.file_hash(self.evidence_root / name)}
+                for marker, name in entries.items()
+            },
+        }
+        if "DOMAIN_VERIFIED" in self.package["verdict"]["formal_markers"]:
+            contents["domain_evaluation_sha256"] = package_gate.canonical_hash(self.package)
+        self.formal_review.write_text(json.dumps(contents), encoding="utf-8")
+        return contents
+
     def test_unverified_statuses_keep_opaque_and_located_receipts(self):
         self.assertEqual(set(), self.codes())
         located = self.write_snapshot()
@@ -660,13 +687,39 @@ class GateReceiptTests(unittest.TestCase):
         note = self.evidence_root / "acceptance.md"
         note.write_text("合成验收记录占位，不代表任何真实签发。", encoding="utf-8")
         self.receipts("acceptance.md")
+        self.assertEqual({"BIND-041"}, self.codes())
+        checked = self.review_receipts(HARNESS_REVIEW_VERIFIED="acceptance.md")
         self.assertEqual(set(), self.codes())
         observables = self.validate()["observables"][package_gate.CONSTRAINT_BINDING]["gate_receipts"]
-        self.assertEqual({"declared": 1, "located": ["acceptance.md"], "opaque": [], "formal_claim": True}, observables)
+        self.assertEqual(checked["receipts"], observables["reviewed"])
+
+    def test_each_formal_marker_needs_a_separate_receipt(self):
+        self.claim_harness_review()
+        harness, stability, domain = "harness.txt", "stability.txt", "domain.txt"
+        (self.evidence_root / harness).write_text("synthetic harness review", encoding="utf-8")
+        (self.evidence_root / stability).write_text("synthetic instruction stability review", encoding="utf-8")
+        (self.evidence_root / domain).write_text("synthetic domain review", encoding="utf-8")
+        self.receipts(harness, stability, domain)
+        self.package["generic_gate"].update(
+            instruction_stability_status="INSTRUCTION_STABILITY_VERIFIED", domain_status="DOMAIN_VERIFIED",
+        )
+        self.package["verdict"]["formal_markers"].extend(("INSTRUCTION_STABILITY_VERIFIED", "DOMAIN_VERIFIED"))
+        self.review_receipts(HARNESS_REVIEW_VERIFIED=harness)
+        self.assertEqual({"BIND-042"}, self.codes())
+        self.review_receipts(HARNESS_REVIEW_VERIFIED=harness, INSTRUCTION_STABILITY_VERIFIED=stability, DOMAIN_VERIFIED=harness)
+        self.assertEqual({"BIND-042"}, self.codes())
+        checked = self.review_receipts(HARNESS_REVIEW_VERIFIED=harness, INSTRUCTION_STABILITY_VERIFIED=stability, DOMAIN_VERIFIED=domain)
+        self.assertEqual(set(), self.codes())
+        self.assertEqual(checked["receipts"], self.validate()["observables"][package_gate.CONSTRAINT_BINDING]["gate_receipts"]["reviewed"])
+        (self.evidence_root / domain).write_bytes((self.evidence_root / harness).read_bytes())
+        self.review_receipts(HARNESS_REVIEW_VERIFIED=harness, INSTRUCTION_STABILITY_VERIFIED=stability, DOMAIN_VERIFIED=domain)
+        self.assertEqual({"BIND-042"}, self.codes())
 
     def test_manifest_receipt_is_rechecked_file_by_file(self):
         self.claim_harness_review()
-        self.receipts(self.write_snapshot())
+        receipt = self.write_snapshot()
+        self.receipts(receipt)
+        self.review_receipts(HARNESS_REVIEW_VERIFIED=receipt)
         self.assertEqual(set(), self.codes())
         script = self.candidate_root / "scripts/run.py"
         original = script.read_bytes()
@@ -681,6 +734,63 @@ class GateReceiptTests(unittest.TestCase):
                 script.write_bytes(original)
         self.bind_candidate()
         self.assertEqual(set(), self.codes())
+
+    def test_formal_review_is_external_and_bound_to_actual_candidate(self):
+        self.claim_harness_review()
+        evidence = self.evidence_root / "harness.txt"
+        evidence.write_text("synthetic harness review", encoding="utf-8")
+        self.receipts(evidence.name)
+        index = self.review_receipts(HARNESS_REVIEW_VERIFIED=evidence.name)
+        external_path = self.formal_review
+        self.assertEqual({"BIND-041"}, self.codes(candidate_root=None))
+        for directory in (self.evidence_root, self.candidate_root):
+            with self.subTest(directory=directory.name):
+                self.formal_review = directory / "formal-review.json"
+                self.formal_review.write_text(json.dumps(index), encoding="utf-8")
+                self.bind_candidate()
+                self.assertEqual({"BIND-041"}, self.codes())
+                self.formal_review.unlink()
+        self.bind_candidate()
+        self.formal_review = external_path
+        self.assertEqual(set(), self.codes())
+        (self.candidate_root / "SKILL.md").write_text("new candidate bytes", encoding="utf-8")
+        self.bind_candidate()
+        self.assertEqual({"BIND-041"}, self.codes())
+
+    def test_formal_review_rejects_unlisted_or_changed_receipts(self):
+        self.claim_harness_review()
+        reviewed = self.evidence_root / "reviewed.txt"
+        other = self.evidence_root / "other.txt"
+        reviewed.write_text("original", encoding="utf-8")
+        other.write_text("another receipt", encoding="utf-8")
+        self.review_receipts(HARNESS_REVIEW_VERIFIED=reviewed.name)
+        self.receipts(other.name)
+        self.assertEqual({"BIND-042"}, self.codes())
+        self.receipts(reviewed.name)
+        self.assertEqual(set(), self.codes())
+        reviewed.write_text("changed", encoding="utf-8")
+        result = self.validate()
+        self.assertEqual({"BIND-042"}, {item["code"] for item in result["errors"]})
+        self.assertEqual({}, result["observables"][package_gate.CONSTRAINT_BINDING]["gate_receipts"]["reviewed"])
+
+    def test_domain_acceptance_cannot_be_reused_for_another_report(self):
+        seal = self.evidence_root / "domain.txt"
+        seal.write_text("synthetic domain acceptance for this evaluation", encoding="utf-8")
+        self.package["generic_gate"]["domain_status"] = "DOMAIN_VERIFIED"
+        self.package["verdict"]["formal_markers"] = ["DOMAIN_VERIFIED"]
+        self.receipts(seal.name)
+        self.review_receipts(DOMAIN_VERIFIED=seal.name)
+        self.assertEqual(set(), self.codes())
+        for target, field, substitute in (
+            (self.package["scope"], "audience", "对外发送"),
+            (self.package["scope"], "deliverable", "正式结论"),
+            (self.package["cases"][0], "output_sha256", "5" * 64),
+        ):
+            with self.subTest(field=field):
+                original = target[field]
+                target[field] = substitute
+                self.assertEqual({"BIND-043"}, self.codes())
+                target[field] = original
 
     def test_manifest_receipt_needs_candidate_root_and_well_formed_json(self):
         self.claim_harness_review()
@@ -709,7 +819,82 @@ class GateReceiptTests(unittest.TestCase):
         self.claim_harness_review()
         self.receipts("missing.json")
         self.package["schema_version"] = "1.3"
-        self.assertTrue(self.codes().isdisjoint({"BIND-038", "BIND-039", "BIND-040"}))
+        self.assertTrue(self.codes().isdisjoint({"BIND-038", "BIND-039", "BIND-040", "BIND-041", "BIND-042"}))
+
+
+class ReviewedReleaseTests(unittest.TestCase):
+    def setUp(self):
+        PlannedUsageTests.setUp(self, bind_candidate=True)
+        self.package["mode"] = "release"
+        markers = {
+            "harness_status": "HARNESS_REVIEW_VERIFIED",
+            "instruction_stability_status": "INSTRUCTION_STABILITY_VERIFIED",
+            "domain_status": "DOMAIN_VERIFIED",
+        }
+        self.package["generic_gate"].update(markers)
+        self.package["verdict"].update(recommendation="enter-workflow", formal_markers=list(markers.values()))
+        self.marker_paths = {marker: f"{field}.txt" for field, marker in markers.items()}
+        for filename in self.marker_paths.values():
+            (self.evidence_root / filename).write_text(f"Synthetic {filename}", encoding="utf-8")
+        self.package["generic_gate"]["evidence_receipts"] = list(self.marker_paths.values())
+        self.package["regression"] = {check: "pass" for check in package_gate.REGRESSION_CHECKS}
+        self.package["regression"]["receipts"] = [
+            {"check": check, "status": "pass", "reference": f"{check}.txt", "candidate_sha256": self.case["candidate_sha256"]}
+            for check in package_gate.REGRESSION_CHECKS
+        ]
+        self.regression_review = {}
+        for item in self.package["regression"]["receipts"]:
+            filename = item["reference"]
+            artifact = self.evidence_root / filename
+            artifact.write_text(f"Synthetic regression {filename}", encoding="utf-8")
+            self.regression_review[item["check"]] = {"path": filename, "sha256": package_gate.file_hash(artifact)}
+        self.write_manifest()
+        self.write_review()
+
+    write_manifest = PlannedUsageTests.write_manifest
+
+    def write_review(self):
+        index = GateReceiptTests.review_receipts(self, **self.marker_paths)
+        index["regression"] = self.regression_review
+        self.formal_review.write_text(json.dumps(index), encoding="utf-8")
+
+    def codes(self):
+        result = package_gate.validate(
+            self.package, self.candidate_root, self.evidence_root, self.ledger, self.pinned_plan, self.formal_review,
+        )
+        return {error["code"] for error in result["errors"]}
+
+    def test_reviewed_files_are_required_for_both_regressions(self):
+        self.assertEqual(set(), self.codes())
+        receipt = self.evidence_root / "fail_to_pass.txt"
+        original = receipt.read_bytes()
+        receipt.write_bytes(original + b"\nchanged")
+        self.assertEqual({"CLOSE-026"}, self.codes())
+        receipt.unlink()
+        self.assertEqual({"CLOSE-026"}, self.codes())
+        receipt.write_bytes(original)
+        self.assertEqual(set(), self.codes())
+        del self.regression_review["pass_to_pass"]
+        self.write_review()
+        self.assertEqual({"CLOSE-026"}, self.codes())
+
+    def test_two_phases_cannot_reuse_the_same_file(self):
+        self.package["regression"]["receipts"][1]["reference"] = "fail_to_pass.txt"
+        self.regression_review["pass_to_pass"] = self.regression_review["fail_to_pass"]
+        self.write_review()
+        self.assertEqual({"CLOSE-026"}, self.codes())
+
+    def test_regression_exemption_needs_the_reviewers_matching_reason(self):
+        regression = self.package["regression"]
+        reason = "This synthetic fixture has no historical failure case."
+        regression["fail_to_pass"] = "not-applicable"
+        regression["receipts"].pop(0)
+        regression["not_applicable_reasons"] = {"fail_to_pass": reason}
+        self.write_review()
+        self.assertEqual({"CLOSE-026"}, self.codes())
+        self.regression_review["fail_to_pass"] = {"not_applicable_reason": reason}
+        self.write_review()
+        self.assertEqual(set(), self.codes())
 
 
 class ParkedAdoptionTests(unittest.TestCase):
