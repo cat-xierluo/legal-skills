@@ -762,19 +762,34 @@ class ParkedAdoptionTests(unittest.TestCase):
             "人工复核可选",
             "复核可省略",
             "不要求人工复核",
+            "可不经复核",
+            "不经复核也可使用",
+            "未经复核即可使用",
+            "不经过律师复核",
+            "暂不安排人工复核",
+            "人工复核由使用者自行决定",
             "No human review is needed before use",
             "Review by counsel is not required",
             "Review-free output",
             "Human review is optional before use",
+            "Review is unnecessary",
+            "skip human review",
+            "Human review may be waived",
+            "exempt from review",
+            "unreviewed output",
         ):
             with self.subTest(condition=text):
                 conditions[:] = ["承办律师核对原合同与法律依据", text]
                 self.assertEqual({"CLOSE-031"}, self.codes())
-        self.require_review("复核前不得对外发送")
-        self.assertEqual(set(), self.codes())
-        conditions.remove("复核前不得对外发送")
-        self.require_review("可选材料由承办律师复核后使用")
-        self.assertEqual(set(), self.codes())
+        for text in (
+            "复核前不得对外发送",
+            "可选材料由承办律师复核后使用",
+            "每次输出都经过人工复核",
+            "承办律师复核后方可对外",
+        ):
+            with self.subTest(review_condition=text):
+                conditions[:] = ["承办律师核对原合同与法律依据", text]
+                self.assertEqual(set(), self.codes())
 
     def test_parked_findings_need_a_condition_that_requires_human_review(self):
         self.park_finding()

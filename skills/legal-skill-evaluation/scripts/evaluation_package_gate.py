@@ -54,12 +54,16 @@ MANIFEST_ENTRY_FIELDS = {"path", "sha256"}
 HUMAN_REVIEW_MARKERS = ("复核", "人工", "review")
 # A condition that negates the need for review does not count as a review requirement.
 NEGATED_REVIEW = re.compile(
-    r"无需|无须|不必|不需|没有|免除|免复核|不要求|非必需"
-    r"|(?:复核|人工)[^。；，,]{0,6}(?:可选|可省|省略|非必需)"
+    # Chinese: a negation right before the review term, a named waiver anywhere, or optionality after it.
+    r"(?:不|未|没|无|非|免)[^。；，,]{0,2}(?:复核|人工)"
+    r"|无需|无须|不必|不需|没有|免除|免复核|不要求|非必需|不经|未经|没经|可不|略过|跳过"
+    r"|(?:复核|人工)[^。；，,]{0,8}(?:可选|可省|省略|非必需|不必要|不需要|不必|不是必须|非必须|可免|可跳过|可略|自行决定|视情况|酌情)"
+    # English: negation, waiver or optionality around "review".
+    r"|\b(?:no|not|without|never|skip|skips|skipped|skipping|waive|waived|waiver|exempt|dispense|dispensed|dispensing|unreviewed)\b[^.;；。]{0,24}\breview"
     r"|\breview[-\s]?(?:free|optional)\b"
     r"|\boptional\b[^.;；。]{0,24}\breview"
-    r"|\b(?:no|not|without|never)\b[^.;；。]{0,24}\breview"
-    r"|\breview\b[^.;；。]{0,24}\b(?:not|never|optional)\b",
+    r"|\bunreviewed\b|\bnon[-\s]?reviewed\b"
+    r"|\breview\b[^.;；。]{0,24}\b(?:not|never|optional|unnecessary|unneeded|waived|skipped|discretion)\b",
     re.IGNORECASE,
 )
 
