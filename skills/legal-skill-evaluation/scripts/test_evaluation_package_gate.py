@@ -85,6 +85,7 @@ class GateFixtureTests(unittest.TestCase):
             "evaluation-sealed-outputs-missing.json": ("EVAL-REPORT-COVERAGE", {"PLAN-005"}),
             "evaluation-sealed-output-unregistered.json": ("EVAL-EVIDENCE-BINDING", {"BIND-044"}),
             "evaluation-sealed-false-assertion.json": ("EVAL-EVIDENCE-BINDING", {"BIND-045"}),
+            "evaluation-sealed-comparison-drift.json": ("EVAL-EVIDENCE-BINDING", {"BIND-045"}),
             "evaluation-sealed-output-unchecked.json": ("EVAL-EVIDENCE-BINDING", {"BIND-046"}),
             "evaluation-sealed-exit-code-missing.json": ("EVAL-EVIDENCE-BINDING", {"BIND-036"}),
             "evaluation-sealed-receipt-without-ledger.json": ("EVAL-EVIDENCE-BINDING", {"BIND-037"}),

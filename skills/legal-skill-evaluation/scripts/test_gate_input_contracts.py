@@ -1054,6 +1054,54 @@ class SealedReceiptTests(unittest.TestCase):
         self.assertEqual(4, entry["assertions_confirmed"])
         self.assertEqual(7, entry["artifacts_verified"])
 
+    def test_same_bytes_uses_the_frozen_reference_even_when_the_two_files_agree(self):
+        delivered = self.evidence_root / "handoff.md"
+        reference = self.evidence_root / "reference.md"
+        reference.write_bytes(delivered.read_bytes())
+        reference_entry = {"role": "input", "path": reference.name, "sha256": package_gate.file_hash(reference)}
+        self.run["artifacts"].append(reference_entry)
+        self.planned["checks"]["handoff-written"] = {
+            "kind": "same_bytes", "path": delivered.name, "same_as": reference.name,
+        }
+        self.seal()
+        self.assert_rejected("BIND-045")
+        self.planned["reference_sha256"] = {reference.name: reference_entry["sha256"]}
+        self.seal()
+        self.assertEqual([], self.validate()["errors"])
+
+        replacement = "合成替换稿\n".encode()
+        reference.write_bytes(replacement)
+        delivered.write_bytes(replacement)
+        delivered_entry = next(item for item in self.run["artifacts"] if item["path"] == delivered.name)
+        delivered_entry["sha256"] = reference_entry["sha256"] = package_gate.file_hash(reference)
+        frozen_plan_sha = self.run["plan_sha256"]
+        for role in ("input", "supporting"):
+            with self.subTest(role=role):
+                reference_entry["role"] = role
+                self.seal()
+                self.assertEqual(frozen_plan_sha, self.run["plan_sha256"])
+                self.assert_rejected("BIND-045")
+
+    def test_same_bytes_can_compare_to_the_case_input_without_a_separate_pin(self):
+        delivered = self.evidence_root / "handoff.md"
+        delivered.write_bytes((self.evidence_root / "input.md").read_bytes())
+        entry = next(item for item in self.run["artifacts"] if item["path"] == delivered.name)
+        entry["sha256"] = package_gate.file_hash(delivered)
+        self.planned["checks"]["handoff-written"] = {
+            "kind": "same_bytes", "path": delivered.name, "same_as": "input.md",
+        }
+        self.seal()
+        self.assertEqual([], self.validate()["errors"])
+
+    def test_plan_rejects_invalid_or_unused_reference_hashes(self):
+        self.planned["checks"]["handoff-written"] = {
+            "kind": "same_bytes", "path": "handoff.md", "same_as": "input.md",
+        }
+        for hashes in ([], {"input.md": "invalid"}, {"unreferenced.md": self.case["input_sha256"]}):
+            with self.subTest(hashes=hashes):
+                self.planned["reference_sha256"] = hashes
+                self.assert_rejected("PLAN-005")
+
     def test_ambiguous_json_cannot_confirm_the_planned_fields(self):
         self.register_extra_artifacts()
         path = self.evidence_root / "receipt.json"

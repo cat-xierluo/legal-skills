@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-skill-evaluation",
-    "version": "0.8.21"
+    "version": "0.8.22"
   },
   "producer": {
     "id": "legal-evaluation-workflow",
@@ -96,6 +96,7 @@
         "evaluation-sealed-valid",
         "evaluation-sealed-output-unregistered",
         "evaluation-sealed-false-assertion",
+        "evaluation-sealed-comparison-drift",
         "evaluation-sealed-output-unchecked",
         "evaluation-sealed-exit-code-missing",
         "evaluation-sealed-receipt-without-ledger"
@@ -614,6 +615,24 @@
         {
           "artifact_id": "evaluation-package",
           "path": "assets/evaluation-sealed-false-assertion.json"
+        }
+      ],
+      "expected": "blocked",
+      "expected_exit_code": 3
+    },
+    {
+      "id": "evaluation-sealed-comparison-drift",
+      "kind": "mutation",
+      "constraint_ids": [
+        "EVAL-EVIDENCE-BINDING"
+      ],
+      "checker_ids": [
+        "evaluation-package-gate"
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "evaluation-package",
+          "path": "assets/evaluation-sealed-comparison-drift.json"
         }
       ],
       "expected": "blocked",
