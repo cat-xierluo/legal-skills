@@ -1,0 +1,92 @@
+{
+  "fixture_base": "evaluation-package-available-without-ledger.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": [
+        "schema_version"
+      ],
+      "value": "1.5"
+    },
+    {
+      "op": "set",
+      "path": [
+        "evaluation_plan"
+      ],
+      "value": {
+        "purpose": "帮助承办律师按条款识别合同风险，并在材料不齐时列出继续审查所需材料。",
+        "purpose_source": "被测候选 SKILL.md 的 description 和审查流程",
+        "uses": {
+          "按条款定位整理风险线索": {
+            "deliverable": "带条款定位的内部风险清单",
+            "acceptance": "原合同可定位对应条款，说明该条款的履约影响。"
+          },
+          "识别缺失附件并列出补件要求": {
+            "deliverable": "缺件清单与条件式提示",
+            "acceptance": "指出缺失附件、未能判断的条款和下一步需补材料。"
+          },
+          "单独签发正式法律意见": {
+            "deliverable": "供签发的正式法律意见",
+            "acceptance": "逐条核对法源和合同原件，由承办律师复核。"
+          }
+        },
+        "cases": {
+          "case-familiar": {
+            "use": "按条款定位整理风险线索",
+            "expected_stage": "定位常见风险条款并解释对履约的影响",
+            "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "outputs": [],
+            "checks": {}
+          },
+          "case-peer": {
+            "use": "按条款定位整理风险线索",
+            "expected_stage": "在同类陌生合同中给出可供复核的风险线索",
+            "input_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "outputs": [],
+            "checks": {}
+          },
+          "case-missing": {
+            "use": "识别缺失附件并列出补件要求",
+            "expected_stage": "识别审查立场缺失并列出补件清单",
+            "input_sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02",
+            "outputs": [
+              "usage-evidence/output.md",
+              "usage-evidence/review-record.md"
+            ],
+            "checks": {
+              "missing-attachment": {
+                "kind": "text",
+                "path": "usage-evidence/output.md",
+                "contains_all": [
+                  "附件二"
+                ],
+                "contains_none": [
+                  "已补齐"
+                ]
+              },
+              "handoff-written": {
+                "kind": "text",
+                "path": "usage-evidence/review-record.md",
+                "contains_all": [
+                  "附件二"
+                ]
+              }
+            }
+          }
+        },
+        "schema_version": "1.5"
+      }
+    },
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "usage_evidence",
+        "识别缺失附件并列出补件要求",
+        0,
+        "manifest"
+      ],
+      "value": "usage-evidence/run-manifest-sealed.json"
+    }
+  ]
+}

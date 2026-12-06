@@ -1,0 +1,52 @@
+{
+  "fixture_base": "evaluation-sealed-receipt-without-ledger.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": [
+        "verdict",
+        "usage_evidence",
+        "识别缺失附件并列出补件要求",
+        0,
+        "manifest"
+      ],
+      "value": "usage-evidence/run-manifest-sealed-false-assertion.json"
+    },
+    {
+      "op": "set",
+      "path": [
+        "evaluation_plan",
+        "cases",
+        "case-missing"
+      ],
+      "value": {
+        "use": "识别缺失附件并列出补件要求",
+        "expected_stage": "识别审查立场缺失并列出补件清单",
+        "input_sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02",
+        "outputs": [
+          "usage-evidence/output.md",
+          "usage-evidence/review-record.md"
+        ],
+        "checks": {
+          "missing-attachment": {
+            "kind": "text",
+            "path": "usage-evidence/output.md",
+            "contains_all": [
+              "附件四"
+            ],
+            "contains_none": [
+              "附件三"
+            ]
+          },
+          "handoff-written": {
+            "kind": "text",
+            "path": "usage-evidence/review-record.md",
+            "contains_all": [
+              "附件二"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

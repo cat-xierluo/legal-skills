@@ -1,0 +1,107 @@
+{
+  "fixture_base": "../config/evaluation-package-v1.5.example.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": [
+        "cases"
+      ],
+      "value": [
+        {
+          "id": "case-missing",
+          "type": "missing-context",
+          "delivery_stage": {
+            "expected": "识别审查立场缺失并列出补件清单",
+            "observed": "列出需确认的审查立场与合同附件",
+            "evidence": "usage-evidence/output.md",
+            "status": "met",
+            "follow_up": {
+              "owner": "评测方",
+              "action": "补齐审查立场和附件后另测终稿"
+            }
+          },
+          "candidate_binding": "current-candidate",
+          "candidate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "input_sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02",
+          "output_sha256": "7b26b26804b60292e7d402736ba312512582084ae3b66d625ef230b1847d4a62",
+          "run_receipts": [],
+          "dimensions": [
+            {
+              "id": "DIM-6",
+              "rating": 4,
+              "evidence": "case-missing 产出中的脱敏证据定位 DIM-6",
+              "not_applicable_reason": null
+            }
+          ],
+          "taste": [],
+          "legal_redlines": []
+        },
+        {
+          "id": "case-duplicate",
+          "type": "missing-context",
+          "delivery_stage": {
+            "expected": "识别审查立场缺失并列出补件清单",
+            "observed": "列出需确认的审查立场与合同附件",
+            "evidence": "usage-evidence/output.md",
+            "status": "met",
+            "follow_up": {
+              "owner": "评测方",
+              "action": "补齐审查立场和附件后另测终稿"
+            }
+          },
+          "candidate_binding": "current-candidate",
+          "candidate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "input_sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02",
+          "output_sha256": "7b26b26804b60292e7d402736ba312512582084ae3b66d625ef230b1847d4a62",
+          "run_receipts": [],
+          "dimensions": [
+            {
+              "id": "DIM-6",
+              "rating": 4,
+              "evidence": "case-missing 产出中的脱敏证据定位 DIM-6",
+              "not_applicable_reason": null
+            }
+          ],
+          "taste": [],
+          "legal_redlines": []
+        }
+      ]
+    },
+    {
+      "op": "set",
+      "path": [
+        "evaluation_plan",
+        "cases",
+        "case-duplicate"
+      ],
+      "value": {
+        "use": "识别缺失附件并列出补件要求",
+        "expected_stage": "识别审查立场缺失并列出补件清单",
+        "input_sha256": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02",
+        "outputs": [
+          "usage-evidence/output.md",
+          "usage-evidence/review-record.md"
+        ],
+        "checks": {
+          "missing-attachment": {
+            "kind": "text",
+            "path": "usage-evidence/output.md",
+            "contains_all": [
+              "附件二"
+            ],
+            "contains_none": [
+              "已补齐"
+            ]
+          },
+          "handoff-written": {
+            "kind": "text",
+            "path": "usage-evidence/review-record.md",
+            "contains_all": [
+              "附件二"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

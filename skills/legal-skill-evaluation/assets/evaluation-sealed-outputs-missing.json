@@ -1,0 +1,14 @@
+{
+  "fixture_base": "evaluation-package-sealed-valid.json",
+  "mutations": [
+    {
+      "op": "remove",
+      "path": [
+        "evaluation_plan",
+        "cases",
+        "case-familiar",
+        "outputs"
+      ]
+    }
+  ]
+}

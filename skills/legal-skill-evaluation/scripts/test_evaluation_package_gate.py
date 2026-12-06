@@ -59,6 +59,13 @@ class GateFixtureTests(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertEqual("pass", payload["status"])
 
+    def test_sealed_schema_packages_pass_in_standard_and_quick_modes(self) -> None:
+        for fixture in ("evaluation-package-sealed-valid.json", ROOT / "config/evaluation-package-v1.5.example.json"):
+            with self.subTest(fixture=fixture):
+                code, payload = self.run_gate(fixture, "--require-current-schema")
+                self.assertEqual(0, code)
+                self.assertEqual("pass", payload["status"])
+
     def test_public_mutations_only_report_the_intended_errors(self) -> None:
         expectations = {
             "evaluation-package-release-regression-not-run.json": ("EVAL-CLOSURE", {"CLOSE-026"}),
@@ -75,6 +82,13 @@ class GateFixtureTests(unittest.TestCase):
             "evaluation-formal-manifest-without-candidate.json": ("EVAL-EVIDENCE-BINDING", {"BIND-040"}),
             "evaluation-formal-marker-with-receipt.json": ("EVAL-EVIDENCE-BINDING", {"BIND-041"}),
             "evaluation-legacy-parked-finding-adoption.json": ("EVAL-CLOSURE", {"CLOSE-023"}),
+            "evaluation-sealed-outputs-missing.json": ("EVAL-REPORT-COVERAGE", {"PLAN-005"}),
+            "evaluation-sealed-output-unregistered.json": ("EVAL-EVIDENCE-BINDING", {"BIND-044"}),
+            "evaluation-sealed-false-assertion.json": ("EVAL-EVIDENCE-BINDING", {"BIND-045"}),
+            "evaluation-sealed-output-unchecked.json": ("EVAL-EVIDENCE-BINDING", {"BIND-046"}),
+            "evaluation-sealed-exit-code-missing.json": ("EVAL-EVIDENCE-BINDING", {"BIND-036"}),
+            "evaluation-sealed-receipt-without-ledger.json": ("EVAL-EVIDENCE-BINDING", {"BIND-037"}),
+            "evaluation-package-sealed-duplicate.json": ("EVAL-CLOSURE", {"CLOSE-032"}),
         }
         for fixture, (constraint, codes) in expectations.items():
             with self.subTest(fixture=fixture), tempfile.TemporaryDirectory() as directory:

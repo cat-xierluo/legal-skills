@@ -5,10 +5,13 @@ import copy
 import json
 import sqlite3
 import subprocess
+import copy
+import struct
 import sys
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 
 import evaluation_package_gate as package_gate
 import semantic_micro_case_gate as semantic_gate
@@ -895,6 +898,252 @@ class ReviewedReleaseTests(unittest.TestCase):
         self.regression_review["fail_to_pass"] = {"not_applicable_reason": reason}
         self.write_review()
         self.assertEqual(set(), self.codes())
+
+
+class SealedReceiptTests(unittest.TestCase):
+    """schema 1.5: plans pre-register deliverables and the gate recomputes assertions."""
+
+    def setUp(self):
+        PlannedUsageTests.setUp(self)
+        self.package["schema_version"] = "1.5"
+        self.plan["schema_version"] = "1.5"
+        self.seals = 0
+        for spec in self.plan["cases"].values():
+            spec.update(outputs=[], checks={})
+        self.planned = self.plan["cases"][self.case["id"]]
+        self.planned.update(outputs=["output.md", "handoff.md"], checks={
+            "missing-attachment": {
+                "kind": "text", "path": "output.md", "contains_all": ["附件二"], "contains_none": ["已补齐"],
+            },
+            "handoff-written": {"kind": "text", "path": "handoff.md", "contains_all": ["缺失附件"]},
+        })
+        self.record_assertions()
+        self.seal()
+
+    def record_assertions(self):
+        self.run["assertions"] = [
+            {"id": identifier, "observed": "pass", "evidence": check["path"]}
+            for identifier, check in self.planned["checks"].items()
+        ]
+
+    def seal(self):
+        self.seals += 1
+        self.ledger = RunLedger(Path(self.directory.name) / f"sealed-{self.seals}.sqlite")
+        self.run["plan_sha256"] = package_gate.canonical_hash(self.plan)
+        inputs = {case_id: case["input_sha256"] for case_id, case in self.plan["cases"].items()}
+        freeze = self.ledger.freeze(self.run["plan_sha256"], inputs)
+        self.pinned_plan = package_gate.canonical_hash(freeze)
+        started = self.ledger.start(self.run["id"], self.case["id"], self.case["candidate_sha256"], self.case["input_sha256"])
+        self.run["start_receipt_sha256"] = package_gate.canonical_hash(started)
+        self.ledger.finish(self.run["id"], self.run)
+
+    write_manifest = PlannedUsageTests.write_manifest
+    validate = PlannedUsageTests.validate
+    assert_rejected = PlannedUsageTests.assert_rejected
+
+    def test_sealed_receipt_passes_and_counts_recomputed_assertions(self):
+        result = self.validate()
+        self.assertEqual([], result["errors"])
+        entry = result["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"][self.use][0]
+        self.assertEqual(2, entry["assertions_confirmed"])
+
+    def test_planned_case_must_pre_register_its_outputs(self):
+        for outputs in (
+            None, [], "output.md", ["/tmp/output.md"], ["../output.md"],
+            ["a/./output.md"], ["output.md", "output.md"], [" output.md"], [["output.md"]],
+        ):
+            with self.subTest(outputs=outputs):
+                self.planned.pop("outputs", None)
+                if outputs is not None:
+                    self.planned["outputs"] = outputs
+                self.assert_rejected("PLAN-005")
+
+    def test_check_plan_rejects_invalid_checks_before_creating_the_ledger(self):
+        del self.planned["checks"]["handoff-written"]
+        uncovered = json.dumps(self.plan)
+        self.planned["checks"]["handoff-written"] = {
+            "kind": "json", "path": "handoff.md", "equals": {"amount": "precise amount"},
+        }
+        truncated = json.dumps(self.plan).replace('"precise amount"', '1e-1000')
+        path = self.evidence_root / "plan.json"
+        ledger_path = self.evidence_root.parent / "unfrozen.sqlite"
+        for text, exit_code, diagnostic in ((uncovered, 3, "PLAN-005"), (truncated, 2, "range or precision")):
+            with self.subTest(diagnostic=diagnostic):
+                path.write_text(text, encoding="utf-8")
+                result = subprocess.run(
+                    [sys.executable, "-B", str(ROOT / "scripts/evaluation_package_gate.py"),
+                     "check-plan", "--input", str(path), "--run-ledger", str(ledger_path)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(exit_code, result.returncode, result.stdout)
+                self.assertIn(diagnostic, result.stdout)
+                self.assertFalse(ledger_path.exists())
+
+    def test_changing_the_check_and_run_receipt_after_freeze_is_rejected(self):
+        self.planned["checks"]["missing-attachment"]["contains_all"] = ["缺件"]
+        self.run["plan_sha256"] = package_gate.canonical_hash(self.plan)
+        self.assert_rejected("BIND-037")
+
+    def test_current_review_rejects_legacy_schema_even_without_a_versioned_plan(self):
+        self.package["schema_version"] = "1.4"
+        self.assert_rejected("COV-000")
+        self.plan.pop("schema_version")
+        self.seal()
+        self.assertEqual([], self.validate()["errors"])
+        result = package_gate.validate(
+            self.package, None, self.evidence_root, self.ledger, self.pinned_plan, require_current_schema=True,
+        )
+        self.assertEqual({"COV-000"}, {entry["code"] for entry in result["errors"]})
+        self.assertEqual({}, result["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"])
+
+    def test_planned_output_must_be_registered_by_the_run(self):
+        self.run["artifacts"] = [entry for entry in self.run["artifacts"] if entry["path"] != "handoff.md"]
+        self.seal()
+        self.assert_rejected("BIND-044")
+
+    def test_selected_artifact_must_be_a_planned_output(self):
+        self.planned["outputs"] = ["handoff.md"]
+        del self.planned["checks"]["missing-attachment"]
+        self.seal()
+        self.assert_rejected("BIND-044")
+
+    def test_false_assertion_is_rejected_by_recomputation(self):
+        output = self.evidence_root / "output.md"
+        output.write_text("附件二已补齐。", encoding="utf-8")
+        digest = package_gate.file_hash(output)
+        self.case["output_sha256"] = self.run["output_sha256"] = digest
+        self.run["artifacts"][1]["sha256"] = digest
+        self.seal()
+        self.assert_rejected("BIND-045")
+
+    def test_human_judgement_is_allowed_and_planned_results_must_all_be_recorded(self):
+        self.run["assertions"].append({"id": "lawyer-judgement", "observed": "pass", "evidence": "承办律师阅读全文"})
+        self.seal()
+        self.assertEqual([], self.validate()["errors"])
+        self.run["assertions"].pop(1)
+        self.seal()
+        self.assert_rejected("BIND-046")
+
+    def register_extra_artifacts(self):
+        workbook = self.evidence_root / "list.xlsx"
+        with zipfile.ZipFile(workbook, "w") as archive:
+            archive.writestr("[Content_Types].xml", "<Types/>")
+            archive.writestr("xl/worksheets/sheet1.xml", "<worksheet><is><t>&#26234;&#33021;&#25163;&#26426;</t></is></worksheet>")
+        status = self.evidence_root / "receipt.json"
+        status.write_text(json.dumps({"status": "archived"}, ensure_ascii=False), encoding="utf-8")
+        mirror = self.evidence_root / "mirror.md"
+        mirror.write_bytes((self.evidence_root / "output.md").read_bytes())
+        for role, path in (("output", workbook), ("output", status), ("output", mirror)):
+            self.run["artifacts"].append({"role": role, "path": path.name, "sha256": package_gate.file_hash(path)})
+        self.planned["outputs"] = ["output.md", workbook.name, status.name, mirror.name]
+        self.planned["checks"].pop("handoff-written")
+        self.planned["checks"].update(
+            sheet={"kind": "zip", "path": workbook.name, "members_all": ["[Content_Types].xml"],
+                   "member_contains_all": {"xl/worksheets/sheet1.xml": ["智能手机"]}},
+            status={"kind": "json", "path": status.name, "equals": {"status": "archived"}},
+            mirror={"kind": "same_bytes", "path": mirror.name, "same_as": "output.md"},
+        )
+        self.record_assertions()
+
+    def test_zip_json_and_same_bytes_checks_hold_on_real_files(self):
+        self.register_extra_artifacts()
+        self.seal()
+        result = self.validate()
+        self.assertEqual([], result["errors"])
+        entry = result["observables"]["EVAL-CLOSURE"]["usage_evidence"]["verified_uses"][self.use][0]
+        self.assertEqual(4, entry["assertions_confirmed"])
+        self.assertEqual(7, entry["artifacts_verified"])
+
+    def test_ambiguous_json_cannot_confirm_the_planned_fields(self):
+        self.register_extra_artifacts()
+        path = self.evidence_root / "receipt.json"
+        entry = next(item for item in self.run["artifacts"] if item["path"] == path.name)
+        for text in (
+            '{"status":"planned","status":"archived"}',
+            '{"status":"archived","extra":NaN}',
+            '{"status":"archived","extra":{"key":1,"key":2}}',
+            '{"status":"archived","extra":1e1000}',
+            '{"status":"archived","extra":1e-1000}',
+            '{"status":"archived","extra":1.0000000000000001}',
+        ):
+            with self.subTest(text=text):
+                path.write_text(text, encoding="utf-8")
+                entry["sha256"] = package_gate.file_hash(path)
+                self.seal()
+                self.assert_rejected("BIND-045")
+
+    def test_invalid_zip_compression_fails_with_a_structured_receipt(self):
+        self.register_extra_artifacts()
+        path = self.evidence_root / "list.xlsx"
+        entry = next(item for item in self.run["artifacts"] if item["path"] == path.name)
+        member = "xl/worksheets/sheet1.xml"
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(member, "<worksheet/>")
+            archive.writestr("[Content_Types].xml", "<Types/>")
+        damaged = bytearray(path.read_bytes())
+        damaged[30 + len(member)] = 0x07
+        unsupported = bytearray(path.read_bytes())
+        struct.pack_into("<H", unsupported, unsupported.index(b"PK\x01\x02") + 10, 99)
+        for archive_bytes in (damaged, unsupported):
+            with self.subTest(archive=archive_bytes is unsupported):
+                path.write_bytes(archive_bytes)
+                entry["sha256"] = package_gate.file_hash(path)
+                self.seal()
+                self.assert_rejected("BIND-045")
+
+    def test_planned_checks_reject_mismatching_or_unregistered_evidence(self):
+        self.register_extra_artifacts()
+        checks = self.planned["checks"]
+        variants = (
+            ("sheet", {"members_all": ["xl/worksheets/sheet9.xml"]}),
+            ("sheet", {"member_contains_all": {"xl/worksheets/sheet1.xml": ["不存在的商品"]}}),
+            ("status", {"equals": {"status": "planned"}}),
+            ("status", {"equals": {"missing": None}}),
+            ("mirror", {"same_as": "input.md"}),
+            ("mirror", {"same_as": "unregistered.md"}),
+        )
+        for name, variant in variants:
+            with self.subTest(check=name, variant=variant):
+                original = checks[name]
+                checks[name] = {**original, **variant}
+                self.seal()
+                self.assert_rejected("BIND-045")
+                checks[name] = original
+
+    def test_malformed_or_vacuous_checks_are_rejected(self):
+        self.register_extra_artifacts()
+        checks = self.planned["checks"]
+        variants = (
+            ("mirror", {"kind": []}), ("mirror", {"same_as": "mirror.md"}),
+            ("mirror", {"path": "unregistered.md"}), ("mirror", {"ignored": "field"}),
+            ("missing-attachment", {"contains_all": ["附件二"], "contains_none": {}}),
+            ("sheet", {"members_all": [], "member_contains_all": []}),
+            ("status", {"equals": {"count": float("nan")}}),
+        )
+        for name, variant in variants:
+            with self.subTest(check=name, variant=variant):
+                original = checks[name]
+                checks[name] = {**original, **variant}
+                self.assert_rejected("PLAN-005")
+                checks[name] = original
+
+    def test_runner_exit_code_is_required(self):
+        del self.run["runner"]["exit_code"]
+        self.seal()
+        result = self.validate()
+        self.assertIn("BIND-036", {item["code"] for item in result["errors"]})
+        self.assertTrue(any("exit_code" in item["message"] for item in result["errors"]))
+
+    def test_repeated_case_evidence_is_rejected_but_another_use_is_not(self):
+        duplicate = copy.deepcopy(self.case)
+        duplicate["id"] = "case-duplicate"
+        self.package["cases"].append(duplicate)
+        self.plan["cases"]["case-duplicate"] = copy.deepcopy(self.plan["cases"][self.case["id"]])
+        self.seal()
+        self.assert_rejected("CLOSE-032")
+        self.plan["cases"]["case-duplicate"]["use"] = "单独签发正式法律意见"
+        self.seal()
+        self.assertNotIn("CLOSE-032", {item["code"] for item in self.validate()["errors"]})
 
 
 class ParkedAdoptionTests(unittest.TestCase):

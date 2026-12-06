@@ -127,9 +127,10 @@
 
 ### 8.1 评测包
 
-    命令：python3 scripts/evaluation_package_gate.py check --input evaluation-package.json [--candidate-root skill-dir] [--evidence-root evidence-dir] [--run-ledger review-ledger] [--plan-receipt-sha256 pinned-sha] [--formal-review reviewer-index.json]
+    命令：python3 scripts/evaluation_package_gate.py check --require-current-schema --input evaluation-package.json [--candidate-root skill-dir] [--evidence-root evidence-dir] [--run-ledger review-ledger] [--plan-receipt-sha256 pinned-sha] [--formal-review reviewer-index.json]
     退出码：
     artifact_sha256：
+    可复算断言确认数（assertions_confirmed，按用途）：
     passed_constraint_ids / failed_constraint_ids：
 
 ### 8.2 Capability suite（若本轮建立）
