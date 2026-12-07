@@ -131,7 +131,7 @@
 
 | 字段 | 类型 | 必填 | 说明 | 消费者 |
 | --- | --- | --- | --- | --- |
-| id | str | ✅ | `task_NNN` 递增，创建后不变（行键） | 全部 |
+| id | str | ✅ | 新行 `task_NNN` 递增；合法旧台账可保留既有非 `task_NNN` ID，创建后不变（行键） | 全部 |
 | 名称 | str | ✅ | | 全部 |
 | 状态 | enum | ✅ | 三态 | dashboard |
 | 优先级 | enum | ✅ | `high\|medium\|low` | dashboard |
@@ -150,6 +150,13 @@
 - `importKey` 是 64 位小写十六进制稳定键。 `confirmed` 须为 `true`。
 
 成功经标准输出返回 `status`（`created` 或 `existing`）、`taskId` 和当前 `contentRevision`。失败经标准错误返回 `code`，例如 `SOURCE_CHANGED`、`REVISION_CONFLICT`、`IMPORT_CONFLICT`。收到 `WRITE_MISMATCH` 时先读取台账对账，确认实际是否已写入。同键同内容重试可跨台账修订读回已有任务。
+
+**任务完成确认接口。** 仅在用户已确认完成后向 `case_store.py complete-task --root <绝对案库>` 的标准输入发送一个 JSON 对象，字段固定为：
+
+- `directory` 为案库下的案卷目录名。 `expectedRevision` 为案件台账原始字节的 SHA-256。
+- `taskId` 为任务行现有 ID；不按标题匹配，合法旧台账可使用非 `task_NNN` ID。 `confirmed` 须为 `true`。
+
+成功经标准输出只返回 `status`（`completed` 或 `existing`）、`taskId` 和当前 `contentRevision`。原状态为 `todo` 或 `in_progress` 时改为 `done`，来源、导入位置和其余行不变；匹配修订下的 `done` 无写返回 `existing`。未知状态或同号重复返回 `TASK_NOT_WRITABLE`，缺行返回 `TASK_NOT_FOUND`，旧修订返回 `REVISION_CONFLICT`，闭案返回 `CASE_CLOSED`。错误经标准错误返回 `code`。收到未知回执时先重扫同一台账确认状态；旧修订不得盲重试。
 
 ### 2.6 案件时间线（list）
 

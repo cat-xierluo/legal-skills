@@ -32,6 +32,7 @@
 """
 
 import argparse
+import copy
 import contextlib
 import datetime
 import fcntl
@@ -563,6 +564,58 @@ def import_summons_task(root, request):
                 "contentRevision": hashlib.sha256(updated).hexdigest()}
 
 
+def import_complete_task(root, request):
+    required = {"directory", "expectedRevision", "taskId", "confirmed"}
+    import_require(isinstance(request, dict) and set(request) == required and request["confirmed"] is True)
+    import_require(isinstance(request["expectedRevision"], str)
+                   and re.fullmatch(r"[0-9a-f]{64}", request["expectedRevision"]) is not None)
+    import_require(isinstance(request["taskId"], str) and request["taskId"] != "")
+    case_dir, ledger, case_id = import_location(root, request)
+    with case_lock(ledger, nofollow=True):
+        import_require(import_location(root, request) == (case_dir, ledger, case_id), "CASE_MISMATCH")
+        with import_safe_targets(ledger) as targets:
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                raw = stream.read()
+        current_revision = hashlib.sha256(raw).hexdigest()
+        import_require(current_revision == request["expectedRevision"], "REVISION_CONFLICT")
+        data = yaml.safe_load(raw)
+        import_require(isinstance(data, dict), "LEDGER_INVALID")
+        import_require((data.get("meta") or {}).get("案件短码") == case_id, "CASE_MISMATCH")
+        import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
+        tasks = data.get("任务")
+        import_require(isinstance(tasks, list), "LEDGER_INVALID")
+        matches = [item for item in tasks if isinstance(item, dict) and item.get("id") == request["taskId"]]
+        import_require(len(matches) <= 1, "TASK_NOT_WRITABLE")
+        import_require(bool(matches), "TASK_NOT_FOUND")
+        task = matches[0]
+        import_require(task.get("状态") in TRI_STATE, "TASK_NOT_WRITABLE")
+        errors, _ = validate_data(data, case_id)
+        import_require(not errors, "LEDGER_INVALID")
+        if task["状态"] == "done":
+            return {"status": "existing", "taskId": task["id"], "contentRevision": current_revision}
+        before = copy.deepcopy(data)
+        task["状态"] = "done"
+        with import_safe_targets(ledger) as targets:
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                import_require(hashlib.sha256(stream.read()).hexdigest() == current_revision, "REVISION_CONFLICT")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                commit_write(ledger, data, "user", "确认完成任务", task["id"], view_fds=targets)
+        updated = ledger.read_bytes()
+        stored = yaml.safe_load(updated)
+        import_require(stored == data, "WRITE_MISMATCH")
+        stored_tasks = stored.get("任务") if isinstance(stored, dict) else None
+        import_require(isinstance(stored_tasks, list), "WRITE_MISMATCH")
+        saved_matches = [item for item in stored_tasks if isinstance(item, dict) and item.get("id") == request["taskId"]]
+        import_require(len(saved_matches) == 1 and saved_matches[0].get("状态") == "done", "WRITE_MISMATCH")
+        unchanged_rows = [item for item in before.get("任务") or [] if item.get("id") != request["taskId"]]
+        saved_other_rows = [item for item in stored_tasks if item.get("id") != request["taskId"]]
+        import_require(saved_other_rows == unchanged_rows, "WRITE_MISMATCH")
+        return {"status": "completed", "taskId": task["id"],
+                "contentRevision": hashlib.sha256(updated).hexdigest()}
+
+
 def import_json_object(pairs):
     value = {}
     for key, item in pairs:
@@ -577,6 +630,22 @@ def cmd_import_summons_task(root):
         import_require(len(raw) <= 65536)
         request = json.loads(raw, object_pairs_hook=import_json_object)
         result = import_summons_task(root, request)
+    except ImportErrorCode as error:
+        print(json.dumps({"code": error.code}), file=sys.stderr)
+        return 1
+    except (Exception, SystemExit):
+        print(json.dumps({"code": "IMPORT_FAILED"}), file=sys.stderr)
+        return 1
+    print(json.dumps(result))
+    return 0
+
+
+def cmd_complete_task(root):
+    try:
+        raw = sys.stdin.buffer.read(65537)
+        import_require(len(raw) <= 65536)
+        request = json.loads(raw, object_pairs_hook=import_json_object)
+        result = import_complete_task(root, request)
     except ImportErrorCode as error:
         print(json.dumps({"code": error.code}), file=sys.stderr)
         return 1
@@ -2331,6 +2400,8 @@ def main():
     sp = sub.add_parser("show", help="输出 canonical JSON"); common(sp)
     sp = sub.add_parser("import-material-task", help="从标准输入确认登记单条材料任务")
     sp.add_argument("--root", required=True, dest="import_root")
+    sp = sub.add_parser("complete-task", help="从标准输入确认完成单条任务")
+    sp.add_argument("--root", required=True, dest="import_root")
     sub.add_parser("list", help="全部案件摘要")
     sp = sub.add_parser("add-task", help="新增任务"); common(sp)
     sp.add_argument("title", metavar="标题")
@@ -2408,6 +2479,8 @@ def main():
     args = ap.parse_args()
     if args.cmd == "import-material-task":
         raise SystemExit(cmd_import_summons_task(args.import_root))
+    if args.cmd == "complete-task":
+        raise SystemExit(cmd_complete_task(args.import_root))
     root = find_root(args.root)
     table = {"show": cmd_show, "list": cmd_list, "add-task": cmd_add_task,
              "set-status": cmd_set_status, "add-deadline": cmd_add_deadline,
