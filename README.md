@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-07 | 更新 | [case-progress](skills/case-progress/) | v0.11.0（源码） | 用户确认后按任务 ID 标记完成，保留来源、页码和其余任务；版本冲突与重复提交均有固定回执。源码待发布。 |
 | 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.21（源码） | schema 1.5 在运行前冻结交付清单和可复算断言，逐项核对产物、运行器退出码及案例重复计数。源码待发布。 |
 | 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.19（源码） | 范围外硬发现不再阻止限定采用，前提是可用用途有实跑证据、正式标记保持 NOT_VERIFIED、使用条件写明人工复核。源码待发布。 |
 | 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.18（源码） | schema 1.4 评测包回查通用门收据：正式标记须引用可定位的收据文件，带候选清单的收据逐文件对照当前候选。源码待发布。 |
@@ -41,10 +42,6 @@
 | 2026-12-05 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.1（源码） | 材料清单验收新增 `--verify-files`，按登记的 SHA-256 回查磁盘产物，改动、删除或符号链接替换均判失败。源码待发布。 |
 | 2026-12-05 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.9（源码） | `--json` 只输出可解析的 JSON 数组、日志走 stderr；批量转录有失败时退出码为 1。源码待发布。 |
 | 2026-12-04 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.15（源码） | 按用途制定评测计划，可用用途逐一绑定实际案例和产物。发布验收核对双回归收据。源码待发布。 |
-| 2026-12-04 | 更新 | [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | v0.1.1（源码） | 渲染主动内容防护与 Position / Planner 项目级状态隔离。源码待发布。 |
-| 2026-12-03 | 更新 | [case-progress](skills/case-progress/) | v0.10.0（源码） | 确认后从同版案内材料登记一条待办，并可重复核对回执。 |
-| 2026-12-03 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.2（源码） | 修复买卖合同起诉状的给付价款串入利息行。 |
-| 2026-12-02 | 新上传 | [print-manager](skills/print-manager/) | v1.0.0（源码） | 发现和诊断 macOS 打印机，检查彩色、驱动与队列选项。 |
 
 </details>
 
@@ -396,11 +393,11 @@
 <tr>
 <td><a href="skills/case-progress/"><strong>case-progress</strong></a></td>
 <td>专业·案件管理</td>
-<td style="word-break:break-word">案件进度与状态台账管理：案件 case.yaml 的唯一写入引擎（新增/推进任务、登记期限、更新案件阶段、校验、存量迁移）</td>
+<td style="word-break:break-word">案件进度与状态台账管理：案件 case.yaml 的唯一写入引擎（新增/推进/确认完成任务、登记期限、更新案件阶段、校验、存量迁移）</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.10.0</td>
+<td style="text-align:center">v0.11.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-progress-0.9.0.zip">已发布 v0.9.0</a></td>
-<td></td>
+<td>源码 v0.11.0 待发布</td>
 </tr>
 <tr>
 <td><a href="skills/elements-complaint-generator/"><strong>elements-complaint-generator</strong></a></td>

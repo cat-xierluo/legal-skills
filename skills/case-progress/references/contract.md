@@ -24,11 +24,12 @@ python3 <case_store 路径>/case_store.py show <案件短码>   # 结构化状�
 | --- | --- |
 | 新增任务 | `add-task <案件> <标题> [--priority] [--deadline]` |
 | 推进任务 | `set-status <案件> <task_id> <todo\|in_progress\|done>` |
+| 人确认完成 | `complete-task --root <案库>`（stdin JSON，宿主转发用户确认） |
 | 登记期限 | `add-deadline <案件> <名称> --end <日期> [--start] [--days]` |
 | 更新阶段 | `set-stage <案件> <阶段> [--lock]` |
 | 其余（时间线/证据/校验/迁移） | `validate` / `migrate` 等，见 SKILL.md |
 
-**禁止手改 case.yaml**。手改是 5 套格式漂移的根因，validate 检测到漂移会拒绝后续写入。
+**禁止手改 case.yaml**。手改是 5 套格式漂移的根因，validate 检测到漂移会拒绝后续写入。`complete-task` 是人确认专用窄接口；Agent 自动推进仍使用 `set-status`，两者兼容并存。
 
 **叙事情节**的更新（事实补充、争议焦点论述、策略调整）不进 yaml——直接编辑 `<案件ID>案件信息.md`，且仅在重大节点（立案/开庭/判决/调解等）触发，不每会话必写。
 
