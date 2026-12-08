@@ -119,12 +119,14 @@ DSH_HOME=<隔离目录> ELECTRON_RUN_AS_NODE=1 "$APP" "$BIN" --profile <名> --n
 
 多个插件同时验收时，官方应用可以用两个真 Desktop 进程并行：日常实例继续使用生产 `DSH_HOME` 与生产 userData；测试实例同时提供 `DSH_HOME=<隔离目录>` 和 `--user-data-dir=<隔离目录>`。两者不要互相关闭，测试实例只允许操作本任务启动的 PID。
 
-1. **实例归属**：先只读记录日常实例 PID，再启动测试实例并把 PID 写入仓外实验目录。后续所有关闭动作只匹配该 PID，并用 SIGTERM 分步等待主进程、Host 子进程和监听端口消失。
+1. **实例归属**：先只读记录日常实例 PID，再启动测试实例并把 PID 写入仓外实验目录。后续所有关闭动作只匹配该 PID。官方 0.2.2-rc.5 先请求应用正常退出并等待主进程、Host 和监听消失。进程组同时收到 SIGTERM 会让 renderer 先中断，触发宿主错误恢复。
 2. **避免原生 CUA 抢错实例**：同 bundle 多进程时，原生 CUA 的名称/路径/bundle ID 选择会命中日常实例；不要用它操作测试页面。测试实例启动时加 `--remote-debugging-port=<空闲端口> --remote-debugging-address=127.0.0.1`，通过 `http://127.0.0.1:<端口>/json/list` 精确连接本实例的 `dsh-app://app/` 目标；端口只绑定 loopback，URL/WebSocket 目标不写入公开日志或证据。
    启动后用 `lsof -nP -iTCP:<端口> -sTCP:LISTEN` 复核监听地址确为 `127.0.0.1`。该端口仍对本机所有进程可达，不当作秘密边界；验收结束立即关闭本实例并确认监听消失。
-3. **授权配置复用**：默认仍不复用生产凭据。用户明确要求免登录时，按上文生产数据红线做最小快照；测试实例可能出现产品内一次性额度/设置提示，这只是 onboarding，可在可见 UI 中跳过，不得伪造完成态或绕过认证。
+3. **授权配置复用**：默认仍不复用生产凭据。用户明确授权复用登录/API 配置时，按上文生产数据红线做最小快照。官方 0.2.2-rc.5 每次进程启动都会检查有效账号或已配置的 API Key。无凭据的隔离测试可通过可见的「添加 API Key」→「稍后」进入工作区。此操作仅本次启动有效，沿用相同 profile 重启仍需处理。保持测试档案与生产凭据隔离。
 4. **rc.5 原生代理停滞判别**：若插件首开 RPC 停在 provisional/pending，而关闭重开插件页或页面内直接 `fetch('/api/<route>')` 能返回，优先怀疑官方 `dsh-app://` shell 转发层而非插件 `connection.fetch.register` 精确路由；插件侧可加有界 RPC transport 超时，不把上游 shell 问题说成已修复。
 5. **证据边界**：整窗截图只截本 PID 拥有的窗口；凭据快照、启动 token、生产会话与真实客户材料不入库。合成材料验收通过不外推生产安装、跨用户/ACL 或 Windows。
+
+**0.2.2-rc.5 就绪与退出正控（2026-12-08）**：`/json/list` 可同时含登录窗口和预载 `dsh-app://app/`。用实际产品窗口可见且插件入口出现作就绪断言，单独记录登录页处理、启动失败与业务失败。退出时先核验端口只由自有 PID 在 loopback 监听，再向同端口 `/json/version` 返回的 browser 调试目标请求 `Browser.close`。以退出码 0、无自有进程组和无监听判定完成。若超时，先终止自有主进程，再清理残留的自有进程组，并把该轮标记为异常退出。SuitAgent 关模型的双基线验收观测到四次官方「稍后」及四次正常退出。
 
 **官方 GUI 装插件**：CLI 禁管 desktop profile ⇒ 走 GUI「插件 → + 添加插件」（支持包名 / GitHub 地址 / 本地目录路径），或直接用**官方内嵌 pnpm**（`app/Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`，11.28.5，store v11）——系统 pnpm 10 用 store v10 会报 `ERR_PNPM_UNEXPECTED_STORE`。
 

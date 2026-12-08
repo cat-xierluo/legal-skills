@@ -2,7 +2,7 @@
 name: dsh-plugin-dev
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.6.6"
+version: "0.6.7"
 license: MIT
 description: DeepSeek Harness（DSH）插件的设计、开发、装载验证、版本迁移与发布审查指引（版本感知）。在用户要为 DSH Desktop 开发插件、把 Pi/Hermes 插件迁移到 DSH、做隔离装载实验、排查插件在真实宿主的行为、跟进 DSH 版本升级适配，或在发布前做机械审查与验收（dsh.bundle / dsh.client 双面包工件契约、inject/external 对账、主题变量、类型化 locale）时使用。不要用于普通 npm 包审查或与 DSH 无关的 agent 项目。
 ---
@@ -23,14 +23,14 @@ DSH 插件开发指引 Skill（2026-09-29 由 dsh-plugin-lint 并入吸收：开
 ## 依赖
 
 - Node ≥ 18.6（lint.mjs 用 `node:module.isBuiltin`），无第三方包——脚本开箱即用。
-- harness 溯源需要本地一份 DSH 源码仓库；三者皆缺时版本相关检查标 NOT_VERIFIED（进程不崩）。**本机 Desktop 内嵌运行时**（`/Applications/DSH Desktop.app/.../node_modules/@deepseek-ai/`）是另一事实源，二者对照用。
+- harness 溯源需要本地一份 DSH 源码仓库；三者皆缺时版本相关检查标 NOT_VERIFIED（进程不崩）。**本机 Desktop 内嵌运行时**是另一事实源。读取已核对的应用安装路径和内嵌 manifest，官方与第三方外壳分别核验。
 
 ## 开发路径
 
 1. **定形态**：插件身份（package.json name + `dsh.bundle.patch` → cordis.patch.yml，insert 行 id/name 均 string）、半体范围（先 Host-only 再 client）、服务依赖（inject——硬依赖缺失插件等待不激活）、零依赖原则（`@deepseek-ai/*` 视为宿主 external）。要点见 [host-plugin-essentials](references/host-plugin-essentials.md)。**Pi 插件 DSH 化起手切片**（PR #37 三插件实证）：新建打包层三件套（package.json/patch/index.mjs，Pi 源码一字不动、不 import）+ bizlink 消费者（owner kind 命名空间）+ 自检链（只断言自身命名空间）——mock 级先行，装载验证批量入用户窗口。**起手后的领域平移走 [porting-semantics](references/porting-semantics.md)**：源码去 flopi-candidate 找全量、语义出处行号锚定、偏离只许更严方向、外部 IO 一律注入缝 + 缺省 fail-closed（PR #42/#45/#46/#49/#51 实证）。
 2. **写 Host 半体**：手写 ESM function plugin（name/inject/apply 命名导出）；同目录有 CJS 遗留源码时**不声明 `type: module`、入口用 `.mjs`**（实测组合回归）；`ctx.provide` + `ctx.logger.info` 启动标记 + `ctx.effect` 返回 disposer。类型查找先搜 `dsh-tool-cordis/lib/types/api-catalog.js` 与各包 README.zh.md——**内嵌树 .d.ts 已剥离，包 lib 导出面查不到 ≠ 全树缺失**。
 3. **接业务**：会话状态用投影（[projection-cookbook](references/session-projection-cookbook.md)：register 必填 `stateVersion`、通知只走 wire、真实 turn id 是数字）；业务对象↔会话关联走共享服务（dsh-bizlink 先例：owner 在 revision 权威处做乐观并发）；**模型调用与一切公共能力先查官方复用**（[official-capabilities](references/official-capabilities.md)：目录 + 查证方法；已核 `ctx.llm` 为唯一受支持模型调用入口，勿自建）。
-4. **隔离装载验证**：按 [desktop-load-and-isolation](references/desktop-load-and-isolation.md) 建实验 profile（GUI profile 必须直接含 `@deepseek-ai/dsh-web-app`；官方 bundle 从安装锚点解析，本地插件放符号链接即可零物化装载）、`DSH_HOME` 隔离启动、宿主日志找激活标记、SIGTERM 分步退出、恢复生产（profile-selection 快照/恢复）。
+4. **隔离装载验证**：按 [desktop-load-and-isolation](references/desktop-load-and-isolation.md) 选择匹配的宿主版本与隔离入口。常规离线回归优先走官方 CLI/Web。官方原生验收用独立 `DSH_HOME/profiles/desktop` 与独立 Electron 用户数据，等工作区可见且插件入口出现后再执行用例，最后验证本轮实例正常退出。
 5. **宿主级验证**：mock 全绿 ≠ 宿主可用——真实 cordis ctx 代理（未声明 inject 的属性读取抛错→可选服务用 `ctx.get`）、域 schema 只在 open 边界校验、写路径须过真实域校验的回归用例（防 best-effort 吞错造成静默失效）依次核过。headless 验证入口与证据纪律见 [pitfalls-log](references/pitfalls-log.md)「宿主验证与证据纪律」节（每轮异名落盘、driver/dump 同 commit 互证、门序断言确认前道门未短路、计数器须真注入、文件级≠记录级、离线桩≠网络失败）。
 6. **审查与回写**：mock ctx 集成测试（真实双插件串接）→ 机械审查（下节）→ 独立审查（角色分离）→ 装载证据绑定候选。踩坑回写 [pitfalls-log](references/pitfalls-log.md)，版本迁移差异回写 [harness-facts](references/harness-facts-020rc2.md)（当前基线 0.2.0-rc.2；历史 0.1.7-rc.2 另存）。
 
@@ -54,8 +54,8 @@ harness 根解析优先级：`--harness-root` 参数 → `DSH_HARNESS_ROOT` 环�
 ## 必须守住的边界
 
 - **版本匹配**：开发依据的源码/文档版本必须与本机 Desktop 内嵌运行时一致——**锚点是安装版实物**（安装包 manifest 直读），不是 npm channel（2026-09-30 实测 npm `latest` 与安装版不同步；「`next` 是预发布线、无桌面内嵌」是历史观察，每次以实物为准）。错位研究必须按实物重核。
-- **生产隔离**：实验默认只用 `DSH_HOME` 隔离目录 + 合成数据，不读生产 sessions/凭据/settings；动共享 userData 前快照后恢复；关生产实例前后向用户报备。仅在用户明确授权复用登录/API 配置做并行 Desktop 验收时，才可把最小必要账号记录、API 引用与 provider 配置快照到隔离 `DSH_HOME`；保留隔离实例自己的 browser-session 密钥，不输出明文，不复制生产 sessions/storages/profile，不写生产配置。
-- **退出时序**：SIGTERM 后**分步验证进程真正消失**再执行恢复命令——单例锁会把 premature 的 `open -a` 转发给未死尽的实验实例。
+- **生产隔离**：实验默认使用独立 `DSH_HOME`、独立 Electron 用户数据和合成数据。保持生产实例运行。仅在用户明确授权复用登录/API 配置做并行 Desktop 验收时，才可把最小必要账号记录、API 引用与 provider 配置快照到隔离 `DSH_HOME`；保留隔离实例自己的 browser-session 密钥，不输出明文，不复制生产 sessions/storages/profile，不写生产配置。
+- **退出时序**：优先请求本轮自有实例正常退出，确认主进程、Host 和监听全部消失后才重启。强制清理独立记为异常。
 - **不伪造验证**：mock 冒烟 ≠ 宿主验证 ≠ GUI 验证，三层分开陈述；宿主日志是 Host 半体权威证据；缺失标 NOT_VERIFIED。
 - **组合回归意识**：单分支 diff 看不见共享目录声明的相互作用（如同目录 package.json 的 type 字段）——此类变更合并前后必须全量重跑既有测试。
 
