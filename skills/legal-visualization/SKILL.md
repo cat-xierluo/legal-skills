@@ -1,7 +1,7 @@
 ---
 name: legal-visualization
 description: Legal Visualization。将已整理的案件、合同、交易与合规信息转成关系图、流程图、时间轴、证据链或风险图。适用于内部首轮阅卷、庭前证据对照、客户方案配图及法院附件，支持静态 SVG、具有阅读用途的动态 SVG、离线 HTML 交互及 draw.io 正式图件。按读者要完成的动作选图与验收。业务 Skill 负责核验事实和作出法律判断。
-version: "0.8.4"
+version: "0.8.5"
 license: CC-BY-NC
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
