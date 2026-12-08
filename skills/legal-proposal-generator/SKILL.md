@@ -2,7 +2,7 @@
 name: legal-proposal-generator
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: 0.6.0
+version: 0.6.1
 license: CC-BY-NC
 description: 根据案件材料或沟通记录生成诉讼方案、非诉方案、建议书、咨询报告、结案汇报等法律服务文档。对外方案可生成可编辑的设计版 Word，或按审定源稿生成带目录和打印样式的 HTML。用户需要法律服务文档或设计版方案时使用。
 disable-model-invocation: true
@@ -211,6 +211,8 @@ disable-model-invocation: true
   - **正确写法**：只提示风险（"对方可能以提起 XX 作为反制手段"）+ 律师作初步评估；并明确"如实际发生，作为独立项目另行接受委托、专项应对，相关费用届时协商"。
   - **适用场景**：专利无效宣告应对、反诉、二审/再审、执行异议、追加当事人等一切"取决于对方行为或程序进展"的后续工作——均按"提示风险 + 初步评估 + 另行协商"处理，不在本方案里预列具体交付文件。
 - **对外表达**。按实际委托状态称呼客户。用事实、判断依据和成立条件向客户说明风险，内部沟通口径留在工作底稿。
+
+拟定正文、图件和对照表前，按[方案文稿的图文编排](references/proposal-design.md#7-方案文稿的图文编排)确定读者要理解或确认的事项。设计版 Word 与 HTML 共用此规则。
 
 **可视化扩展（可选）**：
 
