@@ -527,6 +527,22 @@ try {
     assertHasFinding(linkedSource.report, 'WARN', '链接指向插件目录外')
   })
 
+  const linkedArtifactDir = cloneValid('f05-linked-generated-artifact', (root) => {
+    rmSync(path.join(root, 'src', 'client'), { recursive: true, force: true })
+    write(path.join(root, 'client-src', 'panel.mjs'), "export const color = 'var(--dsw-alias-fg-nonexistent)'\n")
+    write(path.join(root, 'client-src', 'client.js'), VALID_ARTIFACT)
+    mutatePkg(root, (pkg) => { pkg.exports['./client'] = './client-src/client.js' })
+    symlinkSync(path.join(root, 'client-src'), path.join(root, 'src', 'client'))
+  })
+  ok('F05 通过符号链接扫描时只检查客户端源码，工件另验', () => {
+    for (const options of [[], ['--client-source', 'src/client']]) {
+      const result = runLint(linkedArtifactDir, harnessRoot, false, options)
+      assertHasFinding(result.report, 'PASS', 'client 源扫描: 1 文件（范围 src/client）')
+      assertHasFinding(result.report, 'PASS', 'client 工件存在: ./client-src/client.js')
+      assertHasFinding(result.report, 'FAIL', '使用处: src/client/panel.mjs')
+    }
+  })
+
   const singularLocale = runLint(cloneValid('f05-singular-locale', (root) => {
     write(path.join(root, 'src', 'client', 'locale.ts'), 'const zh = { title: "标题" }\nconst en = { title: "Title" }\n')
   }), harnessRoot)
