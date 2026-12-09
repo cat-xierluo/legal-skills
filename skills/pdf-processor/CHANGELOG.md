@@ -1,5 +1,13 @@
 # 更新日志
 
+## [2.18.10] - 2026-12-09
+
+### 技术优化
+
+- 移除 `references/v27-alignment-baseline/`。该目录是 v2.7.0 坐标对齐研究的实验产物，包含研究脚本、基准结果 JSON 和 7 张前后对比图，共 11 个文件、约 3.1 MB。它不是使用本技能时需要查阅的参考资料，却位于随技能分发的 `references/` 下，会进入 GitHub 下载包、专家套件包和 SkillHub 上传包。
+- 研究结论与 A/B 数据已完整记录在下方 v2.7.0 的变更记录中，本次删除不改变任何处理逻辑。需要复查原始实验数据时，从 Git 历史恢复：`git checkout 1c357383 -- skills/pdf-processor/references/v27-alignment-baseline`。
+- `scripts/test_pdf_ocr_benchmark.py` 删除对上述研究脚本的导入和对应的 1 项测试；针对 `pdf-ocr-benchmark.py` 的 4 项回归保持不变。
+
 ## [2.18.9] - 2026-12-01
 
 ### 修复
