@@ -15,7 +15,7 @@ description: 开发、迁移和审查 DeepSeek Harness（DSH）插件。用于�
 2. **沿目标宿主接入。** 新 bundle 核 `dsh.bundle.patch`、插件行和实际入口。Host 接线读 [Host 要领](references/host-plugin-essentials.md) 与[官方能力目录](references/official-capabilities.md)，会话投影另读[投影 Cookbook](references/session-projection-cookbook.md)。迁移任务沿[移植语义](references/porting-semantics.md)保持业务行为。改现有插件时直接进入受影响模块，以现有入口和构建链为起点。
 3. **Client 按实际工件对账。** `dsh.client.inject` 写模块依赖，插件的 `inject` 写服务键。用目标宿主模块表确定 external，分别检查构建工具、运行依赖、实际导出与安装包内容。可沿用 esbuild 或 tsdown。共享源码改动重建受影响消费者，打包结果验证通过后再替换旧工件。UI 或交互改动读[工作台指南](references/ui-ux-workbench.md)。
 4. **按验收目标选通道。** 接口、持久化和卸载走隔离 Host／官方 CLI，Web 界面走真实 Web 组合。固定步骤的原生 Desktop 插件页回归优先复用仓内 **CDP 脚本**，按 [CDP 指南](references/native-regression-cdp.md)核进程、页面就绪、实际载入、业务结果及退出。系统文件选择器、原生菜单、窗口焦点或整窗外观，用能定位该实例的 Computer Use 或由用户验收。启动方式和授权边界见[隔离装载](references/desktop-load-and-isolation.md)。
-5. **按受影响行为验收。** 固定候选、宿主、夹具和依赖字节。写入场景断言确认前、确认后及其他对象的状态，涉及保存与恢复时重启回读。检查实际加载的工件与证据归属。相关场景由[迭代复盘](references/iteration-review-lessons.md)选取，[踩坑日志](references/pitfalls-log.md)用于按症状排查。
+5. **按受影响行为验收。** 固定候选、宿主、夹具和依赖字节。写入场景断言确认前、确认后及其他对象的状态，涉及保存与恢复时重启回读。检查实际加载的工件与证据归属。选取[迭代与审查](references/iteration-review-lessons.md)中的相关检查项，按[踩坑日志](references/pitfalls-log.md)排查症状。
 
 ## 机械审查（`scripts/lint.mjs`）
 
