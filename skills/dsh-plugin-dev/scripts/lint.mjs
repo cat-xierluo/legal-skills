@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * dsh-plugin-lint §1 机械层 v2：声明一致性 + client 工件契约 + harness 溯源 + 版本感知规则。
- * 用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--json]
+ * 用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--client-source <插件内源码路径>] [--json]
  *
  * harness 根解析优先级：--harness-root > 环境变量 DSH_HARNESS_ROOT >
  * config/harness-path.local.yaml。解析不到时 harness 依赖项检查标 NOT_VERIFIED（不误判 PASS）。
@@ -9,11 +9,11 @@
  * 事实源全部来自当前 harness 源码声明（platform.ts / tsdown.client.ts / ui-theme styles / 包 manifest），
  * 或官方 dsh 可执行门（apps/cli/lib/bin.js --version）；不冻结任何版本号假设。
  *
- * 退出码 = FAIL 数（0 为全过）。语义不确定的结论只出 WARN / NOT_VERIFIED，不出 PASS。
+ * 退出码 = FAIL 数（0 表示无机械 FAIL）。语义不确定的结论只出 WARN / NOT_VERIFIED。
  */
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,7 +23,7 @@ const SKILL_DIR = path.resolve(SCRIPT_DIR, '..')
 
 // ── CLI 参数 ────────────────────────────────────────────────────────────────
 function parseArgv(argv) {
-  const parsed = { target: undefined, harnessRoot: undefined, json: false }
+  const parsed = { target: undefined, harnessRoot: undefined, clientSources: [], json: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--harness-root') {
@@ -31,6 +31,14 @@ function parseArgv(argv) {
       i += 1
     } else if (arg.startsWith('--harness-root=')) {
       parsed.harnessRoot = arg.slice('--harness-root='.length)
+    } else if (arg === '--client-source') {
+      const source = argv[i + 1]
+      if (source === undefined || source.startsWith('--')) {
+        console.error('--client-source 需要插件内的相对路径')
+        process.exit(1)
+      }
+      parsed.clientSources.push(source)
+      i += 1
     } else if (arg === '--json') {
       parsed.json = true
     } else if (parsed.target === undefined) {
@@ -43,7 +51,7 @@ function parseArgv(argv) {
 const argv = parseArgv(process.argv.slice(2))
 const target = argv.target
 if (target === undefined || !existsSync(target)) {
-  console.error('用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--json]')
+  console.error('用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--client-source <插件内源码路径>] [--json]')
   process.exit(1)
 }
 const dir = path.resolve(target)
@@ -501,19 +509,67 @@ function parseDictPaths(source, constName) {
   return { paths: root.paths, unsupported }
 }
 
-function listClientSourceFiles(rootDir) {
-  const files = []
-  const clientDir = path.join(rootDir, 'src', 'client')
-  const walk = (current) => {
-    if (!existsSync(current)) return
-    for (const entry of readdirSync(current)) {
-      const full = path.join(current, entry)
-      if (statSync(full).isDirectory()) walk(full)
-      else if (/\.(ts|tsx|js|mjs|jsx|css)$/.test(entry)) files.push(full)
-    }
+function listClientSourceFiles(rootDir, sources, generatedClient) {
+  const files = new Set()
+  const covered = []
+  const isSource = file => /\.(ts|tsx|js|mjs|jsx|css)$/.test(file)
+  const within = (root, file) => {
+    const relative = path.relative(root, file)
+    return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative)
   }
-  walk(clientDir)
-  return files
+  const verifiedRoot = realpathSync(rootDir)
+  const generatedPath = generatedClient && existsSync(generatedClient) ? realpathSync(generatedClient) : undefined
+  const walk = (current, found, ancestors) => {
+    if (!existsSync(current)) {
+      warn('client 源条目无法读取或链接无有效目标: ' + rel(current))
+      return
+    }
+    const resolved = realpathSync(current)
+    if (!within(verifiedRoot, resolved)) {
+      warn('client 源链接指向插件目录外，转人工: ' + rel(current))
+      return
+    }
+    if (resolved === generatedPath) return
+    const stat = statSync(resolved)
+    if (stat.isFile() && isSource(current)) found.add(current)
+    if (!stat.isDirectory()) return
+    if (ancestors.has(resolved)) {
+      warn('client 源目录链接形成循环，转人工: ' + rel(current))
+      return
+    }
+    ancestors.add(resolved)
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
+      if (entry.isDirectory() || entry.isFile() || entry.isSymbolicLink()) walk(path.join(current, entry.name), found, ancestors)
+    }
+    ancestors.delete(resolved)
+  }
+  for (const source of sources) {
+    const file = path.resolve(rootDir, source)
+    if (path.isAbsolute(source) || !within(rootDir, file)) {
+      fail('client 源路径必须在插件目录内: ' + source)
+      continue
+    }
+    if (existsSync(file) && !within(verifiedRoot, realpathSync(file))) {
+      fail('client 源路径指向插件目录外: ' + source)
+      continue
+    }
+    if (argv.clientSources.length > 0 && !existsSync(file)) {
+      fail('指定的 client 源路径不存在: ' + source)
+      continue
+    }
+    const found = new Set()
+    if (existsSync(file)) walk(file, found, new Set())
+    if (found.size === 0) {
+      if (clientDecl !== undefined || argv.clientSources.length > 0) {
+        warn(source + ' 未发现 ts/tsx/js/mjs/jsx/css 源，主题变量/文案/locale 检查转人工')
+      }
+      continue
+    }
+    covered.push(source)
+    for (const sourceFile of found) files.add(sourceFile)
+  }
+  return { files: [...files].sort(), covered }
 }
 
 function rel(file) {
@@ -603,6 +659,8 @@ if (typeof bundlePatch === 'string') {
       fail(`cordis.patch.yml 中未找到 ${pkg.name} 的有效声明行（row name 不一致则 Loader 解析不到）`)
     }
   } else fail(`dsh.bundle.patch 指向的文件不存在: ${bundlePatch}`)
+} else if (Array.isArray(bundlePatch)) {
+  unverifiable('dsh.bundle.patch 使用有序文件列表，按目标宿主的组合顺序核对各文件及包内入口')
 } else {
   warn('无 dsh.bundle 声明（纯库可忽略；插件必须有）')
 }
@@ -728,10 +786,10 @@ if (clientDecl !== undefined) {
       artifactText = readFileSync(clientFile, 'utf8')
       const head = artifactText.slice(0, 4000)
       const tail = artifactText.slice(-2000)
-      if (!head.includes('window.__ModuleLoader__.load(')) fail('banner 缺 __ModuleLoader__.load（非 closure-factory 工件）')
-      else if (!head.includes('var module = { exports: {} }')) fail('banner 缺 module/exports 构造（浏览器端会 exports is not defined）')
+      if (!/window\s*\.\s*__ModuleLoader__\s*\.\s*load\s*\(/.test(head)) fail('banner 缺 __ModuleLoader__.load（非 closure-factory 工件）')
+      else if (!/\bvar\s+module\s*=\s*\{\s*exports\s*:\s*\{\s*\}\s*\}/.test(head)) fail('banner 缺 module/exports 构造（浏览器端会 exports is not defined）')
       else pass('banner 契约完整（load + module/exports 构造）')
-      if (!tail.includes('return module.exports;')) fail('footer 缺 return module.exports')
+      if (!/\breturn\s+module\s*\.\s*exports\b\s*(?:;|(?=\}|\r?\n|$))/.test(tail)) fail('footer 缺 return module.exports')
       else pass('footer 契约完整')
 
       // bare require ↔ 平台基线 / dsh.client.external 对账
@@ -842,11 +900,11 @@ if (harnessThemeDir !== undefined && existsSync(harnessThemeDir)) {
   unverifiable(`未找到 harness 主题声明目录 ${path.relative(harness.root, harnessThemeDir ?? '')}——主题变量对账不可用`)
 }
 
-const pluginFiles = listClientSourceFiles(dir)
+const clientSources = argv.clientSources.length ? argv.clientSources : ['src/client']
+const generatedClient = typeof clientExport === 'string' ? path.resolve(dir, clientExport) : undefined
+const { files: pluginFiles, covered: coveredClientSources } = listClientSourceFiles(dir, clientSources, generatedClient)
 if (pluginFiles.length > 0) {
-  pass(`client 源扫描: ${pluginFiles.length} 文件（范围 src/client，扩展名 ts/tsx/js/mjs/jsx/css）`)
-} else {
-  warn('src/client 未发现 ts/tsx/js/mjs/jsx/css 源——其他源布局（如 lib/client）不在机械扫描范围：主题变量/文案/locale 检查未覆盖（不等于无违规），转人工')
+  pass('client 源扫描: ' + pluginFiles.length + ' 文件（范围 ' + coveredClientSources.join(', ') + '）')
 }
 const pluginDeclared = new Set()
 const pluginUsed = new Map()
@@ -859,7 +917,9 @@ for (const file of pluginFiles) {
     pluginUsed.get(m[1]).push(rel(file))
   }
 }
-if (pluginUsed.size === 0) {
+if (pluginFiles.length === 0 && (clientDecl !== undefined || argv.clientSources.length > 0)) {
+  unverifiable('未扫描到 client 源文件，主题变量、文案及 locale 的源级检查未覆盖')
+} else if (pluginUsed.size === 0) {
   na('client 源未使用任何 var(--) 主题变量')
 } else if (!harnessAvailable || (harnessVars.size === 0 && harnessThemeDir !== undefined && !existsSync(harnessThemeDir))) {
   unverifiable(`client 源使用了 ${pluginUsed.size} 个主题变量，但 harness 主题声明集不可用——无法对账`)
@@ -878,7 +938,7 @@ console.log('\n§ 7 文案与类型化 locale')
 const isExempt = (file) => {
   const base = path.basename(file)
   const relPath = rel(file)
-  return /(^|[/.])locales?[/.]/.test(relPath) || /locales\.(ts|tsx|js|mjs)$/.test(base) || /\.(spec|test)\./.test(base)
+  return /(^|[/.])locales?[/.]/.test(relPath) || /^locales?\.(ts|tsx|js|mjs)$/.test(base) || /\.(spec|test)\./.test(base)
 }
 const copyFiles = pluginFiles.filter(file => !isExempt(file))
 const cjkFiles = []
@@ -900,21 +960,15 @@ for (const { file, samples, count } of cjkFiles) {
 }
 
 // zh/en 词典平价（类型化 locale 所有权正向检查；按完整叶路径比较，不可静态解析形态转人工）
-const dictCandidates = [
-  path.join(dir, 'src', 'client', 'locales.ts'),
-  path.join(dir, 'src', 'client', 'locales.js'),
-  path.join(dir, 'src', 'client', 'locales', 'zh.ts'),
-  path.join(dir, 'src', 'client', 'locales', 'zh.js'),
-]
-const dictFile = dictCandidates.find(file => existsSync(file))
-if (dictFile !== undefined) {
+const dictCandidates = pluginFiles.filter(file => /(?:^|\/)(?:locales?\.(?:ts|js|mjs)|locales\/zh\.(?:ts|js|mjs))$/.test(rel(file)))
+for (const dictFile of dictCandidates) {
   const zhParsed = parseDictPaths(readFileSync(dictFile, 'utf8'), 'zh')
   let enParsed
-  if (/^locales\.[a-z]+$/.test(path.basename(dictFile))) {
+  if (/^locales?\.[a-z]+$/.test(path.basename(dictFile))) {
     enParsed = parseDictPaths(readFileSync(dictFile, 'utf8'), 'en')
   } else {
     const enFile = path.join(path.dirname(dictFile), `en${path.extname(dictFile)}`)
-    enParsed = existsSync(enFile) ? parseDictPaths(readFileSync(enFile, 'utf8'), 'en') : undefined
+    enParsed = pluginFiles.includes(enFile) ? parseDictPaths(readFileSync(enFile, 'utf8'), 'en') : undefined
   }
   if (zhParsed === undefined || enParsed === undefined) {
     unverifiable(`locale 词典存在但未找到可解析的 zh/en 导出对象: ${rel(dictFile)}（转人工核对 en 是否对齐 zh 键集）`)

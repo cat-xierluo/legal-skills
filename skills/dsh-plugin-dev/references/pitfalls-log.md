@@ -106,3 +106,23 @@
 | `dsh plugin --profile <官方GUI用的profile> add ...` 报 `profile "desktop" is managed exclusively by the Electron application` | 目标 profile 是否为 GUI 硬编码所有 | 官方 GUI 硬编码 `~/.dsh/profiles/desktop`（`lib/main.js` 的 `resolveDesktopPaths`），且 `dsh/lib/bin.js` 的 `rejectElectronProfile` 拒绝 CLI 管理该 profile ⇒ **插件安装须走 GUI「+ 添加插件」或直接 pnpm 后端**（用官方内嵌 pnpm 11.28.5，store v11；系统 pnpm 10 用 store v10 会报 `ERR_PNPM_UNEXPECTED_STORE`） | 同上 |
 | 官方 GUI 里找不到「插件市场」 | 是否显式加入 `@deepseek-ai/dsh-experimental-plugin-market-bundle` | 官方市场 bundle 属 `OPTIONAL_BUNDLES`（**默认关闭**，不随任何 shipped profile 模板自动选中）⇒ 需在 profile 的 `dsh.profile.bundles` 显式加入才有「发现」标签页。另：官方 Discover 的索引须为 `@deepseek-ai/dsh-plugin-market-index` v1 格式（严格 schema），社区 `dshmarket` 的 `awesome-dsh-plugin.com/plugins.json` 是私有格式，官方页会报「此索引的格式无效」——**社区市场另有独立侧栏页，两条路不冲突** | 同上 |
 | 官方应用无 profile 切换 | 是否在找 GUI 切换器 | 官方**没有** profile 切换 GUI：profile 选择在启动器层（`dsh --profile <名>` / `DSH_HOME`）。第三方外壳才有 `profile-selection` GUI（按共享 userData 存放，隔离实验须快照恢复）。两端 profile 名不冲突（官方 `desktop` / 第三方 `web`）但**共用 `~/.dsh` home** | 同上 |
+| 社区插件 `failed to import`（`does not provide an export named 'X'`），源码里明明有 | 该导出在**目标宿主运行时**里是否还在 | 社区插件锁的是旧 API 形态。实例：`@linxin666/*` 要 `@deepseek-ai/dsh-settings` 的 `settingsNamespace`/`installSettingsSection`，0.2.1-rc.2 只导出 `SettingsConflictError/SettingsForms/redactSecrets`（上游改名）；另有子插件依赖运行时里不存在的包。判据是读目标运行时 `lib/index.js` 的 `export {...}` 列表；处置为按 profile 逐条 `disabled: true` | dsh-plugins `docs/evidence/dsh-next-profile-fix-20261020/` |
+| 插件在**所有**宿主下一致 `Cannot find package '@deepseek-ai/dsh-xxx'` | 插件目录的 `node_modules` 符号链接是否指向已卸载的宿主 | 与宿主无关：链接目标随宿主卸载失效。运行时在 `app.asar` 内，OS 层不可读，链接不能指向它，只能指向插件的实体依赖副本。卸载任何宿主前先扫一遍插件发布目录的链接目标 | 同上 |
+
+## 原生页面回归与 CDP（官方 0.2.1-rc.5 / 0.2.2-rc.5 实测批，2026-10-31 → 2026-12-08）
+
+做法见 [native-regression-cdp](native-regression-cdp.md)。
+
+| 症状 | 先查 | 曾见原因与修复 | 出处 |
+|---|---|---|---|
+| 发 Enter 后只有可信 keydown/keyup，按钮没被激活 | `Input.dispatchKeyEvent` 的参数 | 缺 `text`/`unmodifiedText`。Enter 要带 `'\r'` 才产生可信点击；旧适配器靠 DOM `click()` 兜底掩盖了这一点 | dsh-plugins `plugins/dsh-evidence-capture/evidence/native-keyboard-rc5-20261101/`（首个失败反例保留） |
+| 元素已在 DOM 里，点击却没有效果 | 是否被遮罩盖住 | 「正在加载设置…」层会覆盖已渲染的侧栏按钮。点击前用 `elementFromPoint` 确认目标能接收输入，命中不了就等，不盲点 | 同上 |
+| 重载后断言「通过」，实际检查的是旧页面 | 导航是否已提交 | 旧文档会在导航提交前满足 DOM 条件。先 `Network.enable`，等新页面的 `Page.loadEventFired` 再查 | 同上 |
+| Computer Use 操作到了日常实例 | 同 bundle 多进程下的实例定位 | 原生 CUA 的 `getApp` 分不清同名应用。改连测试实例独占的 loopback DevTools 端口 | dsh-plugins `plugins/dsh-evidence-capture/evidence/native-rc5-20261031/NOTES.md` |
+| 页面目标已出现，插件入口却不可操作 | 是否停在欢迎页 | 0.2.2-rc.5 每次启动检查账号或 API Key，欢迎页与预载工作区并存。点「添加 API Key」→「稍后」进入，仅本次进程有效 | SuitAgent 原生验收（2026-12-08） |
+| 测试文件写进了真实的「文稿」目录 | 工作区落点 | 官方 macOS 0.2.2-rc.5 独立解析系统文稿目录。用 `workspace-controller.documentsDirectory` 指到隔离目录并核对落点 | 同上 |
+| 退出时触发宿主错误恢复，重启回读异常 | 关停方式 | 对整个进程组发 SIGTERM 会让 renderer 先中断。先 `Browser.close`，超时再终止自有主进程，最后才对自有进程组 SIGKILL | 同上 |
+| 回执说验证了候选，页面加载的却是别的 client | 字节身份 | 重载前开 `Network`，用 `Network.getResponseBody` 取本次实际响应逐字节比对；事后 fetch 和磁盘哈希都不算 | dsh-plugins `plugins/dsh-evidence-capture/evidence/native-keyboard-rc5-20261101/loaded-client.json` |
+| 发出 `Browser.close` 后脚本报连接错误 | 命令是否已派发 | 应用可能在回包前关闭调试目标。记录已派发与应答未知，再核进程、退出码与监听 | SuitAgent 原生验收 `desktop-control.mjs` |
+| 文件上传卡在系统文件选择器 | 上传通道 | 用 `DOM.getDocument` + `DOM.querySelector` + `DOM.setFileInputFiles` 直接设文件 | dsh-plugins `plugins/dsh-evidence-capture/scripts/native-page.mjs` |
+| 多个原生验收同时跑，互相抢实例 | 是否串行 | 用文件锁串行，日志记录上一轮 pid/port，发现残留先停 | SuitAgent 原生验收 `exclusive_native_host` |

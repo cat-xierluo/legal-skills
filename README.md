@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-09 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.0（源码） | 固定步骤的原生页面回归优先用 CDP，核实际载入、业务结果与重启回读。补官方宿主与生态参照，lint 扫描实际客户端源码。源码待发布。 |
 | 2026-12-07 | 更新 | [case-progress](skills/case-progress/) | v0.11.0（源码） | 用户确认后按任务 ID 标记完成，保留来源、页码和其余任务；版本冲突与重复提交均有固定回执。源码待发布。 |
 | 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.21（源码） | schema 1.5 在运行前冻结交付清单和可复算断言，逐项核对产物、运行器退出码及案例重复计数。源码待发布。 |
 | 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.19（源码） | 范围外硬发现不再阻止限定采用，前提是可用用途有实跑证据、正式标记保持 NOT_VERIFIED、使用条件写明人工复核。源码待发布。 |
@@ -41,7 +42,6 @@
 | 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.17（源码） | 可用用途逐项复算运行收据中登记的产物与配套证据。源码待发布。 |
 | 2026-12-05 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.1（源码） | 材料清单验收新增 `--verify-files`，按登记的 SHA-256 回查磁盘产物，改动、删除或符号链接替换均判失败。源码待发布。 |
 | 2026-12-05 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.9（源码） | `--json` 只输出可解析的 JSON 数组、日志走 stderr；批量转录有失败时退出码为 1。源码待发布。 |
-| 2026-12-04 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.15（源码） | 按用途制定评测计划，可用用途逐一绑定实际案例和产物。发布验收核对双回归收据。源码待发布。 |
 
 </details>
 
@@ -876,7 +876,7 @@
 <td>工具·插件开发</td>
 <td style="word-break:break-word">DeepSeek Harness（DSH）插件的设计、开发、装载验证、版本迁移与发布审查指引（版本感知）；支持 Pi/Hermes 插件迁移到 DSH、隔离装载实验与版本升级适配</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.6.6</td>
+<td style="text-align:center">v0.7.0（源码）</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/dsh-plugin-dev-0.6.6.zip">已发布 v0.6.6</a></td>
 <td></td>
 </tr>

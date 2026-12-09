@@ -6,6 +6,7 @@
 **审查范围**：设计预检 / 快速审查 / 正式验收（发布前）
 **审查配置**：默认规则 / `config/harness-path.local.yaml`
 **候选 commit**：`<git rev-parse HEAD>`（正式验收必填）
+**受影响入口**：`<Host / Client / 组合 / 迁移 / 分发，列具体验收动作>`
 
 ## 一、总体意见
 
@@ -72,11 +73,16 @@ CHANGELOG / DECISIONS / ROADMAP / ARCHITECTURE 与实际改动同步情况：`<�
 
 | 证据 | 状态 |
 |---|---|
-| 候选 commit 记录 | |
-| 干净 profile 安装 + `--dump-config` 出层 | |
-| node half boot 无错 + tool 真实调用 | |
-| `__DSH_BOOT__` 含本包 + bundle 可下 | |
-| 浏览器渲染截图 | |
+| 候选、目标宿主、profile、夹具及工件身份 | |
+| 域层、包构建和静态检查 | |
+| Host 装载及受影响服务、落盘或卸载 | |
+| 合成浏览器 / 真实 Web，各自注明实际或替代传输 | |
+| 原生 Desktop renderer：归属、就绪、可观察操作与业务回执 | |
+| 涉加载身份：实际响应/入口关联的字节和候选 | |
+| 涉持久化：同 profile 重启与回读。隔离进程和监听退出 | |
+| 系统界面、窗口或真实模型，按实际范围 | |
+
+每项填 `PASS` / `FAIL` / `NA` / `NOT_VERIFIED` 和证据位置。观察到的失败、重试与耗时按阶段保留。
 
 ## 八、需修复清单
 

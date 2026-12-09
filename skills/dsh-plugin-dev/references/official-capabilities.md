@@ -1,11 +1,11 @@
 # 官方能力复用目录（official-capabilities）
 
-目的：**自建任何共享/公共层之前，先查官方 harness 是否已有该能力**——官方有的直接复用，查证结论沉淀在本目录，避免每次重新研究。本文件只收「可在插件里直接消费的官方能力」条目；每条锚定版本与证据出处，版本升级时按 [harness-facts-0.2.0-rc.2](harness-facts-020rc2.md)（当前基线）/ [0.1.7-rc.2](harness-facts-017rc2.md)（历史）流程重核。
+自建公共层前先核已有服务、公开导出和消费者。下列条目保留各自的历史版本和行为证据。官方 0.2.2-rc.5 的安装差异见[实物快照](harness-facts-022rc5.md)，旧版见 [0.2.0-rc.2](harness-facts-020rc2.md) 和 [0.1.7-rc.2](harness-facts-017rc2.md)。
 
 ## 查证方法（怎么找官方能力）
 
-1. **版本锚定**：以 dsh-plugins `config/dsh-upstream.json` 钉定的 tag/commit 为准——**锚点是安装版实物**（安装包 manifest 直读；2026-09-30 实测 npm `latest` 与安装版曾不同步，npm channel 不作等式；`next` 是预发布线，不作为开发依据）。
-2. **安装版实物优先**：官方应用 `/Applications/DeepSeek Harness.app/Contents/Resources/app.asar` 内 `dsh/node_modules/@deepseek-ai/`（内嵌运行时包，只读；asar 内路径仅 Electron 运行时可解析，OS 层读不到时用 `npx asar extract-file` 取出）——或用 `npx asar list` 列出 asar 目录树——是首选事实源——类型/导出面查 `dsh-tool-cordis/lib/types/api-catalog.js` 与各包 `README.zh.md`（内嵌树 `.d.ts` 已剥离，包 lib 查不到 ≠ 全树缺失）。本机若有 harness 源码检出，`git worktree add --detach <临时路径> <tag commit>` 可零污染读任意版本（src 形态；发布包只有 lib）。
+1. **版本锚定**：以实际目标应用和包 manifest 为锚，另记源码 tag/commit 与渠道。使用安装版的签名、版本或字节摘要核对查证对象。
+2. **安装版实物优先**：按 [实物快照](harness-facts-022rc5.md) 用仓内只读 ASAR 入口或已有可信工具取文件。查 `dsh-tool-cordis/lib/types/api-catalog.js` 与各包 `README.zh.md`；有源码检出时按准确 ref 读取公开实现。
 3. **文档优先于 grep**：官方 `packages/<组>/README(.zh).md` 是逐包契约文档（含用法示例与刻意设计说明），`docs/subsystems/*.md` 是子系统文档，`.agents/notes/implemented/architecture/` 是实现决策笔记——先读再 grep，能少走弯路。
 4. **找官方消费者范例**：确认能力可用后，grep 官方自己的消费代码（如 `inject: ['llm']`、`ctx.llm.stream`）找最小可照抄范例——官方非会话消费者（session-title、compaction summarizer）是「一次性调用」类用法的现成模板。
 5. **结论写回两处**：证据全文进 dsh-plugins `docs/research/`（研究文档），复用结论进本目录（条目）；涉及取舍的记 dsh-plugins `docs/DECISIONS.md`。单一事实源：本目录不复制研究全文，只留结论 + 指针。
@@ -32,7 +32,7 @@
 - **第三方自有 key（如 GLM/OpenAI-compatible）**：pi-ai 的 `providers` 字典手工声明路由（`baseURL`/协议/模型目录/`retryPolicy`）；settings 变更下一请求即生效、无需重启；授权门 = 凭据引用存在性 + `MISSING_CREDENTIAL`/`QUOTA` 错误码的 UI 呈现。
 - **注意**：GUI 里供用户选择的模型要求 adapter 实现 `listModels` 并入目录；一次性调用直接指定 provider/model 字符串不受此限。实现时先 `ctx.llm.listProviders()` 探测宿主实际激活的路由（取决于 profile/设置，不能假设）。
 - **0.2.0-rc.2 服务面更宽（DSH-023-R2 复核新增，候选事实）**：`registerAdapter`/`registerConfigurableProviders`/`registerModelDiscovery`+`discoverModels`/`resolveModelInfo`/`resolveCallConfig`/`prepareCall`（`api-catalog.js:1302-1387`）——GUI 可选模型场景可走 `registerModelDiscovery(settingsNs, …)` 而非只满足于一次性直指 provider/model。
-- 证据全文：dsh-plugins `docs/research/2026-09-29-dsh006-llm-call-entry.md`（DSH-006 关闭记录，含 NOT_VERIFIED 边界：宿主实际激活路由、GLM 网关连通性归实现验收）；0.2.0-rc.2 复核：dsh-plugins `docs/evidence/dsh-023-20261015/oc-recheck/REPORT.md` §1。
+- 证据全文：dsh-plugins `docs/research/2026-09-29-dsh006-llm-call-entry.md`（DSH-006 关闭记录，含实际激活路由及网关连通性边界）。后续复核见 [0.2.0-rc.2 快照](harness-facts-020rc2.md)所列 `oc-recheck/REPORT.md` §1。
 
 ### #2 会话内长任务——`ctx.jobs`（2026-09-30 核查 0.1.7-rc.2；2026-10-15 复核 0.2.0-rc.2 ANCHOR_OK）
 
@@ -44,7 +44,7 @@
 
 - **结论**：Host 拥有的持久提醒/定时任务（`ScheduleService`，Typert Remote）：六种时序选择器（`after_seconds`/`at`/`every_seconds`≥60s/`daily`/`weekly`/五字段 Vixie cron，显式 IANA 时区，cron 最小 1 分钟）；**跨 Host 重启持久化**（storage-domain 后端）；管理面完整（模型工具 schedule_create/list/update/delete + Remote catalog 跨会话巡检 + history 游标分页）。
 - **关键边界**：**交付 = 到期以 follow-up 消息投递进原会话触发 agent turn**——每火一次是一次模型成本；不是零模型定时作业。会话归档被活跃提醒阻止，停止即全删。update 是整记录 compare-and-set（`schedule_conflict` 冲突不覆盖）。
-- **组合前提**：`static inject = ['agents','sessions','tools','storageDomain','sessionController','sessionPersistence']`（0.2.0-rc.2 安装版 `dsh-schedule/lib/index.js:2590-2597` 逐字复现）——**必须 Host Web 组合内挂载，headless/SDK-only 不能单挂**。0.2.0-rc.2 另有 `static Config { deliveryHistoryDays, deliveryHistoryRecords }`（`:2598-2601`）——投递历史留存窗口宿主可配（1–3650 天 / 最多 1e4 条）。
+- **组合前提（0.2.0-rc.2）**：`static inject = ['agents','sessions','tools','storageDomain','sessionController','sessionPersistence']`（`dsh-schedule/lib/index.js:2590-2597`）。该基线使用 Host Web 组合。`static Config` 包含 `deliveryHistoryDays`、`deliveryHistoryRecords`（`:2598-2601`）。新版的直接注入与配置变化见 [0.2.2-rc.5](harness-facts-022rc5.md)；投递及工具接入按实际组合复验。
 - **消费者取舍模板**（星标 G06 先例）：定时「agent 任务」用 schedule + 专用会话（得编排/重试，有模型成本）；零模型定时拉取只能插件内 host 存活期 timer（不持久、host 退出即停）。两者语义不同，立项时按需选。
 - 证据：dsh-plugins `docs/research/2026-09-30-dsh003-jobs-schedule-capability.md`（DSH-003 缺口登记第 3 项判定：剩余空档仅「零模型持久定时作业」，出现再立项）。
 
@@ -76,7 +76,7 @@
 - **用途**：把「轮询 + 手动 refresh」平移为事件驱动（dsh-plugins PR #68 SuitAgent S09 实证：订阅案件写域的 domain/changed 翻译为案件维度事件，人工/Agent/扫描/删除四类写入自动覆盖——不在 owner 侧另埋通知，不引入第三套事件真值）。
 - **坑**：表记录的 `revision` 若是内容哈希（canonical JSON 哈希），它**无先后序**——不能当递增修订号判陈旧；事件只作唤醒信号，消费方凭权威面重建，内容身份相同即跳过重拉（PR #68 实现期自查纠正）。
 - **宿主不变式护栏（0.2.0-rc.2 新事实）**：宿主自带 `storage-domain-invariant` 伴生插件校验每条 `domain/changed` 与内存一致（`dsh-storage-domain/lib/invariant.js:19-32`——global 值/删除后残留/值不符三种情形 fail）——翻译层发陈旧值/漏字段会被宿主直接判 fail；SuitAgent 类消费方可评估挂载该伴生插件作回归护栏。
-- 证据：dsh-plugins PR #68（`plugins/dsh-suitagent/lib/dsh/caseChanges.mjs` + tests/suitagent-changes.test.cjs）；0.2.0-rc.2 复核：dsh-plugins `docs/evidence/dsh-023-20261015/oc-recheck/REPORT.md` §7。
+- 证据：dsh-plugins PR #68（`plugins/dsh-suitagent/lib/dsh/caseChanges.mjs` + tests/suitagent-changes.test.cjs）。后续复核见 [0.2.0-rc.2 快照](harness-facts-020rc2.md)所列 `oc-recheck/REPORT.md` §7。
 
 ## 待查清单（已登记未核查的能力问号）
 

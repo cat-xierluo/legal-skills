@@ -1,4 +1,6 @@
-# Desktop 装载与隔离实验（DSH Desktop 2.0.15 / 0.1.7-rc.2 实测）
+# Desktop 装载与隔离实验
+
+目前使用官方 `DeepSeek Harness.app` 时，从[官方宿主对照](#官方宿主对照2026-10-19-实测基准宿主)及 [CDP 指南](native-regression-cdp.md)进入。下方第三方外壳流程保留作历史诊断。
 
 > **宿主现状（2026-10-20 更新）**：第三方外壳 `DSH Desktop.app` **已卸载**（用户决定，1.9G）。本文以下内容基于该外壳的**历史实测**保留（时点语义），其中 `/Applications/DSH Desktop.app/...` 路径**已不存在**，照抄会失败——当前宿主基准见文末「官方宿主对照」节。
 >
@@ -21,7 +23,9 @@
 - 组合层序：profile bundles → profile cordis.patch.yml → home 级 cordis.patch.yml → `--patch`。
 - 桌面专属 flags：`--dsh-desktop-workspace=<路径>`、`--dsh-desktop-safe-mode`（一次性隔离环境）、`--dsh-desktop-recovery`；启动器 flags：`--profile`、`--patch`。
 
-## 隔离实验标准流程（五次实测收敛）
+## 历史诊断：第三方外壳的共享 userData 实验
+
+以下依赖旧外壳的 `profile-selection`，用于还原历史行为。官方应用使用上方链接的并行隔离入口。
 
 1. **快照**：`~/.dsh` 顶层/profiles/sessions 目录列表 + 共享 userData 的 `profile-selection/state.json` 内容。
 2. **退出生产**：`kill -TERM <pid>`（SIGTERM 触发内置关停协调器，干净退出的标准方式）→ **循环探测进程真正消失**（每次 sleep 3，最多 8 轮）→ 确认后才算退出。
@@ -119,14 +123,11 @@ DSH_HOME=<隔离目录> ELECTRON_RUN_AS_NODE=1 "$APP" "$BIN" --profile <名> --n
 
 多个插件同时验收时，官方应用可以用两个真 Desktop 进程并行：日常实例继续使用生产 `DSH_HOME` 与生产 userData；测试实例同时提供 `DSH_HOME=<隔离目录>` 和 `--user-data-dir=<隔离目录>`。两者不要互相关闭，测试实例只允许操作本任务启动的 PID。
 
-1. **实例归属**：先只读记录日常实例 PID，再启动测试实例并把 PID 写入仓外实验目录。后续所有关闭动作只匹配该 PID，并用 SIGTERM 分步等待主进程、Host 子进程和监听端口消失。
-2. **避免原生 CUA 抢错实例**：同 bundle 多进程时，原生 CUA 的名称/路径/bundle ID 选择会命中日常实例；不要用它操作测试页面。测试实例启动时加 `--remote-debugging-port=<空闲端口> --remote-debugging-address=127.0.0.1`，通过 `http://127.0.0.1:<端口>/json/list` 精确连接本实例的 `dsh-app://app/` 目标；端口只绑定 loopback，URL/WebSocket 目标不写入公开日志或证据。
-   启动后用 `lsof -nP -iTCP:<端口> -sTCP:LISTEN` 复核监听地址确为 `127.0.0.1`。该端口仍对本机所有进程可达，不当作秘密边界；验收结束立即关闭本实例并确认监听消失。
-3. **授权配置复用**：默认仍不复用生产凭据。用户明确要求免登录时，按上文生产数据红线做最小快照；测试实例可能出现产品内一次性额度/设置提示，这只是 onboarding，可在可见 UI 中跳过，不得伪造完成态或绕过认证。
-4. **rc.5 原生代理停滞判别**：若插件首开 RPC 停在 provisional/pending，而关闭重开插件页或页面内直接 `fetch('/api/<route>')` 能返回，优先怀疑官方 `dsh-app://` shell 转发层而非插件 `connection.fetch.register` 精确路由；插件侧可加有界 RPC transport 超时，不把上游 shell 问题说成已修复。
-5. **证据边界**：整窗截图只截本 PID 拥有的窗口；凭据快照、启动 token、生产会话与真实客户材料不入库。合成材料验收通过不外推生产安装、跨用户/ACL 或 Windows。
+原生 renderer 的实例归属、欢迎页、文稿目录和退出由 [CDP 指南](native-regression-cdp.md)维护。测试使用合成材料，生产凭据复用按上文授权边界。整窗截图须先确认是隔离实例所拥有的窗口。
 
-**官方 GUI 装插件**：CLI 禁管 desktop profile ⇒ 走 GUI「插件 → + 添加插件」（支持包名 / GitHub 地址 / 本地目录路径），或直接用**官方内嵌 pnpm**（`app/Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`，11.28.5，store v11）——系统 pnpm 10 用 store v10 会报 `ERR_PNPM_UNEXPECTED_STORE`。
+0.2.1-rc.5 原生代理曾出现首开 RPC pending：同组合重开页面或从页面直调精确路由可返回时，对比 `dsh-app://` 的转发和 Host handler。接口结果用于定位 transport，页面动作另验。证据见 `plugins/dsh-evidence-capture/evidence/native-rc5-20261031/NOTES.md`。
+
+**官方 GUI 装插件**：CLI 禁管 desktop profile ⇒ 走 GUI「插件 → + 添加插件」（支持包名 / GitHub 地址 / 本地目录路径），或按已验证的隔离配方使用官方内嵌 pnpm。0.2.2-rc.5 路径相对应用为 `Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`（11.28.5，store v11）。
 
 **跨宿主迁移纪律**：迁 profile 配置时**「定向禁用」条目必须一并迁**（它们同样是为兼容旧宿主而写的可移植配置），否则旧宿主专属的 client 工件会在新宿主的模块表上 import 失败，并因「1 个 client 条目失败即终止整个 web boot」而导致应用整体起不来。社区插件是**绑宿主**的，异常先查 peer 声明。
 
