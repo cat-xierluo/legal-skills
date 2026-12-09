@@ -11,7 +11,7 @@
 
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -182,10 +182,10 @@ function buildInvalidPlugin(root) {
 }
 
 // ── 运行 lint 并解析 --json ─────────────────────────────────────────────────
-function runLint(target, harnessRoot, viaEnv = false) {
+function runLint(target, harnessRoot, viaEnv = false, options = []) {
   const args = [SCRIPT, target]
   if (!viaEnv) args.push('--harness-root', harnessRoot)
-  args.push('--json')
+  args.push('--json', ...options)
   const env = viaEnv ? { ...process.env, DSH_HARNESS_ROOT: harnessRoot } : { ...process.env }
   const res = spawnSync(process.execPath, args, { env, encoding: 'utf8' })
   const marker = '__DSH_LINT_JSON__'
@@ -435,6 +435,16 @@ try {
     assertHasFinding(valid.report, 'PASS', 'patch row 引用了 @test/valid-plugin')
   })
 
+  const layeredPatch = runLint(cloneValid('f03-ordered-patches', (root) => {
+    mutatePkg(root, (pkg) => { pkg.dsh.bundle.patch = ['./cordis.patch.yml', './web.patch.yml'] })
+    write(path.join(root, 'web.patch.yml'), '[]\n')
+  }), harnessRoot)
+  ok('F03 有序 patch 列表保留人工组合核对', () => {
+    assertHasFinding(layeredPatch.report, 'NOT_VERIFIED', '有序文件列表')
+    assertNoFinding(layeredPatch.report, 'WARN', '无 dsh.bundle 声明')
+    assertNoFinding(layeredPatch.report, 'PASS', 'patch row 引用了')
+  })
+
   // F04 字符串 exports["."]（无 main；Node 实际可 import，此前误报 FAIL）
   const f04a = runLint(cloneValid('f04-string-exports', (root) => {
     mutatePkg(root, (p) => { delete p.main; p.exports['.'] = './lib/index.js' })
@@ -469,9 +479,85 @@ try {
   const f05b = runLint(cloneValid('f05-no-src', (root) => {
     rmSync(path.join(root, 'src', 'client'), { recursive: true, force: true })
   }), harnessRoot)
-  ok('F05 无 client 源 → WARN 明示未覆盖', () => {
+  ok('F05 无 client 源 → 明示未覆盖，不报没有主题引用', () => {
     assertHasFinding(f05b.report, 'WARN', '未发现 ts/tsx/js/mjs/jsx/css 源')
+    assertHasFinding(f05b.report, 'NOT_VERIFIED', '未扫描到 client 源文件')
+    assertNoFinding(f05b.report, 'NA', '未使用任何 var')
   })
+
+  const customDir = cloneValid('f05-custom-client-layout', (root) => {
+    rmSync(path.join(root, 'src', 'client'), { recursive: true, force: true })
+    write(path.join(root, 'lib', 'calendar.mjs'), "export const caption = '案件日历'\\nexport const color = 'var(--dsw-alias-fg-nonexistent)'\\n")
+    write(path.join(root, 'ui', 'locales.mjs'), 'export const zh = { heading: "日历" }\\nexport const en = { other: "Calendar" }\\n')
+  })
+  const customSources = runLint(customDir, harnessRoot, false, ['--client-source', 'lib/calendar.mjs', '--client-source', 'ui'])
+  ok('F05 指定文件和目录共同覆盖主题、文案和 locale', () => {
+    assertHasFinding(customSources.report, 'PASS', '范围 lib/calendar.mjs, ui')
+    assertHasFinding(customSources.report, 'FAIL', '不存在的 DSH 主题变量')
+    assertHasFinding(customSources.report, 'WARN', 'lib/calendar.mjs')
+    assertHasFinding(customSources.report, 'FAIL', 'locale 词典 zh/en 键集不平价')
+  })
+  const outsideSources = runLint(customDir, harnessRoot, false, ['--client-source', '../harness'])
+  ok('F05 源扫描拒绝插件目录外路径', () => {
+    assertHasFinding(outsideSources.report, 'FAIL', 'client 源路径必须在插件目录内')
+    assertNoFinding(outsideSources.report, 'PASS', 'client 源扫描')
+  })
+  const generatedOnly = runLint(customDir, harnessRoot, false, ['--client-source', 'lib/client.js'])
+  ok('F05 已生成的 client 工件由工件规则单独验证', () => {
+    assertHasFinding(generatedOnly.report, 'WARN', '未发现 ts/tsx/js/mjs/jsx/css 源')
+    assertNoFinding(generatedOnly.report, 'PASS', 'client 源扫描')
+  })
+
+  const mixedDir = cloneValid('f05-mixed-coverage', (root) => mkdirSync(path.join(root, 'empty')))
+  const mixedSources = runLint(mixedDir, harnessRoot, false, ['--client-source', 'src/client', '--client-source', 'empty'])
+  ok('F05 对并存的有源目录和空目录分别报告', () => {
+    assertHasFinding(mixedSources.report, 'PASS', '范围 src/client）')
+    assertHasFinding(mixedSources.report, 'WARN', 'empty 未发现')
+  })
+  const linkedDir = cloneValid('f05-linked-source', (root) => {
+    write(path.join(root, 'shared', 'calendar.mjs'), "export const color = 'var(--dsw-alias-fg-nonexistent)'\\n")
+    symlinkSync(path.join(root, 'shared'), path.join(root, 'src', 'client', 'linked'))
+    symlinkSync(path.join(root, 'src', 'client'), path.join(root, 'src', 'client', 'cycle'))
+    symlinkSync(harnessRoot, path.join(root, 'src', 'client', 'outside'))
+  })
+  const linkedSource = runLint(linkedDir, harnessRoot)
+  ok('F05 默认扫描在插件内跟随链接并报告循环和越界', () => {
+    assertHasFinding(linkedSource.report, 'FAIL', 'src/client/linked/calendar.mjs')
+    assertHasFinding(linkedSource.report, 'WARN', '目录链接形成循环')
+    assertHasFinding(linkedSource.report, 'WARN', '链接指向插件目录外')
+  })
+
+  const singularLocale = runLint(cloneValid('f05-singular-locale', (root) => {
+    write(path.join(root, 'src', 'client', 'locale.ts'), 'const zh = { title: "标题" }\nconst en = { title: "Title" }\n')
+  }), harnessRoot)
+  ok('F05 单数 locale 词典纳入对账且免于文案扫描', () => {
+    assertHasFinding(singularLocale.report, 'PASS', 'locale 词典 zh/en 键集平价')
+    assertNoFinding(singularLocale.report, 'WARN', 'src/client/locale.ts')
+  })
+  const complexLocale = runLint(cloneValid('f05-complex-singular-locale', (root) => {
+    write(path.join(root, 'src', 'client', 'locale.ts'), 'const zh = makeDictionary()\nconst en = makeDictionary()\n')
+  }), harnessRoot)
+  ok('F05 单数 locale 无法解析时转人工', () => {
+    assertHasFinding(complexLocale.report, 'NOT_VERIFIED', 'locale 词典存在但未找到可解析')
+  })
+  const compressedArtifact = 'window.__ModuleLoader__.load({id:`@test/valid-plugin`,factory:require=>{var module={exports:{}};var exports=module.exports;return module.exports}});'
+  const compressed = runLint(cloneValid('compressed-artifact', (root) => {
+    write(path.join(root, 'lib', 'client.js'), compressedArtifact)
+  }), harnessRoot)
+  ok('压缩工件允许空白和分号省略', () => {
+    assertHasFinding(compressed.report, 'PASS', 'banner 契约完整')
+    assertHasFinding(compressed.report, 'PASS', 'footer 契约完整')
+  })
+  for (const [name, artifact, finding] of [
+    ['裸 ESM', 'export const render = () => null', 'banner 缺 __ModuleLoader__.load'],
+    ['缺 module', compressedArtifact.replace('var module={exports:{}};', ''), 'banner 缺 module/exports 构造'],
+    ['缺 return', compressedArtifact.replace('return module.exports', 'module.exports'), 'footer 缺 return module.exports'],
+  ]) {
+    const result = runLint(cloneValid('invalid-artifact-' + name, (root) => {
+      write(path.join(root, 'lib', 'client.js'), artifact)
+    }), harnessRoot)
+    ok('工件负例：' + name, () => assertHasFinding(result.report, 'FAIL', finding))
+  }
 
   // F06 deps.alwaysBundle 是强制内联（tsdown 语义），不再当 external 误报
   const f06a = runLint(cloneValid('f06-always-bundle', (root) => {

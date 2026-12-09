@@ -1,4 +1,6 @@
-# Desktop 装载与隔离实验（DSH Desktop 2.0.15 / 0.1.7-rc.2 实测）
+# Desktop 装载与隔离实验
+
+目前使用官方 `DeepSeek Harness.app` 时，从[官方宿主对照](#官方宿主对照2026-10-19-实测基准宿主)及 [CDP 指南](native-regression-cdp.md)进入。下方第三方外壳流程保留作历史诊断。
 
 > **宿主现状（2026-10-20 更新）**：第三方外壳 `DSH Desktop.app` **已卸载**（用户决定，1.9G）。本文以下内容基于该外壳的**历史实测**保留（时点语义），其中 `/Applications/DSH Desktop.app/...` 路径**已不存在**，照抄会失败——当前宿主基准见文末「官方宿主对照」节。
 >
@@ -21,7 +23,9 @@
 - 组合层序：profile bundles → profile cordis.patch.yml → home 级 cordis.patch.yml → `--patch`。
 - 桌面专属 flags：`--dsh-desktop-workspace=<路径>`、`--dsh-desktop-safe-mode`（一次性隔离环境）、`--dsh-desktop-recovery`；启动器 flags：`--profile`、`--patch`。
 
-## 隔离实验标准流程（五次实测收敛）
+## 历史诊断：第三方外壳的共享 userData 实验
+
+以下依赖旧外壳的 `profile-selection`，用于还原历史行为。官方应用使用上方链接的并行隔离入口。
 
 1. **快照**：`~/.dsh` 顶层/profiles/sessions 目录列表 + 共享 userData 的 `profile-selection/state.json` 内容。
 2. **退出生产**：`kill -TERM <pid>`（SIGTERM 触发内置关停协调器，干净退出的标准方式）→ **循环探测进程真正消失**（每次 sleep 3，最多 8 轮）→ 确认后才算退出。
@@ -119,26 +123,11 @@ DSH_HOME=<隔离目录> ELECTRON_RUN_AS_NODE=1 "$APP" "$BIN" --profile <名> --n
 
 多个插件同时验收时，官方应用可以用两个真 Desktop 进程并行：日常实例继续使用生产 `DSH_HOME` 与生产 userData；测试实例同时提供 `DSH_HOME=<隔离目录>` 和 `--user-data-dir=<隔离目录>`。两者不要互相关闭，测试实例只允许操作本任务启动的 PID。
 
-1. **实例归属**：先只读记录日常实例 PID，再启动测试实例并把 PID 写入仓外实验目录。后续所有关闭动作只匹配该 PID。官方 0.2.2-rc.5 先请求应用正常退出并等待主进程、Host 和监听消失。进程组同时收到 SIGTERM 会让 renderer 先中断，触发宿主错误恢复。
-2. **避免原生 CUA 抢错实例**：同 bundle 多进程时，原生 CUA 的名称/路径/bundle ID 选择会命中日常实例；不要用它操作测试页面。测试实例启动时加 `--remote-debugging-port=<空闲端口> --remote-debugging-address=127.0.0.1`，通过 `http://127.0.0.1:<端口>/json/list` 精确连接本实例的 `dsh-app://app/` 目标；端口只绑定 loopback，URL/WebSocket 目标不写入公开日志或证据。
-   启动后用 `lsof -nP -iTCP:<端口> -sTCP:LISTEN` 复核监听地址确为 `127.0.0.1`。该端口仍对本机所有进程可达，不当作秘密边界；验收结束立即关闭本实例并确认监听消失。
-3. **授权配置复用**：默认仍不复用生产凭据。用户明确授权复用登录/API 配置时，按上文生产数据红线做最小快照。官方 0.2.2-rc.5 每次进程启动都会检查有效账号或已配置的 API Key。无凭据的隔离测试可通过可见的「添加 API Key」→「稍后」进入工作区。此操作仅本次启动有效，沿用相同 profile 重启仍需处理。保持测试档案与生产凭据隔离。
-4. **rc.5 原生代理停滞判别**：若插件首开 RPC 停在 provisional/pending，而关闭重开插件页或页面内直接 `fetch('/api/<route>')` 能返回，优先怀疑官方 `dsh-app://` shell 转发层而非插件 `connection.fetch.register` 精确路由；插件侧可加有界 RPC transport 超时，不把上游 shell 问题说成已修复。
-5. **证据边界**：整窗截图只截本 PID 拥有的窗口；凭据快照、启动 token、生产会话与真实客户材料不入库。合成材料验收通过不外推生产安装、跨用户/ACL 或 Windows。
+原生 renderer 的实例归属、欢迎页、文稿目录和退出由 [CDP 指南](native-regression-cdp.md)维护。测试使用合成材料，生产凭据复用按上文授权边界。整窗截图须先确认是隔离实例所拥有的窗口。
 
-**0.2.2-rc.5 就绪与退出正控（2026-12-08）**：`/json/list` 可同时含登录窗口和预载 `dsh-app://app/`。用实际产品窗口可见且插件入口出现作就绪断言，单独记录登录页处理、启动失败与业务失败。退出时先核验端口只由自有 PID 在 loopback 监听，再向同端口 `/json/version` 返回的 browser 调试目标请求 `Browser.close`。以退出码 0、无自有进程组和无监听判定完成。若超时，先终止自有主进程，再清理残留的自有进程组，并把该轮标记为异常退出。SuitAgent 关模型的双基线验收观测到四次官方「稍后」及四次正常退出。
+0.2.1-rc.5 原生代理曾出现首开 RPC pending：同组合重开页面或从页面直调精确路由可返回时，对比 `dsh-app://` 的转发和 Host handler。接口结果用于定位 transport，页面动作另验。证据见 `plugins/dsh-evidence-capture/evidence/native-rc5-20261031/NOTES.md`。
 
-#### 原生回归如何选择工具
-
-只需验证接口、落盘或 Web 渲染时，先用官方 CLI/Web。固定步骤需要经过原生 Desktop 插件页面时，优先复用项目仓库的 CDP 启动器和业务驱动。SuitAgent 的入口是 `scripts/verify-suitagent-native-parity.py`，合成 PDF、页面驱动和回执说明同在该仓 `scripts/fixtures/suitagent-native-parity/`。各插件维护自己的业务样本和通过线。
-
-1. **先核隔离和归属。** 固定应用与运行时版本、候选提交和样本摘要。分别准备隔离的 DSH profile、Electron 用户数据、工作区与业务夹具。逐次启动核对监听 PID、loopback 和实际页面目标。官方 macOS 0.2.2-rc.5 会独立解析系统「文稿」。应用已装源码中的 `workspace-controller.documentsDirectory` 可指定隔离目录，验收时核对实际工作区落点。
-2. **等页面状态，再走控件。** 依次核对宿主响应、工作区可见、插件入口可操作。使用页面中的真实选择、填写和确认动作，等待对应状态或错误。以台账行数、原文件字节、原页摘要等校验业务结果。样例是预处理合成传票、确认归案、登记待办，再从日历打开同版同页。接口直调用于接口层回归。
-3. **保留首个失败和耗时。** 启动、页面门、业务步骤、同档案重启回读、退出分别计时、分别判定。页面未就绪时记录当次进入路径和 Host 日志。退出超时时记录关闭请求是否收到回执以及清理是否开始，证据缺失记为未观测。回执可区分首启慢、业务慢和收尾慢，复跑带来的时间另记。强制清理记为本轮异常退出。
-
-系统文件选择器、原生菜单、系统对话框、窗口焦点和整窗外观用 Computer Use 核验。先确认工具能精确选中隔离实例。工具只能匹配同名应用时，该整窗检查记为 `NOT_VERIFIED`。CDP 截图只证明对应页面内容。
-
-**官方 GUI 装插件**：CLI 禁管 desktop profile ⇒ 走 GUI「插件 → + 添加插件」（支持包名 / GitHub 地址 / 本地目录路径），或直接用**官方内嵌 pnpm**（`app/Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`，11.28.5，store v11）——系统 pnpm 10 用 store v10 会报 `ERR_PNPM_UNEXPECTED_STORE`。
+**官方 GUI 装插件**：CLI 禁管 desktop profile ⇒ 走 GUI「插件 → + 添加插件」（支持包名 / GitHub 地址 / 本地目录路径），或按已验证的隔离配方使用官方内嵌 pnpm。0.2.2-rc.5 路径相对应用为 `Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`（11.28.5，store v11）。
 
 **跨宿主迁移纪律**：迁 profile 配置时**「定向禁用」条目必须一并迁**（它们同样是为兼容旧宿主而写的可移植配置），否则旧宿主专属的 client 工件会在新宿主的模块表上 import 失败，并因「1 个 client 条目失败即终止整个 web boot」而导致应用整体起不来。社区插件是**绑宿主**的，异常先查 peer 声明。
 

@@ -22,9 +22,9 @@
 - `ctx.effect(() => () => dispose())`：**回调必须返回 disposer**；fiber 卸载自动执行——插件卸载清理由此承担，不手工簿记。
 - 多插件共存：同 profile 内先后 apply（日志毫秒级相邻），无顺序竞态；inject 的等待语义保证消费方晚于服务方。
 
-## 零依赖与 schema 策略
+## 宿主运行依赖与 schema 策略
 
-- `@deepseek-ai/*` 全部视为宿主 external，不进 dependencies——本地 link 安装即零物化装载（官方 bundle 从安装锚点解析）。
+- 历史 Host-only 样例从宿主解析 DSH 运行模块并以 link 安装。实际插件按目标组合、运行 import 和独立安装结果确定依赖。Client 按真实模块表及 external 声明对账。esbuild、tsdown 等按构建期工具声明。
 - 需要 Schema 形对象（如投影的 stateSchema/viewSchema，运行时只调 `.parse(v)`）时：duck-typed 恒等 `{ parse: (v) => v }` 可满足运行时（identitySchema 先例，PR #11）；正式化再换声明式（届时依赖策略需重议）。
 - 服务间不共享 JS 对象到 client——client 通道走官方 connection（RPC/SSE），见 contract-copilot src/host-api.ts 先例（0.1.2 形态，0.1.7 运行时面已核在）。
 

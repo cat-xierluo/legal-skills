@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0] - 2026-12-09
+
+- 固定步骤的 Desktop 页面回归优先复用 CDP 驱动，补充实例归属、实际加载、业务结果、重启回读和退出的取证方法。系统对话框和整窗体验按原生入口验收。
+- 回写 SuitAgent 与 Contract Copilot 的双基线回放、共用阅读区、业务身份与独立镜像打包验证。核对官方 `0.2.2-rc.5` 安装实物、开发文档及社区样本。
+- lint 接受显式 client 源文件和目录，覆盖 `lib` 布局与单数 `locale` 文件，并识别压缩工厂包装。审查按受影响入口选择测试。
+
 ## [0.6.7] - 2026-12-08
 
 - 更正官方 0.2.2-rc.5 的原生验收配方。区分登录页、预载工作区和插件实际可操作的工作区，说明「稍后」只对当次启动生效。
@@ -40,7 +46,7 @@
 - official-capabilities 七条目按安装版实物复核并回写：抬头标注复核结论；#1 范例锚点改指安装版 `dsh-compaction-basic/lib/index.js` + 补 `registerModelDiscovery` 等服务面；#3 补 schedule `static Config` 留存上限 + inject 六键实物锚点；#4 补 `ctx.tools.execute` 唯一执行口与 `snapshotToolValue` 无损 JSON 校验（EVOLVE-005 实证）、取消码锚点改指 lib；#5 UNIT_NAME_RE 锚点改 `dsh-storage/lib/index.js:80`、**表名同受正则**、补 `compatibleVersions`/`facet-unsupported`/`version-mismatch` 透传/open 六步顺序；**#6 末条 ANCHOR_GONE 改写**（`dsh-client-ui-settings` + 10 分域包的 schema 自动设置页已存在）+ `update()` 服务端非 volatile 拒绝；#7 补宿主 `storage-domain-invariant` 不变式护栏。
 - 查证方法修正：#1 版本锚点改为「安装版实物为锚、npm channel 不作等式」（与 0.6.2 SKILL 修正一致）；#2 改为「安装版内嵌 node_modules 只读优先（api-catalog.js + README.zh.md），harness 源码检出为备选」——R2/R3 两任务全程离线按此法完成。
 - SKILL.md：沉淀来源注明 2.0.17/0.2.0-rc.2 复核；参考节双基线并列；回写指向当前基线。
-- 证据：dsh-plugins `docs/evidence/dsh-023-20261015/`（oc-recheck/REPORT.md 249 行、client-survey/README.md 224 行，含 PM 勘正附记）。行为语义类事实维持 NOT_VERIFIED，不以静态复核冒充实机验证。
+- 证据见 [0.2.0-rc.2 快照](references/harness-facts-020rc2.md)所列 dsh-plugins DSH-023 实证（`oc-recheck/REPORT.md` 和 `client-survey/README.md`）。行为语义类事实维持 NOT_VERIFIED。
 
 ## [0.6.2] - 2026-10-14
 
