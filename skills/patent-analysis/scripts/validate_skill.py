@@ -358,7 +358,7 @@ def check_repo_sync(repo_root: Path) -> list[str]:
         "patent-download",
         "legal-ocr",
         "mineru-ocr",
-        "yuandian-law-search",
+        "legal-research",
         "legal-proposal-generator",
         "legal-visualization",
         "md2word",

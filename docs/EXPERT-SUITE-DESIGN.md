@@ -8,6 +8,7 @@
 首批 5 套打通分发链路后，新增合同顾问、研究洞察、知识产权实务、法律 Skill 对齐与评测四套；2026-10-29 将两套诉讼相关套件合并为「诉讼分析及文书撰写专家套件」。当前共 8 套，已随 `v2026.10.29` 发布；当前成员以各套 README 和 `skills/` 符号链接为准。
 
 > **现行规则优先**：DEC-009 已取消套件独立 `LICENSE.txt`。套件只维护 README、CHANGELOG 和成员相对符号链接，成员原始许可证保留。本文以下首批设计中的外层 LICENSE 方案、九套候选版图和阶段状态属于历史规划，不再作为现行许可证或成员清单；实现以校验器及实际目录为准。
+> 法律检索成员的当前入口为 `legal-research`，旧名 `yuandian-law-search` 用于识别历史发布包。
 
 ### 第二批实际范围（2026-09-30）
 
@@ -96,7 +97,7 @@ expert-suites/                               # 套件定义
 │   └── skills/
 │       ├── legal-ocr -> ../../../skills/legal-ocr
 │       ├── legal-case-analysis -> ../../../skills/legal-case-analysis
-│       └── yuandian-law-search -> ../../../skills/yuandian-law-search
+│       └── legal-research -> ../../../skills/legal-research
 └── ...
 
 pack-skills/                                 # 本地/CI 构建产物，继续忽略
@@ -157,7 +158,7 @@ README 中的成员表是面向用户的展示，符号链接集合是构建时�
 | :--- | :--- |
 | `legal-ocr` | 法律材料与证据、诉讼研判、合同顾问、知识产权 |
 | `legal-case-analysis` | 诉讼研判、诉讼推进、合同顾问、知识产权 |
-| `yuandian-law-search` | 诉讼研判、合同顾问、知识产权、客户洞察 |
+| `legal-research` | 诉讼研判、合同顾问、知识产权、客户洞察 |
 | `legal-proposal-generator` | 诉讼研判、诉讼推进、合同顾问、知识产权 |
 | `legal-visualization` | 诉讼研判、知识产权、客户洞察、知识生产 |
 | `md2word` | 诉讼推进、合同顾问、客户洞察、知识生产 |
@@ -206,7 +207,7 @@ README 是专家套件的核心用户入口，不承担隐藏的机器协议。
 | Skill | 在本套件中的作用 | 单独下载 |
 | :--- | :--- | :--- |
 | [legal-case-analysis](../../skills/legal-case-analysis/) | 案件事实与证据分析 | [下载](<skill-download-url>) |
-| [yuandian-law-search](../../skills/yuandian-law-search/) | 法律法规与类案检索 | [下载](<skill-download-url>) |
+| [legal-research](../skills/legal-research/) | 法律法规与类案检索 | [下载](<skill-download-url>) |
 
 ## 建议使用方式
 
@@ -304,10 +305,10 @@ Release ZIP 必须保留每个成员目录中的原始 `LICENSE.txt`。README �
 | ID | 专家套件 | 主要成员 Skill | 主要用途 |
 | :--- | :--- | :--- | :--- |
 | `legal-material-evidence` | 法律材料与证据处理 | `legal-material-organizer`、`legal-ocr`、`pdf-processor`、`pdf-organizer`、`video-screenshot`、`local-asr`、`transcription-corrector`、`tingwu-asr`、`court-sms`、`dingtalk-minutes` | 清点混合材料包，把原始文档、扫描件和音视频转成可分析材料 |
-| `litigation-analysis-drafting` | 诉讼分析及文书撰写 | `new-case`、`court-sms`、`legal-ocr`、`pdf-organizer`、`legal-case-analysis`、`judgment-analysis`、`yuandian-law-search`、`legal-visualization`、`elements-complaint-generator`、`legal-proposal-generator`、`md2word` | 诉讼案件材料、事实证据分析、检索、起诉答辩与方案文书撰写 |
-| `contract-business-counsel` | 合同审查与企业顾问 | `opc-legal-counsel`、`contract-copilot`、`legal-case-analysis`、`yuandian-law-search`、`legal-proposal-generator`、`legal-ocr`、`legal-visualization`、`md2word` | 企业问题分诊、合同审查和顾问交付 |
-| `intellectual-property-practice` | 知识产权业务 | `patent-download`、`patent-analysis`、`code2patent`、`trademark-assistant`、`new-case`、`legal-case-analysis`、`yuandian-law-search`、`legal-proposal-generator`、`legal-visualization` | 专利分析、代码专利化和商标申请规划 |
-| `legal-research-client-insight` | 法律研究与客户洞察 | `yuandian-law-search`、`legal-client-brief`、`legal-industry-report`、`legal-text-format`、`wechat-article-fetch`、`legal-visualization`、`de-ai-polish`、`md2word`、`piclist-upload` | 法律研究、客户简报和行业报告 |
+| `litigation-analysis-drafting` | 诉讼分析及文书撰写 | `new-case`、`court-sms`、`legal-ocr`、`pdf-organizer`、`legal-case-analysis`、`judgment-analysis`、`legal-research`、`legal-visualization`、`elements-complaint-generator`、`legal-proposal-generator`、`md2word` | 诉讼案件材料、事实证据分析、检索、起诉答辩与方案文书撰写 |
+| `contract-business-counsel` | 合同审查与企业顾问 | `opc-legal-counsel`、`contract-copilot`、`legal-case-analysis`、`legal-research`、`legal-proposal-generator`、`legal-ocr`、`legal-visualization`、`md2word` | 企业问题分诊、合同审查和顾问交付 |
+| `intellectual-property-practice` | 知识产权业务 | `patent-download`、`patent-analysis`、`code2patent`、`trademark-assistant`、`new-case`、`legal-case-analysis`、`legal-research`、`legal-proposal-generator`、`legal-visualization` | 专利分析、代码专利化和商标申请规划 |
+| `legal-research-client-insight` | 法律研究与客户洞察 | `legal-research`、`legal-client-brief`、`legal-industry-report`、`legal-text-format`、`wechat-article-fetch`、`legal-visualization`、`de-ai-polish`、`md2word`、`piclist-upload` | 法律研究、客户简报和行业报告 |
 | `lawyer-knowledge-production` | 律师知识生产 | `dingtalk-minutes`、`local-asr`、`transcription-corrector`、`lecture-review`、`course-generator`、`article2book`、`de-ai-polish`、`md2word`、文章/书籍插图 Skills、`piclist-upload` | 从既有内容资产生成课程、书稿和文章 |
 | `skill-development-quality` | Skill 开发与质量保障 | `project-init`、`legal-harness-init`、`skill-lint`、`verification-gate`、`git-workflow`、`multi-agent-orca`、`cross-agent-coordination`、`agent-email` | Skill 项目初始化、开发、验证与协作收口 |
 | `skill-release-distribution` | Skill 发布与分发 | `git-batch-commit`、`git-workflow`、`release-workflow`、`skill-publish-sync`、`subtree-publish`、`skill-manager`、`skill-lint`、`verification-gate` | 版本、Release、多渠道同步和用户安装 |
@@ -344,7 +345,7 @@ suite-litigation-analysis-drafting-0.2.0.zip
         │   ├── LICENSE.txt
         │   └── ...
         ├── legal-case-analysis/
-        └── yuandian-law-search/
+        └── legal-research/
 ```
 
 套件 ZIP 直接包含成员 Skill 目录，不在大 ZIP 中再次嵌套各个单 Skill ZIP。这样用户解压后可以直接把 `skills/*` 复制到 Agent 的 Skills 目录。每个单 Skill 的独立 ZIP 仍通过套件 README 提供。
