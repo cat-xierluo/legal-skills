@@ -26,7 +26,7 @@
 | [patent-download](../../skills/patent-download/) | 按专利号获取专利全文与基础材料 | [已发布 v2.7.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/patent-download-2.7.1.zip) |
 | [patent-analysis](../../skills/patent-analysis/) | 对中国发明和实用新型进行权利要求、产品比对及风险初步分析 | [已发布 v2.2.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/patent-analysis-2.2.0.zip) |
 | [trademark-assistant](../../skills/trademark-assistant/) | 中国商标申请的类别规划、可注册性初筛和申请材料准备 | [已发布 v1.7.4](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/trademark-assistant-1.7.4.zip) |
-| [yuandian-law-search](../../skills/yuandian-law-search/) | 按基准日核验相关法源、规则与案例 | [已发布 v1.10.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip) |
+| [legal-research](../../skills/legal-research/) | 按基准日核验相关法源、规则与案例；源码 v2.0.0 待发布 | [旧名历史包 v1.10.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip) |
 | [legal-visualization](../../skills/legal-visualization/) | 把已核验的技术特征、权利关系或申请安排转成沟通图解 | [已发布 v0.8.2](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip) |
 
 ## 建议使用方式
@@ -34,7 +34,7 @@
 1. 专利入口：用 `patent-download` 获取全文并核对专利号、文本版本与文件完整性；下载成功不代表法律状态或有效权利要求已核实；
 2. 交给 `patent-analysis` 前确认法域、基准日、类型、有效权利要求、法律状态及产品/方法版本；缺少关键材料时只列缺口，不给确定性评级；
 3. 商标入口：用 `trademark-assistant` 确认申请主体、主营业务、拟申请标识与目标类别；先规划和初筛，方案确认后再准备申请材料；
-4. 两个入口分别按任务用 `yuandian-law-search` 核验现行规则与时点。商标相对理由需官方检索证据；专利 FTO 需完整检索范围、实施行为和状态基线，不能以下载代替检索；
+4. 两个入口分别按任务用 `legal-research` 核验现行规则与时点。商标相对理由需官方检索证据；专利 FTO 需完整检索范围、实施行为和状态基线，不能以下载代替检索；
 5. 需要沟通图时用 `legal-visualization` 呈现已核验内容，并明确待证、推断与缺口；由专业人员复核后另行决定申报、诉讼、交易或产品决策；
 
 ## 安装方法

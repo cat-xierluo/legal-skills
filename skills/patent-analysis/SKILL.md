@@ -155,7 +155,7 @@ description: 面向中国发明和实用新型专利的结构化初步分析工�
 |---|---|
 | `patent-download` | 获取用户指定的专利文件及可回溯来源 |
 | `legal-ocr` / `mineru-ocr` | 将扫描件转换为可检索文本，并回查原页 |
-| `yuandian-law-search` | 核验中国法条、司法解释和案例，不把检索摘要直接当结论 |
+| `legal-research` | 核验中国法条、司法解释和案例，不把检索摘要直接当结论 |
 | `legal-proposal-generator` | 基于已经复核的分析结果生成法律服务方案 |
 | `legal-visualization` | 将经复核的数据生成高保真图表 |
 | `md2word` | 将最终 Markdown 底稿转换为 Word |

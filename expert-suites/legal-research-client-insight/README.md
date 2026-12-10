@@ -24,7 +24,7 @@
 | :--- | :--- | :--- |
 | [legal-client-brief](../../skills/legal-client-brief/) | 面向既有客户生成每日、每周或事件触发的增量简报草稿及渠道稿 | [已发布 v1.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-client-brief-1.1.0.zip) |
 | [legal-industry-report](../../skills/legal-industry-report/) | 面向月度、季度研究形成正式行业报告待复核稿 | [已发布 v1.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-industry-report-1.1.0.zip) |
-| [yuandian-law-search](../../skills/yuandian-law-search/) | 核验法规、政策与案例，形成可追溯研究依据 | [已发布 v1.10.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip) |
+| [legal-research](../../skills/legal-research/) | 核验法规、政策与案例，形成可追溯研究依据；源码 v2.0.0 待发布 | [旧名历史包 v1.10.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip) |
 | [wechat-article-fetch](../../skills/wechat-article-fetch/) | 获取用户选定的公众号文章作为研究线索与材料 | [已发布 v1.4.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/wechat-article-fetch-1.4.0.zip) |
 | [legal-text-format](../../skills/legal-text-format/) | 规范法律文本的标点、层级和表达格式 | [已发布 v1.2.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-text-format-1.2.3.zip) |
 
@@ -32,7 +32,7 @@
 
 1. 先确认读者、行业、区域、信息窗口和交付目标：高频增量选 `legal-client-brief`，月季全景选 `legal-industry-report`；
 2. 客户简报先完成本地报告配置、去标识化画像与信源白名单；没有有效增量时不凑条目；
-3. 按需用 `wechat-article-fetch` 获取文章线索，再用官方来源、授权数据库和 `yuandian-law-search` 核验关键事实、案例与法源；
+3. 按需用 `wechat-article-fetch` 获取文章线索，再用官方来源、授权数据库和 `legal-research` 核验关键事实、案例与法源；
 4. 按所选成员完成研究、出处登记及其内置校验，再按需用 `legal-text-format` 整理文本；格式调整后再次核对引用和事实；
 5. 简报停在 `DRAFT`，行业报告停在 `PUBLIC_REVIEW`；律师审核后在套件之外另行执行获授权的发布；
 

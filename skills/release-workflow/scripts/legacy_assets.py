@@ -17,6 +17,7 @@ from __future__ import annotations
 
 LEGACY_ASSET_IDS: dict[str, tuple[str, ...]] = {
     "judgment-analysis": ("litigation-analysis",),
+    "legal-research": ("yuandian-law-search",),
 }
 
 

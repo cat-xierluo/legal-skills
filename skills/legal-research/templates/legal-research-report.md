@@ -97,4 +97,4 @@
 
 ---
 
-*本报告由 yuandian-law-search 技能 `consolidate` 子命令生成。*
+*本报告由 legal-research 技能 `consolidate` 子命令生成。*

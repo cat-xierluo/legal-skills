@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-10 | 更新 | [legal-research](skills/legal-research/) | v2.0.0（源码） | 由 yuandian-law-search 更名，类案检索并入为专项；以检索要素发现为起点，分派法条、类案与主体信息检索，统一规范报告和法院类案附件。源码待发布。 |
 | 2026-12-09 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.0（源码） | 固定步骤的原生页面回归优先用 CDP，核实际载入、业务结果与重启回读。补官方宿主与生态参照，lint 扫描实际客户端源码。源码待发布。 |
 | 2026-12-07 | 更新 | [case-progress](skills/case-progress/) | v0.11.0（源码） | 用户确认后按任务 ID 标记完成，保留来源、页码和其余任务；版本冲突与重复提交均有固定回执。源码待发布。 |
 | 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.21（源码） | schema 1.5 在运行前冻结交付清单和可复算断言，逐项核对产物、运行器退出码及案例重复计数。源码待发布。 |
@@ -206,13 +207,14 @@
 </thead>
 <tbody>
 <tr>
-<td><a href="skills/yuandian-law-search/"><strong>yuandian-law-search</strong></a></td>
+<td><a href="skills/legal-research/"><strong>legal-research</strong></a></td>
 <td>通用·检索</td>
-<td style="word-break:break-word">元典检索机制感知型法律研究中间层：先做轻量案件研判、正反命题和查询矩阵，再按向量／关键词／结构化字段调用 API 或 MCP，复核对位度并生成可追溯法律检索报告</td>
+<td style="word-break:break-word">法律检索：从案情、文书和争点中发现检索要素，分派法条、类案与主体信息检索，核验后形成规范报告；类案检索报告与法院附件按专项办理</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.10.1</td>
+<td style="text-align:center">v2.0.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip">已发布 v1.10.1</a></td>
-<td>真实 API 调用需配置 Key；离线检索规划无需；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；SKILL.md 声明 v1.10.0，CHANGELOG 为 v1.10.1；源码版本声明待统一</td></tr>
+<td>旧名历史包 v1.10.1；真实 API 调用需配置 Key；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；原名 yuandian-law-search；源码 v2.0.0 待发布</td>
+</tr>
 <tr>
 <td><a href="skills/court-sms/"><strong>court-sms</strong></a></td>
 <td>通用·案件管理</td>

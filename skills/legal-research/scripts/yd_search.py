@@ -395,7 +395,7 @@ def _archive_write_report(archive_path, formatted_text, cost_label,
         f"\n"
         f"---\n"
         f"\n"
-        f"*本报告由 yuandian-law-search 技能自动生成于 {timestamp}*\n"
+        f"*本报告由 legal-research 技能自动生成于 {timestamp}*\n"
     )
 
     # 1) archive 副本（必写）
@@ -2017,7 +2017,7 @@ def cmd_consolidate(args):
         f"# 法律检索报告 · {title}\n"
         f"\n"
         f"> 生成时间：{timestamp}\n"
-        f"> 检索主体：AI Agent / yuandian-law-search\n"
+        f"> 检索主体：AI Agent / legal-research\n"
         f"> 检索平台：元典开放平台 open.chineselaw.com\n"
         f"> 精选依据：{selected_count} 条\n"
         f"> 附带原始底稿：{len(pairs)} 份（不等于实际 API 调用数）\n"
@@ -2099,7 +2099,7 @@ def cmd_consolidate(args):
         f"\n"
         f"---\n"
         f"\n"
-        f"*本报告由 yuandian-law-search 技能 `consolidate` 子命令生成*\n"
+        f"*本报告由 legal-research 技能 `consolidate` 子命令生成*\n"
     )
 
     if plan.get("mode") == "focused" and plan.get("schema_version") == "1.1":
