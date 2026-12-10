@@ -182,8 +182,9 @@ skills/skill-manager/assets/skill-registry.json
 # Multica skill 同步清单（个人私有清单，含本机路径与云端地址，不入库）
 skills/multica-skill-update/scripts/manifest.local.json
 
-# 元典 API archive (query results to save credits)
+# 本地法律检索底稿
 skills/legal-research/archive/
+skills/yuandian-law-search/archive/
 
 # Claude Code 内置 skills（由系统管理，无需跟踪）
 skills/task-implement

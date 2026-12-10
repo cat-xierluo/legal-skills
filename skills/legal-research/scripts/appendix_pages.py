@@ -41,7 +41,7 @@ def verify(path, body_pages, expected, files):
             if not normalized.startswith(header) and not normalized.endswith(header):
                 raise ValueError(f"合并件物理第{body_pages + printed_page}页未提取到页眉 {header}")
             original_text = "".join(source.pages[offset].extract_text().split())
-            if normalized.removeprefix(header).removesuffix(header) != original_text.removeprefix(header).removesuffix(header):
+            if normalized not in (header + original_text, original_text + header):
                 raise ValueError(f"{header}的可提取正文与对应文件不符")
     print(f"核对通过，报告 {body_pages} 页，附件连续 {expected[-1][2]} 页")
 

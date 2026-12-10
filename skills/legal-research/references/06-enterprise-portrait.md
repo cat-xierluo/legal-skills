@@ -1,65 +1,9 @@
-## 企业全息画像
+# 主体信息核验
 
-### 12. 企业检索（轻量候选列表，enterprise-search）
+需要确认当事人身份、平台经营方、网站归属或存续状态时，先写明待证的主体和关系。已知主体从名称、曾用名及统一社会信用代码等标识着手。未知主体从业务页面、合同、订单或公告的披露信息定位。
 
-**每次调用消耗 1 积分**。按名称检索企业，返回候选列表（仅含 ID、名称、信用代码），用于定位目标企业后调用其他企业接口。
+- 核对企业登记信息的名称、标识、登记机关及核验日期，列出同名主体、历史变更等会影响识别的差异。
+- 根据争点取最小必要维度，例如登记状态、网站备案、公开监管记录或涉诉文书。各记录须注明来源和时点。
+- 分开记录登记身份与实际经营关系。品牌、商品图、域名、付款信息或沟通记录各有证明范围。存在多个一致线索时说明如何相互印证，仍缺的直接材料列作待核。
 
-```bash
-scripts/yd-run enterprise-search "华为" --top-k 5
-```
-
-### 13. 企业基本信息（enterprise-base）
-
-根据企业 ID 或统一社会信用代码获取企业完整信息（含股东、核心成员、分支机构等）。
-
-```bash
-scripts/yd-run enterprise-base --uscc "9144030071526726XG"
-```
-
-### 14. 企业聚合总览（enterprise-summary）
-
-一次调用获取企业各维度数据的统计摘要。
-
-```bash
-scripts/yd-run enterprise-summary --id "企业ID"
-```
-
-### 15. 企业分项列表（enterprise-list）
-
-查询企业各维度详细记录，支持分页。**每次调用消耗 5-10 积分**（涉诉统计和涉诉文书 10 积分，其余 5 积分）。
-
-```bash
-# 查询企业涉诉文书
-scripts/yd-run enterprise-list --type writ-list --uscc "9144030071526726XG"
-
-# 查询企业对外投资
-scripts/yd-run enterprise-list --type invest --uscc "9144030071526726XG" --page 1 --size 10
-
-# 查询企业商标
-scripts/yd-run enterprise-list --type brand --uscc "9144030071526726XG"
-```
-
-#### 可用类型
-
-| TYPE | 名称 | 积分 |
-|------|------|------|
-| invest | 对外投资 | 5 |
-| brand | 商标 | 5 |
-| patent | 专利 | 5 |
-| soft-right | 软件著作权 | 5 |
-| works-right | 作品著作权 | 5 |
-| icp | 网站备案 | 5 |
-| change-info | 变更记录 | 5 |
-| writ-agg | 涉诉信息统计 | 10 |
-| writ-list | 涉诉文书 | 10 |
-| court-session | 开庭公告 | 5 |
-| court-notice | 法院公告 | 5 |
-| execution | 失信被执行人 | 5 |
-| executed-person | 被执行人 | 5 |
-| frozen-equity | 股权冻结 | 5 |
-| punishment | 行政处罚 | 5 |
-| pledge | 股权出质 | 5 |
-| guaranty | 对外担保 | 5 |
-| abnormal | 经营异常 | 5 |
-| tax | 欠税公告 | 5 |
-| serious-illegal | 严重违法 | 5 |
+在 [检索工具选择](05-tool-discovery.md) 所列入口中按实际能力取回材料。监管状态、商标登记、网站备案和裁判文书分别核对其权威来源。

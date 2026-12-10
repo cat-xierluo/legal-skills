@@ -83,7 +83,7 @@ profiles:
         - local-asr
         - tingwu-asr
         # 法律检索
-        - yuandian-law-search
+        - legal-research
         - zhihe-legal-research
         # 案件管理
         - new-case
