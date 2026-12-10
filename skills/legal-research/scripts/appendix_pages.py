@@ -37,16 +37,22 @@ def verify(path, body_pages, expected, files):
         source = PdfReader(original)
         for offset, printed_page in enumerate(range(start, end + 1)):
             page = doc.pages[body_pages + printed_page - 1]
-            normalized = "".join(page.extract_text().split())
+            text = page.extract_text().strip()
             header = f"附件{order}第{printed_page}页"
-            if not normalized.startswith(header) and not normalized.endswith(header):
+            header_pattern = rf"附\s*件\s*{order}\s*第\s*{printed_page}\s*页"
+            first = re.match(header_pattern, text)
+            last = re.search(rf"{header_pattern}$", text)
+            if not first and not last:
                 raise ValueError(f"合并件物理第{body_pages + printed_page}页未提取到页眉 {header}")
-            original_text = "".join(source.pages[offset].extract_text().split())
+            original_text = source.pages[offset].extract_text().strip()
             if not original_text:
                 pages_to_review.append(header)
                 continue
-            if normalized not in (header + original_text, original_text + header):
-                raise ValueError(f"{header}的可提取正文与对应文件不符")
+            if first and text[first.end():].strip() == original_text:
+                continue
+            if last and text[:last.start()].strip() == original_text:
+                continue
+            raise ValueError(f"{header}的可提取正文与对应文件不符")
     if pages_to_review:
         raise ValueError(f"原页无可提取文字，须逐页目视核对：{'、'.join(pages_to_review)}")
     print(f"页码、页眉及可提取文字核对通过，报告 {body_pages} 页，附件连续 {expected[-1][2]} 页")
