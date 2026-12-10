@@ -27,12 +27,12 @@
 #     --version "<版本号>" --changelog "<变更说明>"
 
 # ===== 已发 ClawHub 的 MIT 通用工具 =====
+# yuandian-law-search 为历史发布名。legal-research 按新名发布流程另行登记。
 court-sms:
 patent-download:
 md2word:
 paddle-ocr:
 de-ai-polish:
-yuandian-law-search:
 svg-article-illustrator:
 article2book:
 skill-lint:

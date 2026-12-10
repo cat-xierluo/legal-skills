@@ -32,6 +32,7 @@ def verify(path, body_pages, expected, files):
     if cited != set(expected):
         needed = "、".join(reference(*row) for row in expected)
         raise ValueError(f"正文引用与计划不一致，核对 {needed}")
+    pages_to_review = []
     for (order, start, end), original in zip(expected, files, strict=True):
         source = PdfReader(original)
         for offset, printed_page in enumerate(range(start, end + 1)):
@@ -41,9 +42,14 @@ def verify(path, body_pages, expected, files):
             if not normalized.startswith(header) and not normalized.endswith(header):
                 raise ValueError(f"合并件物理第{body_pages + printed_page}页未提取到页眉 {header}")
             original_text = "".join(source.pages[offset].extract_text().split())
+            if not original_text:
+                pages_to_review.append(header)
+                continue
             if normalized not in (header + original_text, original_text + header):
                 raise ValueError(f"{header}的可提取正文与对应文件不符")
-    print(f"核对通过，报告 {body_pages} 页，附件连续 {expected[-1][2]} 页")
+    if pages_to_review:
+        raise ValueError(f"原页无可提取文字，须逐页目视核对：{'、'.join(pages_to_review)}")
+    print(f"页码、页眉及可提取文字核对通过，报告 {body_pages} 页，附件连续 {expected[-1][2]} 页")
 
 
 def positive_int(value):
