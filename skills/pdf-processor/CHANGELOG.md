@@ -1,5 +1,31 @@
 # 更新日志
 
+## [2.18.12] - 2026-12-11
+
+### 技术优化
+
+- 新增 `pdf_config.OcrConfig`：把 83 个入口默认值收拢为显式字段，`run_ocr(**kwargs)` 仅保留兼容包装，未知配置项直接报错。
+- 统一入口改用 `OcrConfig.from_namespace` 构造 OCR 请求，删除 67 个手工透传参数；CLI 参数和输出路径不变。
+- 新增 `pdf_pipeline.PipelineState`：记录解密、层分析、纠偏、预处理和 OCR 的实际状态；`already_deskew` 由状态传递，避免重复纠偏。
+- 新增 `pdf_quality.QualityGate` 和 `QualityReport`：合并 `pdf-ocr.py` 与 `pdf-ocr-quality-check.py` 的重复验收逻辑，报告带 `schema_version`。
+- 后端通过 `OcrContext` 接收 fallback 和质量门禁，删除 `pdf_ocr_paddle_api.py` / `pdf_ocr_mineru.py` 对 `pdf-ocr` 的反向导入；`load_json_file` 移到 `pdf_runtime.py`。
+- 新增入口契约测试：两个 CLI 在倾斜扫描件和电子 PDF 上的纠偏/层保护行为、未知配置项拒绝、报告 schema。
+
+### 验证
+
+- 回归测试 230 项通过（原 225 项 + 5 项契约测试）。
+- 两个 CLI 对 6 页倾斜扫描件实测：均为 6/6 页可检索，逐页倾角 `[-0.1, 0.2, -0.1, -0.05, -0.1, -0.1]`。
+- `pdf-ocr.py` 73 个 CLI 选项、`pdf-preprocess-ocr.py` 65 个 CLI 选项与稳定版逐项一致。
+
+## [2.18.11] - 2026-12-11
+
+### 修复
+
+- `pdf-ocr.py` 使用本地 RapidOCR 处理扫描 PDF 时，`auto` 和显式 `rapidocr_local` 默认先无损旋正，再生成文字层。纠偏记录随 OCR 质量报告输出。电子和混合 PDF 沿用层保护。
+- 统一入口已完成纠偏、用户明确跳过预处理或启用层保护时，OCR 阶段沿用预处理结果及跳过选项。纠偏日志由实际执行的步骤输出。
+- 补充默认和显式后端路由、跳过纠偏、预处理、试运行和电子文本层的回归用例。
+- 删除历史保留的本地 Paddle 双层实验后端 `scripts/pdf_ocr_paddle_local.py` 及其内部入口。该后端早已从公开 `--backend` 选项移除，不在默认链路，也没有回归覆盖；需要 PaddleOCR 时使用显式 `paddle_api`。
+
 ## [2.18.10] - 2026-12-09
 
 ### 技术优化

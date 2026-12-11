@@ -15,23 +15,12 @@ import json
 import re
 from pathlib import Path
 
-from pdf_runtime import normalize_text_for_keyword
-
-try:
-    import pypdf
-except Exception as e:
-    raise SystemExit(f"缺少依赖 pypdf，请先安装：pip install pypdf\n{e}")
+from pdf_quality import extract_pdf_text, get_pdf_page_count, keyword_matches_text
 
 
 def normalize_text_for_cer(text: str) -> str:
     """用于 CER 的标准化：移除所有空白。"""
     return re.sub(r"\s+", "", text or "")
-
-
-def keyword_matches_text(keyword: str, text: str) -> bool:
-    """判断关键词是否出现在 OCR 文本中。"""
-    normalized_keyword = normalize_text_for_keyword(keyword)
-    return bool(normalized_keyword) and normalized_keyword in normalize_text_for_keyword(text)
 
 
 def levenshtein_distance(a: str, b: str) -> int:
@@ -55,29 +44,6 @@ def levenshtein_distance(a: str, b: str) -> int:
             curr.append(min(ins, delete, repl))
         prev = curr
     return prev[-1]
-
-
-def extract_pdf_text(pdf_path: Path) -> tuple[list[str], str]:
-    """提取每页文本和全文。"""
-    try:
-        import fitz
-    except ImportError:
-        fitz = None
-
-    if fitz is not None:
-        # PyMuPDF decodes Identity-H CJK layers without the leading NUL that some
-        # pypdf versions emit, so keyword checks see the real characters.
-        with fitz.open(str(pdf_path)) as document:
-            pages = [page.get_text("text") or "" for page in document]
-    else:
-        reader = pypdf.PdfReader(str(pdf_path))
-        pages = [page.extract_text() or "" for page in reader.pages]
-    return pages, "\n".join(pages)
-
-
-def get_pdf_page_count(pdf_path: Path) -> int:
-    """只读取页数，不对 OCR 前文件做无意义的全文提取。"""
-    return len(pypdf.PdfReader(str(pdf_path)).pages)
 
 
 def load_keywords(args) -> list[str]:

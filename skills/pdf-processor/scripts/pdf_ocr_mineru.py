@@ -28,6 +28,7 @@ from pdf_runtime import (
     http_get_json,
     http_post_json,
     http_put_bytes,
+    load_json_file,
     response_success,
 )
 
@@ -364,15 +365,14 @@ def extract_mineru_page_entries_from_zip(zip_bytes: bytes) -> list[dict]:
 
 # ---------- MinerU 后端执行 ----------
 
-def run_mineru_api_backend(args):
+def run_mineru_api_backend(args, context=None):
     """执行 MinerU API 后端（异步任务 + 结果 zip 解析 + 本地叠层）。"""
     if not args.mineru_api_base:
         raise ValueError("使用 MinerU 后端时必须提供 --mineru-api-base")
 
-    import importlib
-    pdf_ocr = importlib.import_module("pdf-ocr")
-    load_json_file = pdf_ocr.load_json_file
-    run_local_ocrmypdf_backend = pdf_ocr.run_local_ocrmypdf_backend
+    if context is None or context.fallback_backend is None:
+        raise RuntimeError("mineru_api 后端需要 OcrContext.fallback_backend")
+    run_local_ocrmypdf_backend = context.fallback_backend
 
     extra_payload = load_json_file(args.mineru_api_extra_json)
     if not args.quiet:

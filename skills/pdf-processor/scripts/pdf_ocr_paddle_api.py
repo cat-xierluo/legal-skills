@@ -961,7 +961,7 @@ def _submit_and_collect(
 
 # ---------- Paddle API 后端执行 ----------
 
-def run_paddle_api_backend(args):
+def run_paddle_api_backend(args, context=None):
     """
     执行 PaddleOCR API 后端（异步任务 + JSONL 解析 + 本地叠层）。
 
@@ -975,9 +975,9 @@ def run_paddle_api_backend(args):
         protected_paths=(args.input, args.output),
     )
 
-    import importlib
-    pdf_ocr = importlib.import_module("pdf-ocr")
-    run_local_ocrmypdf_backend = pdf_ocr.run_local_ocrmypdf_backend
+    if context is None or context.fallback_backend is None:
+        raise RuntimeError("paddle_api 后端需要 OcrContext.fallback_backend")
+    run_local_ocrmypdf_backend = context.fallback_backend
 
     model = getattr(args, "paddle_model", PADDLE_JOB_MODEL) or PADDLE_JOB_MODEL
     if model not in SUPPORTED_PADDLE_MODELS:
