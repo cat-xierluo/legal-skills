@@ -27,7 +27,7 @@ def load_module(module_name: str, filename: str):
     return module
 
 
-pdf_ocr = load_module("pdf_ocr_entry", "pdf-ocr.py")
+pdf_ocr = load_module("pdf_ocr_entry", "pdf_ocr.py")
 
 
 def make_pdf(path: Path, page_texts: list[str]) -> Path:

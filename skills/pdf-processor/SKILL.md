@@ -2,7 +2,7 @@
 name: pdf-processor
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.18.12"
+version: "2.18.13"
 description: PDF 处理工具，支持扫描件预处理、拍照件单张或批量规整合并、OCR 双层 PDF、按页段拆分、页码添加、PDF 合并、解密、水印去除和压缩。本技能应在用户需要一键处理、优化或整理 PDF 文档时使用。不要用于：纯文本 PDF 内容编辑、PDF 阅读与批注、电子签名、非压缩目的的格式转换。
 license: MIT
 ---
@@ -298,6 +298,8 @@ python3 scripts/pdf-split.py -i scan.pdf -o out --ranges 1-1,2-4,5-7 --names 委
 - `pdf_pipeline.PipelineState` 记录解密、层分析、纠偏、预处理和 OCR 的实际状态；`already_deskew` 由状态传递，不再手工透传 `no_deskew`。
 - `pdf_quality.QualityGate` 统一负责页数、可检索性和关键词验收，报告带 `schema_version`。
 - 后端通过 `OcrContext` 接收 fallback 和质量门禁，不再反向导入 CLI 入口。
+- `pdf-ocr.py` / `pdf-compress.py` 是 CLI 包装；实现分别在 `pdf_ocr.py` / `pdf_compress.py`，统一入口直接 import，不再动态加载。
+- 两个本地后端共用 `prepare_deskewed_input`，同一套纠偏判断和报告格式。
 
 ## 依赖
 

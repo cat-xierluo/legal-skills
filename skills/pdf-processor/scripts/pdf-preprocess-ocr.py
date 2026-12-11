@@ -39,7 +39,9 @@ from pdf_runtime import (
 )
 from pdf_ocr_paddle_api import PADDLE_VL_MODELS, PADDLE_STRUCTURE_MODEL, SUPPORTED_PADDLE_MODELS
 from pdf_config import OcrConfig
+from pdf_compress import compress_pdf
 from pdf_pipeline import PipelineState
+from pdf_ocr import run_ocr_config
 
 try:
     import pypdf
@@ -943,26 +945,15 @@ def main():
                 print("=" * 60)
 
             if not args.dry_run:
-                spec_compress = importlib.util.spec_from_file_location(
-                    "pdf_compress",
-                    SCRIPT_DIR / "pdf-compress.py",
+                compress_result = compress_pdf(
+                    working_input,
+                    compress_path,
+                    compression_level=args.compress_level,
+                    quiet=args.quiet,
                 )
-                if spec_compress and spec_compress.loader:
-                    compress_mod = importlib.util.module_from_spec(spec_compress)
-                    spec_compress.loader.exec_module(compress_mod)
-                    compress_result = compress_mod.compress_pdf(
-                        working_input,
-                        compress_path,
-                        compression_level=args.compress_level,
-                        quiet=args.quiet,
-                    )
-                    if not args.quiet:
-                        print(f"  {compress_result['original_size_mb']:.2f} MB → {compress_result['compressed_size_mb']:.2f} MB"
-                              f"（-{compress_result['reduction_percent']:.1f}%）")
-                else:
-                    if not args.quiet:
-                        print("[跳过] 无法加载压缩模块")
-                    compress_path = working_input
+                if not args.quiet:
+                    print(f"  {compress_result['original_size_mb']:.2f} MB → {compress_result['compressed_size_mb']:.2f} MB"
+                          f"（-{compress_result['reduction_percent']:.1f}%）")
             else:
                 if not args.quiet:
                     print(f"[DRY-RUN] 压缩级别: {args.compress_level}")
@@ -1069,16 +1060,6 @@ def main():
             print(f"阶段 3/{stage_total}：OCR 生成双层 PDF")
             print("=" * 60)
 
-        # 动态导入避免循环依赖
-        spec = importlib.util.spec_from_file_location(
-            "pdf_ocr",
-            SCRIPT_DIR / "pdf-ocr.py",
-        )
-        if spec is None or spec.loader is None:
-            raise RuntimeError("无法加载 pdf-ocr.py")
-        pdf_ocr_module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(pdf_ocr_module)
-
         # 构建预处理元数据，供归档记录
         preprocess_meta = {
             "original_file": str(args.input),
@@ -1171,7 +1152,7 @@ def main():
                 "preprocess_meta": preprocess_meta,
             },
         )
-        pdf_ocr_module.run_ocr_config(config)
+        run_ocr_config(config)
 
         # 保留原始文件时间戳（创建时间 + 修改时间）
         try:
