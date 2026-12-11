@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Regression tests for pdf-remove-watermark.py."""
+
+from __future__ import annotations
+
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+import fitz
+
+
+SCRIPT_DIR = Path(__file__).parent
+
+
+def load_module():
+    spec = importlib.util.spec_from_file_location(
+        "pdf_remove_watermark", SCRIPT_DIR / "pdf-remove-watermark.py"
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Unable to load pdf-remove-watermark.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def make_pdf(path: Path, watermark: str | None = None, pages: int = 1) -> None:
+    with fitz.open() as document:
+        for index in range(pages):
+            page = document.new_page()
+            page.insert_text((72, 100), f"Body contract page {index + 1}")
+            if watermark:
+                page.insert_text((72, 200), watermark)
+        document.save(path)
+
+
+class RemoveWatermarkTest(unittest.TestCase):
+    def test_copies_pages_when_no_watermark(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = Path(tmpdir) / "in.pdf"
+            output = Path(tmpdir) / "out.pdf"
+            make_pdf(source, pages=2)
+
+            stats = module.remove_watermarks(source, output)
+
+            self.assertNotIn("status", stats)
+            self.assertEqual(stats["total_pages"], 2)
+            self.assertEqual(stats["pages_with_watermarks"], 0)
+            with fitz.open(output) as document:
+                self.assertEqual(len(document), 2)
+                self.assertIn("Body contract page 1", document[0].get_text())
+
+    def test_removes_confidential_keyword(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = Path(tmpdir) / "in.pdf"
+            output = Path(tmpdir) / "out.pdf"
+            make_pdf(source, watermark="Confidential")
+
+            stats = module.remove_watermarks(source, output)
+
+            self.assertEqual(stats["pages_with_watermarks"], 1)
+            self.assertEqual(stats["total_watermarks_removed"], 1)
+            with fitz.open(output) as document:
+                text = document[0].get_text()
+                self.assertIn("Body contract page 1", text)
+                self.assertNotIn("Confidential", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
