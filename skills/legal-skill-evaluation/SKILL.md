@@ -1,7 +1,7 @@
 ---
 name: legal-skill-evaluation
 description: 法律 Skill 分层质量评测工具。消费 skill-lint 的通用质量结论，再用三份测试材料、通用六维度、场景微调和律师 taste 评估法律产出，并定位最小修复单元。本技能应在审查、回归验证或发布验收法律 Skill 时使用。不要用于代替通用 Skill lint、正式法律意见或跨场景排名。
-version: "0.8.21"
+version: "0.8.22"
 license: CC-BY-NC
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -210,6 +210,7 @@ schema 1.5 的报告字段
 标准或发布评测包必须把候选哈希及其范围、通用门禁、每个当前案例、输入 bundle 和输出绑定到同一候选与同一轮运行；历史未绑定案例必须显式降级，不得复用为当前验收收据。
 schema 1.4 起的每项正式标记须对应复核方独立核定的当前候选收据，并可对照索引复算文件哈希。
 schema 1.5 在运行前冻结交付文件和对应的可复算断言。可用用途的运行收据须包含计划交付物、断言结果和为 0 的评测运行器退出码。
+逐字节核对原件时，对照文件须匹配已冻结的整份输入哈希或预登记的逐件哈希。
 领域验收对应当前评测包的 `artifact_sha256`，报告内容或验收范围发生变化后由复核方重新核定。
 
 <!-- skill-lint:constraint EVAL-CLOSURE -->

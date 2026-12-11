@@ -1,0 +1,26 @@
+{
+  "fixture_base": "evaluation-sealed-receipt-without-ledger.json",
+  "mutations": [
+    {
+      "op": "set",
+      "path": ["evaluation_plan", "cases", "case-missing", "checks", "missing-attachment"],
+      "value": {
+        "kind": "same_bytes",
+        "path": "usage-evidence/output.md",
+        "same_as": "usage-evidence/comparison-copy.md"
+      }
+    },
+    {
+      "op": "set",
+      "path": ["evaluation_plan", "cases", "case-missing", "reference_sha256"],
+      "value": {
+        "usage-evidence/comparison-copy.md": "b10a0f854cdec8b43f020ca24c5f7157d913137ccfb64910bc4f7147fce73f02"
+      }
+    },
+    {
+      "op": "set",
+      "path": ["verdict", "usage_evidence", "识别缺失附件并列出补件要求", 0, "manifest"],
+      "value": "usage-evidence/run-manifest-sealed-comparison-drift.json"
+    }
+  ]
+}
