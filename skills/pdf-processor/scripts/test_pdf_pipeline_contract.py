@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -107,6 +108,17 @@ class QualityReportTest(unittest.TestCase):
             self.assertEqual(saved["input_page_count"], 1)
 
 
+def local_ocr_available() -> bool:
+    try:
+        import rapidocr  # noqa: F401
+
+        return True
+    except Exception:
+        pass
+    return shutil.which("ocrmypdf") is not None
+
+
+@unittest.skipUnless(local_ocr_available(), "需要本地 RapidOCR 或 ocrmypdf")
 class EntryDeskewContractTest(unittest.TestCase):
     def test_both_entries_deskew_scanned_pdf(self):
         with tempfile.TemporaryDirectory() as tmpdir:
