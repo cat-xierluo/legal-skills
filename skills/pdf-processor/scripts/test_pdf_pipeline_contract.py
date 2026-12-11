@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -18,6 +20,17 @@ from pdf_config import ConfigError, OcrConfig
 
 
 SCRIPT_DIR = Path(__file__).parent
+
+
+def load_pdf_ocr_module():
+    spec = importlib.util.spec_from_file_location(
+        "pdf_ocr_contract", SCRIPT_DIR / "pdf_ocr.py"
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Unable to load pdf_ocr.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def make_digital_pdf(path: Path) -> None:
@@ -87,6 +100,52 @@ class OcrConfigTest(unittest.TestCase):
         self.assertEqual(config.language, "chi_sim+eng")
         self.assertTrue(config.preprocessed)
         self.assertFalse(hasattr(config, "dpi"))
+
+    def test_runtime_fields_are_declared(self):
+        field_names = {field.name for field in dataclasses.fields(OcrConfig)}
+        for name in ("external_api_order", "quality_report_data", "backend_used"):
+            self.assertIn(name, field_names)
+
+    def test_cli_defaults_match_config_defaults(self):
+        pdf_ocr = load_pdf_ocr_module()
+        parser = pdf_ocr.build_parser()
+        args = parser.parse_args(["-i", "in.pdf", "-o", "out.pdf"])
+        config = OcrConfig(input="in.pdf", output="out.pdf")
+        cases = {
+            "backend": "backend",
+            "mode": "mode",
+            "language": "language",
+            "output_type": "output_type",
+            "optimize": "optimize",
+            "skip_big": "skip_big",
+            "tesseract_timeout": "tesseract_timeout",
+            "preprocessed": "preprocessed",
+            "no_deskew": "no_deskew",
+            "deskew_engine": "deskew_engine",
+            "quality_min_searchable_ratio": "quality_min_searchable_ratio",
+            "quality_min_keyword_hit_rate": "quality_min_keyword_hit_rate",
+            "quiet": "quiet",
+            "dry_run": "dry_run",
+            "local_only": "local_only",
+            "paddle_model": "paddle_model",
+            "paddle_api_timeout": "paddle_api_timeout",
+            "paddle_api_retries": "paddle_api_retries",
+            "paddle_api_protocol": "paddle_api_protocol",
+            "mineru_api_timeout": "mineru_api_timeout",
+            "mineru_poll_interval": "mineru_poll_interval",
+            "mineru_poll_timeout": "mineru_poll_timeout",
+            "mineru_model_version": "mineru_model_version",
+            "mineru_language": "mineru_language",
+            "rapid_dpi": "rapid_dpi",
+            "rapid_min_score": "rapid_min_score",
+            "rapid_skip_text_min_chars": "rapid_skip_text_min_chars",
+        }
+        for field in cases.values():
+            self.assertEqual(
+                getattr(args, field),
+                getattr(config, field),
+                f"CLI default differs from OcrConfig for {field}",
+            )
 
 
 class QualityReportTest(unittest.TestCase):

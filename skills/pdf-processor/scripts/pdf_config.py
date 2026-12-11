@@ -70,6 +70,7 @@ class OcrConfig:
     env_file: str = DEFAULT_ENV_FILE_PATH
     no_env_file: bool = False
     api_order: str | None = None
+    external_api_order: list[str] | None = None
     local_only: bool = False
     allow_external_upload: bool = False
     archive_results: bool = False
@@ -132,6 +133,7 @@ class OcrConfig:
     original_input: str | None = None
     preprocess_meta: dict[str, Any] | None = None
     backend_used: str | None = None
+    quality_report_data: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if self.backend not in BACKENDS:

@@ -403,7 +403,7 @@ class PreprocessSpeedOptionsTest(unittest.TestCase):
         self.assertTrue(quality_check.keyword_matches_text("ABC合同", "ＡＢＣ 合 同"))
 
     def test_auto_backend_stays_local_even_when_api_is_configured(self):
-        pdf_ocr = load_module("pdf_ocr_auto_default", "pdf-ocr.py")
+        pdf_ocr = load_module("pdf_ocr_auto_default", "pdf_ocr.py")
         args = SimpleNamespace(
             external_api_order=["paddle"], paddle_api_endpoint="https://example.invalid/ocr",
             mineru_api_base=None, allow_external_upload=False, local_only=False, quiet=True,
@@ -423,7 +423,7 @@ class PreprocessSpeedOptionsTest(unittest.TestCase):
         self.assertEqual(calls, ["local"])
 
     def test_auto_backend_local_only_never_uploads(self):
-        pdf_ocr = load_module("pdf_ocr_auto_local_only", "pdf-ocr.py")
+        pdf_ocr = load_module("pdf_ocr_auto_local_only", "pdf_ocr.py")
         args = SimpleNamespace(
             external_api_order=["paddle"], paddle_api_endpoint="https://example.invalid/ocr",
             mineru_api_base=None, allow_external_upload=True, local_only=True, quiet=True,

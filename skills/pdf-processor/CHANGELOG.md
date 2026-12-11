@@ -1,5 +1,20 @@
 # 更新日志
 
+## [2.18.13] - 2026-12-11
+
+### 技术优化
+
+- `OcrConfig` 补齐 `external_api_order` / `quality_report_data` 运行时字段，不再依赖未声明的动态属性。
+- 新增 argparse 契约测试：`pdf-ocr.py` 的 CLI 默认值逐项对照 `OcrConfig`，防止双轨默认值漂移。
+- `pdf-ocr.py` / `pdf-compress.py` 改为 CLI 包装，实现迁到稳定模块名 `pdf_ocr.py` / `pdf_compress.py`；统一入口直接 import，删除对这两个入口的动态加载。
+- 抽出 `prepare_deskewed_input`，RapidOCR 与 ocrmypdf 共用同一套纠偏判断、层分类和报告格式；跳过纠偏时不再传 `ocr_input`。
+- 保留 `load_preprocess_function` 的延迟加载，仅用于避免在跳过预处理时强制依赖 OpenCV。
+
+### 验证
+
+- 回归测试 232 项通过（原 230 项 + 2 项配置/CLI 契约测试）。
+- `pdf-ocr.py`、`pdf-compress.py`、`pdf-preprocess-ocr.py` 三个 CLI 帮助入口均可运行；CLI 选项与输出路径不变。
+
 ## [2.18.12] - 2026-12-11
 
 ### 技术优化
