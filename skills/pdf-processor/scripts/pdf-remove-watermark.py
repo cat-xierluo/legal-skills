@@ -191,12 +191,20 @@ def remove_watermarks(input_pdf, output_pdf):
                     print("无法自动移除", end=' ')
 
                 # 复制页面到新文档（即使无法完全移除）
-                output_pdf_document.new_page(pdfpage=page)
+                output_pdf_document.insert_pdf(
+                    pdf_document,
+                    from_page=page_num - 1,
+                    to_page=page_num - 1,
+                )
 
             else:
                 print("未发现水印")
                 # 直接复制页面
-                output_pdf_document.new_page(pdfpage=page)
+                output_pdf_document.insert_pdf(
+                    pdf_document,
+                    from_page=page_num - 1,
+                    to_page=page_num - 1,
+                )
 
             print()
 
