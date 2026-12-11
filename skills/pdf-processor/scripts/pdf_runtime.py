@@ -24,8 +24,67 @@ from pathlib import Path
 from urllib import request
 
 
+def classify_pdf_layer_content(pdf_path: str | Path) -> dict:
+    """识别 PDF 是否含需保留的文字、矢量或批注层。"""
+    try:
+        import fitz
+    except ImportError as exc:
+        raise RuntimeError("检测 PDF 层结构需要 PyMuPDF：pip install pymupdf") from exc
+
+    total_pages = 0
+    text_pages = 0
+    vector_pages = 0
+    annotation_pages = 0
+    image_pages = 0
+    structured_pages = 0
+    with fitz.open(pdf_path) as doc:
+        total_pages = len(doc)
+        for page in doc:
+            has_text = bool((page.get_text("text") or "").strip())
+            has_vector = False
+            has_annotation = False
+            if has_text:
+                text_pages += 1
+            try:
+                if page.get_drawings():
+                    has_vector = True
+                    vector_pages += 1
+            except Exception:
+                pass
+            try:
+                if page.first_annot is not None:
+                    has_annotation = True
+                    annotation_pages += 1
+            except Exception:
+                pass
+            try:
+                if page.get_images(full=True):
+                    image_pages += 1
+            except Exception:
+                pass
+            if has_text or has_vector or has_annotation:
+                structured_pages += 1
+
+    if text_pages == 0 and vector_pages == 0 and annotation_pages == 0:
+        kind = "scanned"
+    elif image_pages == 0 and text_pages == total_pages:
+        kind = "digital"
+    else:
+        kind = "hybrid"
+    return {
+        "kind": kind,
+        "total_pages": total_pages,
+        "text_pages": text_pages,
+        "vector_pages": vector_pages,
+        "annotation_pages": annotation_pages,
+        "image_pages": image_pages,
+        "structured_pages": structured_pages,
+    }
+
+
 # ---------- 环境变量常量 ----------
 
+DEFAULT_ENV_FILE_PATH = str(Path(__file__).resolve().parent.parent / "config" / ".env")
 DEFAULT_PADDLE_API_ENDPOINT_ENV = "PADDLE_OCR_API_ENDPOINT"
 DEFAULT_PADDLE_API_KEY_ENV = "PADDLE_OCR_API_KEY"
 DEFAULT_MINERU_API_BASE_ENV = "MINERU_API_BASE"
@@ -63,6 +122,20 @@ def normalize_text_for_keyword(text: str) -> str:
     cleaned = "".join(char for char in (text or "") if char >= " " or char in "\t\n\r")
     normalized = unicodedata.normalize("NFKC", cleaned).casefold()
     return re.sub(r"\s+", "", normalized)
+
+
+def load_json_file(path: str | None) -> dict:
+    """读取额外 JSON 配置。"""
+    if not path:
+        return {}
+    json_path = Path(path)
+    if not json_path.exists():
+        raise ValueError(f"额外 JSON 文件不存在: {path}")
+    with json_path.open("r", encoding="utf-8") as file:
+        data = json.load(file)
+    if not isinstance(data, dict):
+        raise ValueError("额外 JSON 文件必须是对象（dict）")
+    return data
 
 
 def load_env_file(env_file: str, quiet: bool = False) -> bool:

@@ -27,16 +27,19 @@ from datetime import datetime
 from pathlib import Path
 
 from pdf_runtime import (
+    DEFAULT_ENV_FILE_PATH,
     DEFAULT_MINERU_API_BASE_ENV,
     DEFAULT_MINERU_API_TOKEN_ENV,
     DEFAULT_MINERU_USER_TOKEN_ENV,
-    DEFAULT_PADDLE_API_ENDPOINT_ENV,
     DEFAULT_PADDLE_API_KEY_ENV,
     apply_api_env_aliases,
+    classify_pdf_layer_content,
     exit_for_missing_dependencies,
     load_env_file,
 )
 from pdf_ocr_paddle_api import PADDLE_VL_MODELS, PADDLE_STRUCTURE_MODEL, SUPPORTED_PADDLE_MODELS
+from pdf_config import OcrConfig
+from pdf_pipeline import PipelineState
 
 try:
     import pypdf
@@ -51,7 +54,6 @@ except ImportError as e:
 
 SCRIPT_DIR = Path(__file__).parent
 PREPROCESS_CORE_SCRIPT = SCRIPT_DIR / "pdf-preprocess-core.py"
-DEFAULT_ENV_FILE_PATH = str((SCRIPT_DIR.parent / "config" / ".env").resolve())
 PREPROCESS_DPI_BY_COMPRESS_LEVEL = {
     "low": 300,
     "medium": 200,
@@ -283,64 +285,6 @@ def should_use_rapid_original_input(
         return False
     rapid_selected = backend in {"auto", "rapidocr_local"}
     return rapid_selected
-
-
-def classify_pdf_layer_content(pdf_path: str | Path) -> dict:
-    """识别 PDF 是否含需保留的文字、矢量或批注层。"""
-    try:
-        import fitz
-    except ImportError as exc:
-        raise RuntimeError("检测 PDF 层结构需要 PyMuPDF：pip install pymupdf") from exc
-
-    total_pages = 0
-    text_pages = 0
-    vector_pages = 0
-    annotation_pages = 0
-    image_pages = 0
-    structured_pages = 0
-    with fitz.open(pdf_path) as doc:
-        total_pages = len(doc)
-        for page in doc:
-            has_text = bool((page.get_text("text") or "").strip())
-            has_vector = False
-            has_annotation = False
-            if has_text:
-                text_pages += 1
-            try:
-                if page.get_drawings():
-                    has_vector = True
-                    vector_pages += 1
-            except Exception:
-                pass
-            try:
-                if page.first_annot is not None:
-                    has_annotation = True
-                    annotation_pages += 1
-            except Exception:
-                pass
-            try:
-                if page.get_images(full=True):
-                    image_pages += 1
-            except Exception:
-                pass
-            if has_text or has_vector or has_annotation:
-                structured_pages += 1
-
-    if text_pages == 0 and vector_pages == 0 and annotation_pages == 0:
-        kind = "scanned"
-    elif image_pages == 0 and text_pages == total_pages:
-        kind = "digital"
-    else:
-        kind = "hybrid"
-    return {
-        "kind": kind,
-        "total_pages": total_pages,
-        "text_pages": text_pages,
-        "vector_pages": vector_pages,
-        "annotation_pages": annotation_pages,
-        "image_pages": image_pages,
-        "structured_pages": structured_pages,
-    }
 
 
 def write_preprocess_only_output(
@@ -831,6 +775,14 @@ def main():
             if api_preprocessing_shortcut and not args.quiet:
                 print("\n[预处理短路] PaddleOCR API 已启用服务端方向/扭曲矫正，跳过本地预处理阶段")
 
+        state = PipelineState(
+            input_path=Path(args.input),
+            working_input=Path(working_input),
+            output_path=Path(args.output),
+        )
+        state.layer_profile = layer_profile
+        state.decrypted = bool(decrypted_temp)
+
         stream_deskew_result = None
         should_stream_deskew = (
             not args.dry_run
@@ -862,6 +814,18 @@ def main():
                 quiet=args.quiet,
             )
             working_input = stream_deskew_path
+            state.stream_deskew_result = stream_deskew_result
+            state.already_deskew = True
+            state.working_input = Path(stream_deskew_path)
+            state.record(
+                "deskew",
+                pages=stream_deskew_result.get("deskewed_pages", 0),
+                rotated=sum(
+                    1
+                    for record in stream_deskew_result.get("pages", [])
+                    if record.get("action") == "content_stream_rotated"
+                ),
+            )
 
         # 阶段 1：预处理
         preprocessed = False
@@ -933,6 +897,9 @@ def main():
 
             working_input = preprocessed_path
             preprocessed = True
+            state.preprocessed = True
+            state.working_input = Path(preprocessed_path)
+            state.record("preprocess", pages=stats.get("total_pages"))
         elif not args.quiet:
             if args.skip_preprocess:
                 print("\n[未矫正] --skip-preprocess 已跳过预处理，本次不检测或旋正页内倾斜")
@@ -1127,7 +1094,8 @@ def main():
             ),
             "layer_profile": layer_profile,
             "preserve_original_layers": preserve_original_layers,
-            "stream_deskew": stream_deskew_result,
+            "stream_deskew": state.stream_deskew_result,
+            "pipeline": state.to_dict(),
             "preprocess_shortcut_reason": (
                 "rapid_original"
                 if rapid_original_input_shortcut
@@ -1188,75 +1156,22 @@ def main():
             },
         }
 
-        pdf_ocr_module.run_ocr(
-            input=working_input,
-            output=args.output,
-            backend=args.backend,
-            mode=args.mode,
-            language=args.language,
-            output_type=args.output_type,
-            optimize=args.optimize,
-            skip_big=args.skip_big,
-            tesseract_timeout=args.tesseract_timeout,
-            jobs=args.jobs,
-            sidecar=None,
-            fast_web_view=None,
-            preprocessed=preprocessed,
-            no_rotate_pages=False,
-            no_deskew=False,
-            no_clean=False,
-            quiet=args.quiet,
-            dry_run=args.dry_run,
-            env_file=args.env_file,
-            no_env_file=args.no_env_file,
-            api_order=args.api_order,
-            local_only=args.local_only,
-            paddle_model=args.paddle_model,
-            paddle_api_endpoint=args.paddle_api_endpoint,
-            paddle_api_endpoint_env=DEFAULT_PADDLE_API_ENDPOINT_ENV,
-            paddle_api_key_env=args.paddle_api_key_env,
-            paddle_api_timeout=args.paddle_api_timeout,
-            paddle_api_retries=args.paddle_api_retries,
-            paddle_api_extra_json=args.paddle_api_extra_json,
-            paddle_api_protocol=args.paddle_api_protocol,
-            no_paddle_fallback_local=args.no_paddle_fallback_local,
-            paddle_vl_layout_detection=not args.paddle_vl_no_layout_detection,
-            paddle_vl_no_layout_detection=args.paddle_vl_no_layout_detection,
-            paddle_vl_chart_recognition=args.paddle_vl_chart_recognition,
-            paddle_vl_doc_orientation=args.paddle_vl_doc_orientation,
-            paddle_vl_doc_unwarping=args.paddle_vl_doc_unwarping,
-            paddle_vl_layout_shape_mode=args.paddle_vl_layout_shape_mode,
-            mineru_api_base=args.mineru_api_base,
-            mineru_api_base_env=args.mineru_api_base_env,
-            mineru_api_token_env=args.mineru_api_token_env,
-            mineru_user_token_env=args.mineru_user_token_env,
-            mineru_api_timeout=args.mineru_api_timeout,
-            mineru_poll_interval=args.mineru_poll_interval,
-            mineru_poll_timeout=args.mineru_poll_timeout,
-            mineru_model_version=args.mineru_model_version,
-            mineru_language=args.mineru_language,
-            mineru_enable_formula=args.mineru_enable_formula,
-            mineru_enable_table=args.mineru_enable_table,
-            mineru_api_extra_json=args.mineru_api_extra_json,
-            paddle_lang="",
-            paddle_profile="auto",
-            paddle_long_doc_pages=60,
-            paddle_dpi=300,
-            paddle_det_limit_side_len=1536,
-            paddle_det_model_name="",
-            paddle_rec_model_name="",
-            paddle_min_score=0.5,
-            paddle_skip_text_min_chars=1,
-            paddle_textline_orientation=False,
-            paddle_use_gpu=False,
-            no_paddle_cjk_space_normalize=False,
-            keep_paddle_model_source_check=False,
-            paddle_model_source=None,
-            original_input=str(args.input),
-            preprocess_meta=preprocess_meta,
-            allow_external_upload=args.allow_external_upload,
-            archive_results=args.archive_results,
+        config = OcrConfig.from_namespace(
+            args,
+            overrides={
+                "input": str(state.working_input),
+                "preprocessed": state.preprocessed,
+                "no_deskew": (
+                    args.skip_preprocess
+                    or preserve_original_layers
+                    or state.skip_ocr_deskew
+                ),
+                "paddle_vl_layout_detection": not args.paddle_vl_no_layout_detection,
+                "original_input": str(args.input),
+                "preprocess_meta": preprocess_meta,
+            },
         )
+        pdf_ocr_module.run_ocr_config(config)
 
         # 保留原始文件时间戳（创建时间 + 修改时间）
         try:

@@ -13,7 +13,7 @@
 | 已接入 MinerU 并复用其服务 | 显式 `--backend mineru_api` | 支持双层 PDF + 结构化解析（Markdown/JSON/docx/html/latex），但无图像预处理能力 |
 | 需要归档标准 | `--backend local_ocrmypdf --output-type pdfa` | PDF/A-2b 格式 |
 
-> 历史保留的本地 PaddleOCR 双层 PDF 实现已移至 `scripts/pdf_ocr_paddle_local.py`。该实现不属于公开默认后端，后续如需在高性能本地硬件上恢复实验，可通过内部编排接入。
+> 本地 PaddleOCR 历史实验后端已移除，不再作为可用后端。需要 PaddleOCR 时使用显式 `paddle_api` 后端。
 
 > `auto` 不再读取 API 顺序，也不会传输 PDF。显式选择 PaddleOCR/MinerU 且输入含姓名、案号、医疗、账号等敏感信息时，Agent 必须先取得针对当前文件的明确上传授权；授权不自动覆盖同目录或其他材料。旧参数 `--local-only`、`--allow-external-upload` 和 `--api-order` 只保留命令兼容。OCR 可读文本归档仍默认关闭，需显式使用 `--archive-results`。
 

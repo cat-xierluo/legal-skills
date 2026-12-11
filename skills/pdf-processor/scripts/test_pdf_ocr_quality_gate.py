@@ -3,6 +3,7 @@
 
 import json
 import importlib.util
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -224,6 +225,72 @@ class LocalBackendDeliveryTest(unittest.TestCase):
             self.assertEqual(args.backend_used, "local_ocrmypdf")
             self.assertEqual(args.quality_report_data["searchable_ratio"], 1.0)
             self.assertIn("fonts", args.quality_report_data)
+
+
+class RapidocrDeskewTest(unittest.TestCase):
+    def test_scan_deskews_before_ocr_on_both_entry_routes(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = make_pdf(Path(tmpdir) / "in.pdf", [""])
+            output = Path(tmpdir) / "out.pdf"
+            deskew_report = {"pages": [{"action": "content_stream_rotated"}]}
+
+            def fake_deskew(input_path, deskew_path, **_kwargs):
+                self.assertEqual(Path(input_path), source)
+                shutil.copy2(input_path, deskew_path)
+                return deskew_report
+
+            def fake_backend(received_args, *, ocr_input, quality_verifier, **_kwargs):
+                self.assertEqual(Path(received_args.input), source)
+                self.assertNotEqual(ocr_input, source)
+                self.assertTrue(ocr_input.is_file())
+                self.assertEqual(quality_verifier.keywords["extra"]["deskew_pages"], deskew_report)
+                received_args.backend_used = "rapidocr_local"
+
+            for backend in ("auto", "rapidocr_local"):
+                with (
+                    self.subTest(backend=backend),
+                    mock.patch("pdf_ocr_rapid_local.is_rapidocr_available", return_value=True),
+                    mock.patch(
+                        "pdf_stream_deskew.deskew_pdf_content_streams", side_effect=fake_deskew
+                    ) as deskew_mock,
+                    mock.patch(
+                        "pdf_ocr_rapid_local.run_rapidocr_local_backend", side_effect=fake_backend
+                    ) as backend_mock,
+                ):
+                    pdf_ocr.run_ocr(
+                        input=str(source), output=str(output), backend=backend,
+                        quiet=True, no_env_file=True, local_only=True,
+                    )
+                    deskew_mock.assert_called_once()
+                    backend_mock.assert_called_once()
+                    self.assertFalse(backend_mock.call_args.kwargs["ocr_input"].exists())
+
+    def test_deskew_respects_bypass_modes_and_existing_text(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            scan = make_pdf(Path(tmpdir) / "scan.pdf", [""])
+            digital = make_pdf(Path(tmpdir) / "digital.pdf", ["Original text layer"])
+            cases = (
+                (scan, {"no_deskew": True}),
+                (scan, {"preprocessed": True}),
+                (scan, {"dry_run": True}),
+                (scan, {"mode": "redo"}),
+                (scan, {"deskew_engine": "ocrmypdf"}),
+                (digital, {}),
+            )
+
+            for source, options in cases:
+                with (
+                    self.subTest(source=source.name, options=options),
+                    mock.patch("pdf_stream_deskew.deskew_pdf_content_streams") as deskew_mock,
+                    mock.patch("pdf_ocr_rapid_local.run_rapidocr_local_backend") as backend_mock,
+                ):
+                    pdf_ocr.run_ocr(
+                        input=str(source), output=str(Path(tmpdir) / "out.pdf"),
+                        backend="rapidocr_local", quiet=True, no_env_file=True, **options,
+                    )
+                    deskew_mock.assert_not_called()
+                    backend_mock.assert_called_once()
+                    self.assertNotIn("ocr_input", backend_mock.call_args.kwargs)
 
 
 class RapidLocalBackendDeliveryTest(unittest.TestCase):

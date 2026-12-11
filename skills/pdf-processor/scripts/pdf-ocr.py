@@ -16,14 +16,11 @@ PDF OCR 工具（统一入口）
 - pdf_ocr_layered.py   : 双层叠层核心、OCR 结果解析、CJK 归一化
 - pdf_ocr_mineru.py    : MinerU API 后端
 - pdf_ocr_paddle_api.py: Paddle API 后端
-- pdf_ocr_paddle_local.py: 历史保留的本地 Paddle 双层后端
 - pdf_ocr_rapid_local.py: RapidOCR 本地双层后端（本地中文兜底）
 - pdf-ocr.py (本文件)  : 入口、argparse、ocrmypdf、auto 策略
 """
 
 import argparse
-import importlib.util
-import json
 import os
 import re
 import shutil
@@ -31,45 +28,28 @@ import subprocess
 import sys
 import tempfile
 import time
+from functools import partial
 from pathlib import Path
 
 from pdf_runtime import (
+    DEFAULT_ENV_FILE_PATH,
     DEFAULT_MINERU_API_BASE_ENV,
     DEFAULT_MINERU_API_TOKEN_ENV,
     DEFAULT_MINERU_USER_TOKEN_ENV,
     DEFAULT_PADDLE_API_ENDPOINT_ENV,
     DEFAULT_PADDLE_API_KEY_ENV,
     apply_api_env_aliases,
+    classify_pdf_layer_content,
     load_env_file,
     print_dependency_help,
     strip_quoted,
 )
+from pdf_config import ConfigError, OcrConfig, OcrContext
 
 from pdf_ocr_mineru import run_mineru_api_backend
 
 from pdf_ocr_paddle_api import SUPPORTED_PADDLE_MODELS, run_paddle_api_backend
-
-
-def _load_quality_check():
-    """Load the quality module lazily; it hard-depends on pypdf."""
-    spec = importlib.util.spec_from_file_location(
-        "pdf_ocr_quality_check", Path(__file__).resolve().parent / "pdf-ocr-quality-check.py"
-    )
-    if spec is None or spec.loader is None:
-        raise RuntimeError("无法加载 pdf-ocr-quality-check.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-_quality_check = None
-
-
-def _get_quality_check():
-    global _quality_check
-    if _quality_check is None:
-        _quality_check = _load_quality_check()
-    return _quality_check
+from pdf_quality import verify_ocr_output
 
 
 def _split_quality_keywords(raw: str) -> list[str]:
@@ -77,11 +57,6 @@ def _split_quality_keywords(raw: str) -> list[str]:
     if not raw:
         return []
     return [part.strip() for part in raw.split(",") if part.strip()]
-
-
-def _searchable_chars(text: str) -> int:
-    """Count characters that a reader could actually select, ignoring layout whitespace."""
-    return len(re.sub(r"\s+", "", text or ""))
 
 
 def _remove_temp_dir(path: Path, parent: Path) -> None:
@@ -102,7 +77,6 @@ MODE_TO_FLAG = {
 }
 
 DEFAULT_OCR_API_ORDER_ENV = "OCR_API_ORDER"
-DEFAULT_ENV_FILE_PATH = str(Path(__file__).resolve().parent.parent / "config" / ".env")
 
 
 # ---------- CLI 工具 ----------
@@ -187,6 +161,44 @@ def _should_deskew(args) -> bool:
         and not getattr(args, "no_deskew", False)
         and getattr(args, "mode", "skip") != "redo"
     )
+
+
+def _run_rapidocr_with_deskew(args) -> None:
+    """Deskew scanned pages before recognizing them with RapidOCR."""
+    from pdf_ocr_rapid_local import run_rapidocr_local_backend
+
+    should_deskew = (
+        _should_deskew(args)
+        and not args.dry_run
+        and getattr(args, "deskew_engine", "stream") == "stream"
+        and classify_pdf_layer_content(args.input)["kind"] == "scanned"
+    )
+    if not should_deskew:
+        run_rapidocr_local_backend(
+            args,
+            fallback_backend=run_local_ocrmypdf_backend,
+            quality_verifier=verify_ocr_output,
+        )
+        return
+
+    from pdf_stream_deskew import deskew_pdf_content_streams
+
+    with tempfile.TemporaryDirectory(prefix="pdf-ocr-deskew-") as temp_dir:
+        deskewed_path = Path(temp_dir) / "deskewed.pdf"
+        deskew_report = deskew_pdf_content_streams(
+            args.input,
+            deskewed_path,
+            quiet=args.quiet,
+        )
+        run_rapidocr_local_backend(
+            args,
+            ocr_input=deskewed_path,
+            fallback_backend=run_local_ocrmypdf_backend,
+            quality_verifier=partial(
+                verify_ocr_output,
+                extra={"deskew_engine": "stream", "deskew_pages": deskew_report},
+            ),
+        )
 
 
 def build_ocrmypdf_command(args, *, input_path=None, output_path=None) -> list[str]:
@@ -287,104 +299,6 @@ def report_local_ocr_fonts(output_pdf, *, quiet=False):
         "glyphless_fallback": glyphless,
         "cjk_glyphs": cjk_glyphs,
     }
-
-
-def verify_ocr_output(
-    input_pdf,
-    output_pdf,
-    *,
-    min_searchable_ratio=1.0,
-    keywords=(),
-    min_keyword_hit_rate=1.0,
-    quality_report=None,
-    runtime_sec=None,
-    quiet=False,
-    reported_output_path=None,
-    extra=None,
-):
-    """Verify the generated PDF instead of trusting the OCR exit code."""
-    quality = _get_quality_check()
-    source_path, output_path = Path(input_pdf), Path(output_pdf)
-    if not output_path.is_file() or output_path.stat().st_size == 0:
-        raise RuntimeError("本地 OCR 未生成有效的输出 PDF")
-
-    expected_pages = quality.get_pdf_page_count(source_path)
-    try:
-        pages, full_text = quality.extract_pdf_text(output_path)
-    except Exception as error:
-        raise RuntimeError(f"OCR 输出无法读取，原输出未替换：{error}") from error
-    if expected_pages != len(pages) or not pages:
-        raise RuntimeError(
-            f"OCR 页数校验失败：输入 {expected_pages} 页，输出 {len(pages)} 页"
-        )
-
-    sparse_pages = [
-        index + 1
-        for index, text in enumerate(pages)
-        if _searchable_chars(text) < 10
-    ]
-    searchable_ratio = (len(pages) - len(sparse_pages)) / len(pages)
-    if searchable_ratio < min_searchable_ratio:
-        raise RuntimeError(
-            "本地 OCR 质量门禁未通过："
-            f"可检索页 {searchable_ratio:.2%}，低于 {min_searchable_ratio:.2%}；"
-            f"文本过少页：{','.join(map(str, sparse_pages))}。"
-            "原件已保留，请复查这些页面或调整 OCR 参数后重试。"
-        )
-
-    unique_keywords = list(dict.fromkeys(keyword for keyword in (keywords or ()) if keyword))
-    keyword_hits = [
-        {"keyword": keyword, "hit": quality.keyword_matches_text(keyword, full_text)}
-        for keyword in unique_keywords
-    ]
-    keyword_hit_rate = (
-        sum(hit["hit"] for hit in keyword_hits) / len(keyword_hits)
-        if keyword_hits
-        else None
-    )
-    if keyword_hit_rate is not None and keyword_hit_rate < min_keyword_hit_rate:
-        missed = [hit["keyword"] for hit in keyword_hits if not hit["hit"]]
-        raise RuntimeError(
-            "本地 OCR 质量门禁未通过："
-            f"关键词命中率 {keyword_hit_rate:.2%}，低于 {min_keyword_hit_rate:.2%}；"
-            f"未命中：{'、'.join(missed)}。"
-        )
-
-    report = {
-        "input_pdf": str(source_path),
-        "output_pdf": str(reported_output_path or output_path),
-        "input_page_count": expected_pages,
-        "total_pages": len(pages),
-        "searchable_pages": len(pages) - len(sparse_pages),
-        "sparse_pages": sparse_pages,
-        "searchable_ratio": searchable_ratio,
-        "keyword_total": len(keyword_hits),
-        "keyword_hit_rate": keyword_hit_rate,
-        "keyword_hits": keyword_hits,
-        "runtime_sec": runtime_sec,
-    }
-    if extra:
-        report.update(extra)
-
-    if quality_report:
-        report_path = Path(quality_report)
-        report_path.parent.mkdir(parents=True, exist_ok=True)
-        report_path.write_text(
-            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-
-    if not quiet:
-        print("\nOCR 质量门禁:")
-        print(f"  页数: {len(pages)}/{expected_pages}")
-        print(
-            f"  可检索页: {len(pages) - len(sparse_pages)}/{len(pages)} "
-            f"({searchable_ratio:.2%})"
-        )
-        if keyword_hit_rate is not None:
-            print(f"  关键词命中: {keyword_hit_rate:.2%}")
-        if quality_report:
-            print(f"  验收记录: {quality_report}")
-    return report
 
 
 def run_local_ocrmypdf_backend(args, *, skip_quality_check=False):
@@ -492,15 +406,11 @@ def run_local_first_backend(args):
     本地引擎优先链：RapidOCR 可用时优先（中文行级识别质量高、不出本机），
     未安装或执行失败时回退 ocrmypdf。供 auto 使用。
     """
-    from pdf_ocr_rapid_local import is_rapidocr_available, run_rapidocr_local_backend
+    from pdf_ocr_rapid_local import is_rapidocr_available
 
     if is_rapidocr_available():
         try:
-            run_rapidocr_local_backend(
-                args,
-                fallback_backend=run_local_ocrmypdf_backend,
-                quality_verifier=verify_ocr_output,
-            )
+            _run_rapidocr_with_deskew(args)
             return
         except Exception as e:
             if not args.quiet:
@@ -509,22 +419,6 @@ def run_local_first_backend(args):
         print("提示: 未安装 RapidOCR（pip install rapidocr），本地使用 ocrmypdf。")
 
     run_local_ocrmypdf_backend(args)
-
-
-# ---------- JSON 加载 ----------
-
-def load_json_file(path: str | None) -> dict:
-    """读取额外 JSON 配置。"""
-    if not path:
-        return {}
-    p = Path(path)
-    if not p.exists():
-        raise ValueError(f"额外 JSON 文件不存在: {path}")
-    with p.open("r", encoding="utf-8") as f:
-        data = json.load(f)
-    if not isinstance(data, dict):
-        raise ValueError("额外 JSON 文件必须是对象（dict）")
-    return data
 
 
 def _cli_arg_present(flag: str) -> bool:
@@ -581,176 +475,21 @@ def run_auto_backend(args):
 
 # ---------- 公共入口函数 ----------
 
+_BACKEND_RUNNERS = {
+    "local_ocrmypdf": lambda args, context: run_local_ocrmypdf_backend(args),
+    "rapidocr_local": lambda args, context: _run_rapidocr_with_deskew(args),
+    "paddle_api": run_paddle_api_backend,
+    "mineru_api": run_mineru_api_backend,
+}
+
+
 def run_ocr(**kwargs):
-    """
-    OCR 公共入口函数。
+    """兼容旧调用：把 kwargs 收拢为 OcrConfig 后执行。"""
+    return run_ocr_config(OcrConfig.from_kwargs(kwargs))
 
-    接受与 argparse 选项同名的关键字参数，直接调用对应后端。
-    供 pdf-preprocess-ocr.py 等外部模块直接调用，无需 subprocess。
 
-    参数：
-        input: 输入 PDF 文件路径
-        output: 输出 PDF 文件路径
-        backend: 后端选择 (auto/rapidocr_local/local_ocrmypdf/paddle_api/mineru_api；local_paddle_layered 为内部保留)
-        mode: OCR 模式 (skip/redo/force)
-        language: 语言参数
-        output_type: 输出类型 (pdf/pdfa)
-        optimize: 优化级别 (0-3)
-        skip_big: 跳过大图阈值 (MP)
-        tesseract_timeout: Tesseract 超时秒数
-        jobs: 并行任务数
-        sidecar: sidecar 文件路径
-        fast_web_view: 线性化参数
-        preprocessed: 是否已预处理
-        no_rotate_pages: 禁用旋转
-        no_deskew: 禁用倾斜矫正
-        no_clean: 禁用去噪
-        quiet: 安静模式
-        dry_run: 仅输出命令
-        env_file: .env 文件路径
-        no_env_file: 禁用 .env
-        api_order: 外部 API 顺序
-        local_only: 兼容旧参数；auto 默认全程本地
-        paddle_api_endpoint: Paddle API 地址
-        paddle_api_endpoint_env: Paddle endpoint 环境变量名
-        paddle_api_key_env: Paddle API Key 环境变量名
-        paddle_api_timeout: Paddle API 超时
-        paddle_api_retries: Paddle API 重试次数
-        paddle_api_extra_json: Paddle 额外 JSON
-        paddle_api_protocol: Paddle API 协议
-        no_paddle_fallback_local: Paddle API 失败不回退
-        mineru_api_base: MinerU API Base
-        mineru_api_base_env: MinerU base 环境变量名
-        mineru_api_token_env: MinerU Token 环境变量名
-        mineru_user_token_env: MinerU User Token 环境变量名
-        mineru_api_timeout: MinerU API 超时
-        mineru_poll_interval: MinerU 轮询间隔
-        mineru_poll_timeout: MinerU 轮询超时
-        mineru_model_version: MinerU 模型版本
-        mineru_language: MinerU 语言
-        mineru_enable_formula: MinerU 启用公式
-        mineru_enable_table: MinerU 启用表格
-        mineru_api_extra_json: MinerU 额外 JSON
-        paddle_lang: Paddle 语言
-        paddle_profile: Paddle 档位
-        paddle_long_doc_pages: Paddle 长文档阈值
-        paddle_dpi: Paddle DPI
-        paddle_det_limit_side_len: Paddle 检测边长限制
-        paddle_det_model_name: Paddle 检测模型名
-        paddle_rec_model_name: Paddle 识别模型名
-        paddle_min_score: Paddle 最低分数
-        paddle_skip_text_min_chars: Paddle 跳过文本最少字符
-        paddle_textline_orientation: Paddle 文本行方向
-        paddle_use_gpu: Paddle 使用 GPU
-        no_paddle_cjk_space_normalize: 不归一化 CJK 空格
-        keep_paddle_model_source_check: 保留模型源检查
-        paddle_model_source: Paddle 模型源
-    """
-    import types
-
-    args = types.SimpleNamespace(**kwargs)
-
-    # 确保 paddle_dpi_user_set / paddle_det_limit_user_set 存在
-    if not hasattr(args, "paddle_dpi_user_set"):
-        args.paddle_dpi_user_set = kwargs.get("paddle_dpi") is not None
-    if not hasattr(args, "paddle_det_limit_user_set"):
-        args.paddle_det_limit_user_set = kwargs.get("paddle_det_limit_side_len") is not None
-
-    # 设置默认值（与 argparse 保持一致）
-    defaults = {
-        "backend": "auto",
-        "mode": "skip",
-        "language": "chi_sim+eng",
-        "output_type": "pdf",
-        "optimize": 0,
-        "skip_big": 50.0,
-        "tesseract_timeout": 180,
-        "jobs": None,
-        "sidecar": None,
-        "fast_web_view": None,
-        "preprocessed": False,
-        "no_rotate_pages": False,
-        "no_deskew": False,
-        "no_clean": False,
-        "deskew_engine": "stream",
-        "local_ocr_pagesegmode": None,
-        "local_ocr_oem": None,
-        "quality_min_searchable_ratio": 1.0,
-        "quality_keywords": None,
-        "quality_min_keyword_hit_rate": 1.0,
-        "quality_report": None,
-        "quiet": False,
-        "dry_run": False,
-        "env_file": DEFAULT_ENV_FILE_PATH,
-        "no_env_file": False,
-        "api_order": None,
-        "local_only": False,
-        "allow_external_upload": False,
-        "archive_results": False,
-        "paddle_model": "PP-OCRv6",
-        "paddle_api_endpoint": None,
-        "paddle_api_endpoint_env": DEFAULT_PADDLE_API_ENDPOINT_ENV,
-        "paddle_api_key_env": DEFAULT_PADDLE_API_KEY_ENV,
-        "paddle_api_timeout": 180,
-        "paddle_api_retries": 1,
-        "paddle_api_extra_json": None,
-        "paddle_api_protocol": "auto",
-        "no_paddle_fallback_local": False,
-        "no_photo_correct": False,
-        "paddle_vl_layout_detection": True,
-        "paddle_vl_no_layout_detection": False,
-        "paddle_vl_chart_recognition": False,
-        "paddle_vl_doc_orientation": False,
-        "paddle_vl_doc_unwarping": False,
-        "paddle_vl_layout_shape_mode": "rect",
-        "ocr_dump": None,
-        "dump_and_pdf": False,
-        "ocr_resume": None,
-        "corrections_file": None,
-        "actualtext": True,
-        "no_actualtext": False,
-        "layout_dump": None,
-        "clean_text_output": None,
-        "mineru_api_base": None,
-        "mineru_api_base_env": DEFAULT_MINERU_API_BASE_ENV,
-        "mineru_api_token_env": DEFAULT_MINERU_API_TOKEN_ENV,
-        "mineru_user_token_env": DEFAULT_MINERU_USER_TOKEN_ENV,
-        "mineru_api_timeout": 180,
-        "mineru_poll_interval": 2,
-        "mineru_poll_timeout": 1800,
-        "mineru_model_version": "",
-        "mineru_language": "",
-        "mineru_enable_formula": False,
-        "mineru_enable_table": False,
-        "mineru_api_extra_json": None,
-        "paddle_lang": "",
-        "paddle_profile": "auto",
-        "paddle_long_doc_pages": 60,
-        "paddle_dpi": 300,
-        "paddle_det_limit_side_len": 1536,
-        "paddle_det_model_name": "",
-        "paddle_rec_model_name": "",
-        "paddle_min_score": 0.5,
-        "paddle_skip_text_min_chars": 1,
-        "paddle_textline_orientation": False,
-        "paddle_use_gpu": False,
-        "no_paddle_cjk_space_normalize": False,
-        "keep_paddle_model_source_check": False,
-        "paddle_model_source": None,
-        "rapid_dpi": 300,
-        "rapid_min_score": 0.5,
-        "rapid_skip_text_min_chars": 1,
-        "backend_used": None,
-    }
-    for key, default in defaults.items():
-        if not hasattr(args, key) or getattr(args, key) is None:
-            setattr(args, key, default)
-
-    # 案件材料默认不在 Skill 目录或源文件旁生成 OCR 文本副本。
-    if "no_archive" in kwargs:
-        args.no_archive = bool(kwargs["no_archive"])
-    else:
-        args.no_archive = not bool(args.archive_results)
+def run_ocr_config(args: OcrConfig):
+    """执行一次 OCR 请求；配置校验由 OcrConfig 负责。"""
 
     # 加载环境变量
     if not args.no_env_file:
@@ -793,35 +532,22 @@ def run_ocr(**kwargs):
         print(f"语言: {args.language}")
         print(f"输出类型: {args.output_type}")
         print(f"预处理状态: {'已预处理' if args.preprocessed else '未预处理'}")
-        if not args.preprocessed and not args.no_deskew:
-            print(f"纠偏实现: {args.deskew_engine}")
         if args.quality_keywords:
             print(f"验收关键词: {args.quality_keywords}")
 
     if args.backend == "auto":
         run_auto_backend(args)
-    elif args.backend == "local_ocrmypdf":
-        run_local_ocrmypdf_backend(args)
-    elif args.backend == "rapidocr_local":
-        from pdf_ocr_rapid_local import run_rapidocr_local_backend
-        run_rapidocr_local_backend(
-            args,
-            fallback_backend=run_local_ocrmypdf_backend,
-            quality_verifier=verify_ocr_output,
-        )
-    elif args.backend == "paddle_api":
-        run_paddle_api_backend(args)
-    elif args.backend == "mineru_api":
-        run_mineru_api_backend(args)
-    elif args.backend == "local_paddle_layered":
-        from pdf_ocr_paddle_local import run_local_paddle_layered_backend
-        run_local_paddle_layered_backend(
-            args,
-            fallback_backend=run_local_ocrmypdf_backend,
-            quality_verifier=verify_ocr_output,
-        )
     else:
-        raise ValueError(f"未知 OCR 后端: {args.backend}")
+        runner = _BACKEND_RUNNERS.get(args.backend)
+        if runner is None:
+            raise ConfigError(f"未知 OCR 后端: {args.backend}")
+        runner(
+            args,
+            OcrContext(
+                fallback_backend=run_local_ocrmypdf_backend,
+                quality_verifier=verify_ocr_output,
+            ),
+        )
 
     if not args.quiet:
         print("=" * 60)
@@ -1316,6 +1042,9 @@ def main():
 
     try:
         run_ocr(**kwargs)
+    except ConfigError as e:
+        print(f"\n错误: 配置无效 - {e}", file=sys.stderr)
+        sys.exit(2)
     except Exception as e:
         print(f"\n错误: OCR 后端执行失败 - {e}", file=sys.stderr)
         sys.exit(1)

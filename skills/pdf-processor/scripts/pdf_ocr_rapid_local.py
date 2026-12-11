@@ -240,6 +240,7 @@ def run_rapidocr_local_backend(
     args,
     fallback_backend=None,
     *,
+    ocr_input: str | Path | None = None,
     skip_quality_check=False,
     quality_verifier=None,
 ):
@@ -286,7 +287,8 @@ def run_rapidocr_local_backend(
     engine = build_rapid_engine()
 
     started = time.monotonic()
-    doc = fitz.open(args.input)
+    source = ocr_input or args.input
+    doc = fitz.open(source)
     font = fitz.Font("cjk")
     inserted_pages = 0
     inserted_blocks = 0
@@ -340,7 +342,7 @@ def run_rapidocr_local_backend(
 
     if inserted_pages == 0:
         doc.close()
-        src = Path(args.input).resolve()
+        src = Path(source).resolve()
         if src != written_path.resolve():
             shutil.copy2(src, written_path)
         if not args.quiet:

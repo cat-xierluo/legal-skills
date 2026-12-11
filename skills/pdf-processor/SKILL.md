@@ -2,7 +2,7 @@
 name: pdf-processor
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.18.10"
+version: "2.18.12"
 description: PDF 处理工具，支持扫描件预处理、拍照件单张或批量规整合并、OCR 双层 PDF、按页段拆分、页码添加、PDF 合并、解密、水印去除和压缩。本技能应在用户需要一键处理、优化或整理 PDF 文档时使用。不要用于：纯文本 PDF 内容编辑、PDF 阅读与批注、电子签名、非压缩目的的格式转换。
 license: MIT
 ---
@@ -27,7 +27,7 @@ license: MIT
 ## 默认策略
 
 - 不修改原始文件；输出到新文件，重名时加 `_1`、`_2` 等序号。
-- 扫描件、拍照件、证据材料默认继续生成可搜索双层 PDF；统一入口的本地 RapidOCR 与显式 PaddleOCR 原图直送路径会在 OCR 前做内容流无损倾斜检测与旋正；本地 `ocrmypdf` 默认先做同一套无损纠偏再交给 OCR，只有 `--deskew-engine ocrmypdf` 才使用其原生纠偏。
+- 扫描件、拍照件、证据材料默认继续生成可搜索双层 PDF；统一入口和单独运行 `pdf-ocr.py` 的本地 RapidOCR 路径都会在 OCR 前做内容流无损倾斜检测与旋正；本地 `ocrmypdf` 默认先做同一套无损纠偏再交给 OCR，只有 `--deskew-engine ocrmypdf` 才使用其原生纠偏。
 - 纠偏采用“只接受变直”的校验：候选旋转必须让同页投影对齐分数不下降，或模拟残余倾角小于检出倾角；否则该页保持原样并在报告中标记，避免签章页、稀疏表单被越纠越歪。
 - `auto` 默认全程本地：优先 RapidOCR，未安装或失败时回退 `ocrmypdf`；PaddleOCR/MinerU 仅在显式选择对应 backend 时使用。
 - 显式选择外部 API 且输入含姓名、案号、医疗、账号等敏感信息时，先说明将上传完整 PDF 并取得一次当前文件授权；授权不扩展到同目录或其他材料。
@@ -41,6 +41,17 @@ license: MIT
 - 水印去除只在用户明确要求时执行，不作为默认自动步骤。
 
 ## 常用流程
+
+入口选择：
+
+| 需求 | 入口 |
+|---|---|
+| 扫描 PDF 一键处理（默认） | `pdf-preprocess-ocr.py` |
+| 只叠加文字层（已预处理、电子 PDF、外部 API） | `pdf-ocr.py` |
+| 手机拍照件规整 | `pdf-photo-normalize.py` / `pdf-photo-batch.py` |
+| 合并、页码、解密、水印、压缩 | 对应的 `pdf-*.py` 单项工具 |
+
+`pdf-ocr.py` 处理扫描 PDF 时默认也会先纠偏；`pdf-preprocess-ocr.py` 是完整流程入口。
 
 ### 1. 一键处理扫描 PDF
 
@@ -132,7 +143,7 @@ python3 scripts/pdf-photo-batch.py \
 
 `--bw` 把输出转为黑白：先用形态学闭运算估计纸面背景并做除法归一，再按页自动估计黑白阈值做柔和二值化，笔画边缘保留灰阶过渡，签名与印章不丢失。自动阈值用 Otsu 分界和纸面亮度峰值推导，重阴影页与干净扫描页各取所需，大块阴影和纸面脏感被压成纯白。报告 `binarization.mode` 为 `auto` 并记录实际使用的 `high`、`low`；用 `--bw-high`、`--bw-low` 固定阈值时 `mode` 为 `manual`。黑白页面直接跳过阴影归一与对比度曲线。
 
-### 4. 只做 OCR 文字层
+### 4. 单独运行 OCR
 
 ```bash
 python3 scripts/pdf-ocr.py --input input.pdf --output output.pdf
@@ -143,6 +154,8 @@ python3 scripts/pdf-ocr.py --input input.pdf --output output.pdf
 ```bash
 pip install rapidocr
 ```
+
+扫描 PDF 使用本地 RapidOCR 时，`auto` 和 `--backend rapidocr_local` 均默认先做内容流无损纠偏。已经处理过的页面用 `--preprocessed`。需要关闭页内倾斜校正时用 `--no-deskew`。
 
 `--allow-external-upload` 仅为旧命令兼容参数，不再控制后端选择。Paddle 的服务端方向矫正和去畸变默认关闭，避免 OCR 坐标与原图空间不一致。
 
@@ -179,7 +192,7 @@ python3 scripts/pdf-ocr.py -i input.pdf -o output.pdf --backend local_ocrmypdf \
 
 后端选择、API 配置和协议细节见 `references/ocr-backend-guide.md`、`references/paddleocr-api-guide.md`、`references/mineru-api-guide.md`。
 
-纠偏实现由 `--deskew-engine` 选择，默认 `stream`：先做内容流无损旋正并校验“确实变直”，再把结果交给 `ocrmypdf`，因此不会再出现把签章页越纠越歪的情况。`ocrmypdf` 选项保留旧行为（交给 `ocrmypdf --deskew`，无法逐页校验），仅在明确需要时使用。`--preprocessed` 或 `--no-deskew` 会跳过纠偏。
+本地 `ocrmypdf` 后端也默认使用内容流无损纠偏，并检查旋正后的页面。需要使用 OCRmyPDF 自身的倾斜校正时，选择 `--backend local_ocrmypdf --deskew-engine ocrmypdf`。`--preprocessed` 或 `--no-deskew` 会跳过纠偏。
 
 本地 `ocrmypdf` 成功退出不再等于交付通过：默认校验输出页数与输入一致、每页至少 10 个可提取的非空白字符，可选关键词命中率。门禁失败时不覆盖已有输出文件，并列出文本过少页供复查。空白页等确实无正文的输入，显式使用 `--quality-min-searchable-ratio` 放宽并说明原因。`--quality-report FILE` 会把验收结果写入 JSON；默认不生成额外报告。
 
@@ -279,6 +292,13 @@ python3 scripts/pdf-split.py -i scan.pdf -o out --ranges 1-1,2-4,5-7 --names 委
 
 页码、合并、压缩等详细参数见 `references/pdf-workflows.md`。
 
+## 工程结构
+
+- `pdf-preprocess-ocr.py` 和 `pdf-ocr.py` 是 CLI 入口；两者都通过 `pdf_config.OcrConfig` 构造请求，未知字段直接报错。
+- `pdf_pipeline.PipelineState` 记录解密、层分析、纠偏、预处理和 OCR 的实际状态；`already_deskew` 由状态传递，不再手工透传 `no_deskew`。
+- `pdf_quality.QualityGate` 统一负责页数、可检索性和关键词验收，报告带 `schema_version`。
+- 后端通过 `OcrContext` 接收 fallback 和质量门禁，不再反向导入 CLI 入口。
+
 ## 依赖
 
 ### 基础依赖
@@ -325,7 +345,7 @@ pip install rapidocr
 
 安装后 `auto` 会优先使用 RapidOCR（onnx 本地推理，中文行级识别质量明显高于 tesseract，且全程不出本机）；首次运行自动下载检测/识别模型（各约 5-16MB，仅一次）。也可显式指定 `--backend rapidocr_local`。
 
-完整可选依赖清单见 `references/optional-dependencies.txt`。历史保留的本地 Paddle 双层实现已拆到 `scripts/pdf_ocr_paddle_local.py`，不属于默认生产链路；需要实验时再安装 `paddleocr paddlepaddle` 并单独接入。
+完整可选依赖清单见 `references/optional-dependencies.txt`。本地 PaddleOCR 历史实验后端已移除，不再随技能分发；需要 PaddleOCR 时使用显式 `paddle_api` 后端。
 
 ## 质量检查
 
