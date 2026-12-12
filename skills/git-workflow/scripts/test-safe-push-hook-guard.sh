@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # safe-push.sh 的 pre-push 守卫：真实 Git 夹具 + 本地 bare 远端。
-# 先以裸 push 证明缺失的 hook 会被 Git 静默跳过，再核对稀疏缺件与非可执行文件被拒、
-# 补回目录后门禁实际运行，以及三种不应误拒的形态。只操作临时夹具。
+# 先以裸 push 证明缺失的 hook 会被 Git 静默跳过，再核对缺件与非可执行文件被拒、
+# 等价路径写法不绕过、树内目录在推送前被拒、补回目录后门禁实际运行，以及不应
+# 误拒的形态。只操作临时夹具。
 set -uo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -39,6 +40,8 @@ OUT="$WORK/out.txt"
 ERR="$WORK/err.txt"
 NAME="cat-xierluo"
 EMAIL="66555304+cat-xierluo@users.noreply.github.com"
+BRANCH="feat/hook"
+PUSH_TIMEOUT=30
 
 # 建一个带树内 pre-push 的仓库：main 已推到 bare 远端，feat/hook 领先一个提交。
 fixture() {
@@ -58,39 +61,57 @@ HOOK
   git -C "$dir/repo" add -A
   git -C "$dir/repo" commit -qm base
   git -C "$dir/repo" push -q origin main
-  git -C "$dir/repo" switch -qc feat/hook
+  git -C "$dir/repo" switch -qc "$BRANCH"
   printf 'change\n' > "$dir/repo/src/b.txt"
   git -C "$dir/repo" add -A
   git -C "$dir/repo" commit -qm change
 }
 
-next_commit() {
-  local dir="$1" message="$2" file="$3"
-  printf '%s\n' "$message" > "$dir/repo/src/$file"
-  git -C "$dir/repo" add "src/$file"
-  git -C "$dir/repo" commit -qm "$message"
+remote_ref() {
+  git --git-dir="$1/remote.git" rev-parse -q --verify "refs/heads/$BRANCH" 2>/dev/null || printf none
 }
 
+# safe-push 放在独立进程组里运行，超时杀整组。Git 在 hook 路径是目录时可能报错后
+# 不退出，这里保证守卫回归时测试自身不会挂住。
 push_with_gate() {
-  "$SAFE_PUSH" --repo "$1/repo" --base origin/main --remote origin --branch feat/hook \
-    --expected-name "$NAME" --expected-email "$EMAIL" >"$OUT" 2>"$ERR"
+  local dir="$1" rc=0 pid watchdog grouped=no
+  if command -v perl >/dev/null 2>&1; then
+    grouped=yes
+    perl -e 'setpgrp(0, 0); exec @ARGV' "$SAFE_PUSH" --repo "$dir/repo" --base origin/main \
+      --remote origin --branch "$BRANCH" --expected-name "$NAME" --expected-email "$EMAIL" >"$OUT" 2>"$ERR" &
+  else
+    "$SAFE_PUSH" --repo "$dir/repo" --base origin/main --remote origin --branch "$BRANCH" \
+      --expected-name "$NAME" --expected-email "$EMAIL" >"$OUT" 2>"$ERR" &
+  fi
+  pid=$!
+  (
+    sleep "$PUSH_TIMEOUT"
+    if [ "$grouped" = yes ]; then kill -KILL -- "-$pid" 2>/dev/null; fi
+    kill -KILL "$pid" 2>/dev/null
+  ) &
+  watchdog=$!
+  wait "$pid" || rc=$?
+  kill "$watchdog" 2>/dev/null
+  wait "$watchdog" 2>/dev/null
+  return "$rc"
 }
 
 expect_rejected() {
-  local name="$1" dir="$2" rc=0 before after
-  before=$(git --git-dir="$dir/remote.git" rev-parse -q --verify refs/heads/feat/hook 2>/dev/null || printf none)
+  local name="$1" dir="$2" code="$3" rc=0 before after
+  before=$(remote_ref "$dir")
+  rm -f "$dir/repo/.hook-ran"
   push_with_gate "$dir" || rc=$?
   if [ "$rc" -eq 0 ]; then
     cat "$OUT" "$ERR" >&2
     not_ok "$name (unexpected success)"
     return
   fi
-  grep -qF "SAFE_PUSH_HOOK_MISSING" "$OUT" "$ERR" || {
+  if ! grep -qF "$code" "$OUT" "$ERR"; then
     cat "$OUT" "$ERR" >&2
-    not_ok "$name (missing SAFE_PUSH_HOOK_MISSING)"
+    not_ok "$name (missing $code)"
     return
-  }
-  after=$(git --git-dir="$dir/remote.git" rev-parse -q --verify refs/heads/feat/hook 2>/dev/null || printf none)
+  fi
+  after=$(remote_ref "$dir")
   if [ "$after" != "$before" ]; then not_ok "$name (remote ref changed)"; return; fi
   if [ -e "$dir/repo/.hook-ran" ]; then not_ok "$name (hook ran)"; return; fi
   ok "$name"
@@ -104,14 +125,22 @@ expect_allowed() {
     not_ok "$name (unexpected exit $rc)"
     return
   fi
-  grep -qF "SAFE_PUSH_OK" "$OUT" || { cat "$OUT" "$ERR" >&2; not_ok "$name (missing SAFE_PUSH_OK)"; return; }
-  if [ "$(git -C "$dir/repo" rev-parse HEAD)" != "$(git --git-dir="$dir/remote.git" rev-parse refs/heads/feat/hook)" ]; then
+  if ! grep -qF "SAFE_PUSH_OK" "$OUT"; then
+    cat "$OUT" "$ERR" >&2
+    not_ok "$name (missing SAFE_PUSH_OK)"
+    return
+  fi
+  if [ "$(git -C "$dir/repo" rev-parse HEAD)" != "$(remote_ref "$dir")" ]; then
     not_ok "$name (remote ref differs from verified oid)"
     return
   fi
   if [ "$runs_gate" = yes ]; then
-    grep -qF "HOOK_GATE_OK: scripts/hooks/pre-push" "$OUT" || { cat "$OUT" "$ERR" >&2; not_ok "$name (missing HOOK_GATE_OK)"; return; }
-    [ -f "$dir/repo/.hook-ran" ] || { not_ok "$name (pre-push did not run)"; return; }
+    if ! grep -qF "HOOK_GATE_OK: scripts/hooks/pre-push" "$OUT"; then
+      cat "$OUT" "$ERR" >&2
+      not_ok "$name (missing HOOK_GATE_OK)"
+      return
+    fi
+    if [ ! -f "$dir/repo/.hook-ran" ]; then not_ok "$name (pre-push did not run)"; return; fi
   elif grep -qF "HOOK_GATE_OK" "$OUT"; then
     not_ok "$name (unexpected HOOK_GATE_OK)"
     return
@@ -124,7 +153,7 @@ sparse="$WORK/sparse"
 mkdir -p "$sparse"
 fixture "$sparse"
 git -C "$sparse/repo" config core.hooksPath scripts/hooks
-git -C "$sparse/repo" sparse-checkout set --cone --no-sparse-index -- src
+git -C "$sparse/repo" sparse-checkout set --cone --no-sparse-index -- src >/dev/null 2>&1
 if [ -e "$sparse/repo/scripts/hooks/pre-push" ]; then
   not_ok "fixture: sparse checkout removes the tracked hook from disk"
 else
@@ -140,10 +169,10 @@ else
   not_ok "without the guard, plain git push succeeds and silently skips the missing hook"
 fi
 
-expect_rejected "sparse tree lacking the tracked pre-push is rejected before push" "$sparse"
+expect_rejected "sparse tree lacking the tracked pre-push is rejected before push" "$sparse" SAFE_PUSH_HOOK_MISSING
 
 # B. 把目录加回稀疏检出后，门禁实际运行并推送。
-git -C "$sparse/repo" sparse-checkout add scripts/hooks
+git -C "$sparse/repo" sparse-checkout add scripts/hooks >/dev/null 2>&1
 if [ -x "$sparse/repo/scripts/hooks/pre-push" ]; then
   ok "fixture: adding the directory restores an executable hook"
 else
@@ -153,24 +182,69 @@ expect_allowed "restored hook directory lets the gate run and the push proceed" 
 
 # C. 文件在但不可执行：Git 同样静默忽略。
 chmod -x "$sparse/repo/scripts/hooks/pre-push"
-rm -f "$sparse/repo/.hook-ran"
-next_commit "$sparse" later e.txt
-expect_rejected "tracked pre-push that is not executable is rejected" "$sparse"
+expect_rejected "tracked pre-push that is not executable is rejected" "$sparse" SAFE_PUSH_HOOK_MISSING
 
-# D. 以下三种形态不属于本守卫，不得误拒。
+# D. 等价写法：多余斜杠、"."、".." 与规范路径是同一个目录，Git 照常执行其中的 hook。
+rm -rf "$sparse/repo/scripts/hooks"
+top=$(git -C "$sparse/repo" rev-parse --show-toplevel)
+spellings=('scripts//hooks' 'scripts/./hooks' 'scripts/hooks/../hooks' './scripts/hooks/')
+resolved_ok=yes
+for spelling in "${spellings[@]}"; do
+  resolved=$(git -C "$sparse/repo" -c core.hooksPath="$spelling" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)
+  if [ "$resolved" != "$top/scripts/hooks" ]; then
+    resolved_ok=no
+    printf 'hooksPath %s resolved to %s\n' "$spelling" "$resolved" >&2
+  fi
+done
+if [ "$resolved_ok" = yes ]; then
+  ok "fixture: Git resolves the equivalent hooksPath spellings to the same directory"
+else
+  not_ok "fixture: Git resolves the equivalent hooksPath spellings to the same directory"
+fi
+for spelling in "${spellings[@]}"; do
+  git -C "$sparse/repo" config core.hooksPath "$spelling"
+  expect_rejected "equivalent hooksPath '$spelling' is rejected like the canonical path" "$sparse" SAFE_PUSH_HOOK_MISSING
+done
+
+# E. 指向工作树内的绝对路径与相对写法是同一个目录。
+git -C "$sparse/repo" config core.hooksPath "$sparse/repo/scripts/hooks"
+expect_rejected "absolute hooksPath inside the worktree is rejected" "$sparse" SAFE_PUSH_HOOK_MISSING
+git -C "$sparse/repo" checkout -q HEAD -- scripts/hooks
+if [ -x "$sparse/repo/scripts/hooks/pre-push" ]; then
+  ok "fixture: restoring the files gives an executable hook"
+else
+  not_ok "fixture: restoring the files gives an executable hook"
+fi
+expect_allowed "restored directory under an absolute hooksPath lets the gate run" "$sparse" yes
+
+# F. 推送树在同一位置是目录：Git 无法执行，safe-push 须在推送前拒绝。
+rm -f "$sparse/repo/scripts/hooks/pre-push"
+mkdir -p "$sparse/repo/scripts/hooks/pre-push"
+printf 'keep\n' > "$sparse/repo/scripts/hooks/pre-push/keep"
+git -C "$sparse/repo" add -A
+git -C "$sparse/repo" commit -qm "hook path is a directory"
+if [ "$(git -C "$sparse/repo" cat-file -t "HEAD:scripts/hooks/pre-push")" = tree ]; then
+  ok "fixture: the pushed tree has a directory at the hook path"
+else
+  not_ok "fixture: the pushed tree has a directory at the hook path"
+fi
+expect_rejected "a directory at the hook path in the pushed tree is rejected before push" "$sparse" SAFE_PUSH_HOOK_NOT_A_FILE
+
+# G. 以下形态不属于本守卫，不得误拒。
 plain="$WORK/plain"
 mkdir -p "$plain"
 fixture "$plain"
 git -C "$plain/repo" config core.hooksPath .githooks
 expect_allowed "hooksPath with no pre-push in the pushed tree is not a false positive" "$plain" no
 
+git -C "$plain/repo" config core.hooksPath .
+expect_allowed "hooksPath at the worktree root without a tracked pre-push is not a false positive" "$plain" no
+
 mkdir -p "$WORK/empty-hooks"
 git -C "$plain/repo" config core.hooksPath "$WORK/empty-hooks"
-next_commit "$plain" second c.txt
-expect_allowed "absolute hooksPath outside the tree follows the repository's own convention" "$plain" no
+expect_allowed "absolute hooksPath outside the worktree follows the repository's own convention" "$plain" no
 
 git -C "$plain/repo" config --unset core.hooksPath
-next_commit "$plain" third d.txt
 expect_allowed "unset hooksPath is outside this guard" "$plain" no
 
 printf 'SUMMARY: pass=%s fail=%s\n' "$pass" "$fail"

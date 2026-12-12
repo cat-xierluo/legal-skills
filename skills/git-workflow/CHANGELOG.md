@@ -4,17 +4,21 @@
 
 ### 修复
 
-- `safe-push.sh` 在 `core.hooksPath` 指向树内相对目录、推送树自带该目录的 `pre-push`、而当前工作树没有可执行的该文件时，以 `SAFE_PUSH_HOOK_MISSING` 拒绝推送。稀疏检出把 hook 目录排除后，Git 原先静默跳过它，身份与隐私核验通过即推送成功，全套测试门禁没有运行（dsh-plugins 2026-12-12 的一次文档推送 5 秒完成，事后对同一提交补跑门禁才通过）。报错给出把目录加入稀疏检出的处置。
-- hooksPath 未设置或为仓库外绝对路径时不据此推断，沿各仓库自己的启用约定，避免把只带 `pre-commit` 的仓库误判为缺门禁。
+- `safe-push.sh` 在 `core.hooksPath` 所指目录位于当前工作树内、推送树在该位置自带 `pre-push`、而工作树没有可执行的普通文件时，以 `SAFE_PUSH_HOOK_MISSING` 拒绝推送。稀疏检出把 hook 目录排除后，Git 原先静默跳过它，身份与隐私核验通过即推送成功，全套测试门禁没有运行（dsh-plugins 2026-12-12 的一次文档推送 5 秒完成，事后对同一提交补跑门禁才通过）。报错给出把目录加入稀疏检出的处置。
+- hook 目录交给 `git rev-parse --path-format=absolute --git-path hooks` 解析，多余斜杠、`.`、`..` 和指向工作树内的绝对路径与规范写法落到同一位置。首版只剥离外层 `./` 与结尾斜杠，独立审查实测 `scripts//hooks`、`scripts/./hooks`、`scripts/hooks/../hooks` 可绕过，本版已按意见改为由 Git 解析。
+- 推送树在该位置是目录等非文件、工作树没有可执行文件时，以 `SAFE_PUSH_HOOK_NOT_A_FILE` 在推送前拒绝。独立审查实测 Git 2.48.1 在这种状态下报 `cannot exec` 后不退出。
+- `core.hooksPath` 未设置，或解析后的目录不在当前工作树内时，不据此推断，沿各仓库自己的启用约定，避免把只带 `pre-commit` 的仓库误判为缺门禁。路径解析需要 Git 2.31 及以上，配置了 `hooksPath` 而无法解析时按 `SAFE_PUSH_HOOK_CHECK_FAILED` 停止。
 
 ### 文档
 
-- [稀疏工作树](references/sparse-worktree.md)把 `core.hooksPath` 所指目录及其引用脚本列为检出依赖，启动前核对 hook 落盘且可执行。
-- [身份与推送](references/identity-and-push.md)把 `SAFE_PUSH_HOOK_MISSING` 列入 fail-closed 清单，并说明放行时的 `HOOK_GATE_OK`。
+- [稀疏工作树](references/sparse-worktree.md)把 `core.hooksPath` 所指目录及其引用脚本列为检出依赖；推送树在该位置自带 `pre-push` 时，启动前核它在工作树落盘且可执行。
+- [身份与推送](references/identity-and-push.md)把 `SAFE_PUSH_HOOK_MISSING`、`SAFE_PUSH_HOOK_NOT_A_FILE` 列入 fail-closed 清单，并说明放行时的 `HOOK_GATE_OK`。
 
 ### 验证
 
-- 新增 `scripts/test-safe-push-hook-guard.sh`：真实 Git 夹具与本地 bare 远端。先以裸 push 证明缺失 hook 被 Git 静默跳过，再核对稀疏缺件与非可执行文件被拒且远端 ref 未创建、补回目录后门禁实际运行并推送，以及树内不提供该 hook、绝对路径、未配置三种形态不误拒。已接入 `git-privacy` CI 与 `bash -n` 语法检查。
+- 新增 `scripts/test-safe-push-hook-guard.sh`：真实 Git 夹具与本地 bare 远端，`safe-push` 在独立进程组里运行并设看门狗。先以裸 push 证明缺失 hook 被 Git 静默跳过；再核对稀疏缺件、不可执行文件、四种等价路径写法与工作树内绝对路径被拒且远端 ref 不变，树内目录在推送前被拒，补回目录后门禁实际运行并推送，以及树内不提供该 hook、工作树根、仓库外绝对路径、未配置四种形态不误拒。当前 20/20。
+- 反向验证：同一条测试对没有守卫的 `safe-push.sh` 10 项失败，对首版守卫 6 项失败，失败项与上述审查发现一一对应。
+- 既有 `test-check-outgoing-identities.sh` 14/14。已接入 `git-privacy` CI 与 `bash -n` 语法检查。
 
 ## [1.27.4] - 2026-12-01
 
