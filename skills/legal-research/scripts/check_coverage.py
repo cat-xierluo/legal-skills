@@ -33,9 +33,10 @@ def audit(stream, expected=()):
         if not key or not row["命题及用途"]:
             issues.append(f"第 {line} 行缺编号或命题及用途")
             continue
-        identity = (row["命题及用途"], rating)
-        if questions.setdefault(key, identity) != identity:
-            issues.append(f"{key} 第 {line} 行的命题、用途或充分性与前行不一致")
+        first = questions.setdefault(key, row)
+        for field in ("命题及用途", "充分性", "可用结论及理由", "缺口与下一步"):
+            if row[field] != first[field]:
+                issues.append(f"{key} 第 {line} 行的{field}与前行不一致")
         if status not in STATUSES or rating not in RATINGS:
             issues.append(f"{key} 第 {line} 行核验状态或充分性取值有误")
             continue
@@ -56,8 +57,8 @@ def audit(stream, expected=()):
         issues.append("没有可核对的命题")
     for key in sorted(set(expected) - questions.keys()):
         issues.append(f"原清单中的 {key} 缺少回填")
-    for key, (_, rating) in questions.items():
-        if rating in {"充分", "部分充分"} and key not in verified:
+    for key, question in questions.items():
+        if question["充分性"] in {"充分", "部分充分"} and key not in verified:
             issues.append(f"{key} 缺少已校准的支持或反向依据")
     return issues
 

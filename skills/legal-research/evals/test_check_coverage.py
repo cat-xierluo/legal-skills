@@ -41,6 +41,15 @@ class CoverageReviewTest(unittest.TestCase):
             with self.subTest(status=status):
                 self.assertTrue(self.check_rows({"核验状态": status}))
 
+    def test_one_question_has_one_summary_across_sources(self):
+        issues = self.check_rows({}, {
+            "来源定位": "另一版本第七段", "可用结论及理由": "两版对本项要求相反",
+            "缺口与下一步": "须补查过渡条款",
+        })
+        self.assertEqual(len(issues), 2)
+        self.assertTrue(any("可用结论及理由" in issue for issue in issues))
+        self.assertTrue(any("缺口与下一步" in issue for issue in issues))
+
     def test_missing_checks(self):
         for field in ("来源定位", "适用时点", "反向检验", "可用结论及理由"):
             with self.subTest(field=field):
