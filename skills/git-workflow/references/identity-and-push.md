@@ -40,7 +40,7 @@ bash "$git_workflow_dir/scripts/check-outgoing-identities.sh" \
   --expected-email "<email>"
 ```
 
-门禁逐 commit 比较 author name/email 与 committer name/email，只接受当前 worktree HEAD 与远端跟踪 base。当前 feature branch 若已跟踪同名 `origin/feat/...`，自动 upstream 会隐藏已 push 的早期 commit，因此判为 ambiguous，必须显式传 PR base。以下任一情况均 fail-closed：base 不明或不是远端跟踪 ref、用 `HEAD~1`/本地 ref 任意缩窄范围、bad revision、base 不是 HEAD 祖先、range 为空、Git 命令出错、身份字段为空或任一 commit 身份不一致、推送树在 `core.hooksPath` 所指位置自带 `pre-push` 而当前工作树缺该文件或其不可执行（`SAFE_PUSH_HOOK_MISSING`，处置见[稀疏工作树](sparse-worktree.md)），或该位置在推送树中不是文件且工作树没有可执行文件（`SAFE_PUSH_HOOK_NOT_A_FILE`）。`core.hooksPath` 未设置或解析后不在当前工作树内时，守卫不介入。`safe-push.sh` 刷新明确的 integration base ref，固定 base/head OID；身份门禁与共享隐私 checker 核验相同范围。隐私 checker 逐笔读取 message、patch、变更 blob，覆盖中间提交泄露后删除；浅克隆、缺对象、不可读历史或内容均停止。核验期间 HEAD/base 改变即拒绝，再把该 OID 精确推到目标分支。推送树自带树内 `pre-push` 时，放行前输出 `HOOK_GATE_OK`。
+门禁逐 commit 比较 author name/email 与 committer name/email，只接受当前 worktree HEAD 与远端跟踪 base。当前 feature branch 若已跟踪同名 `origin/feat/...`，自动 upstream 会隐藏已 push 的早期 commit，因此判为 ambiguous，必须显式传 PR base。以下任一情况均 fail-closed：base 不明或不是远端跟踪 ref、用 `HEAD~1`/本地 ref 任意缩窄范围、bad revision、base 不是 HEAD 祖先、range 为空、Git 命令出错、身份字段为空或任一 commit 身份不一致、推送树在 `core.hooksPath` 所指位置自带 `pre-push` 而当前工作树缺该文件或其不可执行（`SAFE_PUSH_HOOK_MISSING`，处置见[稀疏工作树](sparse-worktree.md)），该位置在推送树中不是文件且工作树没有可执行文件（`SAFE_PUSH_HOOK_NOT_A_FILE`），或工作树上的该文件是符号链接而推送树在同一位置不是同一条链接、相对 `hooksPath` 的字面位置被符号链接重定向到别处（`SAFE_PUSH_HOOK_REPLACED`）。`core.hooksPath` 未设置或解析后不在当前工作树内时，守卫不介入。`safe-push.sh` 刷新明确的 integration base ref，固定 base/head OID；身份门禁与共享隐私 checker 核验相同范围。隐私 checker 逐笔读取 message、patch、变更 blob，覆盖中间提交泄露后删除；浅克隆、缺对象、不可读历史或内容均停止。核验期间 HEAD/base 改变即拒绝，再把该 OID 精确推到目标分支。推送树自带树内 `pre-push` 时，放行前输出 `HOOK_GATE_OK`。
 
 ## 身份自检与污染排查
 
