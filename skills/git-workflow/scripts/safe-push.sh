@@ -76,25 +76,90 @@ python3 "$SCRIPT_DIR/privacy_check.py" --repo "$REPO" range \
 # Git 对 core.hooksPath 指向的缺失或不可执行 hook 静默跳过；该路径是目录时 Git
 # 报错后可能不退出。稀疏检出把树内 hook 目录排除后，pre-push 的全套测试不会运行，
 # push 仍然成功。这里让 Git 解析它实际会执行的 hook 目录，多余斜杠、"."、".." 和
-# 指向工作树内的绝对路径因此落到同一位置。推送树在同一位置提供 pre-push、而工作树
-# 没有与之一致的可执行文件时拒绝：文件被换成指向别处的符号链接、目录被符号链接
-# 重定向、位置上是目录或文件不可执行，都不算数。未配置 hooksPath，或解析后的目录
-# 不在当前工作树内时，沿各仓库自己的约定。
-# 把相对 core.hooksPath 按字面折算成工作树内的 pre-push 路径；越出工作树时不输出。
-hook_lexical_path() {
-  local IFS='/' out= part
-  for part in $1; do
+# 指向工作树内的绝对路径因此落到同一位置。推送树在该位置自带 pre-push 时，只放行
+# 一种状态：工作树上是同一个位置的普通可执行文件，内容与推送树里的 blob 相同。
+# 文件缺失或不可执行、推送树在该位置不是普通文件、文件或所在目录被符号链接替换
+# 或重定向、内容与推送树不同，都在推送前拒绝。未配置 hooksPath 时沿各仓库自己的
+# 启用约定。解析后的目录不在当前工作树内时不核对它的内容；但推送树在字面位置自带
+# pre-push 时，被重定向到别处的配置同样拒绝。
+
+# 把 hooksPath 按字面折算成以 / 开头的目录：不展开通配符，"." 与空组件忽略，
+# ".." 在根目录处截断。
+hook_lexical_dir() {
+  local rest out part
+  case "$1" in
+    /*) rest="$1" ;;
+    *) rest="$2/$1" ;;
+  esac
+  out=""
+  while [ -n "$rest" ]; do
+    part="${rest%%/*}"
+    if [ "$part" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
     case "$part" in
       ''|.) continue ;;
-      ..) if [ -z "$out" ]; then return 0; fi; out=${out%/*} ;;
-      *) out="${out:+$out/}$part" ;;
+      ..) out="${out%/*}" ;;
+      *) out="$out/$part" ;;
     esac
   done
-  printf '%s/pre-push' "$out"
+  printf '%s\n' "${out:-/}"
+}
+
+# 字面目录落在当前工作树内时，输出它相对工作树根的路径。走到工作树根之前逐级取
+# 磁盘上的物理路径，经别名访问工作树根时结论相同；工作树根之后保持字面。不落在
+# 当前工作树内时不输出。
+hook_dir_in_worktree() {
+  local rest="$1" reached=no walked="" rel="" comp resolved
+  while [ -n "$rest" ]; do
+    comp="${rest%%/*}"
+    if [ "$comp" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
+    [ -n "$comp" ] || continue
+    if [ "$reached" = yes ]; then
+      rel="${rel:+$rel/}$comp"
+      continue
+    fi
+    walked="$walked/$comp"
+    if resolved=$(cd -P "$walked" 2>/dev/null && pwd -P); then walked="$resolved"; fi
+    if [ "$walked" = "$top" ]; then
+      reached=yes
+      rel=""
+    fi
+  done
+  [ "$reached" = yes ] || return 0
+  printf '%s\n' "$rel"
+}
+
+# 把推送树在该路径上的条目读进 entry_record（"<mode> <type> <oid>\t<路径>"）；
+# 该路径上没有条目时置空，Git 读不出来时返回非零。
+read_tree_entry() {
+  entry_record=$(git --no-replace-objects -C "$REPO" ls-tree --full-tree "$verified_oid" -- ":(literal)$1" 2>/dev/null)
+}
+
+# 工作树内的字面 hook 目录中，某一级在工作树上是符号链接、推送树在同一位置又有
+# 条目时，Git 执行的不是推送树里的 hook。
+verify_hook_dir_not_redirected() {
+  local rest="$1" rel="" comp entry_mode entry_type
+  [ -n "$rest" ] || return 0
+  while [ -n "$rest" ]; do
+    comp="${rest%%/*}"
+    if [ "$comp" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
+    rel="${rel:+$rel/}$comp"
+    if [ -L "$top/$rel" ]; then
+      read_tree_entry "$rel" || \
+        die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法读取推送树在 ${rel} 的条目，未核 pre-push 是否被重定向"
+      if [ -n "$entry_record" ]; then
+        read -r entry_mode entry_type _ <<<"$entry_record"
+        if [ "$entry_mode" = 120000 ]; then
+          die "SAFE_PUSH_HOOK_REPLACED" "core.hooksPath 指向 ${hooks_path}，工作树的 ${rel} 是符号链接，推送树在同一位置记的也是符号链接；这里只放行普通目录里的普通文件。把 ${rel} 改为普通目录后重新提交。"
+        fi
+        die "SAFE_PUSH_HOOK_REPLACED" "core.hooksPath 指向 ${hooks_path}，工作树的 ${rel} 是符号链接，推送树在同一位置是 ${entry_mode} ${entry_type}；Git 执行的不是树里的 pre-push。把 ${rel} 恢复为检出的普通目录后重试。"
+      fi
+    fi
+  done
 }
 
 verify_push_hook() {
-  local hooks_path hook_dir top tree_path hook_type hook_file lexical_path
+  local hooks_path hook_dir top tree_path entry_record tab lexical written
+  local entry_mode entry_type entry_rest entry_oid hook_file disk_oid
   hooks_path=$(git --no-replace-objects -C "$REPO" config --get core.hooksPath || true)
   [ -n "$hooks_path" ] || return 0
   hook_dir=$(git --no-replace-objects -C "$REPO" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || \
@@ -102,34 +167,56 @@ verify_push_hook() {
   top=$(git --no-replace-objects -C "$REPO" rev-parse --show-toplevel) || \
     die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法定位工作树根目录，未核 pre-push 是否会运行"
   hook_dir=${hook_dir%/}
+  tree_path=""
   case "$hook_dir" in
     "$top") tree_path=pre-push ;;
     "$top"/*) tree_path="${hook_dir#"$top"/}/pre-push" ;;
-    *) return 0 ;;
   esac
-  # 相对 hooksPath 按字面折算的树内位置与解析结果不同，说明目录在工作树上被符号链接重定向。
-  case "$hooks_path" in
-    /*) lexical_path= ;;
-    *) lexical_path=$(hook_lexical_path "$hooks_path") ;;
-  esac
-  if [ -n "$lexical_path" ] && [ "$lexical_path" != "$tree_path" ] \
-    && git --no-replace-objects -C "$REPO" cat-file -e "$verified_oid:$lexical_path" 2>/dev/null; then
-    die "SAFE_PUSH_HOOK_REPLACED" "core.hooksPath 指向 ${hooks_path}，该目录在工作树上却解析到 ${tree_path%/pre-push}；Git 不会执行推送树在 ${lexical_path} 的 pre-push。把它恢复为普通目录后重试。"
+  lexical=$(hook_lexical_dir "$hooks_path" "$top")
+  written=$(hook_dir_in_worktree "$lexical" "$top")
+  if [ -n "$written" ]; then
+    verify_hook_dir_not_redirected "$written" "$top"
+    if [ -z "$tree_path" ]; then
+      # Git 把目录解析到了工作树外。推送树在字面位置自带 pre-push 时，树里的门禁不会运行。
+      read_tree_entry "$written/pre-push" || \
+        die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法读取推送树在 ${written}/pre-push 的条目，未核 pre-push 是否被重定向"
+      if [ -n "$entry_record" ]; then
+        die "SAFE_PUSH_HOOK_REPLACED" "core.hooksPath 指向 ${hooks_path}，Git 却解析到工作树外的 ${hook_dir}；推送树在 ${written} 自带 pre-push，树里的门禁不会运行。把 ${written} 恢复为检出的普通目录后重试。"
+      fi
+      return 0
+    fi
   fi
-  hook_type=$(git --no-replace-objects -C "$REPO" cat-file -t "$verified_oid:$tree_path" 2>/dev/null) || return 0
+  # 推送树的位置不在当前工作树内，或字面位置不落在这里：门禁另有来源。
+  [ -n "$tree_path" ] || return 0
+  read_tree_entry "$tree_path" || \
+    die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法读取推送树在 ${tree_path} 的条目，未核 pre-push 是否会运行"
+  # 推送树在该位置不带 pre-push：门禁另有来源，不属于本守卫。
+  [ -n "$entry_record" ] || return 0
+  tab=$(printf '\t')
+  read -r entry_mode entry_type entry_rest <<<"$entry_record"
+  IFS="$tab" read -r entry_oid _ <<<"$entry_rest"
   hook_file="$hook_dir/pre-push"
-  # -f 与 -x 会跟随符号链接，而 Git 执行的是链接目标。推送树在该位置记录的就是同一条链接时才一致。
-  if [ -L "$hook_file" ]; then
-    if [ "$hook_type" != blob ] \
-      || [ "$(readlink "$hook_file")" != "$(git --no-replace-objects -C "$REPO" cat-file -p "$verified_oid:$tree_path" 2>/dev/null)" ]; then
-      die "SAFE_PUSH_HOOK_REPLACED" "工作树的 ${tree_path} 是符号链接，与推送树中的文件不一致；Git 会执行链接目标而不是树内的 pre-push。把它恢复为检出文件后重试。"
-    fi
+  if [ "$entry_mode" = 120000 ]; then
+    die "SAFE_PUSH_HOOK_NOT_A_FILE" "推送树的 ${tree_path} 是符号链接，Git 执行的是链接目标；这里只放行普通文件。把它改为普通文件后重试。"
   fi
-  if [ ! -f "$hook_file" ] || [ ! -x "$hook_file" ]; then
-    if [ "$hook_type" != blob ]; then
-      die "SAFE_PUSH_HOOK_NOT_A_FILE" "推送树的 ${tree_path} 是${hook_type}，Git 无法把它当作 pre-push 执行，当前工作树该位置也没有可执行文件。改为可执行文件后重试。"
+  # -f 与 -x 会跟随符号链接，而 Git 执行的是链接目标。
+  if [ -L "$hook_file" ]; then
+    die "SAFE_PUSH_HOOK_REPLACED" "工作树的 ${tree_path} 是符号链接，Git 执行的是链接目标而不是推送树里的文件。把它恢复为检出的普通文件后重试。"
+  fi
+  if [ "$entry_type" != blob ]; then
+    if [ ! -f "$hook_file" ] || [ ! -x "$hook_file" ]; then
+      die "SAFE_PUSH_HOOK_NOT_A_FILE" "推送树的 ${tree_path} 是${entry_type}，Git 无法把它当作 pre-push 执行，当前工作树该位置也没有可执行文件。改为可执行文件后重试。"
     fi
-    die "SAFE_PUSH_HOOK_MISSING" "推送树自带 ${tree_path}，当前工作树却没有可执行的该文件（core.hooksPath=${hooks_path}）；Git 会静默跳过，pre-push 门禁不会运行。把 ${tree_path%/pre-push} 加入稀疏检出（git sparse-checkout add ${tree_path%/pre-push}）或恢复该 hook 后重试。"
+  else
+    if [ ! -f "$hook_file" ] || [ ! -x "$hook_file" ]; then
+      die "SAFE_PUSH_HOOK_MISSING" "推送树自带 ${tree_path}，当前工作树却没有可执行的该文件（core.hooksPath=${hooks_path}）；Git 会静默跳过，pre-push 门禁不会运行。把 ${tree_path%/pre-push} 加入稀疏检出（git sparse-checkout add ${tree_path%/pre-push}）或恢复该 hook 后重试。"
+    fi
+    # 按暂存时的属性过滤后计算指纹，与推送树里的 blob 对应。
+    disk_oid=$(git --no-replace-objects -C "$top" hash-object --path="$tree_path" -- "$hook_file" 2>/dev/null) || \
+      die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法计算工作树 ${tree_path} 的内容指纹，未核 Git 会执行的 pre-push"
+    if [ "$disk_oid" != "$entry_oid" ]; then
+      die "SAFE_PUSH_HOOK_REPLACED" "工作树的 ${tree_path} 与推送树里的 pre-push 内容不同（工作树 ${disk_oid}，推送树 ${entry_oid}），Git 执行的不是待推提交里的门禁。还原该文件或提交改动后重试。"
+    fi
   fi
   printf 'HOOK_GATE_OK: %s\n' "$tree_path"
 }

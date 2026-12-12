@@ -2,7 +2,8 @@
 # safe-push.sh 的 pre-push 守卫：真实 Git 夹具 + 本地 bare 远端。
 # 先以裸 push 证明缺失的 hook 会被 Git 静默跳过，再核对缺件与非可执行文件被拒、
 # 等价路径写法不绕过、树内目录在推送前被拒、被符号链接替换或重定向的 hook 不放行、
-# 补回目录后门禁实际运行，以及不应误拒的形态。只操作临时夹具。
+# 内容与推送树不同的 hook 不放行、补回目录后门禁实际运行，以及不应误拒的形态。
+# 只操作临时夹具。
 set -uo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -118,7 +119,7 @@ expect_rejected() {
 }
 
 expect_allowed() {
-  local name="$1" dir="$2" runs_gate="$3" rc=0
+  local name="$1" dir="$2" runs_gate="$3" gate_path="${4:-scripts/hooks/pre-push}" rc=0
   push_with_gate "$dir" || rc=$?
   if [ "$rc" -ne 0 ]; then
     cat "$OUT" "$ERR" >&2
@@ -135,7 +136,7 @@ expect_allowed() {
     return
   fi
   if [ "$runs_gate" = yes ]; then
-    if ! grep -qF "HOOK_GATE_OK: scripts/hooks/pre-push" "$OUT"; then
+    if ! grep -qF "HOOK_GATE_OK: $gate_path" "$OUT"; then
       cat "$OUT" "$ERR" >&2
       not_ok "$name (missing HOOK_GATE_OK)"
       return
@@ -279,7 +280,7 @@ ln -s "$linked/outside/zero" "$linked/repo/scripts/hooks/pre-push"
 git -C "$linked/repo" config core.hooksPath scripts/hooks
 expect_rejected "a hook file replaced by a symlink to another script is rejected" "$linked" SAFE_PUSH_HOOK_REPLACED
 
-# J. 推送树自己就把 pre-push 记为符号链接：工作树上的链接目标一致时照常运行。
+# J. 推送树把 pre-push 记为符号链接：Git 执行的是链接目标，本守卫只放行普通文件。
 tracked="$WORK/tracked"
 mkdir -p "$tracked"
 fixture "$tracked"
@@ -300,14 +301,122 @@ else
   not_ok "fixture: the pushed tree records the hook as a symlink"
 fi
 git -C "$tracked/repo" config core.hooksPath scripts/hooks
-expect_allowed "a tracked symlink hook with a matching on-disk link lets the gate run" "$tracked" yes
+expect_rejected "a tracked symlink hook is rejected even when the on-disk link matches" "$tracked" SAFE_PUSH_HOOK_NOT_A_FILE
 
-# K. 推送树记的是符号链接，工作树上的链接却指向另一个脚本。
+# K. 推送树记的是符号链接，工作树上的链接指向另一个脚本：同样拒绝。
 printf '#!/bin/sh\nexit 0\n' > "$tracked/repo/tools/other"
 chmod +x "$tracked/repo/tools/other"
 rm "$tracked/repo/scripts/hooks/pre-push"
 ln -s ../../tools/other "$tracked/repo/scripts/hooks/pre-push"
-expect_rejected "a tracked symlink hook that points elsewhere on disk is rejected" "$tracked" SAFE_PUSH_HOOK_REPLACED
+expect_rejected "a tracked symlink hook that points elsewhere on disk is rejected" "$tracked" SAFE_PUSH_HOOK_NOT_A_FILE
+
+# L. 推送树把 hook 目录记为符号链接：Git 执行的是重定向后的目录。
+dirlink="$WORK/dirlink"
+mkdir -p "$dirlink"
+fixture "$dirlink"
+mv "$dirlink/repo/scripts/hooks" "$dirlink/repo/real-hooks"
+ln -s ../real-hooks "$dirlink/repo/scripts/hooks"
+git -C "$dirlink/repo" add -A
+git -C "$dirlink/repo" commit -qm "hook directory is a tracked symlink"
+if [ "$(git -C "$dirlink/repo" ls-tree HEAD -- scripts/hooks | cut -d' ' -f1)" = 120000 ]; then
+  ok "fixture: the pushed tree records the hook directory as a symlink"
+else
+  not_ok "fixture: the pushed tree records the hook directory as a symlink"
+fi
+git -C "$dirlink/repo" config core.hooksPath scripts/hooks
+expect_rejected "a tracked symlink hook directory is rejected" "$dirlink" SAFE_PUSH_HOOK_REPLACED
+
+# M. 工作树上的 pre-push 被改过内容：Git 执行的不是待推提交里的门禁。
+modified="$WORK/modified"
+mkdir -p "$modified"
+fixture "$modified"
+git -C "$modified/repo" config core.hooksPath scripts/hooks
+cat > "$modified/repo/scripts/hooks/pre-push" <<'HOOK'
+#!/bin/sh
+printf 'tampered\n' > "$(git rev-parse --show-toplevel)/.hook-ran"
+exit 0
+HOOK
+chmod +x "$modified/repo/scripts/hooks/pre-push"
+expect_rejected "a pre-push whose content differs from the pushed tree is rejected" "$modified" SAFE_PUSH_HOOK_REPLACED
+git -C "$modified/repo" checkout -q HEAD -- scripts/hooks/pre-push
+expect_allowed "restoring the tracked bytes lets the gate run" "$modified" yes
+
+# N. 绝对路径写法的 hooksPath 遇到被符号链接重定向的目录。夹具目录经系统临时目录
+# 的别名访问时，工作树根的物理路径与字面路径不同，结论必须相同。
+absredir="$WORK/absredir"
+mkdir -p "$absredir"
+fixture "$absredir"
+rm -rf "$absredir/repo/scripts/hooks"
+mkdir -p "$absredir/repo/other/hooks"
+cat > "$absredir/repo/other/hooks/pre-push" <<'HOOK'
+#!/bin/sh
+printf 'elsewhere\n' > "$(git rev-parse --show-toplevel)/.hook-ran"
+exit 0
+HOOK
+chmod +x "$absredir/repo/other/hooks/pre-push"
+ln -s ../other/hooks "$absredir/repo/scripts/hooks"
+git -C "$absredir/repo" config core.hooksPath "$absredir/repo/scripts/hooks"
+expect_rejected "an absolute hooksPath redirected by an in-tree symlink is rejected" "$absredir" SAFE_PUSH_HOOK_REPLACED
+
+# O. hooksPath 里的目录名带通配字符：按字面折算，不展开。
+glob="$WORK/glob"
+mkdir -p "$glob"
+fixture "$glob"
+mkdir -p "$glob/repo/data/*"
+mv "$glob/repo/scripts/hooks" "$glob/repo/data/*/hooks"
+rmdir "$glob/repo/scripts"
+git -C "$glob/repo" add -A
+git -C "$glob/repo" commit -qm "hook under a directory named with an asterisk"
+if [ -x "$glob/repo/data/*/hooks/pre-push" ]; then
+  ok "fixture: the hook lives under a literal asterisk directory"
+else
+  not_ok "fixture: the hook lives under a literal asterisk directory"
+fi
+git -C "$glob/repo" config core.hooksPath 'data/*/hooks'
+expect_allowed "a literal asterisk in hooksPath is not expanded and lets the gate run" "$glob" yes 'data/*/hooks/pre-push'
+mkdir -p "$glob/other/hooks"
+cat > "$glob/other/hooks/pre-push" <<'HOOK'
+#!/bin/sh
+printf 'elsewhere\n' > "$(git rev-parse --show-toplevel)/.hook-ran"
+exit 0
+HOOK
+chmod +x "$glob/other/hooks/pre-push"
+rm -rf "$glob/repo/data/*/hooks"
+ln -s "$glob/other/hooks" "$glob/repo/data/*/hooks"
+expect_rejected "a literal asterisk directory replaced by a symlink to outside the worktree is rejected" "$glob" SAFE_PUSH_HOOK_REPLACED
+mkdir -p "$glob/repo/other/hooks"
+cp "$glob/other/hooks/pre-push" "$glob/repo/other/hooks/pre-push"
+rm "$glob/repo/data/*/hooks"
+ln -s ../../other/hooks "$glob/repo/data/*/hooks"
+expect_rejected "a literal asterisk directory redirected inside the worktree is rejected" "$glob" SAFE_PUSH_HOOK_REPLACED
+
+# P. hooksPath 里的 ".."：foo/../scripts/hooks 就是 scripts/hooks，foo/.. 就是工作树根。
+dots="$WORK/dots"
+mkdir -p "$dots"
+fixture "$dots"
+mkdir -p "$dots/repo/foo"
+cat > "$dots/repo/pre-push" <<'HOOK'
+#!/bin/sh
+printf 'root\n' > "$(git rev-parse --show-toplevel)/.hook-ran"
+exit 0
+HOOK
+cat > "$dots/repo/foo/pre-push" <<'HOOK'
+#!/bin/sh
+printf 'decoy\n' > "$(git rev-parse --show-toplevel)/.hook-ran"
+exit 0
+HOOK
+chmod +x "$dots/repo/pre-push" "$dots/repo/foo/pre-push"
+git -C "$dots/repo" add -A
+git -C "$dots/repo" commit -qm "root hook and a decoy one level down"
+git -C "$dots/repo" config core.hooksPath 'foo/../scripts/hooks'
+expect_allowed "a hooksPath that climbs back with .. resolves to the real hook directory" "$dots" yes
+git -C "$dots/repo" config core.hooksPath 'foo/..'
+expect_allowed "a hooksPath of foo/.. is the worktree root, not foo" "$dots" yes pre-push
+if [ "$(cat "$dots/repo/.hook-ran")" = root ]; then
+  ok "the root hook ran for foo/.., not the decoy under foo"
+else
+  not_ok "the root hook ran for foo/.., not the decoy under foo"
+fi
 
 printf 'SUMMARY: pass=%s fail=%s\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
