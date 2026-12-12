@@ -78,8 +78,8 @@ python3 "$SCRIPT_DIR/privacy_check.py" --repo "$REPO" range \
 # push 仍然成功。这里让 Git 解析它实际会执行的 hook 目录，多余斜杠、"."、".." 和
 # 指向工作树内的绝对路径因此落到同一位置。推送树在该位置自带 pre-push 时，只放行
 # 一种状态：工作树上是同一个位置的普通可执行文件，内容与推送树里的 blob 相同。
-# 文件缺失或不可执行、推送树在该位置不是普通文件、文件或所在目录被符号链接替换
-# 或重定向、内容与推送树不同，都在推送前拒绝。未配置 hooksPath 时沿各仓库自己的
+# 文件缺失或不可执行、推送树在字面路径上的某一级不是普通目录或普通文件、文件
+# 或所在目录被符号链接替换或重定向、内容与推送树不同，都在推送前拒绝。未配置 hooksPath 时沿各仓库自己的
 # 启用约定。解析后的目录不在当前工作树内时不核对它的内容；但推送树在字面位置自带
 # pre-push 时，被重定向到别处的配置同样拒绝。
 
@@ -157,6 +157,26 @@ verify_hook_dir_not_redirected() {
   done
 }
 
+# 推送树在字面 hook 路径上没有 pre-push 时，逐级看它的上级目录：某一级在推送树里
+# 存在却不是普通目录（符号链接、文件、子模块），工作树里的 hook 就不来自推送树。
+verify_hook_path_in_tree() {
+  local rest rel="" comp path_mode path_type
+  rest="${1%/*}"
+  [ "$rest" != "$1" ] || return 0
+  while [ -n "$rest" ]; do
+    comp="${rest%%/*}"
+    if [ "$comp" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
+    rel="${rel:+$rel/}$comp"
+    read_tree_entry "$rel" || \
+      die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法读取推送树在 ${rel} 的条目，未核 pre-push 是否来自推送树"
+    [ -n "$entry_record" ] || return 0
+    read -r path_mode path_type _ <<<"$entry_record"
+    if [ "$path_mode" != 040000 ]; then
+      die "SAFE_PUSH_HOOK_NOT_A_FILE" "推送树把 ${rel} 记为 ${path_mode} ${path_type}，不是普通目录；工作树里的 ${1} 不来自推送树，不作为门禁放行。把 ${rel} 改为普通目录、${1} 记为普通文件后重新提交。"
+    fi
+  done
+}
+
 verify_push_hook() {
   local hooks_path hook_dir top tree_path entry_record tab lexical written
   local entry_mode entry_type entry_rest entry_oid hook_file disk_oid
@@ -190,33 +210,31 @@ verify_push_hook() {
   [ -n "$tree_path" ] || return 0
   read_tree_entry "$tree_path" || \
     die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法读取推送树在 ${tree_path} 的条目，未核 pre-push 是否会运行"
-  # 推送树在该位置不带 pre-push：门禁另有来源，不属于本守卫。
-  [ -n "$entry_record" ] || return 0
+  # 推送树在该位置不带 pre-push：门禁另有来源。字面路径上的某一级在推送树里
+  # 不是普通目录时，工作树里的 hook 不来自推送树，仍不放行。
+  if [ -z "$entry_record" ]; then
+    verify_hook_path_in_tree "$tree_path"
+    return 0
+  fi
   tab=$(printf '\t')
   read -r entry_mode entry_type entry_rest <<<"$entry_record"
   IFS="$tab" read -r entry_oid _ <<<"$entry_rest"
   hook_file="$hook_dir/pre-push"
-  if [ "$entry_mode" = 120000 ]; then
-    die "SAFE_PUSH_HOOK_NOT_A_FILE" "推送树的 ${tree_path} 是符号链接，Git 执行的是链接目标；这里只放行普通文件。把它改为普通文件后重试。"
+  if [ "$entry_type" != blob ] || [ "$entry_mode" = 120000 ]; then
+    die "SAFE_PUSH_HOOK_NOT_A_FILE" "推送树的 ${tree_path} 是 ${entry_mode} ${entry_type}，不是普通文件，Git 执行的不是树里的内容；这里只放行普通文件。把它改为普通文件后重新提交。"
   fi
   # -f 与 -x 会跟随符号链接，而 Git 执行的是链接目标。
   if [ -L "$hook_file" ]; then
     die "SAFE_PUSH_HOOK_REPLACED" "工作树的 ${tree_path} 是符号链接，Git 执行的是链接目标而不是推送树里的文件。把它恢复为检出的普通文件后重试。"
   fi
-  if [ "$entry_type" != blob ]; then
-    if [ ! -f "$hook_file" ] || [ ! -x "$hook_file" ]; then
-      die "SAFE_PUSH_HOOK_NOT_A_FILE" "推送树的 ${tree_path} 是${entry_type}，Git 无法把它当作 pre-push 执行，当前工作树该位置也没有可执行文件。改为可执行文件后重试。"
-    fi
-  else
-    if [ ! -f "$hook_file" ] || [ ! -x "$hook_file" ]; then
-      die "SAFE_PUSH_HOOK_MISSING" "推送树自带 ${tree_path}，当前工作树却没有可执行的该文件（core.hooksPath=${hooks_path}）；Git 会静默跳过，pre-push 门禁不会运行。把 ${tree_path%/pre-push} 加入稀疏检出（git sparse-checkout add ${tree_path%/pre-push}）或恢复该 hook 后重试。"
-    fi
-    # 按暂存时的属性过滤后计算指纹，与推送树里的 blob 对应。
-    disk_oid=$(git --no-replace-objects -C "$top" hash-object --path="$tree_path" -- "$hook_file" 2>/dev/null) || \
-      die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法计算工作树 ${tree_path} 的内容指纹，未核 Git 会执行的 pre-push"
-    if [ "$disk_oid" != "$entry_oid" ]; then
-      die "SAFE_PUSH_HOOK_REPLACED" "工作树的 ${tree_path} 与推送树里的 pre-push 内容不同（工作树 ${disk_oid}，推送树 ${entry_oid}），Git 执行的不是待推提交里的门禁。还原该文件或提交改动后重试。"
-    fi
+  if [ ! -f "$hook_file" ] || [ ! -x "$hook_file" ]; then
+    die "SAFE_PUSH_HOOK_MISSING" "推送树自带 ${tree_path}，当前工作树却没有可执行的该文件（core.hooksPath=${hooks_path}）；Git 会静默跳过，pre-push 门禁不会运行。把 ${tree_path%/pre-push} 加入稀疏检出（git sparse-checkout add ${tree_path%/pre-push}）或恢复该 hook 后重试。"
+  fi
+  # 按推送树里的 .gitattributes 过滤后计算指纹，与推送树里的 blob 对应。
+  disk_oid=$(GIT_ATTR_SOURCE="$verified_oid" git --no-replace-objects -C "$top" hash-object --path="$tree_path" -- "$hook_file" 2>/dev/null) || \
+    die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法计算工作树 ${tree_path} 的内容指纹，未核 Git 会执行的 pre-push"
+  if [ "$disk_oid" != "$entry_oid" ]; then
+    die "SAFE_PUSH_HOOK_REPLACED" "工作树的 ${tree_path} 与推送树里的 pre-push 内容不同（工作树 ${disk_oid}，推送树 ${entry_oid}），Git 执行的不是待推提交里的门禁。还原该文件或提交改动后重试。"
   fi
   printf 'HOOK_GATE_OK: %s\n' "$tree_path"
 }

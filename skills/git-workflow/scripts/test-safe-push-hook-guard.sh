@@ -2,7 +2,8 @@
 # safe-push.sh 的 pre-push 守卫：真实 Git 夹具 + 本地 bare 远端。
 # 先以裸 push 证明缺失的 hook 会被 Git 静默跳过，再核对缺件与非可执行文件被拒、
 # 等价路径写法不绕过、树内目录在推送前被拒、被符号链接替换或重定向的 hook 不放行、
-# 内容与推送树不同的 hook 不放行、补回目录后门禁实际运行，以及不应误拒的形态。
+# 内容与推送树不同的 hook 不放行、推送树在 hook 路径上不是普通目录或普通文件时不放行、
+# 补回目录后门禁实际运行，以及不应误拒的形态。
 # 只操作临时夹具。
 set -uo pipefail
 
@@ -230,6 +231,31 @@ else
   not_ok "fixture: the pushed tree has a directory at the hook path"
 fi
 expect_rejected "a directory at the hook path in the pushed tree is rejected before push" "$sparse" SAFE_PUSH_HOOK_NOT_A_FILE
+rm -rf "$sparse/repo/scripts/hooks/pre-push"
+printf '#!/bin/sh\nexit 0\n' > "$sparse/repo/scripts/hooks/pre-push"
+chmod +x "$sparse/repo/scripts/hooks/pre-push"
+expect_rejected "a directory entry at the hook path is rejected even when the worktree has an executable file" "$sparse" SAFE_PUSH_HOOK_NOT_A_FILE
+
+# F2. 推送树在同一位置是子模块条目，工作树有一个普通可执行文件：该文件不来自推送树。
+gitlink="$WORK/gitlink"
+mkdir -p "$gitlink"
+fixture "$gitlink"
+git -C "$gitlink/repo" rm -q --cached scripts/hooks/pre-push
+git -C "$gitlink/repo" update-index --add --cacheinfo "160000,$(git -C "$gitlink/repo" rev-parse HEAD),scripts/hooks/pre-push"
+git -C "$gitlink/repo" commit -qm "hook path is a gitlink"
+# 隐私门禁先于本守卫运行，且拒读带子模块的提交。把该提交放进远端基线，
+# 待推范围只含之后的普通提交，才能测到守卫对子模块条目的判断。
+git -C "$gitlink/repo" push -q origin HEAD:refs/heads/main
+printf 'later\n' > "$gitlink/repo/src/c.txt"
+git -C "$gitlink/repo" add src/c.txt
+git -C "$gitlink/repo" commit -qm "later change"
+if [ "$(git -C "$gitlink/repo" ls-tree HEAD -- scripts/hooks/pre-push | cut -d' ' -f1,2)" = "160000 commit" ]; then
+  ok "fixture: the pushed tree has a gitlink at the hook path"
+else
+  not_ok "fixture: the pushed tree has a gitlink at the hook path"
+fi
+git -C "$gitlink/repo" config core.hooksPath scripts/hooks
+expect_rejected "a gitlink entry at the hook path is rejected even when the worktree has an executable file" "$gitlink" SAFE_PUSH_HOOK_NOT_A_FILE
 
 # G. 以下形态不属于本守卫，不得误拒。
 plain="$WORK/plain"
@@ -325,6 +351,11 @@ else
 fi
 git -C "$dirlink/repo" config core.hooksPath scripts/hooks
 expect_rejected "a tracked symlink hook directory is rejected" "$dirlink" SAFE_PUSH_HOOK_REPLACED
+rm "$dirlink/repo/scripts/hooks"
+mkdir -p "$dirlink/repo/scripts/hooks"
+printf '#!/bin/sh\nexit 0\n' > "$dirlink/repo/scripts/hooks/pre-push"
+chmod +x "$dirlink/repo/scripts/hooks/pre-push"
+expect_rejected "a symlink hook directory in the pushed tree is rejected when the worktree keeps a regular directory" "$dirlink" SAFE_PUSH_HOOK_NOT_A_FILE
 
 # M. 工作树上的 pre-push 被改过内容：Git 执行的不是待推提交里的门禁。
 modified="$WORK/modified"
@@ -417,6 +448,31 @@ if [ "$(cat "$dots/repo/.hook-ran")" = root ]; then
 else
   not_ok "the root hook ran for foo/.., not the decoy under foo"
 fi
+
+# Q. hook 带 clean 过滤，定义过滤的属性文件在工作树没有落盘：指纹按推送树里的属性算。
+filtered="$WORK/filtered"
+mkdir -p "$filtered"
+fixture "$filtered"
+git -C "$filtered/repo" config filter.gate.clean 'sed s/DISK/TREE/'
+printf 'hooks/pre-push filter=gate\n' > "$filtered/repo/scripts/.gitattributes"
+cat > "$filtered/repo/scripts/hooks/pre-push" <<'HOOK'
+#!/bin/sh
+# DISK
+printf 'filtered\n' > "$(git rev-parse --show-toplevel)/.hook-ran"
+exit 0
+HOOK
+chmod +x "$filtered/repo/scripts/hooks/pre-push"
+git -C "$filtered/repo" add -A
+git -C "$filtered/repo" commit -qm "hook behind a clean filter"
+git -C "$filtered/repo" config core.hooksPath scripts/hooks
+if git -C "$filtered/repo" cat-file -p HEAD:scripts/hooks/pre-push | grep -q '# TREE'; then
+  ok "fixture: the pushed blob holds the cleaned content"
+else
+  not_ok "fixture: the pushed blob holds the cleaned content"
+fi
+expect_allowed "a filtered hook whose cleaned content matches the pushed tree lets the gate run" "$filtered" yes
+rm "$filtered/repo/scripts/.gitattributes"
+expect_allowed "a filtered hook is checked against the attributes in the pushed tree" "$filtered" yes
 
 printf 'SUMMARY: pass=%s fail=%s\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
