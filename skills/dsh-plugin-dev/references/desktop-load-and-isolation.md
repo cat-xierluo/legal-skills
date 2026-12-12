@@ -106,7 +106,7 @@ DSH_HOME=<隔离目录> ELECTRON_RUN_AS_NODE=1 "$EXE" "$CLI" --profile <名> --n
 |---|---|---|
 | `python: is_file()` 对 asar 内路径恒 false | asar 是打包文件，OS 层不可读其内路径（**Electron 运行时才可解析**） | 宿主工件锚定用 `app.asar` 本身（可读、可算 sha256）；版本取 `Info.plist` 的 `CFBundleShortVersionString`（官方应用与内嵌运行时同源同版本） |
 | `dsh plugin … install` 报 `EPERM … package.json.lock`（`dsh-atomic-write` 栈） | 写 profile 的原子锁文件被拒。2026-12-12 复核：受限沙箱内必现；同一 link 依赖组合在可写环境经 Desktop CLI 启动器安装成功，未复现「link 场景不稳」 | 在允许写 profile 的环境用 Desktop CLI 启动器。确需不经 CLI 时，用**官方内嵌 pnpm** 在 profile 目录内 `CI=true node "$PNPM" install`（`runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`，11.28.5，store v11；`CI=true` 免去无 TTY 下拒绝清目录） |
-| `dsh plugin --profile desktop ...` 报 `managed exclusively by the Electron application` | 用的是通用 CLI 入口 `dsh/lib/bin.js`（npm 包的 `bin.dsh` 也指向它）。只有 Desktop 自带启动器传入 `manageDesktopProfile: true`；`dsh --profile desktop` 启动 profile 在两种入口都被拒 | 改用 Desktop 自带启动器执行 `plugin` 子命令，配方见下。GUI 的「插件 → + 添加插件」仍可用 |
+| `dsh plugin --profile desktop ...` 报 `managed exclusively by the Electron application` | 用的是通用 CLI 入口 `dsh/lib/bin.js`（npm 包的 `bin.dsh` 也指向它）。只有 Desktop 自带启动器传入 `manageDesktopProfile: true`；`dsh --profile desktop` 启动 profile 在两种入口都被拒 | 改用 Desktop 自带启动器执行 `plugin` 子命令，配方见下。GUI 的「插件 → + 添加插件」沿原有记录保留，本轮未复跑 |
 
 **Desktop 插件安装入口（2026-12-12 在 0.2.2-rc.5 复核）**：
 
@@ -136,7 +136,7 @@ DSH_HOME=<隔离目录> ELECTRON_RUN_AS_NODE=1 "$APP" "$BIN" --profile <名> --n
 
 0.2.1-rc.5 原生代理曾出现首开 RPC pending：同组合重开页面或从页面直调精确路由可返回时，对比 `dsh-app://` 的转发和 Host handler。接口结果用于定位 transport，页面动作另验。证据见 `plugins/dsh-evidence-capture/evidence/native-rc5-20261031/NOTES.md`。
 
-**官方 GUI 装插件**：走 GUI「插件 → + 添加插件」（支持包名 / GitHub 地址 / 本地目录路径），或用上方的 Desktop CLI 启动器。通用 CLI 仍被拒绝；需要时按已验证的隔离配方使用官方内嵌 pnpm。0.2.2-rc.5 路径相对应用为 `Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`（11.28.5，store v11）。
+**官方 GUI 装插件**：走 GUI「插件 → + 添加插件」（支持包名 / GitHub 地址 / 本地目录路径；2026-10-19 记录，本轮未复跑），或用上方的 Desktop CLI 启动器。通用 CLI 仍被拒绝；需要时按已验证的隔离配方使用官方内嵌 pnpm。0.2.2-rc.5 路径相对应用为 `Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`（11.28.5，store v11）。
 
 **跨宿主迁移纪律**：迁 profile 配置时**「定向禁用」条目必须一并迁**（它们同样是为兼容旧宿主而写的可移植配置），否则旧宿主专属的 client 工件会在新宿主的模块表上 import 失败，并因「1 个 client 条目失败即终止整个 web boot」而导致应用整体起不来。社区插件是**绑宿主**的，异常先查 peer 声明。
 

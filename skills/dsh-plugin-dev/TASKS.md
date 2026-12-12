@@ -7,8 +7,8 @@
 - [x] 读应用包源码：`manageDesktopProfile` 仅由 `dsh-desktop-host/lib/cli.js` 传入；`plugin` 子命令按该标志放行，启动 profile 的入口无条件拒绝。
 - [x] 实测通用 CLI 的拒绝报错；Desktop 启动器的放行与安装证据取自 dsh-plugins 的 SuitAgent 日常采用（`plugins/dsh-suitagent/TASKS.md` 的 035V）。
 - [x] 更正两处过时说明并补启动器配方；把 atomic-write 锁错误改记为沙箱写权限被拒，保留官方内嵌 pnpm 直装作为备选。
-- [x] 验证命令与结果：`node skills/dsh-plugin-dev/scripts/test-lint.mjs` 60 项断言通过；`python3 skills/skill-lint/scripts/security_scan.py audit --candidate-root skills/dsh-plugin-dev` 报告 total 0；`python3 skills/skill-lint/scripts/harness_failure_audit.py audit --candidate-root skills/dsh-plugin-dev` 返回 PASS（hard 0）。后两项对修改前基线结果相同；改动文件内 24 个相对链接可达。
-- [x] 独立审查（只读，另一 Agent）核对源码陈述与通用入口的拒绝报错后提出四项修改：README 行序、`why` 无成功证据、全局 `dsh` 未实测、静态审查缺复跑命令。均已按意见更正。
+- [x] 验证命令与结果：`node skills/dsh-plugin-dev/scripts/test-lint.mjs` 60 项断言通过；`python3 skills/skill-lint/scripts/security_scan.py audit --candidate-root skills/dsh-plugin-dev` 报告 total 0；`python3 skills/skill-lint/scripts/harness_failure_audit.py audit --candidate-root skills/dsh-plugin-dev` 返回 PASS（hard 0）。后两项对修改前基线结果相同；技能目录内改动的六个文件共 24 个相对链接在稀疏检出中可达，根 README 的 25 个链接目标在完整分支对象中存在。
+- [x] 独立审查（只读，另一 Agent）核对源码陈述与通用入口的拒绝报错，两轮共提出五项修改，均已落实：README 最近更新表行序、`why` 无成功证据、全局 `dsh` 未实测、静态审查缺复跑命令、`runDesktopCli` 的源码位置。复核时另按建议收窄链接统计口径，并标明 GUI 安装路径与安装成功证据的出处。
 - [ ] 发布与安装另行跟踪。
 
 ## 2026-12-09 插件迭代复盘与开发流程升级
