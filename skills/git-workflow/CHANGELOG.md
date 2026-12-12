@@ -1,5 +1,30 @@
 # 变更日志
 
+## [1.27.5] - 2026-12-12
+
+### 修复
+
+- `safe-push.sh` 在 `core.hooksPath` 所指目录位于当前工作树内、推送树在该位置自带 `pre-push` 时，只放行一种状态：工作树上是同一个位置的普通可执行文件，原始字节与推送树 blob 检出后应有的字节相同。稀疏检出把 hook 目录排除后，Git 原先静默跳过它，身份与隐私核验通过即推送成功，全套测试门禁没有运行（dsh-plugins 2026-12-12 的一次文档推送 5 秒完成，事后对同一提交补跑门禁才通过）。报错给出把目录加入稀疏检出的处置。
+- hook 目录交给 `git rev-parse --path-format=absolute --git-path hooks` 解析，多余斜杠、`.`、`..` 和指向工作树内的绝对路径与规范写法落到同一位置。本 PR 的首版只剥离外层 `./` 与结尾斜杠，独立审查实测 `scripts//hooks`、`scripts/./hooks`、`scripts/hooks/../hooks` 可绕过，已按意见改为由 Git 解析。
+- 推送树在字面 hook 路径上的某一级不是普通目录或普通文件时，以 `SAFE_PUSH_HOOK_NOT_A_FILE` 在推送前拒绝。目录、子模块和符号链接都算，工作树该位置有没有可执行文件不改变结论。独立审查实测：Git 2.48.1 在 hook 路径是目录时报 `cannot exec` 后不退出；条目是目录或子模块而工作树有可执行文件时，本 PR 的首版起一直放行；中间版本在推送树把 hook 目录记为符号链接、工作树保留普通目录时，因树里查不到 `pre-push` 而放行。
+- 工作树上 `pre-push` 的原始字节与推送树 blob 检出后应有的字节不同，或它是符号链接时，以 `SAFE_PUSH_HOOK_REPLACED` 拒绝。检出转换按本机生效的属性计算，推送树里的 `.gitattributes` 用 `GIT_ATTR_SOURCE` 读取。独立审查实测：改过内容的 hook 照常放行；只比较磁盘内容经 clean 过滤后的对象号时，固定输出的过滤器能让任意磁盘脚本通过，本地 `info/attributes` 与 `core.attributesFile` 也能覆盖推送树里的属性；`-f` 与 `-x` 会跟随符号链接，指向外部 `exit 0` 脚本的链接被当成可执行文件。
+- `hooksPath` 按字面折算的目录中，某一级在工作树上是符号链接而推送树在同一位置有条目，或 Git 把它解析到与字面位置不同的地方而推送树在字面位置自带 `pre-push`，同样以 `SAFE_PUSH_HOOK_REPLACED` 拒绝。字面折算不展开通配符，`..` 在根目录处截断；走到工作树根之前逐级取物理路径，经别名访问工作树根（如 macOS 的 `/var` 与 `/private/var`）时结论相同。独立审查实测过的绕过：绝对路径写法遇目录重定向仍放行、目录名带 `*` 时按调用方当前目录展开；另有 `foo/..` 被折算成 `foo` 导致的误拒。
+- 本 PR 的中间版本曾按 `readlink` 文本放行推送树自带的符号链接 hook。独立审查实测把链接目标换成外部脚本后仍得到 `HOOK_GATE_OK`，链接目标只差尾随换行也判一致。本版不再比较链接文本，符号链接归入上面的拒绝。
+- 检出转换用 `GIT_ATTR_SOURCE` 读取推送树里的 `.gitattributes`（需要 Git 2.43 及以上），`info/attributes` 与 `core.attributesFile` 仍按 Git 的规则参与。独立审查实测：hook 带过滤而定义它的属性文件在工作树没有落盘时，按工作树属性换算的结果不同，会被误拒。更早的 Git 忽略该变量，退回工作树里的属性文件，这种情况下仍可能误拒。本机配置的 smudge 或 process 过滤器可能非确定、读取磁盘或依赖环境，守卫证明不了执行字节由推送树 blob 决定。
+- `hooksPath` 按字面逐级解析（`~` 先按 Git 读取配置时的规则展开），另核字面路径可执行。独立审查实测：`x/..` 在 `x` 不存在时 Git 静默跳过 hook 并推送成功；恰好写成 `.` 时 Git 2.48.1 报 `cannot run pre-push` 后不退出，守卫以 `SAFE_PUSH_HOOK_CHECK_FAILED` 停止。
+- `core.hooksPath` 未设置时不介入，沿各仓库自己的启用约定，避免把只带 `pre-commit` 的仓库误判为缺门禁。解析后的目录不在当前工作树内时不核对它的内容，推送树在字面位置自带 `pre-push` 时除外。路径解析需要 Git 2.31 及以上，配置了 `hooksPath` 而无法解析时按 `SAFE_PUSH_HOOK_CHECK_FAILED` 停止。
+
+### 文档
+
+- [稀疏工作树](references/sparse-worktree.md)把 `core.hooksPath` 所指目录及其引用脚本列为检出依赖；推送树在该位置自带 `pre-push` 时，启动前核它在工作树落盘、可执行且未被符号链接替换。
+- [身份与推送](references/identity-and-push.md)把 `SAFE_PUSH_HOOK_MISSING`、`SAFE_PUSH_HOOK_NOT_A_FILE`、`SAFE_PUSH_HOOK_REPLACED` 列入 fail-closed 清单，并说明放行时的 `HOOK_GATE_OK`。
+
+### 验证
+
+- 新增 `scripts/test-safe-push-hook-guard.sh`：真实 Git 夹具与本地 bare 远端，`safe-push` 在独立进程组里运行并设看门狗。覆盖缺件、不可执行文件、四种等价路径写法、工作树内绝对路径、树内目录与子模块条目、内容被改过的 hook、被符号链接替换的 hook 文件与被重定向的 hook 目录、推送树自带的符号链接 hook 文件与目录、带 `*` 的目录名、`..` 归一化、相对与绝对 `hooksPath` 的中间目录缺失、恰好写成 `.`、往返过滤的 hook 与属性文件未落盘、固定输出的 clean 过滤器、本地属性覆盖、`~/hooks` 的展开，以及树内不提供该 hook、仓库外绝对路径、未配置三种不误拒形态。放行用例先清掉上一轮的运行标记。当前 52/52，系统自带 Bash 3.2 与 Bash 5 均通过。
+- 反向验证：同一条测试对没有守卫的 `safe-push.sh` 34 项失败，对首版守卫 26 项失败，对只修了路径解析的版本 17 项失败，对 r2 17 项失败，对 r3 9 项失败，对 r4 5 项失败，对 r5 1 项失败（`~/hooks` 的误拒），失败项与各轮审查发现对应。已接入 `git-privacy` CI 与 `bash -n` 语法检查。
+- 既有 `test-check-outgoing-identities.sh` 14/14。
+
 ## [1.27.4] - 2026-12-01
 
 ### 改进
