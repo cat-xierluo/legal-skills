@@ -121,6 +121,7 @@ expect_rejected() {
 
 expect_allowed() {
   local name="$1" dir="$2" runs_gate="$3" gate_path="${4:-scripts/hooks/pre-push}" rc=0
+  rm -f "$dir/repo/.hook-ran"
   push_with_gate "$dir" || rc=$?
   if [ "$rc" -ne 0 ]; then
     cat "$OUT" "$ERR" >&2
@@ -265,7 +266,7 @@ git -C "$plain/repo" config core.hooksPath .githooks
 expect_allowed "hooksPath with no pre-push in the pushed tree is not a false positive" "$plain" no
 
 git -C "$plain/repo" config core.hooksPath .
-expect_allowed "hooksPath at the worktree root without a tracked pre-push is not a false positive" "$plain" no
+expect_rejected "a hooksPath of exactly . stops before a push Git cannot complete" "$plain" SAFE_PUSH_HOOK_CHECK_FAILED
 
 mkdir -p "$WORK/empty-hooks"
 git -C "$plain/repo" config core.hooksPath "$WORK/empty-hooks"
@@ -448,31 +449,84 @@ if [ "$(cat "$dots/repo/.hook-ran")" = root ]; then
 else
   not_ok "the root hook ran for foo/.., not the decoy under foo"
 fi
+git -C "$dots/repo" config core.hooksPath './.'
+expect_allowed "a hooksPath of ./. runs the root hook" "$dots" yes pre-push
+rm -rf "$dots/repo/foo"
+git -C "$dots/repo" config core.hooksPath 'foo/..'
+expect_rejected "a relative hooksPath whose intermediate directory is missing is rejected" "$dots" SAFE_PUSH_HOOK_MISSING
+git -C "$dots/repo" config core.hooksPath "$dots/repo/nope/.."
+expect_rejected "an absolute hooksPath whose intermediate directory is missing is rejected" "$dots" SAFE_PUSH_HOOK_MISSING
 
-# Q. hook 带 clean 过滤，定义过滤的属性文件在工作树没有落盘：指纹按推送树里的属性算。
+# Q. 带 clean/smudge 过滤的 hook：推送树的 blob 按本机属性检出后的字节，必须与工作树的原始字节相同。
 filtered="$WORK/filtered"
 mkdir -p "$filtered"
 fixture "$filtered"
-git -C "$filtered/repo" config filter.gate.clean 'sed s/DISK/TREE/'
+git -C "$filtered/repo" config filter.gate.clean 'sed s/WORK/REPO/'
+git -C "$filtered/repo" config filter.gate.smudge 'sed s/REPO/WORK/'
 printf 'hooks/pre-push filter=gate\n' > "$filtered/repo/scripts/.gitattributes"
 cat > "$filtered/repo/scripts/hooks/pre-push" <<'HOOK'
 #!/bin/sh
-# DISK
+# WORK
 printf 'filtered\n' > "$(git rev-parse --show-toplevel)/.hook-ran"
 exit 0
 HOOK
 chmod +x "$filtered/repo/scripts/hooks/pre-push"
 git -C "$filtered/repo" add -A
-git -C "$filtered/repo" commit -qm "hook behind a clean filter"
-git -C "$filtered/repo" config core.hooksPath scripts/hooks
-if git -C "$filtered/repo" cat-file -p HEAD:scripts/hooks/pre-push | grep -q '# TREE'; then
+git -C "$filtered/repo" commit -qm "hook behind a round-trip filter"
+if git -C "$filtered/repo" cat-file -p HEAD:scripts/hooks/pre-push | grep -q '^# REPO$'; then
   ok "fixture: the pushed blob holds the cleaned content"
 else
   not_ok "fixture: the pushed blob holds the cleaned content"
 fi
-expect_allowed "a filtered hook whose cleaned content matches the pushed tree lets the gate run" "$filtered" yes
+git -C "$filtered/repo" config core.hooksPath scripts/hooks
+expect_allowed "a round-trip filtered hook matching the checkout of the pushed blob lets the gate run" "$filtered" yes
 rm "$filtered/repo/scripts/.gitattributes"
-expect_allowed "a filtered hook is checked against the attributes in the pushed tree" "$filtered" yes
+expect_allowed "the checkout conversion reads the attributes in the pushed tree" "$filtered" yes
+
+# R. 固定输出的 clean 过滤器：任意磁盘脚本都能暂存成推送树里的 blob，Git 执行的却是磁盘字节。
+lossy="$WORK/lossy"
+mkdir -p "$lossy"
+fixture "$lossy"
+git -C "$lossy/repo" config filter.collapse.clean 'printf "#!/bin/sh\nexit 0\n"'
+printf 'hooks/pre-push filter=collapse\n' > "$lossy/repo/scripts/.gitattributes"
+git -C "$lossy/repo" add -A
+# 文件本身没改过，强制按新属性重算，避免依赖 Git 对索引时间戳的竞态判断。
+git -C "$lossy/repo" add --renormalize scripts/hooks/pre-push
+git -C "$lossy/repo" commit -qm "hook behind a fixed-output clean filter"
+cat > "$lossy/repo/scripts/hooks/pre-push" <<'HOOK'
+#!/bin/sh
+printf 'disk\n' > "$(git rev-parse --show-toplevel)/.hook-ran"
+exit 0
+HOOK
+chmod +x "$lossy/repo/scripts/hooks/pre-push"
+if [ "$(git -C "$lossy/repo" hash-object --path=scripts/hooks/pre-push "$lossy/repo/scripts/hooks/pre-push")" = "$(git -C "$lossy/repo" rev-parse HEAD:scripts/hooks/pre-push)" ]; then
+  ok "fixture: the disk script would stage to the pushed blob"
+else
+  not_ok "fixture: the disk script would stage to the pushed blob"
+fi
+git -C "$lossy/repo" config core.hooksPath scripts/hooks
+expect_rejected "a fixed-output clean filter cannot pass an arbitrary disk script off as the pushed hook" "$lossy" SAFE_PUSH_HOOK_REPLACED
+
+# S. 本地 info/attributes 覆盖推送树里的属性，挂上能把磁盘内容暂存成推送 blob 的过滤器：结论相同。
+override="$WORK/override"
+mkdir -p "$override"
+fixture "$override"
+printf 'hooks/pre-push -filter\n' > "$override/repo/scripts/.gitattributes"
+git -C "$override/repo" add -A
+git -C "$override/repo" commit -qm "hook opts out of filters in the pushed tree"
+git -C "$override/repo" config filter.collapse.clean 'sed "/^# X$/d"'
+mkdir -p "$override/repo/.git/info"
+printf 'scripts/hooks/pre-push filter=collapse\n' > "$override/repo/.git/info/attributes"
+git -C "$override/repo" cat-file -p HEAD:scripts/hooks/pre-push > "$override/repo/scripts/hooks/pre-push"
+printf '# X\n' >> "$override/repo/scripts/hooks/pre-push"
+chmod +x "$override/repo/scripts/hooks/pre-push"
+if [ "$(git -C "$override/repo" hash-object --path=scripts/hooks/pre-push "$override/repo/scripts/hooks/pre-push")" = "$(git -C "$override/repo" rev-parse HEAD:scripts/hooks/pre-push)" ]; then
+  ok "fixture: the local attribute lets the disk script stage to the pushed blob"
+else
+  not_ok "fixture: the local attribute lets the disk script stage to the pushed blob"
+fi
+git -C "$override/repo" config core.hooksPath scripts/hooks
+expect_rejected "a local attribute that only cleans the disk script to the pushed blob is still rejected" "$override" SAFE_PUSH_HOOK_REPLACED
 
 printf 'SUMMARY: pass=%s fail=%s\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

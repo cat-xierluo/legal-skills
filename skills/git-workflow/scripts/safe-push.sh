@@ -78,8 +78,9 @@ python3 "$SCRIPT_DIR/privacy_check.py" --repo "$REPO" range \
 # push 仍然成功。这里让 Git 解析它实际会执行的 hook 目录，多余斜杠、"."、".." 和
 # 指向工作树内的绝对路径因此落到同一位置。推送树在该位置自带 pre-push 时，只放行
 # 一种状态：工作树上是同一个位置的普通可执行文件，内容与推送树里的 blob 相同。
-# 文件缺失或不可执行、推送树在字面路径上的某一级不是普通目录或普通文件、文件
-# 或所在目录被符号链接替换或重定向、内容与推送树不同，都在推送前拒绝。未配置 hooksPath 时沿各仓库自己的
+# 文件缺失或不可执行、按字面解析的路径执行不到、推送树在字面路径上的某一级不是
+# 普通目录或普通文件、文件或所在目录被符号链接替换或重定向、原始字节与推送树 blob
+# 检出后应有的字节不同，都在推送前拒绝。未配置 hooksPath 时沿各仓库自己的
 # 启用约定。解析后的目录不在当前工作树内时不核对它的内容；但推送树在字面位置自带
 # pre-push 时，被重定向到别处的配置同样拒绝。
 
@@ -179,18 +180,26 @@ verify_hook_path_in_tree() {
 
 verify_push_hook() {
   local hooks_path hook_dir top tree_path entry_record tab lexical written
-  local entry_mode entry_type entry_rest entry_oid hook_file disk_oid
+  local entry_mode entry_type entry_rest entry_oid hook_file disk_oid literal_hook expected_oid
   hooks_path=$(git --no-replace-objects -C "$REPO" config --get core.hooksPath || true)
   [ -n "$hooks_path" ] || return 0
   hook_dir=$(git --no-replace-objects -C "$REPO" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || \
     die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法解析 core.hooksPath（需要 Git 2.31 及以上）；未核 pre-push 是否会运行"
   top=$(git --no-replace-objects -C "$REPO" rev-parse --show-toplevel) || \
     die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法定位工作树根目录，未核 pre-push 是否会运行"
+  # Git 2.48.1 对恰好写成 . 的 hooksPath 报 cannot run pre-push 后不退出。
+  [ "$hooks_path" != "." ] || \
+    die "SAFE_PUSH_HOOK_CHECK_FAILED" "core.hooksPath=. 时 Git 执行不到根目录的 hook（Git 2.48.1 实测报 cannot run pre-push 后不退出）；请写成 ./. 或带目录名的相对路径"
   hook_dir=${hook_dir%/}
   tree_path=""
   case "$hook_dir" in
     "$top") tree_path=pre-push ;;
     "$top"/*) tree_path="${hook_dir#"$top"/}/pre-push" ;;
+  esac
+  # Git 按字面逐级解析 hooksPath，中间目录不存在就静默跳过。
+  case "$hooks_path" in
+    /*) literal_hook="$hooks_path/pre-push" ;;
+    *) literal_hook="$top/$hooks_path/pre-push" ;;
   esac
   lexical=$(hook_lexical_dir "$hooks_path" "$top")
   written=$(hook_dir_in_worktree "$lexical" "$top")
@@ -227,14 +236,17 @@ verify_push_hook() {
   if [ -L "$hook_file" ]; then
     die "SAFE_PUSH_HOOK_REPLACED" "工作树的 ${tree_path} 是符号链接，Git 执行的是链接目标而不是推送树里的文件。把它恢复为检出的普通文件后重试。"
   fi
-  if [ ! -f "$hook_file" ] || [ ! -x "$hook_file" ]; then
-    die "SAFE_PUSH_HOOK_MISSING" "推送树自带 ${tree_path}，当前工作树却没有可执行的该文件（core.hooksPath=${hooks_path}）；Git 会静默跳过，pre-push 门禁不会运行。把 ${tree_path%/pre-push} 加入稀疏检出（git sparse-checkout add ${tree_path%/pre-push}）或恢复该 hook 后重试。"
+  if [ ! -f "$hook_file" ] || [ ! -x "$hook_file" ] || [ ! -x "$literal_hook" ]; then
+    die "SAFE_PUSH_HOOK_MISSING" "推送树自带 ${tree_path}，Git 却执行不到它：按字面解析 core.hooksPath=${hooks_path} 得到 ${literal_hook}，该位置没有可执行文件（路径里的每一级目录都必须真实存在），或工作树缺该文件、该文件不可执行。Git 会静默跳过，pre-push 门禁不会运行。把 ${tree_path%/pre-push} 加入稀疏检出（git sparse-checkout add ${tree_path%/pre-push}）或修正该路径后重试。"
   fi
-  # 按推送树里的 .gitattributes 过滤后计算指纹，与推送树里的 blob 对应。
-  disk_oid=$(GIT_ATTR_SOURCE="$verified_oid" git --no-replace-objects -C "$top" hash-object --path="$tree_path" -- "$hook_file" 2>/dev/null) || \
+  # 把推送树里的 blob 按本机属性做一次检出转换，工作树文件的原始字节必须与它相同。
+  # 只比较磁盘内容经 clean 过滤后的对象号不够：固定输出的过滤器能让任意脚本通过。
+  expected_oid=$(GIT_ATTR_SOURCE="$verified_oid" git --no-replace-objects -C "$top" cat-file --filters --path="$tree_path" "$entry_oid" 2>/dev/null | git --no-replace-objects hash-object --no-filters --stdin) || \
+    die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法换算推送树 ${tree_path} 检出后的内容，未核 Git 会执行的 pre-push"
+  disk_oid=$(git --no-replace-objects hash-object --no-filters "$hook_file" 2>/dev/null) || \
     die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法计算工作树 ${tree_path} 的内容指纹，未核 Git 会执行的 pre-push"
-  if [ "$disk_oid" != "$entry_oid" ]; then
-    die "SAFE_PUSH_HOOK_REPLACED" "工作树的 ${tree_path} 与推送树里的 pre-push 内容不同（工作树 ${disk_oid}，推送树 ${entry_oid}），Git 执行的不是待推提交里的门禁。还原该文件或提交改动后重试。"
+  if [ "$disk_oid" != "$expected_oid" ]; then
+    die "SAFE_PUSH_HOOK_REPLACED" "工作树的 ${tree_path} 与推送树里的 pre-push 检出后应有的字节不同（工作树 ${disk_oid}，推送树检出后 ${expected_oid}），Git 执行的不是待推提交里的门禁。还原该文件或提交改动后重试。"
   fi
   printf 'HOOK_GATE_OK: %s\n' "$tree_path"
 }
