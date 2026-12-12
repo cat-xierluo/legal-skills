@@ -34,16 +34,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
+| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 | 2026-12-12 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.1（源码） | 更正 desktop profile 的插件安装入口：Desktop 自带 CLI 启动器的 `plugin` 子命令可用，被拒的是通用 CLI。源码待发布。 |
 | 2026-12-10 | 更新 | [legal-research](skills/legal-research/) | v2.0.0（源码） | 从案情与争点识别检索要素，使用当前可用的法律检索 MCP，核验后生成规范报告。类案与法院附件为专项。源码待发布。 |
 | 2026-12-09 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.0（源码） | 固定步骤的原生页面回归优先用 CDP，核实际载入、业务结果与重启回读。补官方宿主与生态参照，lint 扫描实际客户端源码。源码待发布。 |
 | 2026-12-07 | 更新 | [case-progress](skills/case-progress/) | v0.11.0（源码） | 用户确认后按任务 ID 标记完成，保留来源、页码和其余任务；版本冲突与重复提交均有固定回执。源码待发布。 |
 | 2026-12-07 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.22（源码） | 逐字节核对原件时复算运行前冻结的原件哈希。源码待发布。 |
 | 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.19（源码） | 范围外硬发现不再阻止限定采用，前提是可用用途有实跑证据、正式标记保持 NOT_VERIFIED、使用条件写明人工复核。源码待发布。 |
-| 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.18（源码） | schema 1.4 评测包回查通用门收据：正式标记须引用可定位的收据文件，带候选清单的收据逐文件对照当前候选。源码待发布。 |
-| 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.17（源码） | 可用用途逐项复算运行收据中登记的产物与配套证据。源码待发布。 |
-| 2026-12-05 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.1（源码） | 材料清单验收新增 `--verify-files`，按登记的 SHA-256 回查磁盘产物，改动、删除或符号链接替换均判失败。源码待发布。 |
-| 2026-12-05 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.9（源码） | `--json` 只输出可解析的 JSON 数组、日志走 stderr；批量转录有失败时退出码为 1。源码待发布。 |
 
 </details>
 
@@ -210,11 +208,11 @@
 <tr>
 <td><a href="skills/legal-research/"><strong>legal-research</strong></a></td>
 <td>通用·检索</td>
-<td style="word-break:break-word">从案情、文书和争点中发现检索要素，使用当前可用的法律检索 MCP 查法条、类案与主体信息，核验后形成规范报告。类案和法院附件按专项办理。</td>
+<td style="word-break:break-word">从案情、文书和争点中发现检索要素，按用途核验规范、类案与主体信息，复核检索充分性及遗留问题。类案和法院附件按专项办理。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.0.0</td>
+<td style="text-align:center">v2.1.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip">已发布 v1.10.1</a></td>
-<td>旧名历史包 v1.10.1；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；原名 yuandian-law-search；源码 v2.0.0 待发布</td>
+<td>旧名历史包 v1.10.1；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；原名 yuandian-law-search；源码 v2.1.0 待发布</td>
 </tr>
 <tr>
 <td><a href="skills/court-sms/"><strong>court-sms</strong></a></td>
@@ -260,11 +258,11 @@
 <tr>
 <td><a href="skills/legal-case-analysis/"><strong>legal-case-analysis</strong></a></td>
 <td>通用·分析</td>
-<td style="word-break:break-word">综合案件研判与单项争点分析。消费已整理可读材料，输出证据立场、证明力评分、事实贡献、风险与策略，按需交付底稿或单项争点备忘录</td>
+<td style="word-break:break-word">综合研判事实证据、请求与抗辩，按原争点接回法源及适用限制，为庭审准备和文书论证提供依据</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.3.4</td>
+<td style="text-align:center">v1.4.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip">已发布 v1.3.1</a></td>
-<td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
+<td>源码 v1.4.0 待发布；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/express-tracking/"><strong>express-tracking</strong></a></td>
 <td>通用·案件管理</td>

@@ -24,8 +24,8 @@
 | :--- | :--- | :--- |
 | [contract-copilot](../../skills/contract-copilot/) | 合同起草、风险审查、DOCX 批注修订与审查意见书 | [已发布 v1.6.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/contract-copilot-1.6.3.zip) |
 | [opc-legal-counsel](../../skills/opc-legal-counsel/) | OPC 与小微企业经营问题分诊、联动风险和行动优先级 | [已发布 v1.0.2](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/opc-legal-counsel-1.0.2.zip) |
-| [legal-case-analysis](../../skills/legal-case-analysis/) | 梳理已整理可读材料中的履约争议、证据立场、证明力与争点，按需形成单项争点备忘录；源码 v1.3.4 待发布 | [已发布 v1.3.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip) |
-| [legal-research](../../skills/legal-research/) | 核验现行法、监管规则与正反类案，回填检索依据；源码 v2.0.0 待发布 | [旧名历史包 v1.10.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip) |
+| [legal-case-analysis](../../skills/legal-case-analysis/) | 梳理已整理可读材料中的履约争议、证据立场、证明力与争点，按需形成单项争点备忘录；源码 v1.4.0 待发布 | [已发布 v1.3.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip) |
+| [legal-research](../../skills/legal-research/) | 核验现行法、监管规则与正反类案，回填检索依据；源码 v2.1.0 待发布 | [旧名历史包 v1.10.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip) |
 | [legal-proposal-generator](../../skills/legal-proposal-generator/) | 将已核验的分析整理为咨询、沟通或服务方案，可选设计版 HTML；源码 v0.6.1 待发布 | [已发布 v0.6.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-proposal-generator-0.6.0.zip) |
 | [legal-ocr](../../skills/legal-ocr/) | 把扫描合同及附件转成可读文本，保留原件供核对 | [已发布 v1.6.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-ocr-1.6.0.zip) |
 
