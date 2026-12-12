@@ -2,7 +2,7 @@
 name: dsh-plugin-dev
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.7.0"
+version: "0.7.1"
 license: MIT
 description: 开发、迁移和审查 DeepSeek Harness（DSH）插件。用于核对目标宿主的 API、bundle 与客户端工件，排查真实装载，或用隔离 Desktop 和 CDP 回归插件页面。
 ---

@@ -8,6 +8,7 @@
 | 应用 manifest 构建提交 `3f85d888b1297107937d9bd5b853f7e733e179a4`，`dshBuildDirty: false` | 归档根 `package.json`。公开 [同名发行标签](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5) 指向 `9c2670d3bce5275e0d1610272958121af87787bb`，记录为另一出处 |
 | 受测归档 SHA-256 `6f019878f523428f452957dbaad601c6468051df4093eda8af751ec65226f88e` | 直接对 `app.asar` 取摘要，可与原生验收回执核对 |
 | Node `24.21.0`、pnpm `11.28.5`、Python `3.12.14` | 归档外 `runtime/versions.json`、`runtime/primary-runtime/runtime.json` |
+| Desktop 自带启动器 `Contents/Resources/runtime/cli/bin/dsh`（归档外）执行 `dsh-desktop-host/lib/cli.js` 并传入 `manageDesktopProfile: true`，其 `plugin --profile desktop` 可用；通用入口 `dsh/lib/bin.js` 不传，报 `managed exclusively by the Electron application`。启动 profile 的 `dsh --profile desktop` 不看该标志 | 通用入口 `dsh/lib/bin.js` 及其加载的 chunk（`parseDshArgs`、`rejectElectronProfile`、`runCli`）；`dsh-desktop-host/lib/cli.js` 的 `runDesktopCli`；包 manifest 的 `bin.dsh` 同指 `lib/bin.js`；`rg -a -n "manageDesktopProfile" app.asar`。2026-12-12：通用入口的拒绝为本机实测；Desktop 启动器的安装成功引用 dsh-plugins `plugins/dsh-suitagent/TASKS.md` 的 035V，未在此复跑 |
 
 安装内容按需从 ASAR 读 manifest、`README.zh.md`、`lib` 和 locale。仓内 `scripts/verify-factory-official-fresh.py` 的 `asar_read` 提供只读示例。`app.asar.unpacked` 主要承载拆出的文件，`runtime/primary-runtime` 提供工具链。`lint.mjs --harness-root` 需要可信源码布局，安装归档单独用于实物核对。包 manifest 的 `types` 路径要查实际文件，宿主类型目录另见 `dsh-tool-cordis/lib/types/api-catalog.js`。
 

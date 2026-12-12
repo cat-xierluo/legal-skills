@@ -1,5 +1,16 @@
 # DSH Plugin Dev 任务
 
+## 2026-12-12 Desktop 插件安装入口更正
+
+- 范围：`dsh-plugin-dev` 的踩坑日志、隔离装载文档、0.2.2-rc.5 安装观察及源码版 README 索引。基线 `246f380e420e8a8346f4a15fd41f69e6d48d12c9`，单 writer 稀疏候选。
+- 来源：dsh-plugins 日常 Desktop 采用时，Desktop 自带 CLI 启动器的 `plugin --profile desktop install` 在 0.2.2-rc.5 实际成功，与本技能「CLI 禁管 desktop profile」的说明相反。
+- [x] 读应用包源码：`manageDesktopProfile` 仅由 `dsh-desktop-host/lib/cli.js` 传入；`plugin` 子命令按该标志放行，启动 profile 的入口无条件拒绝。
+- [x] 实测通用 CLI 的拒绝报错；Desktop 启动器的放行与安装证据取自 dsh-plugins 的 SuitAgent 日常采用（`plugins/dsh-suitagent/TASKS.md` 的 035V）。
+- [x] 更正两处过时说明并补启动器配方；把 atomic-write 锁错误改记为沙箱写权限被拒，保留官方内嵌 pnpm 直装作为备选。
+- [x] 验证命令与结果：`node skills/dsh-plugin-dev/scripts/test-lint.mjs` 60 项断言通过；`python3 skills/skill-lint/scripts/security_scan.py audit --candidate-root skills/dsh-plugin-dev` 报告 total 0；`python3 skills/skill-lint/scripts/harness_failure_audit.py audit --candidate-root skills/dsh-plugin-dev` 返回 PASS（hard 0）。后两项对修改前基线结果相同；技能目录内改动的六个文件共 24 个相对链接在稀疏检出中可达，根 README 的 25 个链接目标在完整分支对象中存在。
+- [x] 独立审查（只读，另一 Agent）核对源码陈述与通用入口的拒绝报错，两轮共提出五项修改，均已落实：README 最近更新表行序、`why` 无成功证据、全局 `dsh` 未实测、静态审查缺复跑命令、`runDesktopCli` 的源码位置。复核时另按建议收窄链接统计口径，并标明 GUI 安装路径与安装成功证据的出处。
+- [ ] 发布与安装另行跟踪。
+
 ## 2026-12-09 插件迭代复盘与开发流程升级
 
 - 范围：`dsh-plugin-dev` 及源码版 README 索引。基线 `274243264538802ddc96d858a6ab24f434807af2`，继续采用 12-08 的原生就绪和退出修订，单 writer 稀疏候选。完成线为可复用指引、机械回归、独立复演和本地提交。

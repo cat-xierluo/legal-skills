@@ -86,7 +86,7 @@ DSH_HOME=<隔离home> CONTENT_FACTORY_SCAN_ROOT=<夹具> \
 | 签名 / 更新源 | DeepSeek 公司证书 / 官方 nightly | 个人证书 / GitHub anywhere-labs |
 | GUI 用的 profile | **硬编码** `~/.dsh/profiles/desktop` | `profile-selection` 指向 `web`（有 GUI 切换器） |
 | profile 切换 GUI | **无**（启动器层 `dsh --profile`） | 有 |
-| CLI 管该 profile | **拒绝**（`managed exclusively by the Electron application`） | 允许 |
+| CLI 管该 profile | 通用 CLI **拒绝**（`managed exclusively by the Electron application`）。Desktop 自带 CLI 启动器的 `plugin` 子命令允许，2026-12-12 在 0.2.2-rc.5 复核，见下方「Desktop 插件安装入口」 | 允许 |
 | headless 入口 | asar 内 `dsh/node_modules/@deepseek-ai/dsh/lib/bin.js`（**无** `desktop-cli.js`） | `app/lib/desktop-cli.js` |
 | 插件市场 | 官方 Discover（bundle 默认关）+ 社区 `dshmarket` 侧栏页 | `dsh-community-market` + `dshmarket` |
 
@@ -105,8 +105,17 @@ DSH_HOME=<隔离目录> ELECTRON_RUN_AS_NODE=1 "$EXE" "$CLI" --profile <名> --n
 | 现象 | 原因 | 处置 |
 |---|---|---|
 | `python: is_file()` 对 asar 内路径恒 false | asar 是打包文件，OS 层不可读其内路径（**Electron 运行时才可解析**） | 宿主工件锚定用 `app.asar` 本身（可读、可算 sha256）；版本取 `Info.plist` 的 `CFBundleShortVersionString`（官方应用与内嵌运行时同源同版本） |
-| `dsh plugin install` 在 link 依赖场景抛 atomic-write 锁错误 | 官方 CLI 的 plugin 子命令对 link 场景不稳 | 改用**官方内嵌 pnpm** 在 profile 目录内 `CI=true node "$PNPM" install`（`app/Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`，11.28.5，store v11；`CI=true` 免去无 TTY 下拒绝清目录） |
-| `dsh plugin --profile desktop ...` 报 `managed exclusively by the Electron application` | 官方 CLI 拒绝管理 GUI 硬编码的 desktop profile | 官方 GUI 装插件走「插件 → + 添加插件」；脚本侧用 pnpm 直装 |
+| `dsh plugin … install` 报 `EPERM … package.json.lock`（`dsh-atomic-write` 栈） | 写 profile 的原子锁文件被拒。2026-12-12 复核：受限沙箱内必现；同一 link 依赖组合在可写环境经 Desktop CLI 启动器安装成功，未复现「link 场景不稳」 | 在允许写 profile 的环境用 Desktop CLI 启动器。确需不经 CLI 时，用**官方内嵌 pnpm** 在 profile 目录内 `CI=true node "$PNPM" install`（`runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`，11.28.5，store v11；`CI=true` 免去无 TTY 下拒绝清目录） |
+| `dsh plugin --profile desktop ...` 报 `managed exclusively by the Electron application` | 用的是通用 CLI 入口 `dsh/lib/bin.js`（npm 包的 `bin.dsh` 也指向它）。只有 Desktop 自带启动器传入 `manageDesktopProfile: true`；`dsh --profile desktop` 启动 profile 在两种入口都被拒 | 改用 Desktop 自带启动器执行 `plugin` 子命令，配方见下。GUI 的「插件 → + 添加插件」沿原有记录保留，本轮未复跑 |
+
+**Desktop 插件安装入口（2026-12-12 在 0.2.2-rc.5 复核）**：
+
+```bash
+"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" \
+  plugin --profile desktop install --no-frozen-lockfile --ignore-scripts
+```
+
+该启动器执行 `app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js`，以 `manageDesktopProfile: true` 运行，并使用应用自带的 pnpm 11.28.5。实测两个 `link:` 插件更换链接后安装成功，清单与锁文件各只变对应链接。链接路径变化后锁文件记录的 `specifier` 过期，本次用 `--no-frozen-lockfile` 让 pnpm 更新这两条，装完核对锁文件差异只含预期条目。安装前经应用生命周期退出并备份 `package.json`、`pnpm-lock.yaml`、`cordis.patch.yml`；安装后核 `node_modules` 实际解析、客户端字节与原有配置。
 
 **官方应用 headless 入口配方**（替代 `desktop-cli.js`）：
 
@@ -127,7 +136,7 @@ DSH_HOME=<隔离目录> ELECTRON_RUN_AS_NODE=1 "$APP" "$BIN" --profile <名> --n
 
 0.2.1-rc.5 原生代理曾出现首开 RPC pending：同组合重开页面或从页面直调精确路由可返回时，对比 `dsh-app://` 的转发和 Host handler。接口结果用于定位 transport，页面动作另验。证据见 `plugins/dsh-evidence-capture/evidence/native-rc5-20261031/NOTES.md`。
 
-**官方 GUI 装插件**：CLI 禁管 desktop profile ⇒ 走 GUI「插件 → + 添加插件」（支持包名 / GitHub 地址 / 本地目录路径），或按已验证的隔离配方使用官方内嵌 pnpm。0.2.2-rc.5 路径相对应用为 `Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`（11.28.5，store v11）。
+**官方 GUI 装插件**：走 GUI「插件 → + 添加插件」（支持包名 / GitHub 地址 / 本地目录路径；2026-10-19 记录，本轮未复跑），或用上方的 Desktop CLI 启动器。通用 CLI 仍被拒绝；需要时按已验证的隔离配方使用官方内嵌 pnpm。0.2.2-rc.5 路径相对应用为 `Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`（11.28.5，store v11）。
 
 **跨宿主迁移纪律**：迁 profile 配置时**「定向禁用」条目必须一并迁**（它们同样是为兼容旧宿主而写的可移植配置），否则旧宿主专属的 client 工件会在新宿主的模块表上 import 失败，并因「1 个 client 条目失败即终止整个 web boot」而导致应用整体起不来。社区插件是**绑宿主**的，异常先查 peer 声明。
 

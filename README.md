@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-12 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.1（源码） | 更正 desktop profile 的插件安装入口：Desktop 自带 CLI 启动器的 `plugin` 子命令可用，被拒的是通用 CLI。源码待发布。 |
 | 2026-12-10 | 更新 | [legal-research](skills/legal-research/) | v2.0.0（源码） | 从案情与争点识别检索要素，使用当前可用的法律检索 MCP，核验后生成规范报告。类案与法院附件为专项。源码待发布。 |
 | 2026-12-09 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.0（源码） | 固定步骤的原生页面回归优先用 CDP，核实际载入、业务结果与重启回读。补官方宿主与生态参照，lint 扫描实际客户端源码。源码待发布。 |
 | 2026-12-07 | 更新 | [case-progress](skills/case-progress/) | v0.11.0（源码） | 用户确认后按任务 ID 标记完成，保留来源、页码和其余任务；版本冲突与重复提交均有固定回执。源码待发布。 |
@@ -878,7 +879,7 @@
 <td>工具·插件开发</td>
 <td style="word-break:break-word">DeepSeek Harness（DSH）插件的设计、开发、装载验证、版本迁移与发布审查指引（版本感知）；支持 Pi/Hermes 插件迁移到 DSH、隔离装载实验与版本升级适配</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.7.0（源码）</td>
+<td style="text-align:center">v0.7.1（源码）</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/dsh-plugin-dev-0.6.6.zip">已发布 v0.6.6</a></td>
 <td></td>
 </tr>
