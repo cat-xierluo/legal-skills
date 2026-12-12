@@ -1,5 +1,15 @@
 # DSH Plugin Dev 任务
 
+## 2026-12-12 Desktop 插件安装入口更正
+
+- 范围：`dsh-plugin-dev` 的踩坑日志、隔离装载文档、0.2.2-rc.5 安装观察及源码版 README 索引。基线 `246f380e420e8a8346f4a15fd41f69e6d48d12c9`，单 writer 稀疏候选。
+- 来源：dsh-plugins 日常 Desktop 采用时，Desktop 自带 CLI 启动器的 `plugin --profile desktop install` 在 0.2.2-rc.5 实际成功，与本技能「CLI 禁管 desktop profile」的说明相反。
+- [x] 读应用包源码：`manageDesktopProfile` 仅由 `dsh-desktop-host/lib/cli.js` 传入；`plugin` 子命令按该标志放行，启动 profile 的入口无条件拒绝。
+- [x] 实测通用 CLI 的拒绝报错；Desktop 启动器的放行与安装证据取自 dsh-plugins 的 SuitAgent 日常采用（`plugins/dsh-suitagent/TASKS.md` 的 035V）。
+- [x] 更正两处过时说明并补启动器配方；把 atomic-write 锁错误改记为沙箱写权限被拒，保留官方内嵌 pnpm 直装作为备选。
+- [x] lint 自测 60 项断言通过；skill-lint 安全扫描 0 项、Harness 静态审查 PASS，均与修改前基线一致；24 个相对链接可达。
+- [ ] 发布与安装另行跟踪。
+
 ## 2026-12-09 插件迭代复盘与开发流程升级
 
 - 范围：`dsh-plugin-dev` 及源码版 README 索引。基线 `274243264538802ddc96d858a6ab24f434807af2`，继续采用 12-08 的原生就绪和退出修订，单 writer 稀疏候选。完成线为可复用指引、机械回归、独立复演和本地提交。

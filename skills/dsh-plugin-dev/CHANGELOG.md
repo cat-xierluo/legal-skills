@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.1] - 2026-12-12
+
+- 更正 desktop profile 的插件安装说明。Desktop 自带启动器 `runtime/cli/bin/dsh` 传入 `manageDesktopProfile: true`，其 `plugin` 子命令可管理该 profile；被拒的是通用 CLI 与 `dsh --profile desktop` 启动入口。此前「须走 GUI 或 pnpm 直装」的结论不再成立，补入启动器配方与安装前后的核对项。
+- 更正 `dsh plugin … install` 报 atomic-write 锁错误的归因：2026-12-12 复核为受限沙箱拒绝写 `package.json.lock`，同一 link 依赖组合在可写环境安装成功，未复现 link 场景不稳。
+- 0.2.2-rc.5 安装观察补两个 CLI 入口的差别与源码核对位置。
+
 ## [0.7.0] - 2026-12-09
 
 - 固定步骤的 Desktop 页面回归优先复用 CDP 驱动，补充实例归属、实际加载、业务结果、重启回读和退出的取证方法。系统对话框和整窗体验按原生入口验收。
