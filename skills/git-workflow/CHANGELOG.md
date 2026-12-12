@@ -1,5 +1,21 @@
 # 变更日志
 
+## [1.27.5] - 2026-12-12
+
+### 修复
+
+- `safe-push.sh` 在 `core.hooksPath` 指向树内相对目录、推送树自带该目录的 `pre-push`、而当前工作树没有可执行的该文件时，以 `SAFE_PUSH_HOOK_MISSING` 拒绝推送。稀疏检出把 hook 目录排除后，Git 原先静默跳过它，身份与隐私核验通过即推送成功，全套测试门禁没有运行（dsh-plugins 2026-12-12 的一次文档推送 5 秒完成，事后对同一提交补跑门禁才通过）。报错给出把目录加入稀疏检出的处置。
+- hooksPath 未设置或为仓库外绝对路径时不据此推断，沿各仓库自己的启用约定，避免把只带 `pre-commit` 的仓库误判为缺门禁。
+
+### 文档
+
+- [稀疏工作树](references/sparse-worktree.md)把 `core.hooksPath` 所指目录及其引用脚本列为检出依赖，启动前核对 hook 落盘且可执行。
+- [身份与推送](references/identity-and-push.md)把 `SAFE_PUSH_HOOK_MISSING` 列入 fail-closed 清单，并说明放行时的 `HOOK_GATE_OK`。
+
+### 验证
+
+- 新增 `scripts/test-safe-push-hook-guard.sh`：真实 Git 夹具与本地 bare 远端。先以裸 push 证明缺失 hook 被 Git 静默跳过，再核对稀疏缺件与非可执行文件被拒且远端 ref 未创建、补回目录后门禁实际运行并推送，以及树内不提供该 hook、绝对路径、未配置三种形态不误拒。已接入 `git-privacy` CI 与 `bash -n` 语法检查。
+
 ## [1.27.4] - 2026-12-01
 
 ### 改进

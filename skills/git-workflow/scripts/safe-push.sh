@@ -73,6 +73,28 @@ python3 "$SCRIPT_DIR/privacy_check.py" --repo "$REPO" range \
 [ "$(git --no-replace-objects -C "$REPO" rev-parse --verify 'HEAD^{commit}')" = "$verified_oid" ] || \
   die "SAFE_PUSH_HEAD_CHANGED" "隐私/身份核验期间 HEAD 已变化；拒绝 push"
 
+# Git 对 core.hooksPath 指向的缺失或不可执行 hook 静默跳过。稀疏检出把树内 hook
+# 目录排除后，pre-push 的全套测试不会运行，push 仍然成功。推送树自带该 hook 而当前
+# 工作树没有可执行文件时拒绝。hooksPath 未设置或指向仓库外的绝对路径时，沿各仓库
+# 自己的启用约定，不据此推断缺门禁。
+verify_push_hook() {
+  local hooks_path hook_dir hook_type hook_file top
+  hooks_path=$(git --no-replace-objects -C "$REPO" config --get core.hooksPath || true)
+  case "$hooks_path" in ''|/*) return 0 ;; esac
+  hook_dir=${hooks_path#./}
+  hook_dir=${hook_dir%/}
+  hook_type=$(git --no-replace-objects -C "$REPO" cat-file -t "$verified_oid:$hook_dir/pre-push" 2>/dev/null || true)
+  [ "$hook_type" = blob ] || return 0
+  top=$(git --no-replace-objects -C "$REPO" rev-parse --show-toplevel) || \
+    die "SAFE_PUSH_HOOK_CHECK_FAILED" "无法定位工作树根目录，未核 pre-push 是否会运行"
+  hook_file="$top/$hook_dir/pre-push"
+  if [ ! -f "$hook_file" ] || [ ! -x "$hook_file" ]; then
+    die "SAFE_PUSH_HOOK_MISSING" "推送树自带 ${hook_dir}/pre-push，当前工作树却没有可执行的该文件（core.hooksPath=${hooks_path}）；Git 会静默跳过，pre-push 门禁不会运行。把 ${hook_dir} 加入稀疏检出（git sparse-checkout add ${hook_dir}）或恢复该 hook 后重试。"
+  fi
+  printf 'HOOK_GATE_OK: %s\n' "$hook_dir/pre-push"
+}
+
+verify_push_hook
 git --no-replace-objects -C "$REPO" push -- "$REMOTE" "$verified_oid:refs/heads/$BRANCH"
 printf 'SAFE_PUSH_OK: remote=%s branch=%s oid=%s base=%s\n' \
   "$REMOTE" "$BRANCH" "$verified_oid" "$BASE_REF"
