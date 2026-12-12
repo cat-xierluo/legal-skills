@@ -106,7 +106,7 @@ DSH_HOME=<隔离目录> ELECTRON_RUN_AS_NODE=1 "$EXE" "$CLI" --profile <名> --n
 |---|---|---|
 | `python: is_file()` 对 asar 内路径恒 false | asar 是打包文件，OS 层不可读其内路径（**Electron 运行时才可解析**） | 宿主工件锚定用 `app.asar` 本身（可读、可算 sha256）；版本取 `Info.plist` 的 `CFBundleShortVersionString`（官方应用与内嵌运行时同源同版本） |
 | `dsh plugin … install` 报 `EPERM … package.json.lock`（`dsh-atomic-write` 栈） | 写 profile 的原子锁文件被拒。2026-12-12 复核：受限沙箱内必现；同一 link 依赖组合在可写环境经 Desktop CLI 启动器安装成功，未复现「link 场景不稳」 | 在允许写 profile 的环境用 Desktop CLI 启动器。确需不经 CLI 时，用**官方内嵌 pnpm** 在 profile 目录内 `CI=true node "$PNPM" install`（`runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`，11.28.5，store v11；`CI=true` 免去无 TTY 下拒绝清目录） |
-| `dsh plugin --profile desktop ...` 报 `managed exclusively by the Electron application` | 用的是通用 CLI（`dsh/lib/bin.js` 或全局 `dsh`）。只有 Desktop 自带启动器传入 `manageDesktopProfile: true`；`dsh --profile desktop` 启动 profile 在两种入口都被拒 | 改用 Desktop 自带启动器执行 `plugin` 子命令，配方见下。GUI 的「插件 → + 添加插件」仍可用 |
+| `dsh plugin --profile desktop ...` 报 `managed exclusively by the Electron application` | 用的是通用 CLI 入口 `dsh/lib/bin.js`（npm 包的 `bin.dsh` 也指向它）。只有 Desktop 自带启动器传入 `manageDesktopProfile: true`；`dsh --profile desktop` 启动 profile 在两种入口都被拒 | 改用 Desktop 自带启动器执行 `plugin` 子命令，配方见下。GUI 的「插件 → + 添加插件」仍可用 |
 
 **Desktop 插件安装入口（2026-12-12 在 0.2.2-rc.5 复核）**：
 

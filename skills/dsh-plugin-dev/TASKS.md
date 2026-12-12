@@ -7,7 +7,8 @@
 - [x] 读应用包源码：`manageDesktopProfile` 仅由 `dsh-desktop-host/lib/cli.js` 传入；`plugin` 子命令按该标志放行，启动 profile 的入口无条件拒绝。
 - [x] 实测通用 CLI 的拒绝报错；Desktop 启动器的放行与安装证据取自 dsh-plugins 的 SuitAgent 日常采用（`plugins/dsh-suitagent/TASKS.md` 的 035V）。
 - [x] 更正两处过时说明并补启动器配方；把 atomic-write 锁错误改记为沙箱写权限被拒，保留官方内嵌 pnpm 直装作为备选。
-- [x] lint 自测 60 项断言通过；skill-lint 安全扫描 0 项、Harness 静态审查 PASS，均与修改前基线一致；24 个相对链接可达。
+- [x] 验证命令与结果：`node skills/dsh-plugin-dev/scripts/test-lint.mjs` 60 项断言通过；`python3 skills/skill-lint/scripts/security_scan.py audit --candidate-root skills/dsh-plugin-dev` 报告 total 0；`python3 skills/skill-lint/scripts/harness_failure_audit.py audit --candidate-root skills/dsh-plugin-dev` 返回 PASS（hard 0）。后两项对修改前基线结果相同；改动文件内 24 个相对链接可达。
+- [x] 独立审查（只读，另一 Agent）核对源码陈述与通用入口的拒绝报错后提出四项修改：README 行序、`why` 无成功证据、全局 `dsh` 未实测、静态审查缺复跑命令。均已按意见更正。
 - [ ] 发布与安装另行跟踪。
 
 ## 2026-12-09 插件迭代复盘与开发流程升级
