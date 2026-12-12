@@ -457,6 +457,21 @@ expect_rejected "a relative hooksPath whose intermediate directory is missing is
 git -C "$dots/repo" config core.hooksPath "$dots/repo/nope/.."
 expect_rejected "an absolute hooksPath whose intermediate directory is missing is rejected" "$dots" SAFE_PUSH_HOOK_MISSING
 
+# T. hooksPath 写成 ~/hooks：Git 读取配置时展开 ~，字面路径按展开后的结果算。
+tilde="$WORK/tilde"
+mkdir -p "$tilde"
+fixture "$tilde"
+mkdir -p "$tilde/repo/hooks"
+mv "$tilde/repo/scripts/hooks/pre-push" "$tilde/repo/hooks/pre-push"
+rmdir "$tilde/repo/scripts/hooks" "$tilde/repo/scripts"
+git -C "$tilde/repo" add -A
+git -C "$tilde/repo" commit -qm "hook under a home-relative directory"
+git -C "$tilde/repo" config core.hooksPath '~/hooks'
+saved_home=$HOME
+export HOME="$tilde/repo"
+expect_allowed "a hooksPath under ~ is expanded the way Git reads it" "$tilde" yes hooks/pre-push
+export HOME="$saved_home"
+
 # Q. 带 clean/smudge 过滤的 hook：推送树的 blob 按本机属性检出后的字节，必须与工作树的原始字节相同。
 filtered="$WORK/filtered"
 mkdir -p "$filtered"

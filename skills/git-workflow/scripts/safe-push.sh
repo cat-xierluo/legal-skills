@@ -180,7 +180,7 @@ verify_hook_path_in_tree() {
 
 verify_push_hook() {
   local hooks_path hook_dir top tree_path entry_record tab lexical written
-  local entry_mode entry_type entry_rest entry_oid hook_file disk_oid literal_hook expected_oid
+  local entry_mode entry_type entry_rest entry_oid hook_file disk_oid literal_hook expected_oid expanded_hooks_path
   hooks_path=$(git --no-replace-objects -C "$REPO" config --get core.hooksPath || true)
   [ -n "$hooks_path" ] || return 0
   hook_dir=$(git --no-replace-objects -C "$REPO" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || \
@@ -190,6 +190,9 @@ verify_push_hook() {
   # Git 2.48.1 对恰好写成 . 的 hooksPath 报 cannot run pre-push 后不退出。
   [ "$hooks_path" != "." ] || \
     die "SAFE_PUSH_HOOK_CHECK_FAILED" "core.hooksPath=. 时 Git 执行不到根目录的 hook（Git 2.48.1 实测报 cannot run pre-push 后不退出）；请写成 ./. 或带目录名的相对路径"
+  # Git 读取 core.hooksPath 时会展开 ~，字面路径按同样的展开结果算。
+  expanded_hooks_path=$(git --no-replace-objects -C "$REPO" config --type=path --get core.hooksPath 2>/dev/null) || \
+    expanded_hooks_path="$hooks_path"
   hook_dir=${hook_dir%/}
   tree_path=""
   case "$hook_dir" in
@@ -197,11 +200,11 @@ verify_push_hook() {
     "$top"/*) tree_path="${hook_dir#"$top"/}/pre-push" ;;
   esac
   # Git 按字面逐级解析 hooksPath，中间目录不存在就静默跳过。
-  case "$hooks_path" in
-    /*) literal_hook="$hooks_path/pre-push" ;;
-    *) literal_hook="$top/$hooks_path/pre-push" ;;
+  case "$expanded_hooks_path" in
+    /*) literal_hook="$expanded_hooks_path/pre-push" ;;
+    *) literal_hook="$top/$expanded_hooks_path/pre-push" ;;
   esac
-  lexical=$(hook_lexical_dir "$hooks_path" "$top")
+  lexical=$(hook_lexical_dir "$expanded_hooks_path" "$top")
   written=$(hook_dir_in_worktree "$lexical" "$top")
   if [ -n "$written" ]; then
     verify_hook_dir_not_redirected "$written" "$top"
