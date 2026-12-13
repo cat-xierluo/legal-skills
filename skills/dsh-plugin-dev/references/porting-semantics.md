@@ -4,7 +4,7 @@
 
 ## 1. 源码定位规律（省一半找源时间）
 
-- **全量实现在 `reference/flopi-candidate/plugins/flopi.<名>/`**；`reference/flopi-main-delta/plugins/flopi.<名>/` 是删减版（常只剩 README/TASKS）。**先去 flopi-candidate**，别在 main-delta 里空转（SuitAgent/星标/超能三片 worker 连续踩出并互传的规律）。
+- **先判定权威源、镜像与同步方向，再按项目任务源找源码。** 有的插件以本仓 `plugins/<名>/` 为权威、独立分发仓经 subtree 单向镜像（合同插件见其 `docs/CONTRACT-COPILOT.md:28-30`）；有的业务插件源自上游 hermes-plugins，按 `docs/UPSTREAM-SYNC.md` 的登记映射做漂移同步，合同插件明确排除（`docs/UPSTREAM-SYNC.md:11`）。`reference/flopi-candidate/` 与 `flopi-main-delta/` 只是既有 `reference/` 布局的一个示例——前者全量、后者常只剩 README/TASKS，缺这两个路径时换按权威源判定继续找，别把「路径不存在」当成「源码不存在」（SuitAgent/星标/超能三片 worker 曾在该布局里互相踩坑）。
 - `reference/` 不可编辑，只读；语义出处**逐条注释锚定**到「文件 + 行号」（如 `plugin_api.py L106-110`）——验收时 PM 抽查锚点，将来对照有据。
 
 ## 2. 平移四原则

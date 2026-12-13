@@ -16,6 +16,7 @@ CDP 截图取证范围为 renderer。工具只能按同名应用匹配时，窗�
 ## 现成实物，先复用
 
 - 通用适配器 `plugins/dsh-evidence-capture/scripts/native-page.mjs`：`connect({port})`、`click`/`fill`/`keyboard`/`setInputFiles`/`screenshot`/`fetch`、`waitForFunction`。
+- 该适配器的目标选择取首个 `type === 'page'` 且 URL 等于 `dsh-app://app/` 的目标，仅核 WebSocket 的协议、主机与端口，未核 `/devtools/page/` 路径；同类同 URL 多目标时会静默取第一个（2026-12-13 只读核对 `connect()`）。按本文合同使用时，由调用方先完成目标唯一性与路径校验，再把端口交给适配器；适配器本身的修复归证据取景台项目。
 - 启动器与业务驱动 `scripts/verify-suitagent-native-parity.py` 和 `scripts/fixtures/suitagent-native-parity/README.md`，入口已见 dsh-plugins `8fc1e611`，工作区隔离与退出阶段样例见 `23d39a66`。使用所选候选的 README 和 `--help`，同批双侧复跑需有两侧的完整 Git 对象。
 
 各插件维护自己的业务样本与通过线。参考上述实物复用启动、就绪和清理步骤，按目标宿主确认支持的参数。
@@ -36,6 +37,7 @@ CDP 截图取证范围为 renderer。工具只能按同名应用匹配时，窗�
 - 在官方 0.2.2-rc.5 的无凭据组合中，欢迎页提供「添加 API Key」→「稍后配置」。用可见入口进入，重启时再次判断。受测驱动区分工作区本就可见、经过欢迎页、欢迎页未完成、目标不唯一和等待超时。
 - 核 `document.visibilityState`、入口可见和点击命中。已渲染的按钮可能被设置遮罩覆盖。遇到首启失败先记录进入路径与清理状态，再按项目已验证的条件复跑。
 - 重载前订阅导航与网络事件，等待新文档加载，再检查控件，防止旧文档先满足断言。
+- 目标选择合同：欢迎页与工作区按 URL 分开计数，同类出现多个目标即终止本轮，不派发任何输入；连接前核对 `webSocketDebuggerUrl` 是同一 loopback 与端口的 `ws:`，且路径为 `/devtools/page/<id>`。检测逻辑可在离线合成目标清单上复演四类场景——欢迎页与工作区共存、同类重复、监听归属不符、正常唯一；离线复演只证明选择逻辑，不证明真实实例。
 
 ## 3. 驱动页面
 
@@ -53,6 +55,7 @@ CDP 截图取证范围为 renderer。工具只能按同名应用匹配时，窗�
 
 - 固定应用字节、候选完整 OID、实际装载路径和夹具摘要。Host 核激活条目、入口身份和受测服务回执。
 - 排查挂载、缓存、构建替换或版本推进时，对照 renderer 实际请求到的字节。重载前订阅 Network，从本轮 `Network.getResponseBody` 取得已捕获响应，从合并响应唯一识别目标模块后比对。只有磁盘包摘要时，明确记录其覆盖范围。
+- 错过首屏网络响应时（如重启回读阶段）改走「已解析脚本」：`Debugger.enable` 后收集 `Debugger.scriptParsed` 中长度足够且 URL 属于应用来源的条目，用 `Debugger.getScriptSource` 取回源码，与安装目录中的工件字节做唯一匹配——恰好一个解析脚本包含完整工件且无重复。SuitAgent 的 `scripts/fixtures/suitagent-native-parity/client-artifact.mjs` 是这一路径的实物。
 
 ## 5. 业务断言与回执
 
@@ -72,4 +75,5 @@ CDP 截图取证范围为 renderer。工具只能按同名应用匹配时，窗�
 ## 出处
 
 - dsh-plugins `plugins/dsh-evidence-capture/evidence/native-rc5-20261031/NOTES.md` 与 `native-keyboard-rc5-20261101/NOTES.md`，实测为官方 `0.2.1-rc.5`。SuitAgent 原生回放与工作区隔离实测为官方 `0.2.2-rc.5`。
+- 2026-12-13 的适配器目标选择与 SuitAgent 监听归属断言、`client-artifact.mjs` 解析脚本匹配为只读核对，来源为 dsh-plugins 仓对应文件；离线合成目标清单复演与适配器修复未执行，标 `NOT_VERIFIED`。
 - 协议参数查 [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/) 及目标运行时支持的协议版本。

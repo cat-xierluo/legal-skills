@@ -117,6 +117,20 @@ DSH_HOME=<隔离目录> ELECTRON_RUN_AS_NODE=1 "$EXE" "$CLI" --profile <名> --n
 
 该启动器执行 `app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js`，以 `manageDesktopProfile: true` 运行，并使用应用自带的 pnpm 11.28.5。实测两个 `link:` 插件更换链接后安装成功，清单与锁文件各只变对应链接。链接路径变化后锁文件记录的 `specifier` 过期，本次用 `--no-frozen-lockfile` 让 pnpm 更新这两条，装完核对锁文件差异只含预期条目。安装前经应用生命周期退出并备份 `package.json`、`pnpm-lock.yaml`、`cordis.patch.yml`；安装后核 `node_modules` 实际解析、客户端字节与原有配置。
 
+### 安装与升级验证（分层固定，2026-12-13 登记）
+
+安装结论要说明核到了哪一层：入口（CLI 或 GUI）、profile 目录（`package.json`、锁文件、patch、`node_modules` 实际解析）、实际装载（Host 激活条目与 client 字节）。只核到入口层不等于已装载。
+
+| 请求 | 启动前固定 | 断言 |
+|---|---|---|
+| 首次装载 | 隔离 `DSH_HOME`+userData、宿主与内嵌运行时版本、待装包完整摘要、一条合成业务数据 | 激活条目、实际解析路径、client 字节摘要、业务结果落盘 |
+| 同一隔离档案升级 | 升级前后两份包摘要与锁文件差异、保留的合成数据 | 实际装载为新字节、旧数据仍可读、锁文件只含预期变更 |
+| 候选写入后旧版回读 | 候选写入的精确路径与摘要、回退目标的旧版摘要 | 回读字节与旧版一致、候选未残留 |
+
+- 已知不支持降级时，写明恢复条件：重建 profile 需要哪些文件、如何回滚锁文件与 patch，不要只写「不支持」。
+- 日常实例与生产 `~/.dsh` 全程不动；验证一律用隔离 home 与 userData。
+- 本节于 2026-12-13 登记。三类请求的隔离环境实跑未执行，标 `NOT_VERIFIED`；已有证据仅覆盖 Desktop 启动器 `plugin install` 的入口层（见上一节 2026-12-12 记录）。
+
 **官方应用 headless 入口配方**（替代 `desktop-cli.js`）：
 
 ```bash
