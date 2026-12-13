@@ -16,8 +16,15 @@
 | [DPD-06 安装和升级验证](#dpd-06-安装和升级验证) | P1 | READY | [隔离装载指南](references/desktop-load-and-isolation.md) |
 | [DPD-07 回归用例的区分能力](#dpd-07-回归用例的区分能力) | P2 | READY | [审查指南](references/iteration-review-lessons.md)及[报告模板](templates/plugin-quality-report.md) |
 | [DPD-08 现有插件接手路径](#dpd-08-现有插件接手路径) | P2 | READY | [开发入口](SKILL.md)第一步 |
+| [DPD-09 Host↔Client 传输合同](#dpd-09-hostclient-传输合同) | P2 | NEXT，接 05 | [Host 要领](references/host-plugin-essentials.md) |
+| [DPD-10 失败终态与证据溯源](#dpd-10-失败终态与证据溯源) | P2 | NEXT，接 07 | [审查指南](references/iteration-review-lessons.md)及[报告模板](templates/plugin-quality-report.md) |
+| [DPD-11 手工内联构建](#dpd-11-手工内联构建) | P2 | NEXT，接 01 | [开发入口](SKILL.md)第 3 步 |
+| [DPD-12 权威源与镜像方向](#dpd-12-权威源与镜像方向) | P2 | READY | [移植语义](references/porting-semantics.md) |
+| [DPD-13 修复矩阵与守卫范围](#dpd-13-修复矩阵与守卫范围) | P3 | NEXT，接 07 | [踩坑日志](references/pitfalls-log.md)及[审查指南](references/iteration-review-lessons.md) |
+| [DPD-14 调度能力快照更正](#dpd-14-调度能力快照更正) | P1 | READY | [官方能力目录](references/official-capabilities.md)与[0.2.2-rc.5 快照](references/harness-facts-022rc5.md) |
+| [DPD-15 发行前包与索引校验](#dpd-15-发行前包与索引校验) | P2 | READY | [开发资料](references/development-sources.md)与[发布检查](SKILL.md) |
 
-首批建议 01、05、06 并行。07、08 可独立准备。01 至 04 共享 [lint.mjs](scripts/lint.mjs) 和 [test-lint.mjs](scripts/test-lint.mjs)，按顺序集成，反例可先独立准备。认领时写明任务号、负责人和工作分支，交回时附提交、验证命令、结果及未验项。由集成者统一回写本表与公共入口。
+首批建议 01、05、06、12、14 并行，07、08、15 可独立准备。01 至 04 共享 [lint.mjs](scripts/lint.mjs) 和 [test-lint.mjs](scripts/test-lint.mjs)，按顺序集成，反例可先独立准备。认领时写明任务号、负责人和工作分支，交回时附提交、验证命令、结果及未验项。由集成者统一回写本表与公共入口。
 
 ### DPD-01 客户端工厂识别
 
@@ -60,11 +67,55 @@
 - 仓库正把开发上下文移到插件根目录，各插件的任务路径并不统一。现有 Skill 只提示把结果写回所属任务源。建议让接手者从项目规则和插件入口定位现行任务、既有设计及验收脚本，再决定本轮改动。
 - 用根目录任务表、嵌套任务表和没有本地入口的三个样本做无旧上下文复演。接手者应能找到实际规则和完整任务卡，区分当前任务与历史记录。未启用文档体系的项目不补建空文件。项目目录清单和业务约束仍由项目维护。
 
+### DPD-09 Host↔Client 传输合同
+
+- 认证桥一类的失败集中在边界：请求与响应 envelope 不稳定、流读取没有上限、状态码未映射、超时或中断后 reader 与 timer 未释放。现有文档只有「有界超时」一句，接手者仍要自己拼合同。
+- 在 Host 要领补一份可照抄的传输合同：请求标识与响应 envelope、分块读取上限、400/408/413/415 的映射、abort 与超时后的资源清理，并保留业务错误与传输错误的分界。
+- 验收：mock transport 断言上述状态码、超时、中断与资源释放，每项先有一个会失败的反例。真实宿主只验一条代表性请求，其余按实际接缝记 `NA` 或 `NOT_VERIFIED`。
+
+### DPD-10 失败终态与证据溯源
+
+- 失败 run 常只剩一句汇总，原始错误码、方法版本与输入无法对账；证据只记显示路径，符号链接与实际落点不一致时难以复现，截图、产物与隔离边界可能说的不是同一轮。
+- 在审查指南加「失败终态可对账」：保留原始错误码、可用时的方法版本与输入摘要、首个驱动链失败。报告模板补 realpath、符号链接关系、mtime 与隔离目录 containment。
+- 验收：用现有复审记录里的 BLOCK 样本复检，能指出文本、产物与隔离边界之间的矛盾；缺字段标 `NOT_VERIFIED`，不补写推测值。
+
+### DPD-11 手工内联构建
+
+- 共享 kit 被手工内联进插件工件时，lint 只核工厂形态与 bare require，未核导入符号是否全部进入闭包，也不核两次构建是否一致。
+- 在开发入口第 3 步补规则：剥离 `import`/`export`、校验所有导入符号在产物闭包内、连续两次构建字节一致；无法静态确认时标 `NOT_VERIFIED`。
+- 验收：缺一个符号的夹具必须失败，完整夹具两次构建哈希相同；对实际产物复核，保留其他规则的结果。
+
+### DPD-12 权威源与镜像方向
+
+- 移植指南把 `reference/flopi-candidate/` 写成普遍的源码定位规则，那是特定仓库布局；缺该路径会被误判为源码不存在。Contract Copilot 以本仓为权威、独立仓为单向镜像，且明确排除在 Hermes 漂移同步之外，两种同步方向不能混为一谈。
+- 改为「先判定权威源、镜像与同步方向，再按项目任务源找源码」，把该路径降为示例；同步方向与漂移检测分开记录。
+- 验收：三组无旧上下文样例（单向镜像、语义平移、缺该路径）均能选对权威源，且不触发同步副作用。
+
+### DPD-13 修复矩阵与守卫范围
+
+- 同族修复常只证明一条执行分支，回退证明的覆盖与空洞没有逐条列出；守卫查询范围小于副作用范围时，越界写入仍会放行。
+- 在踩坑日志与审查指南各补一条：修复按执行分支列矩阵，回退证明记覆盖与空洞；守卫查询范围必须等于副作用范围，并对照受影响的无关对象。
+- 验收：每条规则配一个旧实现会红的反例和一个修复后绿的正例；矩阵缺分支时检查报 `NOT_VERIFIED`。
+
+### DPD-14 调度能力快照更正
+
+- 官方能力目录第 3 项仍写「六种时序选择器」与「到期投递进原会话」。本机 `0.2.2-rc.5` 的 `dsh-schedule` 已列七种 `timing.kind`（多出 `rrule`）与三种目标（复用已有会话、首次投递创建后复用、每次新建）；投递回执只证明指令进入收件箱，执行结果另看接收会话。
+- 保留旧版时点，在当前快照补齐目标种类、Session 创建提供方、重复投递与回执边界，并核 `newSessionIntervalSeconds`、`schedule_conflict` 等实际配置名。
+- 验收：逐条对照安装实物与同版本文档；无运行证据的组合标 `NOT_VERIFIED`，不把文档描述当作已验收行为。
+
+### DPD-15 发行前包与索引校验
+
+- 社区样本普遍把构建与包内容检查接进 `prepack`，现有 Skill 要求核包内容，却没给发行前的最小检查序；官方索引对图标与 `engines.dsh` 也有约束。
+- 补一条发行检查序：在干净目录安装待发包、核外部运行时可用性、核 `engines.dsh` 为合法 SemVer 范围。图标按目标版本核：可选；内联仅 base64 SVG/PNG/JPEG/WebP，解码后不超过 32 KiB，其余须 HTTPS 或索引同源。
+- 验收：对合成包跑检查，缺字段与超限图标分别被拒，合法包通过；不把图标、截图或 README 说成强制字段，具体脚本仍按各仓实际入口。
+
 ### 评估依据与复验
 
 - 本次仅登记任务。基准为 `legal-skills` 的 `origin/main` 提交 `c28d303190f79a672d394f5c79f2267025d724e9`。本轮工作树 `docs/dsh-plugin-dev/iteration-tasks` 由 Codex 维护至任务交接，稀疏检出本技能与只读的 `skills/git-workflow`、`.githooks`。共享入口核读为 0.7.0，源码 0.7.1 的本机采用沿既有安装待办跟踪。
 - 01 至 04 的现状由 Node 24.14.0 定向 CLI 样本核对。在 Skill 根用 `node scripts/lint.mjs <合成插件目录> --json` 复现，修订后跑 `node scripts/test-lint.mjs`。原生与业务侧依据为已有记录和源码，本轮未启动 Desktop 或模型。已核任务索引及引用，独立接手复演能识别首批三项和对应反例。
 - 有项目权限时可查 `dsh-plugins` 的 `fab98e94`。01 对应 `plugins/dsh-suitagent/TASKS.md` 的 045 与 059。05、06 参考 `scripts/fixtures/suitagent-native-parity/` 中的 README、`client-artifact.mjs` 及 `plugins/dsh-evidence-capture/scripts/native-page.mjs`。07 参考筛选复审记录和 `scripts/verify-media-pipeline-web.py`。08 参考项目任务 DSH-027。公开指南和自测用通用场景及合成数据。
+- 09 至 13 来自 2026-12-13 的第二轮只读复核：SuitAgent 的认证桥与证据记录、Contract Copilot 的接入说明与验收记录、本机 `0.2.2-rc.5` 安装实物，以及本机 lint 的合成反例。均未启动 Desktop 或模型；条目按「已见证据 + 可复演验收」写，具体行号以各插件任务源为准。
+- 14、15 的事实直接取自本机 `app.asar`：`dsh-schedule/README.zh.md` 的时序与目标章节、`dsh-plugin-market-index/lib/index.js` 的图标与 `engines` 校验。`app.asar` 的 SHA-256 与既有快照一致。
 
 ## 2026-12-12 Desktop 插件安装入口更正
 
