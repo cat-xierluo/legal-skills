@@ -8,10 +8,10 @@
 
 | 任务 | 优先级 | 状态 | 改动范围 |
 | --- | --- | --- | --- |
-| [DPD-01 客户端工厂识别](#dpd-01-客户端工厂识别) | P1 | READY | lint §5 与自测 |
-| [DPD-02 Host 入口解析](#dpd-02-host-入口解析) | P1 | NEXT，接 01 | lint §3 与自测 |
-| [DPD-03 机器可读结果](#dpd-03-机器可读结果) | P1 | NEXT，接 02 | lint 参数、输出与自测 |
-| [DPD-04 补丁文件检查](#dpd-04-补丁文件检查) | P2 | NEXT，接 03 | lint §2 与自测 |
+| [DPD-01 客户端工厂识别](#dpd-01-客户端工厂识别) | P1 | DONE | lint §5 与自测 |
+| [DPD-02 Host 入口解析](#dpd-02-host-入口解析) | P1 | DONE | lint §3 与自测 |
+| [DPD-03 机器可读结果](#dpd-03-机器可读结果) | P1 | DONE | lint 参数、输出与自测 |
+| [DPD-04 补丁文件检查](#dpd-04-补丁文件检查) | P2 | DONE | lint §2 与自测 |
 | [DPD-05 原生页面回归](#dpd-05-原生页面回归) | P1 | READY | [CDP 指南](references/native-regression-cdp.md) |
 | [DPD-06 安装和升级验证](#dpd-06-安装和升级验证) | P1 | READY | [隔离装载指南](references/desktop-load-and-isolation.md) |
 | [DPD-07 回归用例的区分能力](#dpd-07-回归用例的区分能力) | P2 | READY | [审查指南](references/iteration-review-lessons.md)及[报告模板](templates/plugin-quality-report.md) |
@@ -30,21 +30,25 @@
 
 - 实际构建产物使用 `const module = { exports: {} }`，检查器报缺少构造。合成工厂只切换 `var` 与 `const`，退出码从 0 变为 1。保留 `var`，只将 `return module.exports;` 改为注释，当前仍报 footer 通过。
 - 以自测的 `VALID_ARTIFACT` 为起点。合法的常规、压缩及 `const` 工厂均应通过。裸 ESM、明确缺少构造或返回值的样本应失败，注释和字符串不能充当实现。复杂包装无法确认时标 `NOT_VERIFIED`。复核实际构建产物，保留其他规则的结果。
+- 完成：契约判定改为先抹掉注释与字符串内容再匹配，接受 `var`/`let`/`const` 与工厂形参注入两种构造；引用形式工厂转 `NOT_VERIFIED`。新增五个正反例，自测 75 项通过；SuitAgent、证据取景台、星标三个真实工件的 banner/footer 结果不变。
 
 ### DPD-02 Host 入口解析
 
 - 在 `exports["."]` 中依次写 `import` 和 `default`。只让后者指向已有文件，lint 报通过，Node ESM 选中的文件却不存在。交换两条路径后，lint 又误报失败。
 - 用本地合成包对照 `import.meta.resolve` 和目标文件是否存在，覆盖键序交换、字符串入口及无匹配条件。检查实际选中的入口，不执行被审插件。未支持的条件组合留待人工核对。
+- 完成：`exports["."]` 改为按对象键序取首个命中条件（`node`/`import`，`default` 恒命中），与 Node 的 `PACKAGE_TARGET_RESOLVE` 一致。`import` 指向缺失文件时 FAIL，键序交换后不再误报，只有 `require` 条件时转 `NOT_VERIFIED`。
 
 ### DPD-03 机器可读结果
 
 - 开启 `--json` 后，清单截断或 `--client-source` 缺值均退出 1 且没有 JSON 行。纯 Host 样本终端显示两项 `NA`，JSON 中为零。现有自测只查 JSON，无法证明终端没有误报 `NA`。
 - 保留 `__DSH_LINT_JSON__` 和现有字段，受控成功与失败各输出一条可解析结果。覆盖损坏清单、参数错误、纯 Host 和声明客户端却缺源码。比对退出码、终端与 JSON，区分不适用和缺证据，核对旧调用方仍可读。
+- 完成：结果状态前置，CLI 参数错误、清单损坏与未捕获异常都输出一条带 `error` 的 JSON 并退出 1；`NA` 进 `notApplicable`，与 `NOT_VERIFIED` 分列。旧字段保持原名。
 
 ### DPD-04 补丁文件检查
 
 - `dsh.bundle.patch` 为有序列表时，第二个文件存在与缺失都只得到同一条待人工核对提示。单文件中数字 `id` 与正确包名共存时，只报包名命中、不提 `id` 类型；期望改成「包名命中 + `id` 字段类型另报」，避免认领者把命中本身当缺陷。
 - 按声明顺序逐文件核实路径和存在性，指出缺失文件。区分包名引用、行字段合法性与最终组合能否装载。保留单文件和合法多文件正例，复杂 YAML 无证据时不推断组合成功或失败。
+- 完成：有序列表逐项核存在性，缺失项点名；单文件中数字 `id` 单独告警，包名命中结论不变。列表的组合顺序仍标 `NOT_VERIFIED`，不推断最终装载。
 
 ### DPD-05 原生页面回归
 

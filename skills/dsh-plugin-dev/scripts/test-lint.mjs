@@ -463,6 +463,92 @@ try {
     assertNoFinding(f04b.report, 'FAIL', '指向的文件不存在')
   })
 
+  // DPD-02 条件导出的键序即优先级：import 不得被 default 掩盖
+  const f04c = runLint(cloneValid('f04-cond-order', (root) => {
+    mutatePkg(root, (p) => { delete p.main; p.exports['.'] = { import: './lib/missing.js', default: './lib/index.js' } })
+  }), harnessRoot)
+  ok('DPD-02 import 先于 default：缺失入口必须 FAIL', () => {
+    assertHasFinding(f04c.report, 'FAIL', '指向的文件不存在: ./lib/missing.js')
+  })
+  const f04d = runLint(cloneValid('f04-cond-order-swapped', (root) => {
+    mutatePkg(root, (p) => { delete p.main; p.exports['.'] = { default: './lib/index.js', import: './lib/missing.js' } })
+  }), harnessRoot)
+  ok('DPD-02 default 先于 import：按声明顺序取 default，不误报', () => {
+    assertHasFinding(f04d.report, 'PASS', 'node half 入口存在: ./lib/index.js')
+    assertNoFinding(f04d.report, 'FAIL', '指向的文件不存在')
+  })
+  const f04e = runLint(cloneValid('f04-cond-require-only', (root) => {
+    mutatePkg(root, (p) => { delete p.main; p.exports['.'] = { require: './lib/index.cjs' } })
+  }), harnessRoot)
+  ok('DPD-02 只有 require 条件：ESM 入口转人工', () => {
+    assertHasFinding(f04e.report, 'NOT_VERIFIED', '条件导出')
+    assertNoFinding(f04e.report, 'FAIL', '指向的文件不存在')
+  })
+
+  // DPD-03 机器可读结果：受控失败也输出一条可解析 JSON，NA 与 NOT_VERIFIED 分开
+  const rawRun = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' })
+  const jsonLines = (stdout) => (stdout ?? '').split('\n').filter(line => line.startsWith('__DSH_LINT_JSON__'))
+  const parseJson = (line) => JSON.parse(line.slice('__DSH_LINT_JSON__'.length))
+  const brokenManifest = cloneValid('dpd03-broken-manifest', (root) => {
+    write(path.join(root, 'package.json'), '{oops')
+  })
+  const brokenRun = rawRun([brokenManifest, '--json'])
+  ok('DPD-03 损坏清单：退出 1 且恰有一条 JSON', () => {
+    assert.equal(brokenRun.status, 1)
+    assert.equal(jsonLines(brokenRun.stdout).length, 1)
+    const report = parseJson(jsonLines(brokenRun.stdout)[0])
+    assert.equal(report.error, 'package.json 解析失败')
+    assert.ok(report.fails >= 1)
+  })
+  const badArgRun = rawRun([cloneValid('dpd03-bad-arg'), '--client-source', '--json'])
+  ok('DPD-03 参数错误：退出 1 且恰有一条 JSON', () => {
+    assert.equal(badArgRun.status, 1)
+    assert.equal(jsonLines(badArgRun.stdout).length, 1)
+    assert.match(parseJson(jsonLines(badArgRun.stdout)[0]).error, /--client-source/)
+  })
+  const hostOnly = cloneValid('dpd03-host-only', (root) => {
+    mutatePkg(root, (p) => { delete p.dsh.client; delete p.exports['./client'] })
+    rmSync(path.join(root, 'lib', 'client.js'))
+  })
+  const hostOnlyRun = runLint(hostOnly, harnessRoot)
+  ok('DPD-03 纯 Host：NA 写入 JSON 的 notApplicable', () => {
+    assert.ok(hostOnlyRun.report.notApplicable.some(message => message.includes('无浏览器 half')))
+  })
+  const noClientSource = cloneValid('dpd03-client-no-source', (root) => {
+    rmSync(path.join(root, 'src', 'client'), { recursive: true })
+  })
+  const noClientSourceRun = runLint(noClientSource, harnessRoot)
+  ok('DPD-03 缺源码记 NOT_VERIFIED，不混入 NA', () => {
+    assertHasFinding(noClientSourceRun.report, 'NOT_VERIFIED', '未扫描到 client 源文件')
+    assert.ok(!noClientSourceRun.report.notApplicable.some(message => message.includes('未扫描到 client 源文件')))
+  })
+
+  // DPD-04 补丁文件：列表逐项核实，数字 id 与包名命中分开报
+  const patchListOk = cloneValid('dpd04-patch-list-ok', (root) => {
+    write(path.join(root, 'a.patch.yml'), "- insert:\n    - id: a\n      name: '@test/valid-plugin'\n")
+    write(path.join(root, 'b.patch.yml'), '# second\n')
+    mutatePkg(root, (p) => { p.dsh.bundle.patch = ['./a.patch.yml', './b.patch.yml'] })
+  })
+  const patchListOkRun = runLint(patchListOk, harnessRoot)
+  ok('DPD-04 有序 patch 列表：全部存在时逐项通过', () => {
+    assertHasFinding(patchListOkRun.report, 'PASS', '有序列表 2 项均存在')
+    assertNoFinding(patchListOkRun.report, 'FAIL', '有序列表')
+  })
+  const patchListMissing = cloneValid('dpd04-patch-list-missing', (root) => {
+    mutatePkg(root, (p) => { p.dsh.bundle.patch = ['./cordis.patch.yml', './ghost.patch.yml'] })
+  })
+  const patchListMissingRun = runLint(patchListMissing, harnessRoot)
+  ok('DPD-04 有序 patch 列表：缺失项被点名', () => {
+    assertHasFinding(patchListMissingRun.report, 'FAIL', 'ghost.patch.yml')
+  })
+  const numericIdRun = runLint(cloneValid('dpd04-numeric-id', (root) => {
+    write(path.join(root, 'cordis.patch.yml'), "- insert:\n    - id: 123\n      name: '@test/valid-plugin'\n")
+  }), harnessRoot)
+  ok('DPD-04 数字 id：包名命中照旧，id 类型另报', () => {
+    assertHasFinding(numericIdRun.report, 'PASS', 'patch row 引用了 @test/valid-plugin')
+    assertHasFinding(numericIdRun.report, 'WARN', 'id 写成数字')
+  })
+
   // F05 .js 源纳入扫描：坏主题变量与 CJK 文案在 .js 里同样被抓（同字节 .tsx 对照=invalid 夹具）
   const f05a = runLint(cloneValid('f05-js-source', (root) => {
     rmSync(path.join(root, 'src', 'client', 'index.tsx'))
@@ -564,6 +650,18 @@ try {
     assertHasFinding(compressed.report, 'PASS', 'banner 契约完整')
     assertHasFinding(compressed.report, 'PASS', 'footer 契约完整')
   })
+  for (const [name, artifact, level, finding] of [
+    ['const 工厂', compressedArtifact.replace('var module={exports:{}};', 'const module={exports:{}};'), 'PASS', 'banner 契约完整（load + module/exports 构造）'],
+    ['工厂形参注入', 'window.__ModuleLoader__.load({id:`@test/valid-plugin`,factory:(module, exports)=>{return module.exports}});', 'PASS', 'banner 契约完整（load + 工厂形参注入 module）'],
+    ['注释伪造 return', compressedArtifact.replace('return module.exports', '// return module.exports;\nmodule.exports'), 'FAIL', 'footer 缺 return module.exports'],
+    ['字符串伪造构造', compressedArtifact.replace('var module={exports:{}};', "const note = 'var module = { exports: {} }';"), 'FAIL', 'banner 缺 module/exports 构造'],
+    ['引用形式工厂', 'window.__ModuleLoader__.load({id:`@test/valid-plugin`,factory:buildFactory});', 'NOT_VERIFIED', '无法静态确认'],
+  ]) {
+    const result = runLint(cloneValid('artifact-contract-' + name, (root) => {
+      write(path.join(root, 'lib', 'client.js'), artifact)
+    }), harnessRoot)
+    ok('工件契约：' + name, () => assertHasFinding(result.report, level, finding))
+  }
   for (const [name, artifact, finding] of [
     ['裸 ESM', 'export const render = () => null', 'banner 缺 __ModuleLoader__.load'],
     ['缺 module', compressedArtifact.replace('var module={exports:{}};', ''), 'banner 缺 module/exports 构造'],
