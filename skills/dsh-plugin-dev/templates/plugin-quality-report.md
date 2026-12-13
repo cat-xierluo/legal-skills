@@ -74,6 +74,11 @@ CHANGELOG / DECISIONS / ROADMAP / ARCHITECTURE 与实际改动同步情况：`<�
 | 证据 | 状态 |
 |---|---|
 | 候选、目标宿主、profile、夹具及工件身份 | |
+| 本轮运行编号与输入摘要（旧回执不得代替本轮） | |
+| 证据落点身份：显示路径、realpath、符号链接关系 | |
+| 证据文件 mtime 与本轮时间窗 | |
+| 隔离目录 containment：产物只落本轮隔离目录，未触生产路径 | |
+| 失败 run：原始错误码、方法版本与输入摘要、首个驱动链失败 | |
 | 域层、包构建和静态检查 | |
 | Host 装载及受影响服务、落盘或卸载 | |
 | 合成浏览器 / 真实 Web，各自注明实际或替代传输 | |
@@ -83,6 +88,8 @@ CHANGELOG / DECISIONS / ROADMAP / ARCHITECTURE 与实际改动同步情况：`<�
 | 系统界面、窗口或真实模型，按实际范围 | |
 
 每项填 `PASS` / `FAIL` / `NA` / `NOT_VERIFIED` 和证据位置。观察到的失败、重试与耗时按阶段保留。
+
+证据一致性门：证据文本、截图/产物与隔离边界三者必须指向同一轮——路径对不上（符号链接改指向）、mtime 落在本轮时间窗外、产物落在隔离目录外，均按 `FAIL` 记并说明矛盾点；只缺一项证据记 `NOT_VERIFIED`，不补写推测值。物理约束反例（链接改指向、父目录链接、FIFO）可参照 `dsh-plugins/plugins/dsh-media-pipeline/docs/MP-031-interaction-ranking.md` 的 15b/15d/23d 用例设计。
 
 ## 八、需修复清单
 

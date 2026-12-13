@@ -34,6 +34,18 @@
 - **`dsh-tool-cordis/lib/types/api-catalog.js` 是全量类型声明库**：`PreStepDecision`（:5855）、`ToolRunContext`（:7503）、`ToolDefinition`（:7416，execute 签名即用 ToolRunContext）等都在这里。各包 `README.zh.md` 也常带类型文档（dsh-agent README:85 记 PreStepDecision 形状）。
 - **教训**：包 lib 导出面 grep 不到 ≠ 全树缺失。0.1.2 式 `import { PreStepDecision } from '@deepseek-ai/dsh-agent'` 会失败（类型不在包导出面）——改引 api-catalog 来源或本地声明；先搜 README + api-catalog 再下"不存在"结论（dsh-plugins PR #3 审查修正的实证）。
 
+## Host↔Client 传输合同（exact Fetch 路由）
+
+以下条目取自 dsh-plugins `plugins/dsh-contract-copilot/src/host-api.ts` 的可运行实现；换成自己的传输时逐条对照，缺一项就先补证据再上线。
+
+- **载体**：业务 RPC 走官方认证载体的精确路径（`connection.fetch.register` + `/api/...`），不用通用 `rpc.handle`——0.1.7-rc.2 下它在 Cordis 服务遮蔽时丢调用方 `webServer` 作用域，且每个 `fetch.register` 的 disposer 由插件自己持有（`host-api.ts:60-63` 注释与 `:66-83` 注册）。
+- **请求体**：所有路由声明 `requestBody: 'buffered'`（`:69`、`:76`、`:82`）。需要流式上传时另核宿主对分块读取的支持与上限；仓内无实证，先按 `NOT_VERIFIED` 处理。
+- **传输层状态码**：`content-type` 非 `application/json` 回 `415`（`:96-98`），body 非合法 JSON 回 `400`（`:99-101`）。`408`/`413` 在仓内无实证——网关或宿主若引入，先按目标版本实测再写进合同。
+- **响应 envelope**：`{ type: 'server-response', rpcId, result: { ok, error: { code, message, details } } }`。`rpcId` 必须回显；拿不到可回显的 id 时用 `'invalid-request'` 兜底并让校验失败可对账（`:106-109`）。`method` 与 endpoint 不匹配按 `gateway/bad-request` 处理（`:111-114`）。
+- **业务错误与传输错误分界**：业务失败用插件作用域的 code（如 `contract-copilot/agent-busy` `:138`、`contract-copilot/not-found` `:184`），在统一出口映射成 `rpcFailure`（`:205` 起）；传输形态错误走上面的 HTTP 状态码。业务错误不伪装成传输错误，传输错误也不占用业务 code。
+- **输入上限在域层**：字符串长度、数组项数、确认字段数量等上限由域函数抛 `contract-copilot/bad-request`（`:221`、`:240`、`:263`、`:282`），不靠传输层截断。
+- **流与清理必须同一条 release 链**：SSE 流的心跳 `setInterval` 在 `release` 里 `clearInterval`、退订 store 订阅、移除 abort 监听（`:430-437`）；`request.signal` 的 abort（`:442-443`）与流的 `cancel()`（`:445`）都汇到同一个 `release`。可复演断言：断开 SSE 客户端后，心跳不得再向已关闭的 controller 入队；主动 `cancel()` 后不得残留 interval 或订阅。
+
 ## 0.1.2 → 0.1.7 迁移要点（对照 lint 规范逐项）
 
 | 主题 | 0.1.2 规范 | 0.1.7-rc.2 实测 |

@@ -21,7 +21,48 @@ import { fileURLToPath } from 'node:url'
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const SKILL_DIR = path.resolve(SCRIPT_DIR, '..')
 
+// ── 结果收集（先建状态，CLI 失败路径也要能输出机器可读结果）────────────────
+let fails = 0
+let warns = 0
+let notVerified = 0
+const findings = []
+const notApplicable = []
+let fatal = null
+let resolvedDir = null
+let harnessProvenance = null
+const emit = (level, message) => {
+  findings.push({ level, message })
+  if (level === 'FAIL') { fails += 1; console.log(`  [FAIL] ${message}`) }
+  else if (level === 'WARN') { warns += 1; console.log(`  [WARN] ${message}`) }
+  else if (level === 'NOT_VERIFIED') { notVerified += 1; console.log(`  [NOT_VERIFIED] ${message}`) }
+  else console.log(`  [PASS] ${message}`)
+}
+const fail = (msg) => emit('FAIL', msg)
+const pass = (msg) => emit('PASS', msg)
+const warn = (msg) => emit('WARN', msg)
+const unverifiable = (msg) => emit('NOT_VERIFIED', msg)
+const na = (msg) => { notApplicable.push(msg); console.log(`  [NA] ${msg}`) }
+const emitJson = () => {
+  console.log(`__DSH_LINT_JSON__${JSON.stringify({
+    target: resolvedDir,
+    harness: harnessProvenance,
+    fails,
+    warns,
+    notVerified,
+    notApplicable,
+    findings,
+    error: fatal,
+  })}`)
+}
+process.on('uncaughtException', (error) => {
+  fatal = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+  console.error(error instanceof Error ? (error.stack ?? fatal) : fatal)
+  if (process.argv.includes('--json')) emitJson()
+  process.exit(1)
+})
+
 // ── CLI 参数 ────────────────────────────────────────────────────────────────
+class CliError extends Error {}
 function parseArgv(argv) {
   const parsed = { target: undefined, harnessRoot: undefined, clientSources: [], json: false }
   for (let i = 0; i < argv.length; i += 1) {
@@ -34,8 +75,7 @@ function parseArgv(argv) {
     } else if (arg === '--client-source') {
       const source = argv[i + 1]
       if (source === undefined || source.startsWith('--')) {
-        console.error('--client-source 需要插件内的相对路径')
-        process.exit(1)
+        throw new CliError('--client-source 需要插件内的相对路径')
       }
       parsed.clientSources.push(source)
       i += 1
@@ -48,31 +88,21 @@ function parseArgv(argv) {
   return parsed
 }
 
-const argv = parseArgv(process.argv.slice(2))
-const target = argv.target
-if (target === undefined || !existsSync(target)) {
-  console.error('用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--client-source <插件内源码路径>] [--json]')
+let argv
+try {
+  argv = parseArgv(process.argv.slice(2))
+  if (argv.target === undefined || !existsSync(argv.target)) {
+    throw new CliError('用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--client-source <插件内源码路径>] [--json]')
+  }
+} catch (error) {
+  fatal = error instanceof Error ? error.message : String(error)
+  console.error(fatal)
+  if (process.argv.includes('--json')) emitJson()
   process.exit(1)
 }
+const target = argv.target
 const dir = path.resolve(target)
-
-// ── 结果收集 ────────────────────────────────────────────────────────────────
-let fails = 0
-let warns = 0
-let notVerified = 0
-const findings = []
-const emit = (level, message) => {
-  findings.push({ level, message })
-  if (level === 'FAIL') { fails += 1; console.log(`  [FAIL] ${message}`) }
-  else if (level === 'WARN') { warns += 1; console.log(`  [WARN] ${message}`) }
-  else if (level === 'NOT_VERIFIED') { notVerified += 1; console.log(`  [NOT_VERIFIED] ${message}`) }
-  else console.log(`  [PASS] ${message}`)
-}
-const fail = (msg) => emit('FAIL', msg)
-const pass = (msg) => emit('PASS', msg)
-const warn = (msg) => emit('WARN', msg)
-const unverifiable = (msg) => emit('NOT_VERIFIED', msg)
-const na = (msg) => console.log(`  [NA] ${msg}`)
+resolvedDir = dir
 
 // ── harness 根解析 ──────────────────────────────────────────────────────────
 function readHarnessConfig() {
@@ -201,7 +231,7 @@ const platform = harnessAvailable ? loadPlatformModules(harness.root) : undefine
 const purity = harnessAvailable ? loadPurityPatterns(harness.root) : undefined
 const clientPackages = harnessAvailable ? loadClientPackageIndex(harness.root) : undefined
 
-const harnessProvenance = { root: harness.root, source: harness.source, version: undefined, binVersion: undefined, commit: undefined }
+harnessProvenance = { root: harness.root, source: harness.source, version: undefined, binVersion: undefined, commit: undefined }
 if (harnessAvailable) {
   const rootManifest = readJsonSafe(path.join(harness.root, 'package.json'))
   harnessProvenance.version = typeof rootManifest?.version === 'string' ? rootManifest.version : undefined
@@ -221,8 +251,11 @@ if (harnessAvailable) {
 }
 
 // ── 工具函数 ────────────────────────────────────────────────────────────────
-/** 逐字符剥离 JS/TS 注释（字符串/模板/正则感知），供产物与源码扫描用。 */
-function stripJsComments(code) {
+/**
+ * 逐字符剥离 JS/TS 注释（字符串/模板/正则感知），供产物与源码扫描用。
+ * blankLiterals=true 时同时抹掉字符串与模板的内容，只留引号，用于判定「实现是否真的存在」。
+ */
+function stripJsComments(code, blankLiterals = false) {
   let out = ''
   let i = 0
   const n = code.length
@@ -245,8 +278,8 @@ function stripJsComments(code) {
       out += ch
       i += 1
       while (i < n) {
-        if (code[i] === '\\') { out += code.slice(i, i + 2); i += 2; continue }
-        out += code[i]
+        if (code[i] === '\\') { out += blankLiterals ? '  ' : code.slice(i, i + 2); i += 2; continue }
+        out += blankLiterals ? (code[i] === '\n' ? '\n' : ' ') : code[i]
         if (code[i] === quote || code[i] === '\n') { i += 1; break }
         i += 1
       }
@@ -257,8 +290,8 @@ function stripJsComments(code) {
       out += ch
       i += 1
       while (i < n) {
-        if (code[i] === '\\') { out += code.slice(i, i + 2); i += 2; continue }
-        out += code[i]
+        if (code[i] === '\\') { out += blankLiterals ? '  ' : code.slice(i, i + 2); i += 2; continue }
+        out += blankLiterals ? (code[i] === '\n' ? '\n' : ' ') : code[i]
         if (code[i] === '`') { i += 1; break }
         i += 1
       }
@@ -615,7 +648,9 @@ try {
   pass(`name = ${pkg.name}`)
 } catch (error) {
   fail(`package.json 解析失败: ${error instanceof Error ? error.message : String(error)}`)
+  fatal = 'package.json 解析失败'
   console.log(`\n结论: ${fails} FAIL / ${warns} WARN / ${notVerified} NOT_VERIFIED — 修复后重跑`)
+  if (argv.json) emitJson()
   process.exit(fails)
 }
 
@@ -658,8 +693,23 @@ if (typeof bundlePatch === 'string') {
     } else {
       fail(`cordis.patch.yml 中未找到 ${pkg.name} 的有效声明行（row name 不一致则 Loader 解析不到）`)
     }
+    const numericIds = nonComment.split('\n')
+      .map(line => line.match(/^\s*(?:-\s*)?id\s*:\s*['"]?(\d+)['"]?\s*(?:#.*)?$/))
+      .filter(match => match !== null)
+      .map(match => match[1])
+    if (numericIds.length > 0) {
+      warn(`patch row 的 id 写成数字 ${numericIds.join(', ')}——声明值应为字符串，按目标宿主核对是否被接受`)
+    }
   } else fail(`dsh.bundle.patch 指向的文件不存在: ${bundlePatch}`)
 } else if (Array.isArray(bundlePatch)) {
+  const missing = bundlePatch.filter(entry => typeof entry !== 'string' || !existsSync(path.join(dir, entry)))
+  if (bundlePatch.length === 0) {
+    fail('dsh.bundle.patch 是空数组——宿主不会装载任何条目')
+  } else if (missing.length > 0) {
+    fail(`dsh.bundle.patch 有序列表中有 ${missing.length} 项不可用（缺失或非字符串）: ${missing.map(String).join(', ')}`)
+  } else {
+    pass(`dsh.bundle.patch 有序列表 ${bundlePatch.length} 项均存在`)
+  }
   unverifiable('dsh.bundle.patch 使用有序文件列表，按目标宿主的组合顺序核对各文件及包内入口')
 } else {
   warn('无 dsh.bundle 声明（纯库可忽略；插件必须有）')
@@ -667,39 +717,37 @@ if (typeof bundlePatch === 'string') {
 
 // ══ §3 exports["."] ═══════════════════════════════════════════════════════
 console.log('\n§ 3 exports["."]')
-/** 按 Node 语义解析 exports["."]：字符串 / default / node>import>require>default 条件 / fallback 数组。
- *  无法机械解析的条件形态返回 undefined——调用方转 NOT_VERIFIED，不误判 FAIL 也不出假 PASS。 */
-function resolveDotExportValue(spec, depth = 0) {
+/** 按 Node ESM 语义解析 exports["."]：对象按键的声明顺序取首个命中条件（node/import，default 恒命中），
+ *  数组取首个可解析项，字符串直接返回。未识别条件返回 undefined——调用方转 NOT_VERIFIED，
+ *  不误判 FAIL 也不出假 PASS。键序即优先级，与 Node 的 PACKAGE_TARGET_RESOLVE 一致。
+ *  只按 ESM 语义取条件（node/import/default），不并入 require：CJS 入口需按包的 type 另行核对。 */
+function resolveDotExportValue(spec, conditions, depth = 0) {
   if (depth > 6 || spec === null || spec === undefined) return undefined
   if (typeof spec === 'string') return spec
   if (Array.isArray(spec)) {
     for (const item of spec) {
-      const r = resolveDotExportValue(item, depth + 1)
+      const r = resolveDotExportValue(item, conditions, depth + 1)
       if (r !== undefined) return r
     }
     return undefined
   }
   if (typeof spec === 'object') {
-    if (Object.prototype.hasOwnProperty.call(spec, 'default')) {
-      const r = resolveDotExportValue(spec.default, depth + 1)
+    for (const key of Object.keys(spec)) {
+      if (key !== 'default' && !conditions.has(key)) continue
+      const r = resolveDotExportValue(spec[key], conditions, depth + 1)
       if (r !== undefined) return r
-    }
-    for (const cond of ['node', 'import', 'require', 'default']) {
-      if (cond !== 'default' && Object.prototype.hasOwnProperty.call(spec, cond)) {
-        const r = resolveDotExportValue(spec[cond], depth + 1)
-        if (r !== undefined) return r
-      }
     }
     return undefined
   }
   return undefined
 }
+const NODE_ESM_CONDITIONS = new Set(['node', 'import'])
 const dotExportRaw = typeof pkg.exports === 'string'
   ? pkg.exports
   : (pkg.exports !== null && typeof pkg.exports === 'object' && !Array.isArray(pkg.exports) ? pkg.exports['.'] : undefined)
 let mainExport
 if (dotExportRaw !== undefined) {
-  const resolvedEntry = resolveDotExportValue(dotExportRaw)
+  const resolvedEntry = resolveDotExportValue(dotExportRaw, NODE_ESM_CONDITIONS)
   if (typeof resolvedEntry === 'string') mainExport = resolvedEntry
   else {
     unverifiable('exports["."] 为无法机械解析的条件导出形态——入口转人工（可 node --input-type=module -e \'import("<pkg>").then(...)\' 验证）')
@@ -784,11 +832,21 @@ if (clientDecl !== undefined) {
       if (clientFile.endsWith('.cjs')) fail('工件后缀是 .cjs——registry 只认 exports 指向路径；"type":"module" 包需 outExtensions 强制 .js')
       else pass('工件后缀 .js')
       artifactText = readFileSync(clientFile, 'utf8')
-      const head = artifactText.slice(0, 4000)
-      const tail = artifactText.slice(-2000)
-      if (!/window\s*\.\s*__ModuleLoader__\s*\.\s*load\s*\(/.test(head)) fail('banner 缺 __ModuleLoader__.load（非 closure-factory 工件）')
-      else if (!/\bvar\s+module\s*=\s*\{\s*exports\s*:\s*\{\s*\}\s*\}/.test(head)) fail('banner 缺 module/exports 构造（浏览器端会 exports is not defined）')
-      else pass('banner 契约完整（load + module/exports 构造）')
+      // 契约判定前抹掉注释与字面量内容：注释或字符串里的同形文本不能充当实现
+      const contractText = stripJsComments(artifactText, true)
+      const head = contractText.slice(0, 4000)
+      const tail = contractText.slice(-2000)
+      const loaderCalled = /window\s*\.\s*__ModuleLoader__\s*\.\s*load\s*\(/.test(head)
+      const constructsModule = /\b(?:var|let|const)\s+module\s*=\s*\{\s*exports\s*:\s*\{\s*\}\s*\}/.test(head)
+      const factoryInjectsModule = /factory\s*:\s*\(\s*module\b/.test(head)
+        || /factory\s*:\s*(?:async\s+)?function\s*\(\s*module\b/.test(head)
+      if (!loaderCalled) {
+        if (/^\s*(?:import|export)\s/m.test(contractText)) fail('banner 缺 __ModuleLoader__.load（裸 ESM 工件，缺工厂包装）')
+        else fail('banner 缺 __ModuleLoader__.load（非 closure-factory 工件）')
+      } else if (constructsModule) pass('banner 契约完整（load + module/exports 构造）')
+      else if (factoryInjectsModule) pass('banner 契约完整（load + 工厂形参注入 module）')
+      else if (/factory\s*:\s*[A-Za-z_$][A-Za-z0-9_$]*\s*[,})\]]/.test(head)) unverifiable('banner 以引用形式提供工厂，module/exports 构造无法静态确认——按实际加载核对')
+      else fail('banner 缺 module/exports 构造（浏览器端会 exports is not defined）')
       if (!/\breturn\s+module\s*\.\s*exports\b\s*(?:;|(?=\}|\r?\n|$))/.test(tail)) fail('footer 缺 return module.exports')
       else pass('footer 契约完整')
 
@@ -1041,15 +1099,6 @@ if (docHits.length > 0) {
 console.log(`\n结论: ${fails} FAIL / ${warns} WARN / ${notVerified} NOT_VERIFIED${fails === 0 ? ' — §1 机械层通过' : ' — 修复后重跑'}`)
 console.log('人工续做: §2 事实溯源 / §3 契约清单 / §4 文档 / §5 候选绑定验收（见 SKILL.md）')
 
-if (argv.json) {
-  console.log(`__DSH_LINT_JSON__${JSON.stringify({
-    target: dir,
-    harness: harnessProvenance,
-    fails,
-    warns,
-    notVerified,
-    findings,
-  })}`)
-}
-process.exit(fails)
+if (argv.json) emitJson()
+process.exit(fatal === null ? fails : 1)
 

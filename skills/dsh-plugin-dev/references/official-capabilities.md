@@ -43,8 +43,9 @@
 ### #3 持久定时调度——`packages/schedule`（2026-09-30 核查 0.1.7-rc.2；2026-10-15 复核 0.2.0-rc.2 ANCHOR_OK）
 
 - **结论**：Host 拥有的持久提醒/定时任务（`ScheduleService`，Typert Remote）：六种时序选择器（`after_seconds`/`at`/`every_seconds`≥60s/`daily`/`weekly`/五字段 Vixie cron，显式 IANA 时区，cron 最小 1 分钟）；**跨 Host 重启持久化**（storage-domain 后端）；管理面完整（模型工具 schedule_create/list/update/delete + Remote catalog 跨会话巡检 + history 游标分页）。
-- **关键边界**：**交付 = 到期以 follow-up 消息投递进原会话触发 agent turn**——每火一次是一次模型成本；不是零模型定时作业。会话归档被活跃提醒阻止，停止即全删。update 是整记录 compare-and-set（`schedule_conflict` 冲突不覆盖）。
+- **关键边界（0.2.0-rc.2 及更早）**：**交付 = 到期以 follow-up 消息投递进原会话触发 agent turn**——每火一次是一次模型成本；不是零模型定时作业。会话归档被活跃提醒阻止，停止即全删。update 是整记录 compare-and-set（`schedule_conflict` 冲突不覆盖）。0.2.2-rc.5 起目标语义已变，见下条。
 - **组合前提（0.2.0-rc.2）**：`static inject = ['agents','sessions','tools','storageDomain','sessionController','sessionPersistence']`（`dsh-schedule/lib/index.js:2590-2597`）。该基线使用 Host Web 组合。`static Config` 包含 `deliveryHistoryDays`、`deliveryHistoryRecords`（`:2598-2601`）。新版的直接注入与配置变化见 [0.2.2-rc.5](harness-facts-022rc5.md)；投递及工具接入按实际组合复验。
+- **0.2.2-rc.5 快照（2026-12-13 读安装包 README，未做运行验证）**：`timing.kind` 扩为七种——`after`/`at`/`every`/`daily`/`weekly`/`cron`/`rrule`（`dsh-schedule/README.zh.md:64`），模型工具引导走 RRULE，Web 自定义编辑器接受带显式时区的五字段 cron。投递目标改为三种：`session` 复用已有会话、默认 `new_once` 预留后复用、`new` 每次投递新建（`:72`）；新建目标需要 Session 创建提供方，`new` 目标受 `newSessionIntervalSeconds`（默认 60s）约束（`:60`）。**投递与确认是独立提交，投递至少一次，回执只证明收件箱持久化、不证明执行**（`:281`）——回执数不等于执行数。会话冲突仍报 `schedule_conflict`（`:74`）。旧「投递进原会话」的口径只适用 `session` 目标；选型时先确认目标语义与新建成本。
 - **消费者取舍模板**（星标 G06 先例）：定时「agent 任务」用 schedule + 专用会话（得编排/重试，有模型成本）；零模型定时拉取只能插件内 host 存活期 timer（不持久、host 退出即停）。两者语义不同，立项时按需选。
 - 证据：dsh-plugins `docs/research/2026-09-30-dsh003-jobs-schedule-capability.md`（DSH-003 缺口登记第 3 项判定：剩余空档仅「零模型持久定时作业」，出现再立项）。
 

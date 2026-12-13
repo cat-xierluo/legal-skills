@@ -8,106 +8,123 @@
 
 | 任务 | 优先级 | 状态 | 改动范围 |
 | --- | --- | --- | --- |
-| [DPD-01 客户端工厂识别](#dpd-01-客户端工厂识别) | P1 | READY | lint §5 与自测 |
-| [DPD-02 Host 入口解析](#dpd-02-host-入口解析) | P1 | NEXT，接 01 | lint §3 与自测 |
-| [DPD-03 机器可读结果](#dpd-03-机器可读结果) | P1 | NEXT，接 02 | lint 参数、输出与自测 |
-| [DPD-04 补丁文件检查](#dpd-04-补丁文件检查) | P2 | NEXT，接 03 | lint §2 与自测 |
-| [DPD-05 原生页面回归](#dpd-05-原生页面回归) | P1 | READY | [CDP 指南](references/native-regression-cdp.md) |
-| [DPD-06 安装和升级验证](#dpd-06-安装和升级验证) | P1 | READY | [隔离装载指南](references/desktop-load-and-isolation.md) |
-| [DPD-07 回归用例的区分能力](#dpd-07-回归用例的区分能力) | P2 | READY | [审查指南](references/iteration-review-lessons.md)及[报告模板](templates/plugin-quality-report.md) |
-| [DPD-08 现有插件接手路径](#dpd-08-现有插件接手路径) | P2 | READY | [开发入口](SKILL.md)第一步 |
-| [DPD-09 Host↔Client 传输合同](#dpd-09-hostclient-传输合同) | P2 | NEXT，接 05 | [Host 要领](references/host-plugin-essentials.md) |
-| [DPD-10 失败终态与证据溯源](#dpd-10-失败终态与证据溯源) | P2 | NEXT，接 07 | [审查指南](references/iteration-review-lessons.md)及[报告模板](templates/plugin-quality-report.md) |
-| [DPD-11 手工内联构建](#dpd-11-手工内联构建) | P2 | NEXT，接 01 | [开发入口](SKILL.md)第 3 步 |
-| [DPD-12 权威源与镜像方向](#dpd-12-权威源与镜像方向) | P2 | READY | [移植语义](references/porting-semantics.md) |
-| [DPD-13 修复矩阵与守卫范围](#dpd-13-修复矩阵与守卫范围) | P3 | NEXT，接 07 | [踩坑日志](references/pitfalls-log.md)及[审查指南](references/iteration-review-lessons.md) |
-| [DPD-14 调度能力快照更正](#dpd-14-调度能力快照更正) | P1 | READY | [官方能力目录](references/official-capabilities.md)与[0.2.2-rc.5 快照](references/harness-facts-022rc5.md) |
-| [DPD-15 发行前包与索引校验](#dpd-15-发行前包与索引校验) | P2 | READY | [开发资料](references/development-sources.md)与[发布检查](SKILL.md) |
+| [DPD-01 客户端工厂识别](#dpd-01-客户端工厂识别) | P1 | DONE | lint §5 与自测 |
+| [DPD-02 Host 入口解析](#dpd-02-host-入口解析) | P1 | DONE | lint §3 与自测 |
+| [DPD-03 机器可读结果](#dpd-03-机器可读结果) | P1 | DONE | lint 参数、输出与自测 |
+| [DPD-04 补丁文件检查](#dpd-04-补丁文件检查) | P2 | DONE | lint §2 与自测 |
+| [DPD-05 原生页面回归](#dpd-05-原生页面回归) | P1 | DONE | [CDP 指南](references/native-regression-cdp.md) |
+| [DPD-06 安装和升级验证](#dpd-06-安装和升级验证) | P1 | DONE | [隔离装载指南](references/desktop-load-and-isolation.md) |
+| [DPD-07 回归用例的区分能力](#dpd-07-回归用例的区分能力) | P2 | DONE | [审查指南](references/iteration-review-lessons.md)及[报告模板](templates/plugin-quality-report.md) |
+| [DPD-08 现有插件接手路径](#dpd-08-现有插件接手路径) | P2 | DONE | [开发入口](SKILL.md)第一步 |
+| [DPD-09 Host↔Client 传输合同](#dpd-09-hostclient-传输合同) | P2 | DONE | [Host 要领](references/host-plugin-essentials.md) |
+| [DPD-10 失败终态与证据溯源](#dpd-10-失败终态与证据溯源) | P2 | DONE | [审查指南](references/iteration-review-lessons.md)及[报告模板](templates/plugin-quality-report.md) |
+| [DPD-11 手工内联构建](#dpd-11-手工内联构建) | P2 | DONE | [开发入口](SKILL.md)第 3 步 |
+| [DPD-12 权威源与镜像方向](#dpd-12-权威源与镜像方向) | P2 | DONE | [移植语义](references/porting-semantics.md) |
+| [DPD-13 修复矩阵与守卫范围](#dpd-13-修复矩阵与守卫范围) | P3 | DONE | [踩坑日志](references/pitfalls-log.md)及[审查指南](references/iteration-review-lessons.md) |
+| [DPD-14 调度能力快照更正](#dpd-14-调度能力快照更正) | P1 | DONE | [官方能力目录](references/official-capabilities.md)与[0.2.2-rc.5 快照](references/harness-facts-022rc5.md) |
+| [DPD-15 发行前包与索引校验](#dpd-15-发行前包与索引校验) | P2 | DONE | [开发资料](references/development-sources.md)与[发布检查](SKILL.md) |
 
 首批建议 01、05、06、12、14 并行，07、08、15 可独立准备。01 至 04 共享 [lint.mjs](scripts/lint.mjs) 和 [test-lint.mjs](scripts/test-lint.mjs)，按顺序集成，反例可先独立准备。认领时写明任务号、负责人和工作分支，交回时附提交、验证命令、结果及未验项。由集成者统一回写本表与公共入口。
+
+状态口径：`DONE` 指本轮可交付的检查或文档已完成；各节末尾列出的 `NOT_VERIFIED` 是未实跑范围，不计入完成线，后续按需另起实机验证。
 
 ### DPD-01 客户端工厂识别
 
 - 实际构建产物使用 `const module = { exports: {} }`，检查器报缺少构造。合成工厂只切换 `var` 与 `const`，退出码从 0 变为 1。保留 `var`，只将 `return module.exports;` 改为注释，当前仍报 footer 通过。
 - 以自测的 `VALID_ARTIFACT` 为起点。合法的常规、压缩及 `const` 工厂均应通过。裸 ESM、明确缺少构造或返回值的样本应失败，注释和字符串不能充当实现。复杂包装无法确认时标 `NOT_VERIFIED`。复核实际构建产物，保留其他规则的结果。
+- 完成：契约判定改为先抹掉注释与字符串内容再匹配，接受 `var`/`let`/`const` 与工厂形参注入两种构造；引用形式工厂转 `NOT_VERIFIED`。新增五个正反例，自测 75 项通过；SuitAgent、证据取景台、星标三个真实工件的 banner/footer 结果不变。
 
 ### DPD-02 Host 入口解析
 
 - 在 `exports["."]` 中依次写 `import` 和 `default`。只让后者指向已有文件，lint 报通过，Node ESM 选中的文件却不存在。交换两条路径后，lint 又误报失败。
 - 用本地合成包对照 `import.meta.resolve` 和目标文件是否存在，覆盖键序交换、字符串入口及无匹配条件。检查实际选中的入口，不执行被审插件。未支持的条件组合留待人工核对。
+- 完成：`exports["."]` 改为按对象键序取首个命中条件（`node`/`import`，`default` 恒命中），与 Node 的 `PACKAGE_TARGET_RESOLVE` 一致。`import` 指向缺失文件时 FAIL，键序交换后不再误报，只有 `require` 条件时转 `NOT_VERIFIED`。
 
 ### DPD-03 机器可读结果
 
 - 开启 `--json` 后，清单截断或 `--client-source` 缺值均退出 1 且没有 JSON 行。纯 Host 样本终端显示两项 `NA`，JSON 中为零。现有自测只查 JSON，无法证明终端没有误报 `NA`。
 - 保留 `__DSH_LINT_JSON__` 和现有字段，受控成功与失败各输出一条可解析结果。覆盖损坏清单、参数错误、纯 Host 和声明客户端却缺源码。比对退出码、终端与 JSON，区分不适用和缺证据，核对旧调用方仍可读。
+- 完成：结果状态前置，CLI 参数错误、清单损坏与未捕获异常都输出一条带 `error` 的 JSON 并退出 1；`NA` 进 `notApplicable`，与 `NOT_VERIFIED` 分列。旧字段保持原名。
 
 ### DPD-04 补丁文件检查
 
 - `dsh.bundle.patch` 为有序列表时，第二个文件存在与缺失都只得到同一条待人工核对提示。单文件中数字 `id` 与正确包名共存时，只报包名命中、不提 `id` 类型；期望改成「包名命中 + `id` 字段类型另报」，避免认领者把命中本身当缺陷。
 - 按声明顺序逐文件核实路径和存在性，指出缺失文件。区分包名引用、行字段合法性与最终组合能否装载。保留单文件和合法多文件正例，复杂 YAML 无证据时不推断组合成功或失败。
+- 完成：有序列表逐项核存在性，缺失项点名；单文件中数字 `id` 单独告警，包名命中结论不变。列表的组合顺序仍标 `NOT_VERIFIED`，不推断最终装载。
 
 ### DPD-05 原生页面回归
 
 - 指南要求工作区唯一，但所引适配器中有取首个匹配页的实现。先核调用方是否已经消除歧义。另有驱动能从已解析脚本核对实际载入，适用于错过首屏网络响应的场景。
 - 离线用合成目标清单区分欢迎页与工作区共存、重复工作区、监听归属不符。歧义时不派发输入。用正常、旧版、重复模块验证载入判断。
 - 实机前确认驱动入口、隔离实例归属与预期工件摘要。保留首轮失败，按需记录启动、操作、重启和退出耗时。页面通过与异常退出分别记账，未实跑的桌面操作标 `NOT_VERIFIED`。Skill 维护通用选路与取证方法，驱动修复和具体超时排查留给对应项目。
+- 完成：CDP 指南补目标选择合同（唯一性、`/devtools/page/<id>` 路径、loopback 与 PID 归属）、离线合成目标清单的四类复演场景，以及错过首屏网络响应时的「已解析脚本」匹配路径。适配器 `native-page.mjs` 的 `.find()` 缺陷登记在案，修复归证据取景台项目。离线复演与实机执行 `NOT_VERIFIED`。
 
 ### DPD-06 安装和升级验证
 
 - 0.7.1 已更正 Desktop 自带启动器与通用 CLI 的适用范围。接续时核对实际加载的 Skill 快照、目标宿主、安装入口与插件产物，指出哪一层仍在使用旧版本。
 - 先让无旧上下文的 Agent 分别处理首次装载、同一隔离档案升级、候选写入后旧版回读三种请求。实跑前固定新旧包版本、摘要及一份合成记录。核对每阶段载入的字节和持久数据，已知不支持降级时写明恢复条件。仅在真实隔离环境跑过的步骤可记为宿主通过。保持日常实例与配置不动。
+- 完成：隔离装载指南新增「安装与升级验证」一节，按入口、profile 目录、实际装载三层分别写固定项与断言，覆盖首次装载、同档案升级、旧版回读三种请求，并写明降级恢复条件与日常实例零接触。三类请求的隔离环境实跑 `NOT_VERIFIED`。
 
 ### DPD-07 回归用例的区分能力
 
 - 真实复审发现两种筛选条件恰好产生相同结果，错接后测试仍绿。把这一经验提炼成一条通用检查，保留审查指南的简短形式。
 - 只改一条合成记录，让两个条件返回不同对象。故意错接时用例应失败，正确实现通过。另核同样内容、不同运行编号的旧回执不能证明本轮成功。用报告模板记录候选、运行编号、输入和关键断言。
+- 完成：审查指南加「用例要能区分语义」，报告模板补运行编号与输入摘要字段。合成复演（本轮 `/tmp` 临时脚本，未留仓）：两条件筛出同一集合时错接不被发现（假绿），换成一条差异记录后错接被抓；旧回执不得代替本轮。
 
 ### DPD-08 现有插件接手路径
 
 - 仓库正把开发上下文移到插件根目录，各插件的任务路径并不统一。现有 Skill 只提示把结果写回所属任务源。建议让接手者从项目规则和插件入口定位现行任务、既有设计及验收脚本，再决定本轮改动。
 - 用根目录任务表、嵌套任务表和没有本地入口的三个样本做无旧上下文复演。接手者应能找到实际规则和完整任务卡，区分当前任务与历史记录。未启用文档体系的项目不补建空文件。项目目录清单和业务约束仍由项目维护。
+- 完成：开发入口第 1 步写明「先找现行任务、既有设计与验收脚本，再决定改动」，并说明任务路径不统一、不补建空文件。三样本的无旧上下文复演尚未执行，`NOT_VERIFIED`。
 
 ### DPD-09 Host↔Client 传输合同
 
 - 认证桥一类的失败集中在边界：请求与响应 envelope 不稳定、流读取没有上限、状态码未映射、超时或中断后 reader 与 timer 未释放。现有文档只有「有界超时」一句，接手者仍要自己拼合同。
 - 在 Host 要领补一份可照抄的传输合同：请求标识与响应 envelope、分块读取上限、400/408/413/415 的映射、abort 与超时后的资源清理，并保留业务错误与传输错误的分界。
 - 验收：mock transport 断言上述状态码、超时、中断与资源释放，每项先有一个会失败的反例。真实宿主只验一条代表性请求，其余按实际接缝记 `NA` 或 `NOT_VERIFIED`。
+- 完成：Host 要领新增「Host↔Client 传输合同（exact Fetch 路由）」，逐条给出载体、请求体、状态码、envelope、错误分界、域层上限与 release 链，均引用 `dsh-contract-copilot/src/host-api.ts` 行号。`408`/`413` 与分块读取上限仓内无实证，已标 `NOT_VERIFIED`。
 
 ### DPD-10 失败终态与证据溯源
 
 - 失败 run 常只剩一句汇总，原始错误码、方法版本与输入无法对账；证据只记显示路径，符号链接与实际落点不一致时难以复现，截图、产物与隔离边界可能说的不是同一轮。
 - 在审查指南加「失败终态可对账」：保留原始错误码、可用时的方法版本与输入摘要、首个驱动链失败。报告模板补 realpath、符号链接关系、mtime 与隔离目录 containment。
 - 验收：用 `dsh-plugins` 既有复审记录里的 BLOCK 样本复检（具体提交见本节末的证据索引），能指出文本、产物与隔离边界之间的矛盾；缺字段标 `NOT_VERIFIED`，不补写推测值。
+- 完成：审查指南加「失败终态可对账」，报告模板补 realpath、符号链接关系、mtime、隔离 containment 与失败 run 字段，并加证据一致性门。仓内未找到字面 BLOCK 样本，改以 `pitfalls-log` 的证据纪律行与 `MP-031-interaction-ranking.md` 的物理约束用例为参照。
 
 ### DPD-11 手工内联构建
 
 - 共享 kit 被手工内联进插件工件时，lint 只核工厂形态与 bare require，未核导入符号是否全部进入闭包，也不核两次构建是否一致。
 - 在开发入口第 3 步补规则：剥离 `import`/`export`、校验所有导入符号在产物闭包内、连续两次构建字节一致；无法静态确认时标 `NOT_VERIFIED`。
 - 验收：缺一个符号的夹具必须失败，完整夹具两次构建哈希相同；对实际产物复核，保留其他规则的结果。
+- 完成：开发入口第 3 步补内联构建规则。合成复演（本轮 `/tmp` 临时脚本，未留仓）：缺 `beta` 定义的产物被识别，同一输入两次构建字节一致。真实构建链（SuitAgent `build-client.mjs`）未在本轮重跑，`NOT_VERIFIED`。
 
 ### DPD-12 权威源与镜像方向
 
 - 移植指南把 `reference/flopi-candidate/` 写成普遍的源码定位规则，那是特定仓库布局；缺该路径时现行写法没有后备查找入口。Contract Copilot 以本仓为权威、独立仓为单向镜像，且明确排除在 Hermes 漂移同步之外，两种同步方向不能混为一谈。
 - 改为「先判定权威源、镜像与同步方向，再按项目任务源找源码」，把该路径降为示例；同步方向与漂移检测分开记录。
 - 验收：三组无旧上下文样例（单向镜像、语义平移、缺该路径）均能选对权威源，且不触发同步副作用。
+- 完成：移植语义 §1 改为「先判定权威源、镜像与同步方向」，`reference/flopi-candidate/` 降为布局示例，并区分本仓权威、subtree 单向镜像与 Hermes 漂移同步三种情形。三组样例复演 `NOT_VERIFIED`。
 
 ### DPD-13 修复矩阵与守卫范围
 
 - 同族修复常只证明一条执行分支，回退证明的覆盖与空洞没有逐条列出；守卫查询范围小于副作用范围时，越界写入仍会放行。
 - 在踩坑日志与审查指南各补一条：修复按执行分支列矩阵，回退证明记覆盖与空洞；守卫查询范围必须等于副作用范围，并对照受影响的无关对象。
 - 验收：每条规则配一个旧实现会红的反例和一个修复后绿的正例；矩阵缺分支时检查报 `NOT_VERIFIED`。
+- 完成：踩坑日志加「同族修复只证一条分支」一行（分支 × 用例 × 回退结果矩阵），审查指南加「守卫范围等于副作用范围」。两处均为既有实证的归纳，未新增运行证据。
 
 ### DPD-14 调度能力快照更正
 
 - 官方能力目录第 3 项仍写「六种时序选择器」与「到期投递进原会话」。本机 `0.2.2-rc.5` 的 `dsh-schedule` 已列七种 `timing.kind`（多出 `rrule`）与三种目标（复用已有会话、首次投递创建后复用、每次新建）；投递回执只证明指令进入收件箱，执行结果另看接收会话。
 - 保留旧版时点，在当前快照补齐目标种类、Session 创建提供方、重复投递与回执边界，并核 `newSessionIntervalSeconds`、`schedule_conflict` 等实际配置名。
 - 验收：逐条对照安装实物与同版本文档；无运行证据的组合标 `NOT_VERIFIED`，不把文档描述当作已验收行为。
+- 完成：官方能力目录 #3 保留旧版时点，另起 0.2.2-rc.5 快照条目，写明七种 `timing.kind`、三种投递目标、`newSessionIntervalSeconds`、`schedule_conflict` 与「回执只证收件箱、投递至少一次」；`harness-facts-022rc5.md` 的调度行同步。调度行为未做运行验证。
 
 ### DPD-15 发行前包与索引校验
 
 - 多个社区样本（如 DSH Market、DSH Docs）把构建与包内容检查接进 `prepack`，现有 Skill 要求核包内容，却没给发行前的最小检查序；官方索引对图标与 `engines.dsh` 也有约束。
 - 补一条发行检查序：在干净目录安装待发包、核外部运行时可用性、核 `engines.dsh` 为合法 SemVer 范围。图标按目标版本核：可选；内联仅 base64 SVG/PNG/JPEG/WebP，解码后不超过 32 KiB，其余须 HTTPS 或索引同源。
 - 验收：对合成包跑检查，缺字段与超限图标分别被拒，合法包通过；不把图标、截图或 README 说成强制字段，具体脚本仍按各仓实际入口。
+- 完成：开发资料新增「发行前最小检查序」，覆盖干净目录装包、外部运行时、`engines.dsh` 与图标约束；SKILL.md 审查与交付补一条对应入口。图标与 `engines` 的校验逻辑取自 `dsh-plugin-market-index/lib/index.js`，合成包检查未实跑。
 
 ### 评估依据与复验
 

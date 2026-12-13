@@ -35,3 +35,10 @@
 | [DSH Docs](https://github.com/Sqhao-O/dsh-docs/blob/main/package.json) | 文档与 OCR 工具附带运行时。审独立安装形态、运行时来源、失败回执及包内资源。 |
 
 发布审查时选一个最接近本次形态的样本，沿「manifest → 构建/依赖 → pack 内容 → 目标宿主消费者」核对。目录关注度只用于选样。
+
+## 发行前最小检查序
+
+- **干净目录装包**：`npm pack` 产物在临时目录安装（npm 或目标版 CLI），只认装出来的入口、patch、client 与资源；repo 根里的可运行状态不算数。要外部运行时的包，另核运行时在干净环境可解析、失败路径有回执。
+- **版本兼容声明**：`engines.dsh` 可选，但一旦声明必须是合法 SemVer 范围（0.2.2-rc.5 的 `dsh-plugin-market-index/lib/index.js:203`）。
+- **图标按目标版本核**：图标可选，不是市场强制字段；内联 `data:` 仅 base64 SVG/PNG/JPEG/WebP，解码后不超过 32 KiB，其余 URL 须 https 或索引同源（同文件 `:33-36,212-226`）。
+- 社区做法只作参照，不当通用强制规范：DSH Market 与 DSH Docs 都把构建/包内容检查接进 `prepack`（见上方社区抽样两行的仓库锚点）。最终以目标宿主实际装载和 `parseMarketIndex` 的当版校验为准。

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2] - 2026-12-13
+
+- lint 收紧四处：工厂契约判定先抹掉注释与字符串内容，接受 `var`/`let`/`const` 与工厂形参注入；`exports["."]` 按键序取首个命中条件，`import` 不再被 `default` 掩盖；参数错误与清单损坏也输出一条机器可读结果，`NA` 与 `NOT_VERIFIED` 分列；补丁有序列表逐项核存在性，数字 `id` 单独告警。
+- 文档补齐迭代中暴露的方法缺口：CDP 目标选择合同与已解析脚本匹配、安装与升级验证的分层断言、Host↔Client 传输合同、失败终态与证据溯源、守卫范围与修复矩阵、用例区分能力。
+- 更正事实：移植语义改为先判定权威源与同步方向；官方能力目录按 0.2.2-rc.5 写明七种 `timing.kind`、三种投递目标与回执边界；开发资料补发行前最小检查序。
+- 验证：`node scripts/test-lint.mjs` 75 项断言通过；skill-lint 安全与 Harness 静态审查 0 项；三个真实插件工件复核无回归。Desktop 实机、隔离安装与调度行为仍标 `NOT_VERIFIED`。
+
 ## [0.7.1] - 2026-12-12
 
 - 更正 desktop profile 的插件安装说明。Desktop 自带启动器 `runtime/cli/bin/dsh` 传入 `manageDesktopProfile: true`，其 `plugin` 子命令可管理该 profile；被拒的是通用 CLI 与 `dsh --profile desktop` 启动入口。此前「须走 GUI 或 pnpm 直装」的结论不再成立，补入启动器配方与安装前后的核对项。
