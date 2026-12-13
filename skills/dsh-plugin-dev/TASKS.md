@@ -43,7 +43,7 @@
 
 ### DPD-04 补丁文件检查
 
-- `dsh.bundle.patch` 为有序列表时，第二个文件存在与缺失都只得到同一条待人工核对提示。单文件中数字 `id` 与正确包名共存时仍显示包名命中。
+- `dsh.bundle.patch` 为有序列表时，第二个文件存在与缺失都只得到同一条待人工核对提示。单文件中数字 `id` 与正确包名共存时，只报包名命中、不提 `id` 类型；期望改成「包名命中 + `id` 字段类型另报」，避免认领者把命中本身当缺陷。
 - 按声明顺序逐文件核实路径和存在性，指出缺失文件。区分包名引用、行字段合法性与最终组合能否装载。保留单文件和合法多文件正例，复杂 YAML 无证据时不推断组合成功或失败。
 
 ### DPD-05 原生页面回归
@@ -77,7 +77,7 @@
 
 - 失败 run 常只剩一句汇总，原始错误码、方法版本与输入无法对账；证据只记显示路径，符号链接与实际落点不一致时难以复现，截图、产物与隔离边界可能说的不是同一轮。
 - 在审查指南加「失败终态可对账」：保留原始错误码、可用时的方法版本与输入摘要、首个驱动链失败。报告模板补 realpath、符号链接关系、mtime 与隔离目录 containment。
-- 验收：用现有复审记录里的 BLOCK 样本复检，能指出文本、产物与隔离边界之间的矛盾；缺字段标 `NOT_VERIFIED`，不补写推测值。
+- 验收：用 `dsh-plugins` 既有复审记录里的 BLOCK 样本复检（具体提交见本节末的证据索引），能指出文本、产物与隔离边界之间的矛盾；缺字段标 `NOT_VERIFIED`，不补写推测值。
 
 ### DPD-11 手工内联构建
 
@@ -87,7 +87,7 @@
 
 ### DPD-12 权威源与镜像方向
 
-- 移植指南把 `reference/flopi-candidate/` 写成普遍的源码定位规则，那是特定仓库布局；缺该路径会被误判为源码不存在。Contract Copilot 以本仓为权威、独立仓为单向镜像，且明确排除在 Hermes 漂移同步之外，两种同步方向不能混为一谈。
+- 移植指南把 `reference/flopi-candidate/` 写成普遍的源码定位规则，那是特定仓库布局；缺该路径时现行写法没有后备查找入口。Contract Copilot 以本仓为权威、独立仓为单向镜像，且明确排除在 Hermes 漂移同步之外，两种同步方向不能混为一谈。
 - 改为「先判定权威源、镜像与同步方向，再按项目任务源找源码」，把该路径降为示例；同步方向与漂移检测分开记录。
 - 验收：三组无旧上下文样例（单向镜像、语义平移、缺该路径）均能选对权威源，且不触发同步副作用。
 
@@ -105,7 +105,7 @@
 
 ### DPD-15 发行前包与索引校验
 
-- 社区样本普遍把构建与包内容检查接进 `prepack`，现有 Skill 要求核包内容，却没给发行前的最小检查序；官方索引对图标与 `engines.dsh` 也有约束。
+- 多个社区样本（如 DSH Market、DSH Docs）把构建与包内容检查接进 `prepack`，现有 Skill 要求核包内容，却没给发行前的最小检查序；官方索引对图标与 `engines.dsh` 也有约束。
 - 补一条发行检查序：在干净目录安装待发包、核外部运行时可用性、核 `engines.dsh` 为合法 SemVer 范围。图标按目标版本核：可选；内联仅 base64 SVG/PNG/JPEG/WebP，解码后不超过 32 KiB，其余须 HTTPS 或索引同源。
 - 验收：对合成包跑检查，缺字段与超限图标分别被拒，合法包通过；不把图标、截图或 README 说成强制字段，具体脚本仍按各仓实际入口。
 
@@ -115,6 +115,7 @@
 - 01 至 04 的现状由 Node 24.14.0 定向 CLI 样本核对。在 Skill 根用 `node scripts/lint.mjs <合成插件目录> --json` 复现，修订后跑 `node scripts/test-lint.mjs`。原生与业务侧依据为已有记录和源码，本轮未启动 Desktop 或模型。已核任务索引及引用，独立接手复演能识别首批三项和对应反例。
 - 有项目权限时可查 `dsh-plugins` 的 `fab98e94`。01 对应 `plugins/dsh-suitagent/TASKS.md` 的 045 与 059。05、06 参考 `scripts/fixtures/suitagent-native-parity/` 中的 README、`client-artifact.mjs` 及 `plugins/dsh-evidence-capture/scripts/native-page.mjs`。07 参考筛选复审记录和 `scripts/verify-media-pipeline-web.py`。08 参考项目任务 DSH-027。公开指南和自测用通用场景及合成数据。
 - 09 至 13 来自 2026-12-13 的第二轮只读复核：SuitAgent 的认证桥与证据记录、Contract Copilot 的接入说明与验收记录、本机 `0.2.2-rc.5` 安装实物，以及本机 lint 的合成反例。均未启动 Desktop 或模型；条目按「已见证据 + 可复演验收」写，具体行号以各插件任务源为准。
+- 09、10、13 的证据仓为 `dsh-plugins`：认证桥与证据字段见 SuitAgent 近期任务与审查记录，BLOCK 复检样本取该仓既有复审记录；12 的权威源与镜像方向见 `docs/CONTRACT-COPILOT.md` 与 `docs/UPSTREAM-SYNC.md`。
 - 14、15 的事实直接取自本机 `app.asar`：`dsh-schedule/README.zh.md` 的时序与目标章节、`dsh-plugin-market-index/lib/index.js` 的图标与 `engines` 校验。`app.asar` 的 SHA-256 与既有快照一致。
 
 ## 2026-12-12 Desktop 插件安装入口更正
