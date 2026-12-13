@@ -56,7 +56,7 @@ const emitJson = () => {
 }
 process.on('uncaughtException', (error) => {
   fatal = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-  console.error(fatal)
+  console.error(error instanceof Error ? (error.stack ?? fatal) : fatal)
   if (process.argv.includes('--json')) emitJson()
   process.exit(1)
 })
@@ -719,7 +719,8 @@ if (typeof bundlePatch === 'string') {
 console.log('\n§ 3 exports["."]')
 /** 按 Node ESM 语义解析 exports["."]：对象按键的声明顺序取首个命中条件（node/import，default 恒命中），
  *  数组取首个可解析项，字符串直接返回。未识别条件返回 undefined——调用方转 NOT_VERIFIED，
- *  不误判 FAIL 也不出假 PASS。键序即优先级，与 Node 的 PACKAGE_TARGET_RESOLVE 一致。 */
+ *  不误判 FAIL 也不出假 PASS。键序即优先级，与 Node 的 PACKAGE_TARGET_RESOLVE 一致。
+ *  只按 ESM 语义取条件（node/import/default），不并入 require：CJS 入口需按包的 type 另行核对。 */
 function resolveDotExportValue(spec, conditions, depth = 0) {
   if (depth > 6 || spec === null || spec === undefined) return undefined
   if (typeof spec === 'string') return spec
@@ -837,7 +838,8 @@ if (clientDecl !== undefined) {
       const tail = contractText.slice(-2000)
       const loaderCalled = /window\s*\.\s*__ModuleLoader__\s*\.\s*load\s*\(/.test(head)
       const constructsModule = /\b(?:var|let|const)\s+module\s*=\s*\{\s*exports\s*:\s*\{\s*\}\s*\}/.test(head)
-      const factoryInjectsModule = /factory\s*:\s*\(\s*module\b/.test(head) || /\bfunction\s*\(\s*module\b/.test(head)
+      const factoryInjectsModule = /factory\s*:\s*\(\s*module\b/.test(head)
+        || /factory\s*:\s*(?:async\s+)?function\s*\(\s*module\b/.test(head)
       if (!loaderCalled) {
         if (/^\s*(?:import|export)\s/m.test(contractText)) fail('banner 缺 __ModuleLoader__.load（裸 ESM 工件，缺工厂包装）')
         else fail('banner 缺 __ModuleLoader__.load（非 closure-factory 工件）')

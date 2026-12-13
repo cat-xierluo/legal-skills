@@ -29,7 +29,7 @@ Node ≥ 18.6。完整构建结束后再跑。`--client-source` 可重复，显�
 
 源码根优先级为 `--harness-root` → `DSH_HARNESS_ROOT` → `config/harness-path.local.yaml`（参考[示例](config/harness-path.example.yaml)）。lint 可能运行该检出的已构建 CLI 探测版本，使用可信来源。`app.asar` 用于实物核对，`--harness-root` 需要的是源码树。缺失匹配事实源时把受影响项留为 `NOT_VERIFIED`。
 
-`--json` 追加机器可读结果。退出码 0 表示未发现机械 FAIL，仍需检查 WARN 与 NOT_VERIFIED。patch 和工件包装是有限静态检查，locale 只比较可解析的词典叶路径。复杂 YAML、间接构建声明、运行时加载、主题效果和权限语义由相应的源码或运行证据核实。
+`--json` 追加机器可读结果。退出码 0 表示未发现机械 FAIL，仍需检查 WARN 与 NOT_VERIFIED。受控失败（参数错误、清单损坏）也输出一条 JSON：`error` 记原因，`harness` 可能为 `null`，`NA` 单列在 `notApplicable`。patch 和工件包装是有限静态检查，locale 只比较可解析的词典叶路径。复杂 YAML、间接构建声明、运行时加载、主题效果和权限语义由相应的源码或运行证据核实。
 
 ## 审查与交付
 
