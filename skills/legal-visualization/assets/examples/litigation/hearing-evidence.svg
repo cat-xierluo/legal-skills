@@ -2,7 +2,7 @@
   <title id="hearing-title">支持同一争点的三项证据</title>
   <desc id="hearing-description">变更签证界定约定增项，施工日志定位实施部位，验收记录核对已验收范围。三项材料共同用于核查新增工程是否完成。未验收部分仍需补查完工记录。页码均属合成示例。</desc>
   <rect width="760" height="424" fill="#fff" data-layout-id="hearing-page" data-layout-role="background"/>
-  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#1F2933">
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Noto Sans SC, sans-serif" fill="#1F2933">
     <g stroke="#C3C9D2" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"
        data-layout-id="converging-lines" data-layout-role="background">
       <path d="M226 70H476V276H226 M226 173H510"/>
@@ -32,7 +32,7 @@
       <text x="621" y="159" data-layout-id="issue-1" data-layout-within="issue-bound">新增工程</text>
       <text x="621" y="207" data-layout-id="issue-2" data-layout-within="issue-bound">是否已完成？</text>
     </g>
-    <path d="M31 348H729" stroke="#BAC4BF" stroke-width="2" stroke-dasharray="5 5"
+    <path d="M31 348H729" stroke="#C3C9D2" stroke-width="2" stroke-dasharray="5 5"
           data-layout-id="pending-line" data-layout-role="background"/>
     <text x="32" y="392" fill="#215D55" font-size="29" font-weight="700" data-layout-id="pending-label">待补</text>
     <text x="132" y="392" font-size="28" data-layout-id="pending-text">未验收部分的完工记录</text>

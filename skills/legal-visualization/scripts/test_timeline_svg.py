@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 from xml.etree import ElementTree as ET
 
-from scripts.render_timeline_svg import REGISTRY, TimelineError, render
+from scripts.render_timeline_svg import REGISTRY, TimelineError, render, text_width
 
 
 class TimelineSvgTest(unittest.TestCase):
@@ -191,6 +191,47 @@ class TimelineSvgTest(unittest.TestCase):
                 if key in {"fill", "stroke"}
             )
         )
+
+    def test_gantt_long_period_label_wraps_inside_column(self):
+        data = {
+            "type": "timeline", "mode": "gantt", "title": "长标签",
+            "periods": [{"id": "P1", "start": "2024-01-01", "end": "2024-03-01",
+                         "label": "合同履行与争议解决及诉讼时效期间"}],
+        }
+        svg = ET.fromstring(render(data, self.registry))
+        group = svg.find(".//{*}g[@data-role='period']")
+        texts = group.findall("{*}text")
+        self.assertGreater(len(texts), 1)
+        for node in texts:
+            self.assertEqual(float(node.get("x")), 56.0)
+            self.assertLessEqual(56.0 + text_width(node.text, float(node.get("font-size"))), 246.0)
+
+    def test_gantt_long_note_stays_inside_canvas(self):
+        data = {
+            "type": "timeline", "mode": "gantt", "title": "长注释",
+            "periods": [
+                {"id": "P1", "start": "2024-01-01", "end": "2024-12-31", "label": "期间"},
+                {"id": "P2", "start": "2024-11-01", "end": "2024-12-31", "label": "尾段",
+                 "note": "自知道权利受损之日起算并已提起诉讼与保全"},
+            ],
+        }
+        svg = ET.fromstring(render(data, self.registry))
+        width = float(svg.get("width"))
+        for node in svg.findall(".//{*}g[@data-role='period']/{*}text"):
+            x = float(node.get("x"))
+            text_w = text_width(node.text, float(node.get("font-size")))
+            left = x - text_w if node.get("text-anchor") == "end" else x
+            self.assertGreaterEqual(left, 0)
+            self.assertLessEqual(left + text_w, width)
+
+    def test_long_date_text_is_rejected(self):
+        with self.assertRaisesRegex(TimelineError, "date_text"):
+            render({
+                "type": "timeline", "mode": "dated", "title": "长日期",
+                "events": [{"id": "E1", "date": "2024-01-01",
+                            "date_text": "二零二四年一月一日（这是一个非常长的自定义日期文本）",
+                            "text": "事件"}],
+            }, self.registry)
 
     def test_invalid_inputs_are_rejected(self):
         with self.assertRaises(TimelineError):

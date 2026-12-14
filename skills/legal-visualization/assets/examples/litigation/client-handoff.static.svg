@@ -4,9 +4,9 @@
   <rect width="760" height="324" fill="#fff" data-layout-id="static-page" data-layout-role="background"/>
   <rect x="31" y="78" width="698" height="109" rx="5" fill="#F3F4F6" data-layout-id="static-before" data-layout-role="background"/>
   <rect x="31" y="197" width="698" height="104" rx="5" fill="#F3F4F6" data-layout-id="static-after" data-layout-role="background"/>
-  <path d="M177 81V298 M458 81V298" stroke="#C3CCC6" stroke-width="2"
+  <path d="M177 81V298 M458 81V298" stroke="#C3C9D2" stroke-width="2"
         data-layout-id="static-grid" data-layout-role="background"/>
-  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#1F2933" font-size="28">
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Noto Sans SC, sans-serif" fill="#1F2933" font-size="28">
     <g font-size="30" font-weight="700">
       <text x="199" y="52" data-layout-id="static-client">客户</text>
       <text x="479" y="52" data-layout-id="static-lawyer">律师</text>

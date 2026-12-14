@@ -244,6 +244,8 @@ def card_rect(x, y, width, height, fill, stroke, rx, stroke_width=1.5):
 
 def measure_event(event, metrics):
     date_text = event.get("date_text") or format_date(parse_date(event["date"], "date"))
+    if text_width(date_text, metrics["date_size"]) > CARD_WIDTH - CARD_PADDING * 2:
+        raise TimelineError(f"事件 {event.get('id')} 的 date_text 过长，请缩短")
     body_lines = wrap_text(event["text"], CARD_WIDTH - CARD_PADDING * 2, metrics["body_size"])
     note_lines = wrap_text(event.get("note"), CARD_WIDTH - CARD_PADDING * 2, metrics["note_size"]) if event.get("note") else []
     height = CARD_PADDING * 2 + metrics["date_size"] + 6 + len(body_lines) * metrics["line_height"]
@@ -340,6 +342,7 @@ def choose_dated_axis(events, x_of, metrics):
         if height <= metrics["max_height"]:
             layouts.append((height, axis_y, placements, source_y))
     if not layouts:
+        layout_dated(events, x_of, AXIS_Y, metrics)
         raise TimelineError("事件无法在 A4 横版内排布，请拆图或缩短文字")
     height, axis_y, placements, source_y = min(
         layouts,
@@ -447,6 +450,55 @@ def layout_event_labels(events, x_of, axis_y, metrics):
     return placed, band_bottom
 
 
+def layout_periods(periods, x_of, top, metrics):
+    layouts = []
+    y = top
+    for period in periods:
+        start = parse_date(period["start"], "start")
+        end = parse_date(period["end"], "end")
+        x_start, x_end = x_of(start), x_of(max(end, start))
+        width = max(x_end - x_start, 3)
+        label_lines = wrap_text(period["label"], GANTT_LABEL_WIDTH - 8, metrics["body_size"])
+        if len(label_lines) * metrics["line_height"] > GANTT_ROW_HEIGHT - 4:
+            raise TimelineError(f"period {period.get('id')} 的 label 过长，请缩短")
+        note_lines = []
+        note_x = x_start
+        note_anchor = "start"
+        note = period.get("note")
+        if note:
+            right_width = metrics["width"] - metrics["margin"] - x_start
+            left_width = x_start - 8 - metrics["margin"]
+            if right_width >= 120:
+                note_lines = wrap_text(note, right_width, metrics["note_size"])
+            elif left_width >= 120:
+                note_lines = wrap_text(note, left_width, metrics["note_size"])
+                note_x = x_start - 8
+                note_anchor = "end"
+            else:
+                note_lines = wrap_text(note, CARD_WIDTH, metrics["note_size"])
+                note_x = min(max(x_start, metrics["margin"]), metrics["width"] - metrics["margin"] - CARD_WIDTH)
+            row_height = max(
+                GANTT_ROW_HEIGHT,
+                GANTT_BAR_HEIGHT + 16 + len(note_lines) * (metrics["note_size"] + 4) + 8,
+            )
+        else:
+            row_height = GANTT_ROW_HEIGHT
+        layouts.append({
+            "period": period,
+            "x_start": x_start,
+            "x_end": x_end,
+            "width": width,
+            "y": y,
+            "row_height": row_height,
+            "label_lines": label_lines,
+            "note_lines": note_lines,
+            "note_x": note_x,
+            "note_anchor": note_anchor,
+        })
+        y += row_height
+    return layouts, y
+
+
 def render_gantt(data, color, metrics):
     periods = data["periods"]
     events = data["events"]
@@ -480,21 +532,32 @@ def render_gantt(data, color, metrics):
         body.append(text_node(tick_label, x, axis_y - 16, metrics["axis_size"], color["secondary"], 500, "middle"))
     placed_events, band_bottom = layout_event_labels(events, x_of, axis_y, metrics)
     top = band_bottom + 24
+    period_layouts, bottom = layout_periods(periods, x_of, top, metrics)
     descriptions = []
     for item in placed_events:
         event = item["event"]
         x = x_of(parse_date(event["date"], "date"))
         emphasized = data["emphasis"] == event["id"]
-        body.append(f'<path d="M{x:.1f} {axis_y + 15}V{top + len(periods) * GANTT_ROW_HEIGHT - 8}" '
-                    f'stroke="{color["secondary"]}" stroke-width="1.5" stroke-dasharray="6 4"/>')
+        label_width = max(text_width(line, metrics["axis_size"]) for line in item["lines"])
+        covered = item["left"] <= x <= item["left"] + label_width
+        label_top = item["top"] - 2
+        label_bottom = item["top"] + item["height"] + 2
+        if covered and label_top > axis_y + 15:
+            body.append(f'<path d="M{x:.1f} {axis_y + 15}V{label_top:.1f}" '
+                        f'stroke="{color["secondary"]}" stroke-width="1.5" stroke-dasharray="6 4"/>')
+        else:
+            body.append(f'<path d="M{x:.1f} {axis_y + 15}V{bottom - 8}" '
+                        f'stroke="{color["secondary"]}" stroke-width="1.5" stroke-dasharray="6 4"/>')
+        if covered and label_bottom < bottom - 8:
+            body.append(f'<path d="M{x:.1f} {label_bottom:.1f}V{bottom - 8}" '
+                        f'stroke="{color["secondary"]}" stroke-width="1.5" stroke-dasharray="6 4"/>')
         if emphasized:
             body.append(f'<circle cx="{x:.1f}" cy="{axis_y}" r="6" fill="{color["accent"]}" stroke="{color["accent"]}" stroke-width="2"/>')
-    for index, period in enumerate(periods):
-        start = parse_date(period["start"], "start")
-        end = parse_date(period["end"], "end")
-        x_start, x_end = x_of(start), x_of(max(end, start))
-        width = max(x_end - x_start, 3)
-        y = top + index * GANTT_ROW_HEIGHT
+    for layout in period_layouts:
+        period = layout["period"]
+        x_start, x_end = layout["x_start"], layout["x_end"]
+        width = layout["width"]
+        y = layout["y"]
         emphasized = data["emphasis"] == period["id"]
         bar_fill, bar_stroke, bar_width, _label_fill, _weight = emphasis_style(color, emphasized)
         if not emphasized:
@@ -502,14 +565,25 @@ def render_gantt(data, color, metrics):
         body.extend(
             [
                 f'<g data-role="period" data-id="{escape(period["id"])}">',
-                text_node(period["label"], metrics["margin"], y + GANTT_BAR_HEIGHT / 2 + 5, metrics["body_size"],
-                          color["accent"] if emphasized else color["ink"], 650),
                 f'<rect x="{x_start:.1f}" y="{y}" width="{width:.1f}" height="{GANTT_BAR_HEIGHT}" '
                 f'rx="0" fill="{bar_fill}" stroke="{bar_stroke}" stroke-width="{bar_width}"/>',
             ]
         )
-        if period.get("note"):
-            body.append(text_node(period["note"], x_start, y + GANTT_BAR_HEIGHT + 16, metrics["note_size"], color["secondary"]))
+        label_block = len(layout["label_lines"]) * metrics["line_height"]
+        label_baseline = y + (GANTT_BAR_HEIGHT - label_block) / 2 + metrics["body_size"]
+        for line in layout["label_lines"]:
+            body.append(text_node(line, metrics["margin"], label_baseline, metrics["body_size"],
+                                  color["accent"] if emphasized else color["ink"], 650))
+            label_baseline += metrics["line_height"]
+        note_y = y + GANTT_BAR_HEIGHT + 16
+        for line in layout["note_lines"]:
+            line_width = text_width(line, metrics["note_size"])
+            note_left = layout["note_x"] if layout["note_anchor"] == "start" else layout["note_x"] - line_width
+            body.append(f'<rect x="{note_left:.1f}" y="{note_y - metrics["note_size"]:.1f}" width="{line_width:.1f}" '
+                        f'height="{metrics["line_height"]}" fill="{color["paper"]}" stroke="none"/>')
+            body.append(text_node(line, layout["note_x"], note_y, metrics["note_size"], color["secondary"],
+                                  anchor=layout["note_anchor"]))
+            note_y += metrics["note_size"] + 4
         body.append("</g>")
         descriptions.append(f'{period["label"]}：{period["start"]} 至 {period["end"]}')
     for item in placed_events:
@@ -527,9 +601,9 @@ def render_gantt(data, color, metrics):
         body.append("</g>")
         descriptions.append(f'{event["date"]}，{event["text"]}')
     if data["source"]:
-        body.append(text_node(data["source"], metrics["margin"], top + len(periods) * GANTT_ROW_HEIGHT + 18,
+        body.append(text_node(data["source"], metrics["margin"], bottom + 18,
                               metrics["source_size"], color["secondary"]))
-    height = top + len(periods) * GANTT_ROW_HEIGHT + 48
+    height = bottom + 48
     if height > metrics["max_height"]:
         raise TimelineError("gantt 图超过 A4 横版可用高度，请拆图或减少期间")
     return body, height, descriptions

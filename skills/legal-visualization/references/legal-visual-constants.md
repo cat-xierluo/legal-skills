@@ -68,28 +68,9 @@ font:
   weight_bold: 1          # drawio fontStyle: 1=粗体, 2=斜体, 4=下划线
 ```
 
-## 调色板（主题速查）
+## 调色板
 
-下表是历史主题与自由布局的速查值，不是统一视觉语言的默认值。新制图件的默认色、字号、圆角与箭头以 [`visual-language.md`](visual-language.md) 和注册表 `visual_language` 为准；复杂关系图需要区分主体类别时，才使用主题的角色色。
-
-```yaml
-palette:
-  primary:        "#1f77b4"  # 主色：同主体、合同主线、确认事实
-  primary_light:  "#E3F2FD"  # 主色浅底：节点填充
-  accent_decision: "#FF8C00"  # 强调-决策：菱形/判断节点
-  accent_decision_light: "#FFF3E0"
-  accent_dispute: "#C0392B"  # 状态-争议：争议事实、违约、风险
-  accent_dispute_light: "#FDECEA"
-  grey_missing:   "#9E9E9E"  # 缺失/待补充/未提及
-  grey_missing_light: "#F5F5F5"
-  line_solid:     "#333333"  # 已证关系实线
-  line_dashed:    "#666666"  # 主张/推定虚线
-  line_dotted:    "#9E9E9E"  # 推定/待证点线
-  text_primary:   "#1a1a2e"  # 主文字色
-  text_caption:   "#757575"  # 注释/小字色
-  frame:          "#BDBDBD"  # 容器/泳道边框
-  frame_bg:       "#F5F5F5"  # 容器/泳道底色
-```
+历史主题与自由布局的色值不再在本文件重复维护。新制图件的默认色、字号、圆角与箭头以 [`visual-language.md`](visual-language.md) 和注册表 `visual_language` 为准；复杂关系图需要区分主体类别时，使用注册表 `themes` 的角色色。解读历史图时以该图自身样式为准，不把旧色值带回新图。
 
 ## 线型与状态绑定
 
@@ -97,11 +78,11 @@ palette:
 
 | status | 视觉表达 | 颜色 | 标签前缀 |
 |---|---|---|---|
-| `confirmed` | 实线、常规色 | `palette.line_solid` | 无 |
-| `disputed` | 虚线、状态色 | `palette.accent_dispute` | "争议" |
-| `asserted` | 虚线、主张方颜色 | `palette.primary` | "主张" |
-| `inferred` | 点线、浅色 | `palette.line_dotted` | "推定" |
-| `missing` | 灰色、问号、待补充标签 | `palette.grey_missing` | "待补充" |
+| `confirmed` | 实线、常规色 | `relation_statuses.confirmed` | 无 |
+| `disputed` | 虚线、状态色 | `relation_statuses.disputed` | "争议" |
+| `asserted` | 虚线、主张方颜色 | `relation_statuses.asserted` | "主张" |
+| `inferred` | 点线、浅色 | `relation_statuses.inferred` | "推定" |
+| `missing` | 灰色、问号、待补充标签 | `relation_statuses.missing` | "待补充" |
 
 ## 节点样式映射
 
