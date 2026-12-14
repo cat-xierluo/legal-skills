@@ -1,0 +1,328 @@
+import json
+from pathlib import Path
+import unicodedata
+import unittest
+from xml.etree import ElementTree as ET
+
+from scripts.render_timeline_svg import REGISTRY, TimelineError, render
+
+
+def conservative_width(value, size):
+    total = 0.0
+    for char in value:
+        code = ord(char)
+        if code > 0x2E7F or unicodedata.east_asian_width(char) in ("W", "F", "A"):
+            factor = 1.0
+        elif char.isupper():
+            factor = 0.97
+        elif char.islower():
+            factor = 0.95
+        elif char.isdigit():
+            factor = 0.65
+        elif char.isspace():
+            factor = 0.35
+        else:
+            factor = 0.65
+        total += factor * size
+    return total
+
+
+class TimelineSvgTest(unittest.TestCase):
+    def setUp(self):
+        self.registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
+        self.examples = Path(__file__).resolve().parents[1] / "assets/examples/litigation"
+
+    def load(self, name):
+        return json.loads((self.examples / f"{name}.json").read_text(encoding="utf-8"))
+
+    def svg(self, name, **options):
+        return ET.fromstring(render(self.load(name), self.registry, **options))
+
+    def test_same_input_renders_identically(self):
+        first = render(self.load("timeline-dated"), self.registry)
+        second = render(self.load("timeline-dated"), self.registry)
+        self.assertEqual(first, second)
+
+    def test_dated_events_are_date_ordered_and_spaced(self):
+        svg = self.svg("timeline-dated")
+        circles = [float(node.get("cx")) for node in svg.findall(".//{*}circle")]
+        self.assertEqual(circles, sorted(circles))
+        self.assertTrue(all(b - a > 1 for a, b in zip(circles, circles[1:])))
+
+    def test_event_cards_do_not_overlap(self):
+        svg = self.svg("timeline-dated")
+        cards = [
+            (
+                float(node.get("x")),
+                float(node.get("y")),
+                float(node.get("x")) + float(node.get("width")),
+                float(node.get("y")) + float(node.get("height")),
+            )
+            for node in svg.findall(".//{*}g[@data-role='event']/{*}rect")
+        ]
+        self.assertEqual(len(cards), 5)
+        for index, first in enumerate(cards):
+            for second in cards[index + 1 :]:
+                separated = (
+                    first[2] <= second[0]
+                    or second[2] <= first[0]
+                    or first[3] <= second[1]
+                    or second[3] <= first[1]
+                )
+                self.assertTrue(separated, f"卡片重叠：{first} / {second}")
+
+    def test_emphasis_is_used_once(self):
+        svg = self.svg("timeline-dated")
+        accent = self.registry["visual_language"]["color"]["accent"]
+        emphasized = [
+            node
+            for node in svg.iter()
+            if node.get("fill") == accent or node.get("stroke") == accent
+        ]
+        self.assertTrue(emphasized)
+        event_groups = [
+            group
+            for group in svg.findall(".//{*}g[@data-role='event']")
+            if any(node.get("fill") == accent for node in group.iter())
+        ]
+        self.assertEqual(len(event_groups), 1)
+        self.assertEqual(event_groups[0].get("data-id"), "E2")
+
+    def test_verbatim_labels_survive(self):
+        text = "".join(self.svg("timeline-dated").itertext())
+        for event in self.load("timeline-dated")["events"]:
+            self.assertIn(event["date_text"], text)
+            self.assertIn(event["text"], text)
+
+    def test_gantt_bars_are_date_proportional(self):
+        svg = self.svg("timeline-gantt")
+        bars = {
+            group.get("data-id"): float(group.find("{*}rect").get("width"))
+            for group in svg.findall(".//{*}g[@data-role='period']")
+        }
+        self.assertAlmostEqual(bars["P2"] / bars["P1"], 366 / 184, places=2)
+        self.assertAlmostEqual(bars["P3"] / bars["P1"], 92 / 184, places=2)
+
+    def test_monochrome_keeps_geometry_and_emphasis(self):
+        color_svg = self.svg("timeline-dated")
+        mono_svg = self.svg("timeline-dated", monochrome=True)
+
+        def geometry(svg):
+            result = []
+            for tag, keys in [
+                ("rect", ("x", "y", "width", "height", "rx")),
+                ("circle", ("cx", "cy", "r")),
+                ("path", ("d", "stroke-dasharray")),
+                ("text", ("x", "y", "font-size", "text-anchor")),
+            ]:
+                for node in svg.findall(f".//{{*}}{tag}"):
+                    result.append((tag, node.text, *(node.get(key) for key in keys)))
+            return result
+
+        self.assertEqual(geometry(color_svg), geometry(mono_svg))
+        self.assertTrue(
+            all(
+                value.lower() in {"#111111", "#ffffff", "none"}
+                for node in mono_svg.iter()
+                for key, value in node.attrib.items()
+                if key in {"fill", "stroke"}
+            )
+        )
+        emphasized = mono_svg.find(".//{*}g[@data-role='event'][@data-id='E2']")
+        emphasized_rect = emphasized.find("{*}rect")
+        self.assertEqual(
+            (emphasized_rect.get("fill"), emphasized_rect.get("stroke"), emphasized_rect.get("stroke-width")),
+            ("#111111", "#111111", "3"),
+        )
+        self.assertEqual(emphasized.findall("{*}text")[1].get("font-weight"), "700")
+        normal = mono_svg.find(".//{*}g[@data-role='event'][@data-id='E1']/{*}rect")
+        self.assertEqual((normal.get("fill"), normal.get("stroke-width")), ("#FFFFFF", "1.5"))
+
+    def test_dated_vertical_overflow_is_rejected(self):
+        events = [
+            {"id": f"E{index}", "date": f"2024-01-{index + 1:02d}",
+             "text": "用于验证纵向边界的较长事件描述，需要换成两行显示" * 2}
+            for index in range(18)
+        ]
+        with self.assertRaises(TimelineError):
+            render({"type": "timeline", "mode": "dated", "title": "溢出", "events": events}, self.registry)
+
+    def test_gantt_can_emphasize_event(self):
+        data = self.load("timeline-gantt")
+        data["emphasis"] = "E1"
+        svg = ET.fromstring(render(data, self.registry))
+        accent = self.registry["visual_language"]["color"]["accent"]
+        group = svg.find(".//{*}g[@data-role='event'][@data-id='E1']")
+        self.assertTrue(any(node.get("fill") == accent for node in group.iter()))
+
+    def test_gantt_event_labels_stay_inside_canvas(self):
+        data = self.load("timeline-gantt")
+        data["events"][0]["text"] = (
+            "这是一个非常长的事件描述文字，用来验证甘特图事件标签会自动换行并且不会越出画布左右边界" * 2
+        )
+        svg = ET.fromstring(render(data, self.registry))
+        width = float(svg.get("width"))
+        for group in svg.findall(".//{*}g[@data-role='event']"):
+            rect = group.find("{*}rect")
+            self.assertGreaterEqual(float(rect.get("x")), 0)
+            self.assertLessEqual(float(rect.get("x")) + float(rect.get("width")), width)
+
+    def test_gantt_row_labels_stay_visible(self):
+        svg = self.svg("timeline-gantt")
+        for group in svg.findall(".//{*}g[@data-role='period']"):
+            label = group.find("{*}text")
+            self.assertNotEqual(label.get("fill"), "#FFFFFF")
+
+    def test_gantt_period_label_appears_once(self):
+        svg = self.svg("timeline-gantt")
+        text = "".join(
+            "".join(group.itertext())
+            for group in svg.findall(".//{*}g[@data-role='period']")
+        )
+        for period in self.load("timeline-gantt")["periods"]:
+            self.assertEqual(text.count(period["label"]), 1)
+
+    def test_gantt_multiline_label_does_not_block_later_events(self):
+        data = self.load("timeline-gantt")
+        data["events"] = [
+            {"id": "E1", "date": "2023-09-20", "text": "这是一个需要换成两行的较长事件描述文字，用来验证行分配"},
+            {"id": "E2", "date": "2023-10-20", "text": "第二个事件"},
+            {"id": "E3", "date": "2023-11-20", "text": "第三个事件"},
+        ]
+        svg = ET.fromstring(render(data, self.registry))
+        self.assertEqual(len(svg.findall(".//{*}g[@data-role='event']")), 3)
+
+    def test_dated_is_compact_for_two_events(self):
+        data = {"type": "timeline", "mode": "dated", "title": "两事件", "events": [
+            {"id": "E1", "date": "2024-01-01", "text": "第一件事"},
+            {"id": "E2", "date": "2024-02-01", "text": "第二件事"},
+        ]}
+        svg = ET.fromstring(render(data, self.registry))
+        self.assertLess(float(svg.get("height")), 500)
+
+    def test_monochrome_canvas_is_monochrome(self):
+        data = self.load("timeline-dated")
+        data["canvas"] = "canvas"
+        mono = ET.fromstring(render(data, self.registry, monochrome=True))
+        self.assertTrue(
+            all(
+                value.lower() in {"#111111", "#ffffff", "none"}
+                for node in mono.iter()
+                for key, value in node.attrib.items()
+                if key in {"fill", "stroke"}
+            )
+        )
+
+    def test_gantt_long_period_label_wraps_inside_column(self):
+        data = {
+            "type": "timeline", "mode": "gantt", "title": "长标签",
+            "periods": [{"id": "P1", "start": "2024-01-01", "end": "2024-03-01",
+                         "label": "合同履行与争议解决及诉讼时效期间"}],
+        }
+        svg = ET.fromstring(render(data, self.registry))
+        group = svg.find(".//{*}g[@data-role='period']")
+        texts = group.findall("{*}text")
+        self.assertGreater(len(texts), 1)
+        for node in texts:
+            self.assertEqual(float(node.get("x")), 56.0)
+            self.assertLessEqual(56.0 + conservative_width(node.text, float(node.get("font-size"))), 246.0)
+
+    def test_gantt_long_note_stays_inside_canvas(self):
+        data = {
+            "type": "timeline", "mode": "gantt", "title": "长注释",
+            "periods": [
+                {"id": "P1", "start": "2024-01-01", "end": "2024-12-31", "label": "期间"},
+                {"id": "P2", "start": "2024-11-01", "end": "2024-12-31", "label": "尾段",
+                 "note": "自知道权利受损之日起算并已提起诉讼与保全"},
+            ],
+        }
+        svg = ET.fromstring(render(data, self.registry))
+        width = float(svg.get("width"))
+        for node in svg.findall(".//{*}g[@data-role='period']/{*}text"):
+            x = float(node.get("x"))
+            text_w = conservative_width(node.text, float(node.get("font-size")))
+            left = x - text_w if node.get("text-anchor") == "end" else x
+            self.assertGreaterEqual(left, 0)
+            self.assertLessEqual(left + text_w, width)
+
+    def test_fullwidth_punctuation_note_mask_covers_text(self):
+        note = "本院于二〇二四年三月——正式立案受理"
+        data = {
+            "type": "timeline", "mode": "gantt", "title": "全角标点",
+            "periods": [{"id": "P1", "start": "2023-01-01", "end": "2023-12-31",
+                         "label": "期间", "note": note}],
+            "events": [{"id": "E1", "date": "2023-05-06", "text": "事件"}],
+        }
+        svg = ET.fromstring(render(data, self.registry))
+        group = svg.find(".//{*}g[@data-role='period']")
+        widths = [float(node.get("width")) for node in group.findall("{*}rect")]
+        self.assertTrue(any(width >= conservative_width(note, 13) for width in widths))
+
+    def test_long_date_text_is_rejected(self):
+        with self.assertRaisesRegex(TimelineError, "date_text"):
+            render({
+                "type": "timeline", "mode": "dated", "title": "长日期",
+                "events": [{"id": "E1", "date": "2024-01-01",
+                            "date_text": "二零二四年一月一日（这是一个非常长的自定义日期文本）",
+                            "text": "事件"}],
+            }, self.registry)
+
+    def test_ascii_text_wraps_inside_card(self):
+        data = {
+            "type": "timeline", "mode": "dated", "title": "ASCII",
+            "events": [{"id": "E1", "date": "2024-01-01",
+                        "text": "WWWMMMMWWWWMMMMWW"}],
+        }
+        svg = ET.fromstring(render(data, self.registry))
+        group = svg.find(".//{*}g[@data-role='event']")
+        card = group.find("{*}rect")
+        right_edge = float(card.get("x")) + float(card.get("width"))
+        for node in group.findall("{*}text"):
+            right = float(node.get("x")) + conservative_width(node.text, float(node.get("font-size")))
+            self.assertLessEqual(right, right_edge)
+
+    def test_long_title_and_subtitle_are_rejected(self):
+        with self.assertRaisesRegex(TimelineError, "标题过长"):
+            render({
+                "type": "timeline", "mode": "dated", "title": "这是一个非常长的标题" * 6,
+                "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}],
+            }, self.registry)
+        with self.assertRaisesRegex(TimelineError, "标题过长"):
+            render({
+                "type": "timeline", "mode": "dated", "title": "W" * 39,
+                "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}],
+            }, self.registry)
+        with self.assertRaisesRegex(TimelineError, "副标题过长"):
+            render({
+                "type": "timeline", "mode": "dated", "title": "标题",
+                "subtitle": "这是一个非常长的副标题" * 6,
+                "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}],
+            }, self.registry)
+
+    def test_invalid_inputs_are_rejected(self):
+        with self.assertRaises(TimelineError):
+            render({"type": "timeline", "mode": "dated", "title": "缺日期",
+                    "events": [{"id": "E1", "text": "无日期"}]}, self.registry)
+        with self.assertRaises(TimelineError):
+            render({"type": "timeline", "mode": "dated", "title": "错强调", "emphasis": "NOPE",
+                    "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}]}, self.registry)
+        with self.assertRaises(TimelineError):
+            render({"type": "timeline", "mode": "dated", "title": "混期间", "events": [
+                {"id": "E1", "date": "2024-01-01", "text": "事件"}],
+                "periods": [{"id": "P1", "start": "2024-01-01", "end": "2024-02-01", "label": "期间"}]}, self.registry)
+        with self.assertRaises(TimelineError):
+            render({"type": "timeline", "mode": "gantt", "title": "空期间", "periods": []}, self.registry)
+        with self.assertRaises(TimelineError):
+            render({"type": "timeline", "mode": "dated", "title": "坏元素", "events": ["E1"]}, self.registry)
+        with self.assertRaises(TimelineError):
+            render({"type": "timeline", "mode": "dated", "title": "坏副标题", "subtitle": 1,
+                    "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}]}, self.registry)
+
+    def test_registry_has_one_colour_source(self):
+        self.assertNotIn("figure_style", self.registry)
+        self.assertIn("ink", self.registry["visual_language"]["color"])
+        self.assertIn("title", self.registry["visual_language"]["font"])
+
+
+if __name__ == "__main__":
+    unittest.main()

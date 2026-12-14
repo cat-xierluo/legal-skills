@@ -47,12 +47,14 @@ def render(data, registry, animate=False, *, embedded=False, monochrome=False):
 
     theme = data.get("theme", "client_report")
     categories = registry["themes"][theme]["categories"]
-    style = registry["figure_style"]
-    ink = "#111111" if monochrome else style["ink"]
-    paper = style["paper"]
-    surface = paper if monochrome else style["surface"]
-    rule = ink if monochrome else style["rule"]
-    secondary = ink if monochrome else style["secondary"]
+    visual = registry["visual_language"]
+    font = visual["font"]
+    color = visual["color"]
+    ink = "#111111" if monochrome else color["ink"]
+    paper = color["paper"]
+    surface = paper if monochrome else color["surface"]
+    rule = ink if monochrome else color["rule"]
+    secondary = ink if monochrome else color["secondary"]
     hub_fill = paper if monochrome else categories["conclusion"]["fontColor"]
     plate_stroke = ink if monochrome else "none"
     title = label(data["title"], 27, 680, "title")
@@ -65,9 +67,9 @@ def render(data, registry, animate=False, *, embedded=False, monochrome=False):
     height = 248 + offset
     body = [f'<rect width="740" height="{height}" fill="{paper}"/>']
     if not embedded:
-        body.extend([f'<g font-family="{style["title_font"]}">',
+        body.extend([f'<g font-family="{font["title"]}">',
                      text(title, 20, 38, 28, fill=ink, weight=700), '</g>'])
-    body.append(f'<g transform="translate(0 {offset})" font-family="{style["body_font"]}">')
+    body.append(f'<g transform="translate(0 {offset})" font-family="{font["body"]}">')
     body.extend([
         '<g data-role="hub">',
         f'<rect x="12" y="86" width="316" height="76" rx="5" '

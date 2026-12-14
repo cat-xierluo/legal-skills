@@ -2,15 +2,62 @@
   "schema_version": 1,
   "vizspec_version": "2.1",
   "icon_policy": "disabled",
-  "figure_style": {
-    "body_font": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
-    "title_font": "Songti SC, Noto Serif CJK SC, STSong, serif",
-    "paper": "#FFFFFF",
-    "ink": "#273332",
-    "secondary": "#525E5C",
-    "rule": "#88938F",
-    "surface": "#F2F4F1",
-    "accent": "#215D55"
+  "visual_language": {
+    "version": 1,
+    "note": "统一视觉语言的人类可读说明见 references/visual-language.md；脚本与模板引用本段，不另维护第二套数值。",
+    "color": {
+      "paper": "#FFFFFF",
+      "canvas": "#F3F4F4",
+      "ink": "#1F2933",
+      "secondary": "#5B6670",
+      "rule": "#C3C9D2",
+      "container": "#D6DAE0",
+      "surface": "#F3F4F6",
+      "accent": "#215D55",
+      "on_accent": "#FFFFFF"
+    },
+    "type_scale": {
+      "figure_title": 30,
+      "subtitle": 14,
+      "node_title": 18,
+      "body": 15,
+      "date": 14,
+      "note": 13,
+      "axis": 13,
+      "source": 12
+    },
+    "font": {
+      "title": "Songti SC, Noto Serif CJK SC, Source Han Serif SC, STSong, serif",
+      "body": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Noto Sans SC, sans-serif"
+    },
+    "shape": {
+      "card_rx": 10,
+      "card_rx_min": 8,
+      "card_rx_max": 12,
+      "bar_rx": 0,
+      "terminal_rx": "height/2",
+      "corner_radius": 2.5
+    },
+    "arrow": {
+      "path": "M 0 0 L 12 6 L 0 12 Z",
+      "size": 10,
+      "emphasis_size": 14,
+      "cover": 2.0,
+      "tip_clear": 3.5,
+      "dash": "6 4"
+    },
+    "canvas": {
+      "a4_landscape_draw_width": 958,
+      "a4_landscape_margin": 56,
+      "a4_landscape_max_height": 677,
+      "title_gap": 28,
+      "electronic_width": 800
+    },
+    "emphasis": {
+      "max_per_figure": 2,
+      "default": 1,
+      "gray_is_semantic": false
+    }
   },
   "shape_tokens": {
     "rounded_rect": {
