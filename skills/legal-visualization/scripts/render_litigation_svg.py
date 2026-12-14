@@ -48,11 +48,12 @@ def render(data, registry, animate=False, *, embedded=False, monochrome=False):
     theme = data.get("theme", "client_report")
     categories = registry["themes"][theme]["categories"]
     style = registry["figure_style"]
-    ink = "#111111" if monochrome else style["ink"]
-    paper = style["paper"]
-    surface = paper if monochrome else style["surface"]
-    rule = ink if monochrome else style["rule"]
-    secondary = ink if monochrome else style["secondary"]
+    color = registry["visual_language"]["color"]
+    ink = "#111111" if monochrome else color["ink"]
+    paper = color["paper"]
+    surface = paper if monochrome else color["surface"]
+    rule = ink if monochrome else color["rule"]
+    secondary = ink if monochrome else color["secondary"]
     hub_fill = paper if monochrome else categories["conclusion"]["fontColor"]
     plate_stroke = ink if monochrome else "none"
     title = label(data["title"], 27, 680, "title")

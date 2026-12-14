@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="958" height="408" viewBox="0 0 958 408" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="958" height="434" viewBox="0 0 958 434" role="img" aria-labelledby="title description">
 <title id="title">履行期间与诉讼时效对照</title>
 <desc id="description">合同履行期间：2023-03-01 至 2023-09-01；诉讼时效期间：2023-09-20 至 2024-09-20；一审审理期间：2024-03-05 至 2024-06-05；2023-09-20，违约发生；2024-03-05，提起诉讼</desc>
-<rect width="958" height="408" fill="#FFFFFF"/>
+<rect width="958" height="434" fill="#FFFFFF"/>
 <g font-family="Songti SC, Noto Serif CJK SC, Source Han Serif SC, STSong, serif">
 <text x="479.0" y="56.0" font-size="30" font-weight="700" text-anchor="middle" fill="#1F2933">履行期间与诉讼时效对照</text>
 </g>
@@ -13,26 +13,32 @@
 <path d="M598.8 165V185" stroke="#D6DAE0" stroke-width="1.5"/>
 <text x="598.8" y="154.0" font-size="13" font-weight="500" text-anchor="middle" fill="#5B6670">2024</text>
 <g data-role="period" data-id="P1">
-<text x="56.0" y="234.0" font-size="15" font-weight="650" text-anchor="start" fill="#1F2933">合同履行期间</text>
-<rect x="246.0" y="216" width="212.1" height="26" rx="0" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1.5"/>
-<text x="352.1" y="234.0" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2933">合同履行期间</text>
-<text x="246.0" y="258.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">分三期交付</text>
+<text x="56.0" y="260.0" font-size="15" font-weight="650" text-anchor="start" fill="#1F2933">合同履行期间</text>
+<rect x="246.0" y="242" width="212.1" height="26" rx="0" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1.5"/>
+<text x="352.1" y="260.0" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2933">合同履行期间</text>
+<text x="246.0" y="284.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">分三期交付</text>
 </g>
 <g data-role="period" data-id="P2">
-<text x="56.0" y="282.0" font-size="15" font-weight="650" text-anchor="start" fill="#215D55">诉讼时效期间</text>
-<rect x="480.0" y="264" width="422.0" height="26" rx="0" fill="#215D55" stroke="#215D55" stroke-width="1.5"/>
-<text x="691.0" y="282.0" font-size="14" font-weight="600" text-anchor="middle" fill="#FFFFFF">诉讼时效期间</text>
-<text x="480.0" y="306.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">自知道权利受损起算</text>
+<text x="56.0" y="308.0" font-size="15" font-weight="650" text-anchor="start" fill="#FFFFFF">诉讼时效期间</text>
+<rect x="480.0" y="290" width="422.0" height="26" rx="0" fill="#215D55" stroke="#215D55" stroke-width="3"/>
+<text x="691.0" y="308.0" font-size="14" font-weight="600" text-anchor="middle" fill="#FFFFFF">诉讼时效期间</text>
+<text x="480.0" y="332.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">自知道权利受损起算</text>
 </g>
 <g data-role="period" data-id="P3">
-<text x="56.0" y="330.0" font-size="15" font-weight="650" text-anchor="start" fill="#1F2933">一审审理期间</text>
-<rect x="672.6" y="312" width="106.1" height="26" rx="0" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1.5"/>
-<text x="725.6" y="330.0" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2933">一审审理期间</text>
+<text x="56.0" y="356.0" font-size="15" font-weight="650" text-anchor="start" fill="#1F2933">一审审理期间</text>
+<rect x="672.6" y="338" width="106.1" height="26" rx="0" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1.5"/>
+<text x="725.6" y="356.0" font-size="14" font-weight="600" text-anchor="middle" fill="#1F2933">一审审理期间</text>
 </g>
-<path d="M480.0 185V352" stroke="#5B6670" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="480.0" y="202.0" font-size="13" font-weight="500" text-anchor="middle" fill="#5B6670">违约发生</text>
-<path d="M672.6 185V352" stroke="#5B6670" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="672.6" y="202.0" font-size="13" font-weight="500" text-anchor="middle" fill="#5B6670">提起诉讼</text>
-<text x="56.0" y="378.0" font-size="12" font-weight="400" text-anchor="start" fill="#5B6670">示例数据，非真实案件</text>
+<path d="M480.0 185V378" stroke="#5B6670" stroke-width="1.5" stroke-dasharray="6 4"/>
+<g data-role="event" data-id="E1">
+<rect x="454.0" y="194.0" width="52.0" height="22.0" fill="#FFFFFF" stroke="none"/>
+<text x="454.0" y="209.0" font-size="13" font-weight="500" text-anchor="start" fill="#5B6670">违约发生</text>
+</g>
+<path d="M672.6 185V378" stroke="#5B6670" stroke-width="1.5" stroke-dasharray="6 4"/>
+<g data-role="event" data-id="E2">
+<rect x="646.6" y="194.0" width="52.0" height="22.0" fill="#FFFFFF" stroke="none"/>
+<text x="646.6" y="209.0" font-size="13" font-weight="500" text-anchor="start" fill="#5B6670">提起诉讼</text>
+</g>
+<text x="56.0" y="404.0" font-size="12" font-weight="400" text-anchor="start" fill="#5B6670">示例数据，非真实案件</text>
 </g>
 </svg>

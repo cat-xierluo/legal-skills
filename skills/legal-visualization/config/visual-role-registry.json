@@ -3,14 +3,9 @@
   "vizspec_version": "2.1",
   "icon_policy": "disabled",
   "figure_style": {
+    "note": "兼容字段：只保留字体栈；颜色、画布、字号与圆角统一读 visual_language，不在这里维护第二套数值。",
     "body_font": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
-    "title_font": "Songti SC, Noto Serif CJK SC, STSong, serif",
-    "paper": "#FFFFFF",
-    "ink": "#273332",
-    "secondary": "#525E5C",
-    "rule": "#88938F",
-    "surface": "#F2F4F1",
-    "accent": "#215D55"
+    "title_font": "Songti SC, Noto Serif CJK SC, STSong, serif"
   },
   "visual_language": {
     "version": 1,
@@ -108,7 +103,7 @@
   "epistemic_statuses": {
     "confirmed": {},
     "disputed": {"dashed": "1", "strokeColor": "#C0392B"},
-    "asserted": {"dashed": "1"},
+    "asserted": {"dashed": "1", "strokeColor": "#1F77B4"},
     "inferred": {"dashed": "1", "dashPattern": "1 4", "strokeColor": "#9E9E9E"},
     "missing": {"dashed": "1", "strokeColor": "#9E9E9E", "fontColor": "#616161"}
   },

@@ -156,4 +156,4 @@ homepage: https://github.com/cat-xierluo/legal-skills
 - VizSpec 声明校验：`python scripts/check_vizspec.py spec.yaml`，校验 `visual_role` / `theme` 合法；`validate_drawio.py` 的 `shape_policy` 检查对非限定形状（椭圆 / 圆柱 / 文档形等）告警。
 - 视觉角色编译：`python scripts/apply_visual_roles.py source.drawio spec.yaml styled.drawio`，把主题、角色、事实状态和强调编译进样式，同时证明 `mxGeometry` 未改变。
 - 领域回归：`python -m unittest scripts.test_validate_drawio scripts.test_instantiate_template scripts.test_check_vizspec scripts.test_apply_visual_roles`，覆盖最小违规反例、合法容器正例、VizSpec 声明、三主题差异与几何守恒。
-- 确定性时间轴：`python3 scripts/render_timeline_svg.py timeline.json timeline.svg`。`mode: dated` 用于有明确日期的点事件；`mode: gantt` 用于有起止的期间，可叠加虚线点事件；`--monochrome` 输出同几何黑白稿。输入示例见 `assets/examples/litigation/timeline-dated.json` 与 `timeline-gantt.json`，回归见 `python -m unittest scripts.test_timeline_svg`。
+- 确定性时间轴：`python3 scripts/render_timeline_svg.py timeline.json timeline.svg`。`mode: dated` 用于有明确日期的点事件；`mode: gantt` 用于有起止的期间，可叠加虚线点事件；`--monochrome` 输出同几何黑白稿。卡片按 A4 横版可用高度设边界，放不下时报错而不是裁切。输入示例见 `assets/examples/litigation/timeline-dated.json` 与 `timeline-gantt.json`，回归见 `python -m unittest scripts.test_timeline_svg`。
