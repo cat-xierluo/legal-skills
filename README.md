@@ -76,7 +76,7 @@
 <td width="33%" align="center">
   <strong>律师写作</strong><br>
   <a href="skills/lawyer-ip-planner/">选题</a> · <a href="skills/lawyer-ip-draft/">写稿</a><br>
-  <a href="expert-suites/lawyer-ip-graphics/" title="律师 IP 运营专家套件（随书图文版）">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip" title="下载律师 IP 运营专家套件（随书图文版）">ZIP</a>
+  <a href="expert-suites/lawyer-ip-graphics/" title="律师 IP 运营专家套件">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip" title="下载律师 IP 运营专家套件">ZIP</a>
 </td>
 </tr>
 <tr>
@@ -111,7 +111,7 @@
 | [法律 Skill 对齐与评测](expert-suites/legal-skill-design-evaluation/) | 法律经验 Brief、通用质量门及法律领域产出评测 | 3 | v0.1.0 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-skill-design-evaluation-0.1.0.zip) |
 | [Skill 开发与质量保障](expert-suites/skill-development-quality/) | 项目初始化、Harness、质量审查、验证和 Agent 协作 | 8 | v0.2.2 | [已发布 v0.2.2](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-development-quality-0.2.2.zip) |
 | [Skill 发布与分发](expert-suites/skill-release-distribution/) | Git、版本、Release、多渠道同步和用户安装 | 10 | v0.1.5 | [已发布 v0.1.5](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-release-distribution-0.1.5.zip) |
-| [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | 随书图文版：定位、选题与素材、母版与复核、平台派生、按需渲染、知识回流 | 5 | v0.1.1 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
+| [律师 IP 运营专家套件](expert-suites/lawyer-ip-graphics/) | 随书图文版：定位、选题与素材、母版与复核、平台派生、按需渲染、知识回流 | 5 | v0.1.1 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
 
 下载前请核对 ZIP 版本与套件依赖。套件内的技能需要分别调用。
 
@@ -639,7 +639,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.4.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-position-0.3.0.zip">已发布 v0.3.0</a></td>
-<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
 <td><a href="skills/lawyer-ip-planner/"><strong>lawyer-ip-planner</strong></a></td>
@@ -648,7 +648,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.4.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-planner-0.3.1.zip">已发布 v0.3.1</a></td>
-<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
 <td><a href="skills/lawyer-ip-draft/"><strong>lawyer-ip-draft</strong></a></td>
@@ -657,7 +657,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.3.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-draft-0.3.1.zip">已发布 v0.3.1</a></td>
-<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
 <td><a href="skills/lawyer-ip-render/"><strong>lawyer-ip-render</strong></a></td>
@@ -666,7 +666,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.7.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a></td>
-<td>需要本机 Chrome / Chromium / Edge；所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>需要本机 Chrome / Chromium / Edge；所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
 <td><a href="skills/lawyer-ip-reflux/"><strong>lawyer-ip-reflux</strong></a></td>
@@ -675,7 +675,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.2.1</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-reflux-0.2.0.zip">已发布 v0.2.0</a></td>
-<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 </tbody>
 </table>
