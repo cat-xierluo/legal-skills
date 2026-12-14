@@ -2,11 +2,6 @@
   "schema_version": 1,
   "vizspec_version": "2.1",
   "icon_policy": "disabled",
-  "figure_style": {
-    "note": "兼容字段：只保留字体栈；颜色、画布、字号与圆角统一读 visual_language，不在这里维护第二套数值。",
-    "body_font": "PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif",
-    "title_font": "Songti SC, Noto Serif CJK SC, STSong, serif"
-  },
   "visual_language": {
     "version": 1,
     "note": "统一视觉语言的人类可读说明见 references/visual-language.md；脚本与模板引用本段，不另维护第二套数值。",
@@ -53,6 +48,7 @@
     "canvas": {
       "a4_landscape_draw_width": 958,
       "a4_landscape_margin": 56,
+      "a4_landscape_max_height": 677,
       "title_gap": 28,
       "electronic_width": 800
     },
@@ -103,7 +99,7 @@
   "epistemic_statuses": {
     "confirmed": {},
     "disputed": {"dashed": "1", "strokeColor": "#C0392B"},
-    "asserted": {"dashed": "1", "strokeColor": "#1F77B4"},
+    "asserted": {"dashed": "1"},
     "inferred": {"dashed": "1", "dashPattern": "1 4", "strokeColor": "#9E9E9E"},
     "missing": {"dashed": "1", "strokeColor": "#9E9E9E", "fontColor": "#616161"}
   },

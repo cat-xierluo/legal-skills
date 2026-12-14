@@ -17,7 +17,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 视觉语言基线只约束“画成什么样”，不替代本 Skill 的主干：场景路由、VizSpec 的角色/状态/强调三维语义、draw.io 正式图件路径、同源阅卷与解释性 SVG 继续按各自规则执行。角色色与状态色是语义，可以多次出现；受“一处，最多两处”约束的只是论证焦点。
 
-其他 Skill（法律服务方案、庭前准备、案件看板、Slides、Code Slides、HTML 演示、网页编排）按[调用契约](references/calling-contract.md)提供经核的事实、读者、问题、来源与媒介，不在各自 Skill 里维护视觉规范。业务 Skill 负责事实与法律判断，本 Skill 负责选图、编排、出图与验收。
+其他 Skill（法律服务方案、庭前准备、案件看板、Slides、Code Slides、HTML 演示、网页编排）按[调用契约](references/calling-contract.md)提供经核的事实、读者、问题、来源与媒介；接入本契约的 Skill 不再各自维护视觉规范，未接入的仍按各自现行规则执行。业务 Skill 负责事实与法律判断，本 Skill 负责选图、编排、出图与验收。
 
 ## 从需求到交付
 
@@ -156,4 +156,4 @@ homepage: https://github.com/cat-xierluo/legal-skills
 - VizSpec 声明校验：`python scripts/check_vizspec.py spec.yaml`，校验 `visual_role` / `theme` 合法；`validate_drawio.py` 的 `shape_policy` 检查对非限定形状（椭圆 / 圆柱 / 文档形等）告警。
 - 视觉角色编译：`python scripts/apply_visual_roles.py source.drawio spec.yaml styled.drawio`，把主题、角色、事实状态和强调编译进样式，同时证明 `mxGeometry` 未改变。
 - 领域回归：`python -m unittest scripts.test_validate_drawio scripts.test_instantiate_template scripts.test_check_vizspec scripts.test_apply_visual_roles`，覆盖最小违规反例、合法容器正例、VizSpec 声明、三主题差异与几何守恒。
-- 确定性时间轴：`python3 scripts/render_timeline_svg.py timeline.json timeline.svg`。`mode: dated` 用于有明确日期的点事件；`mode: gantt` 用于有起止的期间，可叠加虚线点事件；`--monochrome` 输出同几何黑白稿。卡片按 A4 横版可用高度设边界，放不下时报错而不是裁切。输入示例见 `assets/examples/litigation/timeline-dated.json` 与 `timeline-gantt.json`，回归见 `python -m unittest scripts.test_timeline_svg`。
+- 确定性时间轴：`python scripts/render_timeline_svg.py timeline.json timeline.svg`。`mode: dated` 用于有明确日期的点事件；`mode: gantt` 用于有起止的期间，可叠加虚线点事件；`--monochrome` 输出同几何黑白稿。卡片按 A4 横版可用高度设边界，放不下时报错而不是裁切。输入示例见 `assets/examples/litigation/timeline-dated.json` 与 `timeline-gantt.json`，回归见 `python -m unittest scripts.test_timeline_svg`。

@@ -98,7 +98,7 @@ palette:
 | status | 视觉表达 | 颜色 | 标签前缀 |
 |---|---|---|---|
 | `confirmed` | 实线、常规色 | `palette.line_solid` | 无 |
-| `disputed` | 虚线、强调色 | `palette.accent_dispute` | "争议" |
+| `disputed` | 虚线、状态色 | `palette.accent_dispute` | "争议" |
 | `asserted` | 虚线、主张方颜色 | `palette.primary` | "主张" |
 | `inferred` | 点线、浅色 | `palette.line_dotted` | "推定" |
 | `missing` | 灰色、问号、待补充标签 | `palette.grey_missing` | "待补充" |

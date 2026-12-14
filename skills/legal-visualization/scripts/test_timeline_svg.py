@@ -146,6 +146,52 @@ class TimelineSvgTest(unittest.TestCase):
             self.assertGreaterEqual(float(rect.get("x")), 0)
             self.assertLessEqual(float(rect.get("x")) + float(rect.get("width")), width)
 
+    def test_gantt_row_labels_stay_visible(self):
+        svg = self.svg("timeline-gantt")
+        for group in svg.findall(".//{*}g[@data-role='period']"):
+            label = group.find("{*}text")
+            self.assertNotEqual(label.get("fill"), "#FFFFFF")
+
+    def test_gantt_period_label_appears_once(self):
+        svg = self.svg("timeline-gantt")
+        text = "".join(
+            "".join(group.itertext())
+            for group in svg.findall(".//{*}g[@data-role='period']")
+        )
+        for period in self.load("timeline-gantt")["periods"]:
+            self.assertEqual(text.count(period["label"]), 1)
+
+    def test_gantt_multiline_label_does_not_block_later_events(self):
+        data = self.load("timeline-gantt")
+        data["events"] = [
+            {"id": "E1", "date": "2023-09-20", "text": "这是一个需要换成两行的较长事件描述文字，用来验证行分配"},
+            {"id": "E2", "date": "2023-10-20", "text": "第二个事件"},
+            {"id": "E3", "date": "2023-11-20", "text": "第三个事件"},
+        ]
+        svg = ET.fromstring(render(data, self.registry))
+        self.assertEqual(len(svg.findall(".//{*}g[@data-role='event']")), 3)
+
+    def test_dated_is_compact_for_two_events(self):
+        data = {"type": "timeline", "mode": "dated", "title": "两事件", "events": [
+            {"id": "E1", "date": "2024-01-01", "text": "第一件事"},
+            {"id": "E2", "date": "2024-02-01", "text": "第二件事"},
+        ]}
+        svg = ET.fromstring(render(data, self.registry))
+        self.assertLess(float(svg.get("height")), 500)
+
+    def test_monochrome_canvas_is_monochrome(self):
+        data = self.load("timeline-dated")
+        data["canvas"] = "canvas"
+        mono = ET.fromstring(render(data, self.registry, monochrome=True))
+        self.assertTrue(
+            all(
+                value.lower() in {"#111111", "#ffffff", "none"}
+                for node in mono.iter()
+                for key, value in node.attrib.items()
+                if key in {"fill", "stroke"}
+            )
+        )
+
     def test_invalid_inputs_are_rejected(self):
         with self.assertRaises(TimelineError):
             render({"type": "timeline", "mode": "dated", "title": "缺日期",
@@ -166,8 +212,9 @@ class TimelineSvgTest(unittest.TestCase):
                     "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}]}, self.registry)
 
     def test_registry_has_one_colour_source(self):
-        self.assertNotIn("ink", self.registry["figure_style"])
+        self.assertNotIn("figure_style", self.registry)
         self.assertIn("ink", self.registry["visual_language"]["color"])
+        self.assertIn("title", self.registry["visual_language"]["font"])
 
 
 if __name__ == "__main__":

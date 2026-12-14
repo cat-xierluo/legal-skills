@@ -21,7 +21,6 @@ REGISTRY = Path(__file__).resolve().parents[1] / "config/visual-role-registry.js
 AXIS_Y = 372
 TITLE_Y = 56
 CONTENT_TOP = 120
-MAX_HEIGHT = 677
 CARD_WIDTH = 214
 CARD_PADDING = 14
 GANTT_LABEL_WIDTH = 190
@@ -68,6 +67,7 @@ def build_metrics(registry):
         title_size = int(type_scale["figure_title"])
         width = int(canvas["a4_landscape_draw_width"])
         margin = int(canvas["a4_landscape_margin"])
+        max_height = int(canvas["a4_landscape_max_height"])
         card_rx = int(shape["card_rx"])
     except (KeyError, TypeError, ValueError) as error:
         raise TimelineError(f"注册表 visual_language 的字号、画布或圆角缺失：{error}") from error
@@ -75,6 +75,7 @@ def build_metrics(registry):
         "color": dict(color),
         "width": width,
         "margin": margin,
+        "max_height": max_height,
         "card_rx": card_rx,
         "body_size": body_size,
         "date_size": date_size,
@@ -91,6 +92,7 @@ def palette(metrics, canvas, monochrome):
     if canvas == "canvas":
         color["paper"] = color["canvas"]
     if monochrome:
+        color["paper"] = "#FFFFFF"
         color["ink"] = "#111111"
         color["secondary"] = "#111111"
         color["rule"] = "#111111"
@@ -240,14 +242,23 @@ def card_rect(x, y, width, height, fill, stroke, rx, stroke_width=1.5):
     )
 
 
-def place_card(event, x_center, axis_y, occupied, metrics, prefer_below=False):
+def measure_event(event, metrics):
     date_text = event.get("date_text") or format_date(parse_date(event["date"], "date"))
     body_lines = wrap_text(event["text"], CARD_WIDTH - CARD_PADDING * 2, metrics["body_size"])
-    note = event.get("note")
-    note_lines = wrap_text(note, CARD_WIDTH - CARD_PADDING * 2, metrics["note_size"]) if note else []
+    note_lines = wrap_text(event.get("note"), CARD_WIDTH - CARD_PADDING * 2, metrics["note_size"]) if event.get("note") else []
     height = CARD_PADDING * 2 + metrics["date_size"] + 6 + len(body_lines) * metrics["line_height"]
     if note_lines:
         height += 4 + len(note_lines) * (metrics["note_size"] + 6)
+    return {
+        "date_text": date_text,
+        "body_lines": body_lines,
+        "note_lines": note_lines,
+        "height": height,
+    }
+
+
+def place_card(event, x_center, axis_y, occupied, metrics, measured, prefer_below=False):
+    height = measured["height"]
     x = min(max(x_center - CARD_WIDTH / 2, metrics["margin"]), metrics["width"] - metrics["margin"] - CARD_WIDTH)
     candidates = []
     for side in ("above", "below"):
@@ -258,7 +269,7 @@ def place_card(event, x_center, axis_y, occupied, metrics, prefer_below=False):
                     break
             else:
                 y = axis_y + 44 + level * (height + 14)
-                if y + height > MAX_HEIGHT - 24:
+                if y + height > metrics["max_height"] - 24:
                     break
             rect = (x, y, x + CARD_WIDTH, y + height)
             if all(not overlap(rect, other) for other in occupied[side]):
@@ -270,7 +281,7 @@ def place_card(event, x_center, axis_y, occupied, metrics, prefer_below=False):
     candidates.sort(key=lambda item: (item[0], 0 if item[1] == preferred else 1))
     _level, side, y, rect = candidates[0]
     occupied[side].append(rect)
-    return x, y, height, side, body_lines, note_lines, date_text
+    return x, y, height, side
 
 
 def overlap(a, b):
@@ -295,6 +306,48 @@ def emphasis_style(color, emphasized):
     return color["paper"], color["container"], 1.5, color["ink"], 500
 
 
+def layout_dated(events, x_of, axis_y, metrics):
+    occupied = {"above": [], "below": []}
+    placements = []
+    for index, event in enumerate(events):
+        measured = measure_event(event, metrics)
+        x = x_of(parse_date(event["date"], "date"))
+        x_card, y_card, height, side = place_card(
+            event, x, axis_y, occupied, metrics, measured, prefer_below=index % 2 == 1
+        )
+        placements.append({
+            "event": event,
+            "x": x,
+            "x_card": x_card,
+            "y_card": y_card,
+            "height": height,
+            "side": side,
+            "measured": measured,
+        })
+    bottoms = [rect[3] for rects in occupied.values() for rect in rects]
+    source_y = max(axis_y + 62, max(bottoms, default=0) + 24)
+    return placements, source_y, source_y + 24
+
+
+def choose_dated_axis(events, x_of, metrics):
+    candidates = list(range(CONTENT_TOP, AXIS_Y, 8)) + [AXIS_Y]
+    layouts = []
+    for axis_y in candidates:
+        try:
+            placements, source_y, height = layout_dated(events, x_of, axis_y, metrics)
+        except TimelineError:
+            continue
+        if height <= metrics["max_height"]:
+            layouts.append((height, axis_y, placements, source_y))
+    if not layouts:
+        raise TimelineError("事件无法在 A4 横版内排布，请拆图或缩短文字")
+    height, axis_y, placements, source_y = min(
+        layouts,
+        key=lambda item: (item[0], -item[1]),
+    )
+    return axis_y, placements, source_y, height
+
+
 def render_dated(data, color, metrics):
     events = data["events"]
     dates = [parse_date(event["date"], "date") for event in events]
@@ -306,36 +359,41 @@ def render_dated(data, color, metrics):
     def x_of(value):
         return metrics["margin"] + pad + (value - min_date).days / span * usable
 
+    axis_y, placements, source_y, figure_height = choose_dated_axis(events, x_of, metrics)
     body = []
     body.append(text_node(data["title"], metrics["width"] / 2, TITLE_Y, metrics["title_size"], color["ink"], 700, "middle"))
     if data["subtitle"]:
         body.append(text_node(data["subtitle"], metrics["width"] / 2, TITLE_Y + 24, 14, color["secondary"], 400, "middle"))
     body.append(
-        f'<rect x="{metrics["margin"]}" y="{AXIS_Y - 5}" width="{metrics["width"] - metrics["margin"] * 2}" height="10" '
+        f'<rect x="{metrics["margin"]}" y="{axis_y - 5}" width="{metrics["width"] - metrics["margin"] * 2}" height="10" '
         f'fill="{color["rule"]}" stroke="none"/>'
     )
     for tick, tick_label in year_ticks(dates):
         x = x_of(tick)
-        body.append(f'<path d="M{x:.1f} {AXIS_Y - 5}V{AXIS_Y + 15}" stroke="{color["container"]}" stroke-width="1.5"/>')
-        body.append(text_node(tick_label, x, AXIS_Y + 32, metrics["axis_size"], color["secondary"], 500, "middle"))
-    occupied = {"above": [], "below": []}
+        body.append(f'<path d="M{x:.1f} {axis_y - 5}V{axis_y + 15}" stroke="{color["container"]}" stroke-width="1.5"/>')
+        body.append(text_node(tick_label, x, axis_y + 32, metrics["axis_size"], color["secondary"], 500, "middle"))
     descriptions = []
-    for index, event in enumerate(events):
-        value = parse_date(event["date"], "date")
-        x = x_of(value)
+    for item in placements:
+        event = item["event"]
+        x = item["x"]
+        y_card = item["y_card"]
+        height = item["height"]
+        side = item["side"]
+        measured = item["measured"]
         emphasized = data["emphasis"] == event["id"]
-        x_card, y_card, height, side, body_lines, note_lines, date_text = place_card(
-            event, x, AXIS_Y, occupied, metrics, prefer_below=index % 2 == 1
-        )
+        x_card = item["x_card"]
+        body_lines = measured["body_lines"]
+        note_lines = measured["note_lines"]
+        date_text = measured["date_text"]
         marker_fill, marker_stroke, marker_width, _text_fill, _weight = emphasis_style(color, emphasized)
         marker_fill = marker_fill if emphasized else color["paper"]
-        body.append(
-            f'<circle cx="{x:.1f}" cy="{AXIS_Y}" r="{7 if emphasized else 5}" fill="{marker_fill}" '
-            f'stroke="{marker_stroke}" stroke-width="{marker_width}"/>'
-        )
         stem_end = y_card + height if side == "above" else y_card
         body.append(
-            f'<path d="M{x:.1f} {AXIS_Y}V{stem_end:.1f}" stroke="{color["rule"]}" stroke-width="2"/>'
+            f'<path d="M{x:.1f} {axis_y}V{stem_end:.1f}" stroke="{color["rule"]}" stroke-width="2"/>'
+        )
+        body.append(
+            f'<circle cx="{x:.1f}" cy="{axis_y}" r="{7 if emphasized else 5}" fill="{marker_fill}" '
+            f'stroke="{marker_stroke}" stroke-width="{marker_width}"/>'
         )
         card_fill, card_stroke, card_width, text_fill, text_weight = emphasis_style(color, emphasized)
         body.extend(
@@ -358,35 +416,33 @@ def render_dated(data, color, metrics):
                 body_y += metrics["note_size"] + 6
         body.append("</g>")
         descriptions.append(f'{date_text}，{event["text"]}')
-    bottoms = [rect[3] for rects in occupied.values() for rect in rects]
-    source_y = max(AXIS_Y + 62, max(bottoms, default=0) + 24)
     if data["source"]:
         body.append(text_node(data["source"], metrics["margin"], source_y, metrics["source_size"], color["secondary"]))
-    height = source_y + 24
-    if height > MAX_HEIGHT:
-        raise TimelineError("dated 图超过 A4 横版可用高度，请拆图或缩短文字")
-    return body, height, descriptions
+    return body, figure_height, descriptions
 
 
 def layout_event_labels(events, x_of, axis_y, metrics):
     occupied = []
     placed = []
-    row_height = metrics["line_height"] + 8
+    row_bottoms = [axis_y + 26]
     for event in events:
         lines = wrap_text(event["text"], EVENT_LABEL_WIDTH, metrics["axis_size"])
         width = max(text_width(line, metrics["axis_size"]) for line in lines)
         height = len(lines) * metrics["line_height"]
         x = x_of(parse_date(event["date"], "date"))
         left = min(max(x - width / 2, metrics["margin"]), metrics["width"] - metrics["margin"] - width)
-        for level in range(len(occupied) + 1):
-            top = axis_y + 26 + level * row_height
+        for row_index, top in enumerate(row_bottoms):
             rect = (left, top, left + width, top + height)
             if all(not overlap(rect, other) for other in occupied):
                 occupied.append(rect)
                 placed.append({"event": event, "lines": lines, "left": left, "top": top, "height": height})
+                row_bottoms[row_index] = top + height + 8
                 break
         else:
-            raise TimelineError(f"事件 {event.get('id')} 的文字无法排布，请拆图或缩短文字")
+            top = max(row_bottoms)
+            occupied.append((left, top, left + width, top + height))
+            placed.append({"event": event, "lines": lines, "left": left, "top": top, "height": height})
+            row_bottoms.append(top + height + 8)
     band_bottom = max((item["top"] + item["height"] for item in placed), default=axis_y + 26)
     return placed, band_bottom
 
@@ -425,39 +481,6 @@ def render_gantt(data, color, metrics):
     placed_events, band_bottom = layout_event_labels(events, x_of, axis_y, metrics)
     top = band_bottom + 24
     descriptions = []
-    for index, period in enumerate(periods):
-        start = parse_date(period["start"], "start")
-        end = parse_date(period["end"], "end")
-        x_start, x_end = x_of(start), x_of(max(end, start))
-        width = max(x_end - x_start, 3)
-        y = top + index * GANTT_ROW_HEIGHT
-        emphasized = data["emphasis"] == period["id"]
-        bar_fill, bar_stroke, bar_width, label_fill, _weight = emphasis_style(color, emphasized)
-        if not emphasized:
-            bar_fill = color["surface"]
-        body.extend(
-            [
-                f'<g data-role="period" data-id="{escape(period["id"])}">',
-                text_node(period["label"], metrics["margin"], y + GANTT_BAR_HEIGHT / 2 + 5, metrics["body_size"],
-                          label_fill, 650),
-                f'<rect x="{x_start:.1f}" y="{y}" width="{width:.1f}" height="{GANTT_BAR_HEIGHT}" '
-                f'rx="0" fill="{bar_fill}" stroke="{bar_stroke}" stroke-width="{bar_width}"/>',
-            ]
-        )
-        label = period.get("label", "")
-        if text_width(label, 14) + 16 <= width:
-            body.append(text_node(label, x_start + width / 2, y + GANTT_BAR_HEIGHT / 2 + 5, 14,
-                                  color["on_accent"] if emphasized else color["ink"], 600, "middle"))
-        elif x_end + 8 + text_width(label, 14) < metrics["width"] - metrics["margin"]:
-            body.append(text_node(label, x_end + 8, y + GANTT_BAR_HEIGHT / 2 + 5, 14, color["ink"], 600))
-        elif x_start - 8 - text_width(label, 14) > metrics["margin"]:
-            body.append(text_node(label, x_start - 8, y + GANTT_BAR_HEIGHT / 2 + 5, 14, color["ink"], 600, "end"))
-        else:
-            body.append(text_node(label, x_start, y - 8, metrics["axis_size"], color["ink"], 600))
-        if period.get("note"):
-            body.append(text_node(period["note"], x_start, y + GANTT_BAR_HEIGHT + 16, metrics["note_size"], color["secondary"]))
-        body.append("</g>")
-        descriptions.append(f'{period["label"]}：{period["start"]} 至 {period["end"]}')
     for item in placed_events:
         event = item["event"]
         x = x_of(parse_date(event["date"], "date"))
@@ -466,6 +489,32 @@ def render_gantt(data, color, metrics):
                     f'stroke="{color["secondary"]}" stroke-width="1.5" stroke-dasharray="6 4"/>')
         if emphasized:
             body.append(f'<circle cx="{x:.1f}" cy="{axis_y}" r="6" fill="{color["accent"]}" stroke="{color["accent"]}" stroke-width="2"/>')
+    for index, period in enumerate(periods):
+        start = parse_date(period["start"], "start")
+        end = parse_date(period["end"], "end")
+        x_start, x_end = x_of(start), x_of(max(end, start))
+        width = max(x_end - x_start, 3)
+        y = top + index * GANTT_ROW_HEIGHT
+        emphasized = data["emphasis"] == period["id"]
+        bar_fill, bar_stroke, bar_width, _label_fill, _weight = emphasis_style(color, emphasized)
+        if not emphasized:
+            bar_fill = color["surface"]
+        body.extend(
+            [
+                f'<g data-role="period" data-id="{escape(period["id"])}">',
+                text_node(period["label"], metrics["margin"], y + GANTT_BAR_HEIGHT / 2 + 5, metrics["body_size"],
+                          color["accent"] if emphasized else color["ink"], 650),
+                f'<rect x="{x_start:.1f}" y="{y}" width="{width:.1f}" height="{GANTT_BAR_HEIGHT}" '
+                f'rx="0" fill="{bar_fill}" stroke="{bar_stroke}" stroke-width="{bar_width}"/>',
+            ]
+        )
+        if period.get("note"):
+            body.append(text_node(period["note"], x_start, y + GANTT_BAR_HEIGHT + 16, metrics["note_size"], color["secondary"]))
+        body.append("</g>")
+        descriptions.append(f'{period["label"]}：{period["start"]} 至 {period["end"]}')
+    for item in placed_events:
+        event = item["event"]
+        emphasized = data["emphasis"] == event["id"]
         body.append(f'<g data-role="event" data-id="{escape(event["id"])}">')
         label_width = max(text_width(line, metrics["axis_size"]) for line in item["lines"])
         body.append(f'<rect x="{item["left"]:.1f}" y="{item["top"] - 2:.1f}" width="{label_width:.1f}" '
@@ -481,7 +530,7 @@ def render_gantt(data, color, metrics):
         body.append(text_node(data["source"], metrics["margin"], top + len(periods) * GANTT_ROW_HEIGHT + 18,
                               metrics["source_size"], color["secondary"]))
     height = top + len(periods) * GANTT_ROW_HEIGHT + 48
-    if height > MAX_HEIGHT:
+    if height > metrics["max_height"]:
         raise TimelineError("gantt 图超过 A4 横版可用高度，请拆图或减少期间")
     return body, height, descriptions
 
