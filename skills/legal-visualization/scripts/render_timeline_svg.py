@@ -110,12 +110,14 @@ def char_width(char):
     if code > 0x2E7F:
         return 1.0
     if char.isupper():
-        return 0.72
+        return 0.95
+    if char.islower():
+        return 0.88
     if char.isdigit():
-        return 0.62
-    if char in " .,;:'\"!|()[]{}-_/":
+        return 0.65
+    if char.isspace():
         return 0.35
-    return 0.58
+    return 0.65
 
 
 NO_START = "，。、；：！？）】》」』…"

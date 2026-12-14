@@ -3,7 +3,11 @@ from pathlib import Path
 import unittest
 from xml.etree import ElementTree as ET
 
-from scripts.render_timeline_svg import REGISTRY, TimelineError, render, text_width
+from scripts.render_timeline_svg import REGISTRY, TimelineError, render
+
+
+def conservative_width(value, size):
+    return sum(1.0 if ord(char) > 0x2E7F else 0.95 for char in value) * size
 
 
 class TimelineSvgTest(unittest.TestCase):
@@ -204,7 +208,7 @@ class TimelineSvgTest(unittest.TestCase):
         self.assertGreater(len(texts), 1)
         for node in texts:
             self.assertEqual(float(node.get("x")), 56.0)
-            self.assertLessEqual(56.0 + text_width(node.text, float(node.get("font-size"))), 246.0)
+            self.assertLessEqual(56.0 + conservative_width(node.text, float(node.get("font-size"))), 246.0)
 
     def test_gantt_long_note_stays_inside_canvas(self):
         data = {
@@ -219,7 +223,7 @@ class TimelineSvgTest(unittest.TestCase):
         width = float(svg.get("width"))
         for node in svg.findall(".//{*}g[@data-role='period']/{*}text"):
             x = float(node.get("x"))
-            text_w = text_width(node.text, float(node.get("font-size")))
+            text_w = conservative_width(node.text, float(node.get("font-size")))
             left = x - text_w if node.get("text-anchor") == "end" else x
             self.assertGreaterEqual(left, 0)
             self.assertLessEqual(left + text_w, width)
@@ -237,20 +241,25 @@ class TimelineSvgTest(unittest.TestCase):
         data = {
             "type": "timeline", "mode": "dated", "title": "ASCII",
             "events": [{"id": "E1", "date": "2024-01-01",
-                        "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ" * 2}],
+                        "text": "WWWMMMMWWWWMMMMWW"}],
         }
         svg = ET.fromstring(render(data, self.registry))
         group = svg.find(".//{*}g[@data-role='event']")
         card = group.find("{*}rect")
         right_edge = float(card.get("x")) + float(card.get("width"))
         for node in group.findall("{*}text"):
-            right = float(node.get("x")) + text_width(node.text, float(node.get("font-size")))
+            right = float(node.get("x")) + conservative_width(node.text, float(node.get("font-size")))
             self.assertLessEqual(right, right_edge)
 
     def test_long_title_and_subtitle_are_rejected(self):
         with self.assertRaisesRegex(TimelineError, "标题过长"):
             render({
                 "type": "timeline", "mode": "dated", "title": "这是一个非常长的标题" * 6,
+                "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}],
+            }, self.registry)
+        with self.assertRaisesRegex(TimelineError, "标题过长"):
+            render({
+                "type": "timeline", "mode": "dated", "title": "W" * 39,
                 "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}],
             }, self.registry)
         with self.assertRaisesRegex(TimelineError, "副标题过长"):
