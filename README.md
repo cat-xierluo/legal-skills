@@ -1,33 +1,39 @@
-## 👨‍💼 关于作者与合作
+<p align="center"><img src="docs/legal-skills-icon.jpg" width="112" alt="Legal Skills"></p>
 
-**杨卫薪律师** - 专注于技术类纠纷领域（知识产权、数据与 AI），同时持续探索 AI 技术在法律实务中的真实应用。
+<h1 align="center">Legal Skills</h1>
 
-我正在探索法律领域的 FDE（Forward Deployed Engineer）协作模式：深入真实法律业务场景，在法律专业判断与 AI 工程实现之间搭桥，把具体问题转化为可运行、可验证、可持续迭代的 AI 工作流和解决方案。
+<p align="center">法律工作者的 skill 工具箱</p>
 
-如果你也在思考如何将 AI 真正应用到法律业务中，欢迎联系交流，一起探索法律 FDE 的合作方式。添加微信时可备注「法律 FDE」。
+<p align="center">
+  <strong>杨卫薪律师</strong> · 微信 <strong>ywxlaw</strong><br>
+  专注知识产权、数据与 AI 纠纷
+</p>
 
-如需交流 Skill 使用，或获取标注「非商用」许可证的 Skill 商业授权，也可以通过下方微信联系（见下方说明）：
+<p align="center"><img src="docs/wechat-qr.jpg" width="104" alt="杨卫薪律师微信二维码"></p>
+
+<p align="center">
+  <a href="#专家套件">专家套件</a> ·
+  <a href="#快速安装">快速安装</a> ·
+  <a href="#全部技能">全部技能</a>
+</p>
 
 <details>
-<summary>📚 许可证说明</summary>
+<summary>法律 FDE 合作 · 商业授权 · 许可证</summary>
 
-本项目采用两种许可证：
+我和法律团队一起梳理办案流程，把重复工作做成 AI 工具，再用实际案例检验效果。欢迎带一个具体场景来聊，添加微信请备注「法律 FDE」。
 
-| 许可证             | 说明                                                         | 示例技能                                                          |
-| :----------------- | :----------------------------------------------------------- | :---------------------------------------------------------------- |
-| **MIT**      | 可自由使用，包括商用，但需保留署名                           | wechat-article-fetch、mineru-ocr、md2word 等                      |
-| **CC-BY-NC** | 可自由使用，但**不可商用**，且需保留署名             | judgment-analysis、patent-analysis、legal-proposal-generator 等 |
+**许可证说明**
 
-> 💡 如需将技能用于商业目的，请添加微信（ywxlaw）联系授权
+本项目采用两种许可证，各技能适用哪一种以技能表「许可证」列为准。
+
+| 许可证 | 说明 | 示例技能 |
+| :--- | :--- | :--- |
+| **MIT** | 可自由使用，包括商用，但需保留署名 | wechat-article-fetch、legal-ocr、md2word 等 |
+| **CC-BY-NC** | 可自由使用，但**不可商用**，且需保留署名 | judgment-analysis、patent-analysis、legal-proposal-generator 等 |
+
+> 💡 标注 CC-BY-NC 的技能如需商用，请添加微信（ywxlaw）联系授权
 
 </details>
-
-<div align="center">
-  <img src="docs/wechat-qr.jpg" width="200" alt="微信二维码"/>
-  <p><em>微信：ywxlaw</em></p>
-</div>
-
----
 
 <details>
 <summary>🆕 最近更新的 Skill</summary>
@@ -45,48 +51,64 @@
 
 </details>
 
-## 📋 项目概述
+## 专家套件
 
-本项目旨在沉淀并分发面向法律工作者的 AI Agent Skills。法律从业者兼具专业工作者与创作者的双重身份——既要处理法律业务，也需要撰写专业文章、整理资料、分享知识。我们的技能围绕这一特点，构建完整的工作流支持。
+<table width="100%">
+<tr>
+<td width="33%" align="center">
+  <strong>材料整理</strong><br>
+  <a href="skills/legal-material-organizer/">归档</a> · <a href="skills/legal-ocr/">识别</a><br>
+  <a href="expert-suites/legal-material-evidence/" title="法律材料与证据处理">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-material-evidence-0.2.1.zip" title="下载法律材料与证据处理">ZIP</a>
+</td>
+<td width="33%" align="center">
+  <strong>诉讼文书</strong><br>
+  <a href="skills/legal-case-analysis/">研判</a> · <a href="skills/elements-complaint-generator/">起诉</a><br>
+  <a href="expert-suites/litigation-analysis-drafting/" title="诉讼分析及文书撰写">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-litigation-analysis-drafting-0.2.1.zip" title="下载诉讼分析及文书撰写">ZIP</a>
+</td>
+<td width="33%" align="center">
+  <strong>合同顾问</strong><br>
+  <a href="skills/contract-copilot/">审查</a> · <a href="skills/opc-legal-counsel/">顾问</a><br>
+  <a href="expert-suites/contract-business-counsel/" title="合同审查与小微企业顾问">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-contract-business-counsel-0.1.1.zip" title="下载合同审查与小微企业顾问">ZIP</a>
+</td>
+</tr>
+<tr>
+<td width="33%" align="center">
+  <strong>知识产权</strong><br>
+  <a href="skills/patent-analysis/">专利</a> · <a href="skills/trademark-assistant/">商标</a><br>
+  <a href="expert-suites/intellectual-property-practice/" title="知识产权实务">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-intellectual-property-practice-0.1.0.zip" title="下载知识产权实务">ZIP</a>
+</td>
+<td width="33%" align="center">
+  <strong>法律研究</strong><br>
+  <a href="skills/legal-client-brief/">简报</a> · <a href="skills/legal-industry-report/">研报</a><br>
+  <a href="expert-suites/legal-research-client-insight/" title="法律研究与客户洞察">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-research-client-insight-0.1.0.zip" title="下载法律研究与客户洞察">ZIP</a>
+</td>
+<td width="33%" align="center">
+  <strong>律师写作</strong><br>
+  <a href="skills/lawyer-ip-planner/">选题</a> · <a href="skills/lawyer-ip-draft/">写稿</a><br>
+  <a href="expert-suites/lawyer-ip-graphics/" title="律师 IP 运营专家套件">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip" title="下载律师 IP 运营专家套件">ZIP</a>
+</td>
+</tr>
+<tr>
+<td width="33%" align="center">
+  <strong>技能评测</strong><br>
+  <a href="skills/legal-skill-alignment/">对齐</a> · <a href="skills/legal-skill-evaluation/">评测</a><br>
+  <a href="expert-suites/legal-skill-design-evaluation/" title="法律 Skill 对齐与评测">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-skill-design-evaluation-0.1.0.zip" title="下载法律 Skill 对齐与评测">ZIP</a>
+</td>
+<td width="33%" align="center">
+  <strong>技能开发</strong><br>
+  <a href="skills/project-init/">建项</a> · <a href="skills/skill-lint/">检查</a><br>
+  <a href="expert-suites/skill-development-quality/" title="Skill 开发与质量保障">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-development-quality-0.2.2.zip" title="下载Skill 开发与质量保障">ZIP</a>
+</td>
+<td width="33%" align="center">
+  <strong>技能发布</strong><br>
+  <a href="skills/release-workflow/">发版</a> · <a href="skills/skill-publish-sync/">同步</a><br>
+  <a href="expert-suites/skill-release-distribution/" title="Skill 发布与分发">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-release-distribution-0.1.5.zip" title="下载Skill 发布与分发">ZIP</a>
+</td>
+</tr>
+</table>
 
-### 技能体系
-
-我们的技能覆盖法律工作者的核心工作场景：
-
-1. **内容获取** - 从多种来源收集和转换研究资料
-
-   - 微信公众号文章抓取、OCR 识别、语音转文字
-2. **内容处理** - 格式转换、媒体处理，为写作做好准备
-
-   - PDF/图片转 Markdown、图片上传到图床
-3. **专业应用** - 法律业务场景的专业技能
-
-   - 诉讼分析、法律方案生成、法律文本格式化、法律问答提取、法院短信处理等专业应用
-
-## 🚀 安装方法
-
-将以下内容复制到你的 Agent 平台，让它帮你安装：
-
-> 请帮我从 GitHub 安装 legal-skills 技能集合：[https://github.com/cat-xierluo/legal-skills](https://github.com/cat-xierluo/legal-skills)
-
-### 一次下载专家套件
-
-从下方“专家套件”表格下载已发布的 `suite-<id>-<version>.zip`，解压后先读套件 README，再把其中 `skills/*` 复制到 Agent 的 Skills 根目录。ZIP 内每个 Skill 都是完整目录；克隆仓库时的符号链接用于复用源码。尚无 ZIP 的套件可先查看源码与通过 CI 的 Preview 产物。
-
-### 单独下载某个 skill（推荐，无需 Git）
-
-进入 [GitHub Releases 最新版](https://github.com/cat-xierluo/legal-skills/releases/latest) 页面，
-下载你需要的 skill 的 zip 文件，解压后直接得到 `<name>/` 文件夹，把整个文件夹复制到 Agent 的 skills 目录即可。
-
-例如 `contract-copilot-1.6.3.zip` 解压后得到 `contract-copilot/` 文件夹，复制到 `~/.claude/skills/` 即可。
-
-下方技能表「下载」列以实际已发布 ZIP 为准并标注包版本；源码更新而 ZIP 尚未发布时，在备注列写明 `源码 vX.Y.Z 待发布`。独立仓库、暂无 ZIP 和旧名历史包也会显式标注；本仓库直链会在发版后自动回写。
-
-## 🧰 专家套件
-
-专家套件是按法律工作或 Skill 工程场景策展的一组 Skills。仓库中用相对符号链接指向同一份 Skill 源码，同一个 Skill 可以出现在多个套件；Release 下载包会把链接展开为完整目录，用户一次下载即可取得整套能力。
-
-专家套件只负责选择、说明和分发，不会自动编排成员 Skill。真正的跨 Skill 工作流仍遵循下方开发与编排指南。
+<details>
+<summary>套件详情与版本对照</summary>
 
 | 专家套件 | 适用场景 | 成员数 | 源码版本 | 整套下载 |
 | :--- | :--- | ---: | :---: | :---: |
@@ -98,99 +120,34 @@
 | [法律 Skill 对齐与评测](expert-suites/legal-skill-design-evaluation/) | 法律经验 Brief、通用质量门及法律领域产出评测 | 3 | v0.1.0 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-skill-design-evaluation-0.1.0.zip) |
 | [Skill 开发与质量保障](expert-suites/skill-development-quality/) | 项目初始化、Harness、质量审查、验证和 Agent 协作 | 8 | v0.2.2 | [已发布 v0.2.2](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-development-quality-0.2.2.zip) |
 | [Skill 发布与分发](expert-suites/skill-release-distribution/) | Git、版本、Release、多渠道同步和用户安装 | 10 | v0.1.5 | [已发布 v0.1.5](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-release-distribution-0.1.5.zip) |
-| [律师 IP 运营专家套件（随书图文版）](expert-suites/lawyer-ip-graphics/) | 随书图文版：定位、选题与素材、母版与复核、平台派生、按需渲染、知识回流 | 5 | v0.1.1 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
+| [律师 IP 运营专家套件](expert-suites/lawyer-ip-graphics/) | 随书图文版：定位、选题与素材、母版与复核、平台派生、按需渲染、知识回流 | 5 | v0.1.1 | [已发布 v0.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip) |
 
-“版本”为当前源码版本，“整套下载”为实际已发布 ZIP 版本；二者不同时，表示源码已更新但仅旧包可下载。「法律材料与证据处理」「诉讼分析及文书撰写」「合同审查与小微企业顾问」「Skill 开发与质量保障」和「Skill 发布与分发」当前源码分别为 v0.2.1、v0.2.1、v0.1.1、v0.2.2、v0.1.5，均尚无对应 ZIP。套件安装前请阅读各自 README 的能力范围及依赖；重叠成员需核对版本，避免旧包覆盖新版。
+下载前请核对 ZIP 版本与套件依赖。套件内的技能需要分别调用。
 
-## 🛠️ 技能列表
+</details>
 
-以下均为本项目自研技能，面向法律工作者的实际工作流按场景整理：
+## 快速安装
 
-> “版本”以当前源码 CHANGELOG 为准；下载列标注实际公开 ZIP 版本。源码与 ZIP 不同步时，版本差异在备注列显式说明。
+把这句话发给 AI 助手，按需替换技能名。
 
-### 📥 内容获取
+```text
+请从 https://github.com/cat-xierluo/legal-skills 安装 contract-copilot
+```
 
-从各种来源收集研究资料：
+<details>
+<summary>手动安装单个技能或整套工具</summary>
 
-<table>
-<thead>
-<tr>
-<th style="text-align:left">技能</th>
-<th style="text-align:left">标签</th>
-<th style="text-align:left">说明</th>
-<th style="text-align:center">许可证</th>
-<th style="text-align:center">版本</th>
-<th style="text-align:center">下载</th>
-<th style="text-align:left">备注</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="skills/wechat-article-fetch/"><strong>wechat-article-fetch</strong></a></td>
-<td>工具·搜索</td>
-<td style="word-break:break-word">使用 Playwright 无头模式抓取微信公众号文章，支持动态加载内容，保存为 Markdown</td>
-<td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/wechat-article-fetch-1.4.0.zip">已发布 v1.4.0</a></td>
-<td>所属套件：<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a></td>
-</tr>
-<tr>
-<td><a href="skills/legal-material-organizer/"><strong>legal-material-organizer</strong></a></td>
-<td>工具·材料整理</td>
-<td style="word-break:break-word">作为单个文件、目录、压缩包、聊天导出件和外链等新材料的第一入口，完成下载、预处理分流、归类命名和路径回写；不直接形成案情结论</td>
-<td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.17.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-material-organizer-0.17.0.zip">已发布 v0.17.0</a><br>源码 v0.17.1 待发布</td>
-<td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>。</td>
-</tr>
-<tr>
-<td><a href="skills/legal-ocr/"><strong>legal-ocr</strong></a></td>
-<td>工具·OCR</td>
-<td style="word-break:break-word">OCR、扫描识别、图片文字识别和文档识别工具，支持 PDF、图片、Office 文档和 URL 转 Markdown；法律材料可进行保守的术语与文书结构优化</td>
-<td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.6.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-ocr-1.6.0.zip">已发布 v1.6.0</a></td>
-<td>推荐统一入口；所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>、<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
-<tr>
-<td><a href="skills/local-asr/"><strong>local-asr</strong></a></td>
-<td>工具·ASR</td>
-<td style="word-break:break-word">本地语音识别服务，Apple Silicon 默认 MOSS-MLX，保留 FunASR 管线；输出带时间戳和说话人的 Markdown，支持认领式声纹注册自动标注本人</td>
-<td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.3.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/local-asr-2.3.5.zip">已发布 v2.3.5</a></td>
-<td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td></tr>
-<tr>
-<td><a href="skills/tingwu-asr/"><strong>tingwu-asr</strong></a></td>
-<td>工具·ASR</td>
-<td style="word-break:break-word">阿里云通义听悟云端语音转录，适用于长音频、高精度场景，支持说话人分离和 AI 摘要生成</td>
-<td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.4.9</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/tingwu-asr-0.4.8.zip">已发布 v0.4.8</a><br>源码 v0.4.9 待发布</td>
-<td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
-</tr>
-<tr>
-<td><a href="skills/universal-media-downloader/"><strong>universal-media-downloader</strong></a></td>
-<td>工具·下载</td>
-<td style="word-break:break-word">输入视频网站/播客平台链接后自动下载，支持抖音/B站/YouTube/小宇宙等平台，可下载字幕和音频</td>
-<td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.5.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/universal-media-downloader-0.5.2.zip">已发布 v0.5.2</a></td>
-<td></td>
-</tr>
-<tr>
-<td><a href="skills/dingtalk-minutes/"><strong>dingtalk-minutes</strong></a></td>
-<td>工具·会议</td>
-<td style="word-break:break-word">基于钉钉官方 dws CLI 封装 AI 听记（妙记）只读能力：列表/摘要/语音转写原文/关键词/待办/音频地址；本地归档与增量同步（archive 按 YYMMDD_标题 命名，index.json 记录同步状态）；镜像 transcript/summary/todos 到外部文件夹</td>
-<td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.1.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/dingtalk-minutes-1.1.1.zip">已发布 v1.1.1</a></td>
-<td>使用需自行安装 dws CLI、开启组织 CLI 访问开关并扫码授权；所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>；SKILL.md 声明 v1.1.0，CHANGELOG 为 v1.1.1；源码版本声明待统一</td></tr>
-</tbody>
-</table>
+- **单个技能**　在下方分类中下载 ZIP，解压后将整个技能目录复制到 Agent 的 skills 目录。
+- **专家套件**　点击套件下的「ZIP」，先读套件 README，再复制 `skills/` 下的成员目录。已有同名技能时先核对版本。
 
-### ⚖️ 法律专业应用
+</details>
 
-专门面向法律业务场景的专业技能：
+## 全部技能
+
+展开分类查看说明、许可和下载链接。
+
+<details>
+<summary><strong>法律专业应用</strong></summary>
 
 <table>
 <thead>
@@ -421,9 +378,91 @@
 </tbody>
 </table>
 
-### 📤 内容处理
+</details>
 
-格式转换、媒体处理、配图生成，为专业写作做好准备：
+<details>
+<summary><strong>内容获取</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">技能</th>
+<th style="text-align:left">标签</th>
+<th style="text-align:left">说明</th>
+<th style="text-align:center">许可证</th>
+<th style="text-align:center">版本</th>
+<th style="text-align:center">下载</th>
+<th style="text-align:left">备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="skills/wechat-article-fetch/"><strong>wechat-article-fetch</strong></a></td>
+<td>工具·搜索</td>
+<td style="word-break:break-word">使用 Playwright 无头模式抓取微信公众号文章，支持动态加载内容，保存为 Markdown</td>
+<td style="text-align:center">MIT</td>
+<td style="text-align:center">v1.4.0</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/wechat-article-fetch-1.4.0.zip">已发布 v1.4.0</a></td>
+<td>所属套件：<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a></td>
+</tr>
+<tr>
+<td><a href="skills/legal-material-organizer/"><strong>legal-material-organizer</strong></a></td>
+<td>工具·材料整理</td>
+<td style="word-break:break-word">作为单个文件、目录、压缩包、聊天导出件和外链等新材料的第一入口，完成下载、预处理分流、归类命名和路径回写；不直接形成案情结论</td>
+<td style="text-align:center">CC-BY-NC</td>
+<td style="text-align:center">v0.17.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-material-organizer-0.17.0.zip">已发布 v0.17.0</a><br>源码 v0.17.1 待发布</td>
+<td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>。</td>
+</tr>
+<tr>
+<td><a href="skills/legal-ocr/"><strong>legal-ocr</strong></a></td>
+<td>工具·OCR</td>
+<td style="word-break:break-word">OCR、扫描识别、图片文字识别和文档识别工具，支持 PDF、图片、Office 文档和 URL 转 Markdown；法律材料可进行保守的术语与文书结构优化</td>
+<td style="text-align:center">MIT</td>
+<td style="text-align:center">v1.6.0</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-ocr-1.6.0.zip">已发布 v1.6.0</a></td>
+<td>推荐统一入口；所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>、<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
+<tr>
+<td><a href="skills/local-asr/"><strong>local-asr</strong></a></td>
+<td>工具·ASR</td>
+<td style="word-break:break-word">本地语音识别服务，Apple Silicon 默认 MOSS-MLX，保留 FunASR 管线；输出带时间戳和说话人的 Markdown，支持认领式声纹注册自动标注本人</td>
+<td style="text-align:center">MIT</td>
+<td style="text-align:center">v2.3.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/local-asr-2.3.5.zip">已发布 v2.3.5</a></td>
+<td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td></tr>
+<tr>
+<td><a href="skills/tingwu-asr/"><strong>tingwu-asr</strong></a></td>
+<td>工具·ASR</td>
+<td style="word-break:break-word">阿里云通义听悟云端语音转录，适用于长音频、高精度场景，支持说话人分离和 AI 摘要生成</td>
+<td style="text-align:center">MIT</td>
+<td style="text-align:center">v0.4.9</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/tingwu-asr-0.4.8.zip">已发布 v0.4.8</a><br>源码 v0.4.9 待发布</td>
+<td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
+</tr>
+<tr>
+<td><a href="skills/universal-media-downloader/"><strong>universal-media-downloader</strong></a></td>
+<td>工具·下载</td>
+<td style="word-break:break-word">输入视频网站/播客平台链接后自动下载，支持抖音/B站/YouTube/小宇宙等平台，可下载字幕和音频</td>
+<td style="text-align:center">MIT</td>
+<td style="text-align:center">v0.5.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/universal-media-downloader-0.5.2.zip">已发布 v0.5.2</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="skills/dingtalk-minutes/"><strong>dingtalk-minutes</strong></a></td>
+<td>工具·会议</td>
+<td style="word-break:break-word">基于钉钉官方 dws CLI 封装 AI 听记（妙记）只读能力：列表/摘要/语音转写原文/关键词/待办/音频地址；本地归档与增量同步（archive 按 YYMMDD_标题 命名，index.json 记录同步状态）；镜像 transcript/summary/todos 到外部文件夹</td>
+<td style="text-align:center">MIT</td>
+<td style="text-align:center">v1.1.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/dingtalk-minutes-1.1.1.zip">已发布 v1.1.1</a></td>
+<td>使用需自行安装 dws CLI、开启组织 CLI 访问开关并扫码授权；所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>；SKILL.md 声明 v1.1.0，CHANGELOG 为 v1.1.1；源码版本声明待统一</td></tr>
+</tbody>
+</table>
+
+</details>
+
+<details>
+<summary><strong>内容处理</strong></summary>
 
 <table>
 <thead>
@@ -584,9 +623,10 @@
 </tbody>
 </table>
 
-### 🖋️ 律师 IP 内容运营
+</details>
 
-随书图文版：定位、选题与素材、母版与复核、平台派生、按需渲染、知识回流：
+<details>
+<summary><strong>律师 IP 内容运营</strong></summary>
 
 <table>
 <thead>
@@ -608,7 +648,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.4.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-position-0.3.0.zip">已发布 v0.3.0</a></td>
-<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
 <td><a href="skills/lawyer-ip-planner/"><strong>lawyer-ip-planner</strong></a></td>
@@ -617,7 +657,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.4.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-planner-0.3.1.zip">已发布 v0.3.1</a></td>
-<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
 <td><a href="skills/lawyer-ip-draft/"><strong>lawyer-ip-draft</strong></a></td>
@@ -626,7 +666,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.3.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-draft-0.3.1.zip">已发布 v0.3.1</a></td>
-<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
 <td><a href="skills/lawyer-ip-render/"><strong>lawyer-ip-render</strong></a></td>
@@ -635,7 +675,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.7.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a></td>
-<td>需要本机 Chrome / Chromium / Edge；所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>需要本机 Chrome / Chromium / Edge；所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
 <td><a href="skills/lawyer-ip-reflux/"><strong>lawyer-ip-reflux</strong></a></td>
@@ -644,14 +684,15 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.2.1</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-reflux-0.2.0.zip">已发布 v0.2.0</a></td>
-<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件（随书图文版）</a></td>
+<td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 </tbody>
 </table>
 
-### 🚀 个人效率
+</details>
 
-日常行程、提醒和办公设备维护等通用效率工具：
+<details>
+<summary><strong>个人效率</strong></summary>
 
 <table>
 <thead>
@@ -714,11 +755,10 @@
 </tbody>
 </table>
 
-> **已下架：workbuddy-checkin（2026-09-28）**：WorkBuddy 官方自 v5.6.2 起对本地登录态启用信封加密等技术保护措施，继续维护解密链路并公开分发的合规风险显著上升，经评估下架该技能并停止公开分发，历史版本不再提供下载。
+</details>
 
-### 🔧 开发工具
-
-技能开发、插件管理等开发工具：
+<details>
+<summary><strong>开发工具</strong></summary>
 
 <table>
 <thead>
@@ -911,21 +951,12 @@
 </tbody>
 </table>
 
-> 💡 **为什么包含通用工具？** 法律从业者兼具专业工作者与创作者的双重身份。撰写专业文章、整理研究资料、分享知识都需要内容获取与处理能力。这些通用工具是法律专业写作的基础设施。
+</details>
 
-## 📖 协作规范
-
-本项目遵循 [AGENTS.md](AGENTS.md) 定义的协作规范：
-
-- **技能导向**：每个技能独立成树，根目录包含 SKILL.md 和配套文档
-- **文档即上下文**：关键决策、任务、变更记录在文档中
-- **透明变更**：所有修改写入 CHANGELOG.md，遵循版本号规范
-- **保留证据**：输出引用可回溯，缺失信息明确标注
-
-
+[协作规范](AGENTS.md) · [发布记录](https://github.com/cat-xierluo/legal-skills/releases)
 
 <details>
-<summary>📦 已归档/已合并技能与历史资产</summary>
+<summary>历史版本与已归档技能</summary>
 
 以下条目包括已停止维护、已归档、已合并及源码不完整的历史资产；请按各行说明选择现行入口：
 
