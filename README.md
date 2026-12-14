@@ -18,11 +18,20 @@
 </p>
 
 <details>
-<summary>法律 FDE 合作与商业授权</summary>
+<summary>法律 FDE 合作 · 商业授权 · 许可证</summary>
 
 我和法律团队一起梳理办案流程，把重复工作做成 AI 工具，再用实际案例检验效果。欢迎带一个具体场景来聊，添加微信请备注「法律 FDE」。
 
-商用前请核对各技能的许可条款。如需商业授权，请通过微信联系我。
+**许可证说明**
+
+本项目采用两种许可证，各技能适用哪一种以技能表「许可证」列为准。
+
+| 许可证 | 说明 | 示例技能 |
+| :--- | :--- | :--- |
+| **MIT** | 可自由使用，包括商用，但需保留署名 | wechat-article-fetch、legal-ocr、md2word 等 |
+| **CC-BY-NC** | 可自由使用，但**不可商用**，且需保留署名 | judgment-analysis、patent-analysis、legal-proposal-generator 等 |
+
+> 💡 标注 CC-BY-NC 的技能如需商用，请添加微信（ywxlaw）联系授权
 
 </details>
 
