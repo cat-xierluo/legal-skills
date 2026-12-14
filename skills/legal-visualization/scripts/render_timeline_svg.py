@@ -363,6 +363,8 @@ def render_dated(data, color, metrics):
     if data["source"]:
         body.append(text_node(data["source"], metrics["margin"], source_y, metrics["source_size"], color["secondary"]))
     height = source_y + 24
+    if height > MAX_HEIGHT:
+        raise TimelineError("dated 图超过 A4 横版可用高度，请拆图或缩短文字")
     return body, height, descriptions
 
 
