@@ -34,6 +34,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
 | 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
 | 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
 | 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
@@ -41,8 +42,6 @@
 | 2026-12-10 | 更新 | [legal-research](skills/legal-research/) | v2.0.0（源码） | 从案情与争点识别检索要素，使用当前可用的法律检索 MCP，核验后生成规范报告。类案与法院附件为专项。源码待发布。 |
 | 2026-12-09 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.0（源码） | 固定步骤的原生页面回归优先用 CDP，核实际载入、业务结果与重启回读。补官方宿主与生态参照，lint 扫描实际客户端源码。源码待发布。 |
 | 2026-12-07 | 更新 | [case-progress](skills/case-progress/) | v0.11.0（源码） | 用户确认后按任务 ID 标记完成，保留来源、页码和其余任务；版本冲突与重复提交均有固定回执。源码待发布。 |
-| 2026-12-07 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.22（源码） | 逐字节核对原件时复算运行前冻结的原件哈希。源码待发布。 |
-| 2026-12-06 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.19（源码） | 范围外硬发现不再阻止限定采用，前提是可用用途有实跑证据、正式标记保持 NOT_VERIFIED、使用条件写明人工复核。源码待发布。 |
 
 </details>
 
@@ -206,6 +205,15 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><a href="skills/open-source-license-audit/"><strong>open-source-license-audit</strong></a></td>
+<td>知识产权·开源合规</td>
+<td style="word-break:break-word">审计软件项目、发布包和 Skill 的开源许可证，按模块定位到文件与条款，列出整改建议、责任角色和复验条件。</td>
+<td style="text-align:center">CC-BY-NC</td>
+<td style="text-align:center">v1.0.0</td>
+<td style="text-align:center">暂无 ZIP</td>
+<td>源码 v1.0.0 待发布</td>
+</tr>
 <tr>
 <td><a href="skills/legal-research/"><strong>legal-research</strong></a></td>
 <td>通用·检索</td>

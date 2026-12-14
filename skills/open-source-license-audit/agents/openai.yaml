@@ -1,0 +1,4 @@
+interface:
+  display_name: "开源许可证审计"
+  short_description: "按模块审计项目或 Skill 的许可证，生成含证据、整改建议和复验条件的报告"
+  default_prompt: "用 $open-source-license-audit 对这个项目或 Skill 做开源许可证审计，出具按模块定位到文件和条款的审计报告，附整改清单及复验条件。"
