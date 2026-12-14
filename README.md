@@ -5,11 +5,26 @@
 <p align="center">法律工作者的 skill 工具箱</p>
 
 <p align="center">
+  <strong>杨卫薪律师</strong> · 微信 <strong>ywxlaw</strong><br>
+  专注知识产权、数据与 AI 纠纷
+</p>
+
+<p align="center"><img src="docs/wechat-qr.jpg" width="104" alt="杨卫薪律师微信二维码"></p>
+
+<p align="center">
   <a href="#专家套件">专家套件</a> ·
   <a href="#快速安装">快速安装</a> ·
-  <a href="#全部技能">全部技能</a> ·
-  <a href="#作者与合作">杨卫薪律师</a>
+  <a href="#全部技能">全部技能</a>
 </p>
+
+<details>
+<summary>法律 FDE 合作与商业授权</summary>
+
+我和法律团队一起梳理办案流程，把重复工作做成 AI 工具，再用实际案例检验效果。欢迎带一个具体场景来聊，添加微信请备注「法律 FDE」。
+
+商用前请核对各技能的许可条款。如需商业授权，请通过微信联系我。
+
+</details>
 
 <details>
 <summary>🆕 最近更新的 Skill</summary>
@@ -926,24 +941,6 @@
 </tr>
 </tbody>
 </table>
-
-</details>
-
-## 作者与合作
-
-**杨卫薪律师** · 知识产权、数据与 AI 纠纷 · 微信 **ywxlaw**
-
-<details>
-<summary>法律 FDE 合作、商业授权与微信二维码</summary>
-
-我和法律团队一起梳理办案流程，把重复工作做成 AI 工具，再用实际案例检验效果。欢迎带一个具体场景来聊，添加微信请备注「法律 FDE」。
-
-商用前请核对各技能的许可条款。如需商业授权，请通过微信联系我。
-
-<div align="center">
-  <img src="docs/wechat-qr.jpg" width="150" alt="微信二维码"/>
-  <p><em>微信：ywxlaw</em></p>
-</div>
 
 </details>
 
