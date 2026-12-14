@@ -94,6 +94,34 @@ class TimelineSvgTest(unittest.TestCase):
             self.assertIn(event["date_text"], text)
             self.assertIn(event["text"], text)
 
+    def test_dated_rejects_conflicting_full_display_date(self):
+        for label in ("2023年3月8日", "2023-03-08"):
+            with self.subTest(label=label):
+                data = self.load("timeline-dated")
+                data["events"][0]["date_text"] = label
+                with self.assertRaisesRegex(TimelineError, "date_text.*date"):
+                    render(data, self.registry)
+
+    def test_dated_keeps_matching_and_free_form_display_labels(self):
+        for label in ("2023年03月01日", "2023-03-01", "交付当日"):
+            with self.subTest(label=label):
+                data = self.load("timeline-dated")
+                data["events"][0]["date_text"] = label
+                svg = ET.fromstring(render(data, self.registry))
+                self.assertIn(label, svg.find("{*}desc").text)
+
+    def test_rejects_noncanonical_structured_dates(self):
+        for mode, collection, field, value in (
+            ("dated", "events", "date", "20230301"),
+            ("dated", "events", "date", "2023-W09-3"),
+            ("gantt", "periods", "start", "20230101"),
+        ):
+            with self.subTest(value=value):
+                data = self.load("timeline-" + mode)
+                data[collection][0][field] = value
+                with self.assertRaisesRegex(TimelineError, "YYYY-MM-DD"):
+                    render(data, self.registry)
+
     def test_gantt_bars_are_date_proportional(self):
         svg = self.svg("timeline-gantt")
         bars = {

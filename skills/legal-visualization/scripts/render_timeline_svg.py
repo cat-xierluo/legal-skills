@@ -12,6 +12,7 @@ exhibits, and it does not carry role colours or epistemic statuses.
 import argparse
 from datetime import date
 import json
+import re
 from pathlib import Path
 import sys
 import unicodedata
@@ -36,7 +37,7 @@ class TimelineError(ValueError):
 
 
 def parse_date(value, field):
-    if not isinstance(value, str):
+    if not isinstance(value, str) or re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value) is None:
         raise TimelineError(f"{field} 必须是 YYYY-MM-DD 日期")
     try:
         return date.fromisoformat(value)
@@ -161,6 +162,20 @@ def format_date(value):
     return f"{value.year}年{value.month}月{value.day}日"
 
 
+def validate_display_date(label, event_date, event_id):
+    # Keep free-form display labels, but reject explicit full dates that
+    # contradict the date used to place and order the event.
+    if not label:
+        return
+    match = re.fullmatch(r"([0-9]{4})年([0-9]{1,2})月([0-9]{1,2})日", label.strip())
+    if match is None:
+        match = re.fullmatch(r"([0-9]{4})-([0-9]{2})-([0-9]{2})", label.strip())
+    if match is not None and tuple(map(int, match.groups())) != (
+        event_date.year, event_date.month, event_date.day
+    ):
+        raise TimelineError(f"event {event_id} 的 date_text 与 date 不一致")
+
+
 def unique_ids(items, kind):
     seen = set()
     for item in items:
@@ -215,12 +230,14 @@ def load(data):
     if mode == "gantt" and not periods:
         raise TimelineError("gantt 模式至少需要一个 period")
     for event in events:
-        parse_date(event.get("date"), f"event {event.get('id')} 的 date")
+        event_date = parse_date(event.get("date"), f"event {event.get('id')} 的 date")
         if not isinstance(event.get("text"), str) or not event["text"].strip():
             raise TimelineError(f"event {event.get('id')} 的 text 必填")
         for field in ("date_text", "note"):
             if event.get(field) is not None and not isinstance(event[field], str):
                 raise TimelineError(f"event {event.get('id')} 的 {field} 必须是文字")
+        if mode == "dated":
+            validate_display_date(event.get("date_text"), event_date, event.get("id"))
     for period in periods:
         start = parse_date(period.get("start"), f"period {period.get('id')} 的 start")
         end = parse_date(period.get("end"), f"period {period.get('id')} 的 end")
