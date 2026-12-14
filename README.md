@@ -144,10 +144,9 @@
 
 ## 全部技能
 
-展开分类查看说明、许可和下载链接。
+按分类列出说明、许可和下载链接。
 
-<details>
-<summary><strong>法律专业应用</strong></summary>
+### 法律专业应用
 
 <table>
 <thead>
@@ -378,10 +377,8 @@
 </tbody>
 </table>
 
-</details>
 
-<details>
-<summary><strong>内容获取</strong></summary>
+### 内容获取
 
 <table>
 <thead>
@@ -459,10 +456,8 @@
 </tbody>
 </table>
 
-</details>
 
-<details>
-<summary><strong>内容处理</strong></summary>
+### 内容处理
 
 <table>
 <thead>
@@ -623,10 +618,8 @@
 </tbody>
 </table>
 
-</details>
 
-<details>
-<summary><strong>律师 IP 内容运营</strong></summary>
+### 律师 IP 内容运营
 
 <table>
 <thead>
@@ -689,10 +682,8 @@
 </tbody>
 </table>
 
-</details>
 
-<details>
-<summary><strong>个人效率</strong></summary>
+### 个人效率
 
 <table>
 <thead>
@@ -755,10 +746,8 @@
 </tbody>
 </table>
 
-</details>
 
-<details>
-<summary><strong>开发工具</strong></summary>
+### 开发工具
 
 <table>
 <thead>
@@ -951,7 +940,6 @@
 </tbody>
 </table>
 
-</details>
 
 [协作规范](AGENTS.md) · [发布记录](https://github.com/cat-xierluo/legal-skills/releases)
 
