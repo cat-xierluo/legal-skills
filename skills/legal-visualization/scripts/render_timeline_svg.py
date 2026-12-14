@@ -65,6 +65,7 @@ def build_metrics(registry):
         axis_size = int(type_scale["axis"])
         source_size = int(type_scale["source"])
         title_size = int(type_scale["figure_title"])
+        subtitle_size = int(type_scale["subtitle"])
         width = int(canvas["a4_landscape_draw_width"])
         margin = int(canvas["a4_landscape_margin"])
         max_height = int(canvas["a4_landscape_max_height"])
@@ -83,6 +84,7 @@ def build_metrics(registry):
         "axis_size": axis_size,
         "source_size": source_size,
         "title_size": title_size,
+        "subtitle_size": subtitle_size,
         "line_height": round(body_size * 1.45),
     }
 
@@ -104,7 +106,16 @@ def palette(metrics, canvas, monochrome):
 
 
 def char_width(char):
-    return 1.0 if ord(char) > 0x2E7F else 0.56
+    code = ord(char)
+    if code > 0x2E7F:
+        return 1.0
+    if char.isupper():
+        return 0.72
+    if char.isdigit():
+        return 0.62
+    if char in " .,;:'\"!|()[]{}-_/":
+        return 0.35
+    return 0.58
 
 
 NO_START = "，。、；：！？）】》」』…"
@@ -351,7 +362,16 @@ def choose_dated_axis(events, x_of, metrics):
     return axis_y, placements, source_y, height
 
 
+def validate_header(data, metrics):
+    max_width = metrics["width"] - metrics["margin"] * 2
+    if text_width(data["title"], metrics["title_size"]) > max_width:
+        raise TimelineError("标题过长，请缩短或拆成副标题")
+    if data["subtitle"] and text_width(data["subtitle"], metrics["subtitle_size"]) > max_width:
+        raise TimelineError("副标题过长，请缩短")
+
+
 def render_dated(data, color, metrics):
+    validate_header(data, metrics)
     events = data["events"]
     dates = [parse_date(event["date"], "date") for event in events]
     min_date, max_date = min(dates), max(dates)
@@ -366,7 +386,8 @@ def render_dated(data, color, metrics):
     body = []
     body.append(text_node(data["title"], metrics["width"] / 2, TITLE_Y, metrics["title_size"], color["ink"], 700, "middle"))
     if data["subtitle"]:
-        body.append(text_node(data["subtitle"], metrics["width"] / 2, TITLE_Y + 24, 14, color["secondary"], 400, "middle"))
+        body.append(text_node(data["subtitle"], metrics["width"] / 2, TITLE_Y + 24,
+                              metrics["subtitle_size"], color["secondary"], 400, "middle"))
     body.append(
         f'<rect x="{metrics["margin"]}" y="{axis_y - 5}" width="{metrics["width"] - metrics["margin"] * 2}" height="10" '
         f'fill="{color["rule"]}" stroke="none"/>'
@@ -475,8 +496,7 @@ def layout_periods(periods, x_of, top, metrics):
                 note_x = x_start - 8
                 note_anchor = "end"
             else:
-                note_lines = wrap_text(note, CARD_WIDTH, metrics["note_size"])
-                note_x = min(max(x_start, metrics["margin"]), metrics["width"] - metrics["margin"] - CARD_WIDTH)
+                raise TimelineError(f"period {period.get('id')} 的 note 没有可用宽度，请缩短")
             row_height = max(
                 GANTT_ROW_HEIGHT,
                 GANTT_BAR_HEIGHT + 16 + len(note_lines) * (metrics["note_size"] + 4) + 8,
@@ -500,6 +520,7 @@ def layout_periods(periods, x_of, top, metrics):
 
 
 def render_gantt(data, color, metrics):
+    validate_header(data, metrics)
     periods = data["periods"]
     events = data["events"]
     dates = []
@@ -520,7 +541,8 @@ def render_gantt(data, color, metrics):
     body = []
     body.append(text_node(data["title"], metrics["width"] / 2, TITLE_Y, metrics["title_size"], color["ink"], 700, "middle"))
     if data["subtitle"]:
-        body.append(text_node(data["subtitle"], metrics["width"] / 2, TITLE_Y + 24, 14, color["secondary"], 400, "middle"))
+        body.append(text_node(data["subtitle"], metrics["width"] / 2, TITLE_Y + 24,
+                              metrics["subtitle_size"], color["secondary"], 400, "middle"))
     axis_y = GANTT_AXIS_Y
     body.append(
         f'<rect x="{axis_left}" y="{axis_y - 5}" width="{usable}" height="10" '

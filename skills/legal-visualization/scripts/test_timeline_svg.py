@@ -233,6 +233,33 @@ class TimelineSvgTest(unittest.TestCase):
                             "text": "事件"}],
             }, self.registry)
 
+    def test_ascii_text_wraps_inside_card(self):
+        data = {
+            "type": "timeline", "mode": "dated", "title": "ASCII",
+            "events": [{"id": "E1", "date": "2024-01-01",
+                        "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ" * 2}],
+        }
+        svg = ET.fromstring(render(data, self.registry))
+        group = svg.find(".//{*}g[@data-role='event']")
+        card = group.find("{*}rect")
+        right_edge = float(card.get("x")) + float(card.get("width"))
+        for node in group.findall("{*}text"):
+            right = float(node.get("x")) + text_width(node.text, float(node.get("font-size")))
+            self.assertLessEqual(right, right_edge)
+
+    def test_long_title_and_subtitle_are_rejected(self):
+        with self.assertRaisesRegex(TimelineError, "标题过长"):
+            render({
+                "type": "timeline", "mode": "dated", "title": "这是一个非常长的标题" * 6,
+                "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}],
+            }, self.registry)
+        with self.assertRaisesRegex(TimelineError, "副标题过长"):
+            render({
+                "type": "timeline", "mode": "dated", "title": "标题",
+                "subtitle": "这是一个非常长的副标题" * 6,
+                "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}],
+            }, self.registry)
+
     def test_invalid_inputs_are_rejected(self):
         with self.assertRaises(TimelineError):
             render({"type": "timeline", "mode": "dated", "title": "缺日期",

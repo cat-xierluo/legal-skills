@@ -13,7 +13,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 ## 统一视觉语言与调用契约
 
-本 Skill 是法律图件与业务图件的统一视觉入口；通用文章配图与知识机制图仍由 `svg-article-illustrator` 负责。本 Skill 出的法律图件共用[视觉语言基线](references/visual-language.md)：中性基线 + 单一论证强调、宋体标题 + 黑体正文、固定字号层级、卡片小圆角与时间条直角、固定箭头与禁则换行、A4 优先的画布与留白。颜色、字号、圆角、箭头与画布的机器值在 `config/visual-role-registry.json` 的 `visual_language` 段；文档、脚本和模板只引用这一来源，不在各处复制第二套数值。
+本 Skill 是法律图件与业务图件的统一视觉入口；通用文章配图与知识机制图仍由 `svg-article-illustrator` 负责。本 Skill 出的法律图件共用[视觉语言基线](references/visual-language.md)：中性基线 + 单一论证强调、宋体标题 + 黑体正文、固定字号层级、卡片小圆角与时间条直角、固定箭头与禁则换行、A4 优先的画布与留白。颜色、字号、圆角、箭头与画布的机器值在 `config/visual-role-registry.json` 的 `visual_language` 段；时间轴渲染器、模板与新增脚本只引用这一来源，不在各处复制第二套数值；固定版式的关系/策略渲染器保留其版式常量。
 
 视觉语言基线只约束“画成什么样”，不替代本 Skill 的主干：场景路由、VizSpec 的角色/状态/强调三维语义、draw.io 正式图件路径、同源阅卷与解释性 SVG 继续按各自规则执行。角色色与状态色是语义，可以多次出现；受“一处，最多两处”约束的只是论证焦点。
 

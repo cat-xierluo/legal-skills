@@ -18,6 +18,7 @@
     },
     "type_scale": {
       "figure_title": 30,
+      "subtitle": 14,
       "node_title": 18,
       "body": 15,
       "date": 14,
