@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import unicodedata
 import unittest
 from xml.etree import ElementTree as ET
 
@@ -7,7 +8,23 @@ from scripts.render_timeline_svg import REGISTRY, TimelineError, render
 
 
 def conservative_width(value, size):
-    return sum(1.0 if ord(char) > 0x2E7F else 0.95 for char in value) * size
+    total = 0.0
+    for char in value:
+        code = ord(char)
+        if code > 0x2E7F or unicodedata.east_asian_width(char) in ("W", "F", "A"):
+            factor = 1.0
+        elif char.isupper():
+            factor = 0.97
+        elif char.islower():
+            factor = 0.95
+        elif char.isdigit():
+            factor = 0.65
+        elif char.isspace():
+            factor = 0.35
+        else:
+            factor = 0.65
+        total += factor * size
+    return total
 
 
 class TimelineSvgTest(unittest.TestCase):
@@ -227,6 +244,19 @@ class TimelineSvgTest(unittest.TestCase):
             left = x - text_w if node.get("text-anchor") == "end" else x
             self.assertGreaterEqual(left, 0)
             self.assertLessEqual(left + text_w, width)
+
+    def test_fullwidth_punctuation_note_mask_covers_text(self):
+        note = "本院于二〇二四年三月——正式立案受理"
+        data = {
+            "type": "timeline", "mode": "gantt", "title": "全角标点",
+            "periods": [{"id": "P1", "start": "2023-01-01", "end": "2023-12-31",
+                         "label": "期间", "note": note}],
+            "events": [{"id": "E1", "date": "2023-05-06", "text": "事件"}],
+        }
+        svg = ET.fromstring(render(data, self.registry))
+        group = svg.find(".//{*}g[@data-role='period']")
+        widths = [float(node.get("width")) for node in group.findall("{*}rect")]
+        self.assertTrue(any(width >= conservative_width(note, 13) for width in widths))
 
     def test_long_date_text_is_rejected(self):
         with self.assertRaisesRegex(TimelineError, "date_text"):

@@ -14,6 +14,7 @@ from datetime import date
 import json
 from pathlib import Path
 import sys
+import unicodedata
 from xml.sax.saxutils import escape
 
 
@@ -107,12 +108,12 @@ def palette(metrics, canvas, monochrome):
 
 def char_width(char):
     code = ord(char)
-    if code > 0x2E7F:
+    if code > 0x2E7F or unicodedata.east_asian_width(char) in ("W", "F", "A"):
         return 1.0
     if char.isupper():
-        return 0.95
+        return 0.97
     if char.islower():
-        return 0.88
+        return 0.95
     if char.isdigit():
         return 0.65
     if char.isspace():
