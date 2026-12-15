@@ -21,7 +21,7 @@
 安全规则：
     1. 目标文件已存在时默认拒绝覆盖，需显式 --force。
     2. 启动时校验模板表头，表头不符立即报错退出。
-    3. 校验类别（1-45）、类似群（4 位数字）、商品名称非空。
+    3. 校验类别（1-45）、类似群（4 位 ASCII 数字）、商品名称非空。
 """
 
 import argparse
@@ -83,11 +83,11 @@ def normalize_item(idx: int, item):
         grp = group_value.strip()
     else:
         grp = ""
-        errs.append(f"第 {idx} 项 类似群必须是 4 位数字字符串，例如 '0901'")
+        errs.append(f"第 {idx} 项 类似群必须是 4 位 ASCII 数字字符串，例如 '0901'")
 
-    if not (len(grp) == 4 and grp.isdigit()):
+    if not re.fullmatch(r"[0-9]{4}", grp):
         if isinstance(group_value, str):
-            errs.append(f"第 {idx} 项 类似群={grp!r} 不是 4 位数字")
+            errs.append(f"第 {idx} 项 类似群={grp!r} 不是 4 位 ASCII 数字")
     elif cat_int is not None and int(grp[:2]) != cat_int:
         errs.append(f"第 {idx} 项 类似群 {grp} 与类别 {cat_int} 不一致")
 

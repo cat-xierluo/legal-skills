@@ -107,5 +107,26 @@ class LiteralWorkbookTests(unittest.TestCase):
             self.assertEqual(ws.max_column, 4)
             self.assertEqual([ws.cell(i, 2).value for i in (2, 3)], [35, 36])
 
+    def test_group_requires_four_ascii_digits_before_excel_write(self):
+        groups = ('090¹', '⁰901', '０９０１', '٠٩٠١')
+        prefix = {'类别': 9, '商品名称': '计算机软件（已录制）'}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'goods.xlsx'
+            for group in groups:
+                with self.subTest(group=group):
+                    items = [dict(prefix, 类似群='0901'), dict(prefix, 类似群=group)]
+                    result = self.run_cli(items, out)
+                    generated = out.exists()
+                    out.unlink(missing_ok=True)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertFalse(generated)
+                    self.assertIn('第 2 项', result.stderr)
+                    self.assertIn('ASCII', result.stderr)
+                    self.assertNotIn('Traceback', result.stderr)
+            out.write_bytes(b'SENTINEL')
+            result = self.run_cli([dict(prefix, 类似群='090¹')], out, '--force')
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(out.read_bytes(), b'SENTINEL')
+
 if __name__ == '__main__':
     unittest.main()
