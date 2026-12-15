@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-labelledby="cad-title cad-desc" style="width:100%;height:auto;display:block">
+  <title id="cad-title">两条意见的写入间隔</title>
+  <desc id="cad-desc">每条意见分三批写入。各批间隔一至两分钟，前一条末批到后一条首批间隔五至十分钟。间距和回放速度为示意。重新播放不代表撤销写入。</desc>
+  <rect width="800" height="450" rx="12" fill="#F3F4F4" />
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" text-anchor="middle" fill="#263230">
+    <g font-size="34" font-weight="650">
+      <text x="160" y="71">意见 A</text>
+      <text x="640" y="71">意见 B</text>
+    </g>
+    <path d="M80 230H720" stroke="#BAC7C5" stroke-width="3" fill="none" />
+    <path d="M80 230H720" pathLength="100" stroke-dasharray="100 100" stroke-width="6" stroke="#215D55" fill="none" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="100;100;87.5;75;25;12.5;0;0" keyTimes="0;0.07;0.158;0.246;0.598;0.686;0.774;1" /></path>
+    <g transform="translate(80 0)">
+      <rect x="-29" y="112" width="58" height="75" rx="5" fill="#FFFFFF" stroke="#AEB8B5" stroke-width="2" />
+      <path d="M0 188V235" stroke="#AEB8B5" stroke-width="2" />
+      <g opacity="0">
+        <rect x="-29" y="112" width="58" height="75" rx="5" fill="#215D55" />
+        <path d="M-16 132H16M-16 148H16M-16 164H4" stroke="white" fill="none" stroke-width="4" stroke-linecap="round" />
+        <path d="M0 185V230" stroke="#215D55" stroke-width="3" />
+        <circle cy="230" r="8" fill="#215D55" />
+      <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1" keyTimes="0;0.058;0.082;1" /></g>
+    </g>
+    <g transform="translate(160 0)">
+      <rect x="-29" y="112" width="58" height="75" rx="5" fill="#FFFFFF" stroke="#AEB8B5" stroke-width="2" />
+      <path d="M0 188V235" stroke="#AEB8B5" stroke-width="2" />
+      <g opacity="0">
+        <rect x="-29" y="112" width="58" height="75" rx="5" fill="#215D55" />
+        <path d="M-16 132H16M-16 148H16M-16 164H4" stroke="white" fill="none" stroke-width="4" stroke-linecap="round" />
+        <path d="M0 185V230" stroke="#215D55" stroke-width="3" />
+        <circle cy="230" r="8" fill="#215D55" />
+      <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1" keyTimes="0;0.146;0.17;1" /></g>
+    </g>
+    <g transform="translate(240 0)">
+      <rect x="-29" y="112" width="58" height="75" rx="5" fill="#FFFFFF" stroke="#AEB8B5" stroke-width="2" />
+      <path d="M0 188V235" stroke="#AEB8B5" stroke-width="2" />
+      <g opacity="0">
+        <rect x="-29" y="112" width="58" height="75" rx="5" fill="#215D55" />
+        <path d="M-16 132H16M-16 148H16M-16 164H4" stroke="white" fill="none" stroke-width="4" stroke-linecap="round" />
+        <path d="M0 185V230" stroke="#215D55" stroke-width="3" />
+        <circle cy="230" r="8" fill="#215D55" />
+      <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1" keyTimes="0;0.234;0.258;1" /></g>
+    </g>
+    <g transform="translate(560 0)">
+      <rect x="-29" y="112" width="58" height="75" rx="5" fill="#FFFFFF" stroke="#AEB8B5" stroke-width="2" />
+      <path d="M0 188V235" stroke="#AEB8B5" stroke-width="2" />
+      <g opacity="0">
+        <rect x="-29" y="112" width="58" height="75" rx="5" fill="#215D55" />
+        <path d="M-16 132H16M-16 148H16M-16 164H4" stroke="white" fill="none" stroke-width="4" stroke-linecap="round" />
+        <path d="M0 185V230" stroke="#215D55" stroke-width="3" />
+        <circle cy="230" r="8" fill="#215D55" />
+      <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1" keyTimes="0;0.586;0.61;1" /></g>
+    </g>
+    <g transform="translate(640 0)">
+      <rect x="-29" y="112" width="58" height="75" rx="5" fill="#FFFFFF" stroke="#AEB8B5" stroke-width="2" />
+      <path d="M0 188V235" stroke="#AEB8B5" stroke-width="2" />
+      <g opacity="0">
+        <rect x="-29" y="112" width="58" height="75" rx="5" fill="#215D55" />
+        <path d="M-16 132H16M-16 148H16M-16 164H4" stroke="white" fill="none" stroke-width="4" stroke-linecap="round" />
+        <path d="M0 185V230" stroke="#215D55" stroke-width="3" />
+        <circle cy="230" r="8" fill="#215D55" />
+      <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1" keyTimes="0;0.674;0.698;1" /></g>
+    </g>
+    <g transform="translate(720 0)">
+      <rect x="-29" y="112" width="58" height="75" rx="5" fill="#FFFFFF" stroke="#AEB8B5" stroke-width="2" />
+      <path d="M0 188V235" stroke="#AEB8B5" stroke-width="2" />
+      <g opacity="0">
+        <rect x="-29" y="112" width="58" height="75" rx="5" fill="#215D55" />
+        <path d="M-16 132H16M-16 148H16M-16 164H4" stroke="white" fill="none" stroke-width="4" stroke-linecap="round" />
+        <path d="M0 185V230" stroke="#215D55" stroke-width="3" />
+        <circle cy="230" r="8" fill="#215D55" />
+      <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1" keyTimes="0;0.762;0.786;1" /></g>
+    </g>
+    <path d="M80 248v13h160v-13 M160 249v12 M560 248v13h160v-13 M640 249v12" fill="none" stroke="#637974" stroke-width="2.5" />
+    <path d="M240 248v30h320v-30" fill="none" stroke="#215D55" stroke-width="3" />
+    <g font-size="28" fill="#506361">
+      <text x="160" y="312">相邻两批</text>
+      <text x="640" y="312">相邻两批</text>
+      <text x="400" y="329">A 末批到 B 首批</text>
+    </g>
+    <g font-size="32" font-weight="600">
+      <text x="160" y="361">1–2 分钟</text>
+      <text x="640" y="361">1–2 分钟</text>
+      <text x="400" y="378" fill="#215D55">5–10 分钟</text>
+    </g>
+  </g>
+</svg>

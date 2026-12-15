@@ -29,6 +29,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_svg_motion.py --browser-fixture /
 
 第二条生成一个自包含 HTML、编译 SVG 与输入样例到指定空目录，使用当前工具与回归脚本。打开 HTML 后，在控制台或自动化 evaluate 调用 `await runSvgMotionBrowserChecks()`。它使用浏览器 SMIL 和真实几何断言相对/绝对位置、重复定位反例、跨循环、长混排溢出、分行近似正例及互斥状态。返回通过数或抛错；不会用文字匹配代替几何。自动化单次 evaluate 有时间限制时可分批调用，例如 `runSvgMotionBrowserChecks({phase:"geometry",widths:[375],times:[0,1]})`；geometry 的完整时点为 0、1、2、3.999、4.001、8.001，layout 可用 `{phase:"layout",widths:[375]}` 独立调用；`{phase:"wait"}` 注入 hidden 与不回调 rAF，验证拒绝和有界超时，不把注入测试当作所有真实后台调度场景的证明。
 
+在同一夹具中调用 `await runSvgMotionBrowserChecks({phase:"review"})` 可复验定格、重播、回看、遮字和恢复。
+
 此外仍需通过预览 UI 实际执行播放、暂停、逐秒与宽度切换，播放两个周期并检查关键截图。浏览器回归函数覆盖的是固定场景，不能代替真实文章逐图验收。
 
 正式 Skill-lint 的候选绑定签名与三轮前向评估未由这些命令执行，不应声称 `HARNESS_REVIEW_VERIFIED` 或 `INSTRUCTION_STABILITY_VERIFIED`。无旧上下文的创作前向测试、目标项目采用与真机证据由相应审阅者补充。

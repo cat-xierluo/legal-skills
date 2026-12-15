@@ -65,6 +65,30 @@ def visible_content(e):
         return False
     return any(visible_content(c) for c in e if tag(c) not in ANIM)
 
+def number_attr(element, name, default=None):
+    """Read a presentation attribute as a number; missing means the SVG default."""
+    value = element.get(name, default)
+    if value is None or not str(value).strip():
+        return None
+    return number_text(str(value))
+
+
+def validate_reveal(path, values):
+    require(tag(path) == 'path' and path.get('d', '').strip(),
+            f'Reveal needs a nonempty <path>; target is <{tag(path)}>')
+    require(not path.get('style'), 'Reveal path uses presentation attributes, not style=""')
+    require(path.get('stroke', '').strip().lower() not in {'', 'none', 'transparent'},
+            'Reveal needs a visible stroke, e.g. stroke="#263230"')
+    require((number_attr(path, 'stroke-width', '1') or 0) > 0, 'Reveal needs stroke-width > 0')
+    opacity = number_attr(path, 'stroke-opacity', '1')
+    require(opacity is not None and 0 < opacity <= 1, 'Reveal needs 0 < stroke-opacity <= 1')
+    require(number_attr(path, 'pathLength') == 100, 'Reveal needs pathLength="100"')
+    dasharray = (path.get('stroke-dasharray') or '').strip()
+    require(dasharray and nums(dasharray) in ([100], [100, 100]),
+            'Reveal needs stroke-dasharray="100 100"')
+    require(all(0 <= value <= 100 for value in values), 'stroke-dashoffset outside [0,100]')
+
+
 def validate(source, *, allow_static=False):
     errors, warnings = [], []
     try:
@@ -134,8 +158,13 @@ def validate(source, *, allow_static=False):
                 else:
                     require('keySplines' not in e.attrib, 'keySplines requires spline mode')
                 if name == 'animate':
-                    require(e.get('attributeName') == 'opacity' and 'type' not in e.attrib and 'additive' not in e.attrib, 'Only opacity attribute animation supported')
-                    require(all(0 <= number_text(v) <= 1 for v in values), 'opacity outside [0,1]')
+                    attribute = e.get('attributeName')
+                    require(attribute in {'opacity', 'stroke-dashoffset'} and 'type' not in e.attrib
+                            and 'additive' not in e.attrib, 'Unsupported attribute animation')
+                    if attribute == 'stroke-dashoffset':
+                        validate_reveal(p, [number_text(value) for value in values])
+                    else:
+                        require(all(0 <= number_text(v) <= 1 for v in values), 'opacity outside [0,1]')
                 else:
                     typ = e.get('type')
                     require(e.get('attributeName') == 'transform' and typ in {'translate', 'scale'}, 'Only translate/scale transform supported')
@@ -233,6 +262,18 @@ def checked(source, *, allow_static=False):
     require(report['ok'], '\n'.join(report['errors']))
     return parse_svg(source)
 
+def load_plan(path):
+    """Read the same timeline format for single-step and normal builds."""
+    def unique(items):
+        result = {}
+        for key, value in items:
+            require(key not in result, f'Duplicate JSON key: {key}')
+            result[key] = value
+        return result
+
+    return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+
+
 def compile_svg(source, plan):
     root = checked(source, allow_static=True)
     require(not any(tag(e) in ANIM for e in root.iter()), 'Compiler expects a static skeleton; use the original skeleton, not prior output')
@@ -249,10 +290,12 @@ def compile_svg(source, plan):
     for track in tracks:
         require(isinstance(track, dict) and set(track) <= {'target', 'attribute', 'type', 'keyframes', 'calcMode', 'keySplines'}, 'Unknown track fields')
         cue, attr, typ = track.get('target'), track.get('attribute'), track.get('type')
-        require(isinstance(cue, str) and cue in targets, f'Unknown target: {cue!r}')
+        require(isinstance(cue, str) and cue in targets, f'Unknown target: {cue!r}. Match target to data-cue, not id.')
         target = targets[cue]
-        require(visible_content(target), f'Empty target: {cue}')
-        require(attr == 'opacity' and typ is None or attr == 'transform' and typ in {'translate', 'scale'}, 'Supported: opacity, transform/translate, transform/scale')
+        require(visible_content(target), f'Empty target: {cue}. 补上实际图形或文字。若为空占位，删掉它及其轨道，保留主体动作。')
+        require(attr in ('opacity', 'stroke-dashoffset') and typ is None
+                or attr == 'transform' and typ in ('translate', 'scale'),
+                'Supported: opacity, stroke-dashoffset, transform/translate, transform/scale')
         identity = (cue, attr, typ)
         require(identity not in seen, f'Duplicate track: {identity}')
         seen.add(identity)
@@ -262,21 +305,27 @@ def compile_svg(source, plan):
         require(times[0] == 0 and times[-1] == duration and all(a < b for a, b in zip(times, times[1:])), 'keyframe seconds must strictly increase from 0 to duration')
         mode = track.get('calcMode', 'linear')
         require(mode in {'linear', 'discrete', 'spline'}, 'Unsupported calcMode')
-        values = []
+        values, scalars = [], []
         for _, value in frames:
-            if attr == 'opacity':
-                v = number(value)
-                require(0 <= v <= 1, 'opacity outside [0,1]')
-                values.append(fmt(v))
+            if attr in ('opacity', 'stroke-dashoffset'):
+                scalar = number(value)
+                maximum = 1 if attr == 'opacity' else 100
+                require(0 <= scalar <= maximum, f'{attr} outside [0,{maximum}]')
+                values.append(fmt(scalar))
+                scalars.append(scalar)
             else:
                 vs = nums(value) if isinstance(value, str) else [number(v) for v in value] if isinstance(value, list) else [number(value)]
                 require(len(vs) == 2 if typ == 'translate' else len(vs) in {1, 2}, 'Invalid transform value dimensions')
                 require(typ != 'scale' or all(v > 0 for v in vs), 'scale must be positive')
                 values.append(' '.join(fmt(v) for v in vs))
+        if attr == 'stroke-dashoffset':
+            validate_reveal(target, scalars)
         attrs = {'attributeName': attr, 'begin': '0s', 'dur': fmt(duration)+'s', 'repeatCount': 'indefinite' if loop else '1', 'fill': 'freeze', 'calcMode': mode, 'values': ';'.join(values), 'keyTimes': ';'.join(fmt(t/duration) for t in times)}
         if mode == 'spline':
             splines = track.get('keySplines')
-            require(isinstance(splines, list) and len(splines) == len(frames)-1, 'Supply one keySplines entry per interval')
+            require(isinstance(splines, list) and len(splines) == len(frames)-1,
+                    f'{cue}: Supply one keySplines entry per interval ({len(frames)-1} required), '
+                    'or omit both calcMode and keySplines for linear motion')
             attrs['keySplines'] = ';'.join(s if isinstance(s, str) else ' '.join(fmt(number(v)) for v in s) for s in splines)
         else:
             require('keySplines' not in track, 'keySplines requires spline mode')
@@ -294,7 +343,7 @@ def compile_svg(source, plan):
             attrs['type'] = typ
         else:
             host = target
-            target.set('opacity', values[0])
+            target.set(attr, values[0])
         ET.SubElement(host, '{'+SVG+'}'+('animateTransform' if attr == 'transform' else 'animate'), attrs)
         if attr == 'transform':
             host.set('data-initial-transform', f'{typ}({values[0]})')
@@ -347,14 +396,7 @@ def main():
         require(args.output.resolve() != args.svg.resolve(), 'Output must differ from input SVG')
         if args.cmd == 'compile':
             require(args.output.resolve() != args.timeline.resolve(), 'Output must differ from timeline')
-            def pairs(items):
-                d = {}
-                for k,v in items:
-                    require(k not in d, f'Duplicate JSON key: {k}')
-                    d[k] = v
-                return d
-            plan = json.loads(args.timeline.read_text(encoding='utf-8'), object_pairs_hook=pairs)
-            output = compile_svg(source, plan)
+            output = compile_svg(source, load_plan(args.timeline))
         elif args.cmd == 'publish':
             output = publish_svg(source, allow_static=args.allow_static)
         else:

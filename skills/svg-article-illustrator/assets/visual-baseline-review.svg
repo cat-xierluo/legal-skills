@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-labelledby="review-pr-title review-pr-desc" style="width:100%;height:auto;display:block">
+  <title id="review-pr-title">审阅交付记录的改动</title>
+  <desc id="review-pr-desc">仓库审阅界面示意，仓库和内容均为虚构。对照交付记录的修改，注意卖方称已交付与买方已签收之间的区别。</desc>
+  <rect width="800" height="800" rx="16" fill="#F3F4F4" />
+  <g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#1f2328">
+    <rect x="20" y="20" width="760" height="760" rx="18" fill="#fff" stroke="#d1d9e0" stroke-width="2" />
+    <path d="M38 20H762Q780 20 780 38V103H20V38Q20 20 38 20" fill="#161b22" />
+    <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">
+      <path d="M53 75V46Q53 41 59 41H88V73H59Q53 73 53 79Q53 84 59 84H88V73M62 42V73" />
+      <path d="M70 52H81M70 61H81" />
+    </g>
+    <g fill="#fff" font-size="29">
+      <text x="118" y="72">law-team</text>
+      <text x="250" y="72" fill="#9198a1">/</text>
+      <text x="278" y="72" font-weight="700">case-notes</text>
+      <text x="724" y="71" text-anchor="end" font-size="26" fill="#d1d9e0">示例仓库</text>
+    </g>
+    <path d="M20 103H780V176H20Z" fill="#f6f8fa" />
+    <g font-size="27">
+      <path d="M59 130l-11 10 11 10m16-20 11 10-11 10" fill="none" stroke="#59636e" stroke-width="3" stroke-linecap="round" />
+      <text x="97" y="149">Code</text>
+      <circle cx="214" cy="140" r="13" stroke="#59636e" stroke-width="3" fill="none" /><circle cx="214" cy="140" r="4" fill="#59636e" />
+      <text x="240" y="149">Issues</text>
+      <g stroke="#1f2328" stroke-width="3" fill="none" stroke-linejoin="round">
+        <path d="M364 134v11m22 0v-10q0-4-4-4h-7m5-5-5 5 5 5" /><circle cx="364" cy="130" r="4" /><circle cx="364" cy="150" r="4" /><circle cx="386" cy="150" r="4" />
+      </g>
+      <text x="403" y="149" font-weight="700">Pull requests</text>
+      <circle cx="630" cy="140" r="13" stroke="#59636e" stroke-width="3" fill="none" /><path d="M627 134v12l9-6Z" fill="#59636e" />
+      <text x="656" y="149">Actions</text>
+    </g>
+    <path d="M20 176H780" stroke="#d1d9e0" stroke-width="2" />
+    <path d="M348 174H581" stroke="#fd8c73" stroke-width="6" stroke-linecap="round" />
+    <text x="48" y="239" font-size="38" font-weight="700">修订交付记录的事实表述</text>
+    <text x="489" y="239" font-size="36" fill="#59636e">#42</text>
+    <rect x="48" y="264" width="132" height="54" rx="27" fill="#1a7f37" />
+    <g stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round">
+      <path d="M69 286v11m19 0v-10q0-4-4-4h-7m5-5-5 5 5 5" /><circle cx="69" cy="282" r="4" /><circle cx="69" cy="301" r="4" /><circle cx="88" cy="301" r="4" />
+    </g>
+    <text x="101" y="300" fill="#fff" font-size="26" font-weight="700">Open</text>
+    <g font-size="26" fill="#0550ae" font-family="Menlo, Consolas, monospace">
+      <rect x="204" y="270" width="93" height="42" rx="7" fill="#ddf4ff" />
+      <text x="250" y="300" text-anchor="middle">main</text>
+      <path d="M347 291h-33m9-9-9 9 9 9" fill="none" stroke="#59636e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="364" y="270" width="222" height="42" rx="7" fill="#ddf4ff" />
+      <text x="475" y="300" text-anchor="middle">fix/delivery</text>
+    </g>
+    <path d="M47 409H753" stroke="#d1d9e0" stroke-width="2" />
+    <g opacity="1">
+      <path d="M49 411V360Q49 349 60 349H282Q293 349 293 360V411" stroke="#d1d9e0" stroke-width="2" fill="white" />
+      <path d="M53 409H289" stroke="white" stroke-width="4" />
+    <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="discrete" values="1;0;0" keyTimes="0;0.356;1" /></g>
+    <g opacity="0">
+      <path d="M474 411V360Q474 349 485 349H736Q747 349 747 360V411" fill="#fff" stroke="#d1d9e0" stroke-width="2" />
+      <path d="M477 409H744" stroke="white" stroke-width="4" />
+    <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="discrete" values="0;1;1" keyTimes="0;0.356;1" /></g>
+    <g font-size="26">
+      <text x="69" y="389">Conversation</text>
+      <rect x="237" y="360" width="37" height="36" rx="18" fill="#eaeef2" /><text x="255" y="387" font-size="26" text-anchor="middle">1</text>
+      <text x="307" y="389">Commits</text>
+      <rect x="421" y="360" width="37" height="36" rx="18" fill="#eaeef2" /><text x="439" y="387" font-size="26" text-anchor="middle">1</text>
+      <g>
+        <g><rect opacity="0" x="474" y="349" width="273" height="55" rx="10" fill="#eaeef2"><animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.216;0.244;0.346;0.356;1" /></rect>
+        <text x="491" y="389">Files changed</text>
+        <rect x="686" y="360" width="37" height="36" rx="18" fill="#eaeef2" /><text x="704" y="387" font-size="26" text-anchor="middle">1</text>
+      <animateTransform attributeName="transform" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0 0;0 0;0 3;0 3;0 0;0 0" keyTimes="0;0.286;0.31;0.33;0.348;1" type="translate" /></g></g>
+    </g>
+    <g opacity="1">
+      <path d="M78 478V716" stroke="#d1d9e0" stroke-width="4" />
+      <circle cx="78" cy="474" r="30" fill="#d0e6df" />
+      <g fill="#215D55"><circle cx="78" cy="467" r="10" /><path d="M60 492q1-15 18-15t18 15q-18 15-36 0Z" /></g>
+      <rect x="132" y="443" width="619" height="195" rx="14" fill="#fff" stroke="#c9d1d9" stroke-width="2" />
+      <path d="M133 501V478L120 467L133 456Q133 444 147 444H736Q750 444 750 457V501Z" fill="#f6f8fa" />
+      <path d="M132 502H751" stroke="#d1d9e0" stroke-width="2" />
+      <text x="157" y="483" font-size="27" font-weight="700">lin-law</text>
+      <text x="269" y="483" font-size="26" fill="#59636e">commented</text>
+      <g fill="#59636e"><circle cx="687" cy="472" r="3.8" /><circle cx="700" cy="472" r="3.8" /><circle cx="713" cy="472" r="3.8" /></g>
+      <text x="157" y="553" font-size="29">只有卖方的发货说明。</text>
+      <text x="157" y="602" font-size="29">“买方已签收”这句是怎么改的？</text>
+      <circle cx="78" cy="695" r="24" fill="#f6f8fa" stroke="#fff" stroke-width="4" />
+      <path d="M61 695H95" stroke="#59636e" stroke-width="3" /><circle cx="78" cy="695" r="8" fill="#fff" stroke="#59636e" stroke-width="3" />
+      <text x="137" y="705" font-size="26" fill="#59636e">更新交付记录</text>
+      <text x="737" y="705" font-size="26" text-anchor="end" font-family="Menlo, monospace" fill="#0969da">ac31d2b</text>
+    <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="discrete" values="1;0;0" keyTimes="0;0.356;1" /></g>
+    <g opacity="0">
+      <rect x="48" y="443" width="704" height="294" rx="12" fill="#fff" stroke="#c8d1db" stroke-width="2" />
+      <path d="M49 505V456Q49 444 61 444H739Q751 444 751 456V505Z" fill="#f6f8fa" />
+      <path d="M72 469l10 10 10-10" fill="none" stroke="#59636e" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="116" y="484" font-size="28" font-weight="650">交付记录.md</text>
+      <text x="600" y="483" font-size="26" font-weight="700" fill="#1a7f37">+2</text>
+      <text x="655" y="483" font-size="26" font-weight="700" fill="#cf222e">−1</text>
+      <g fill="#59636e"><circle cx="707" cy="475" r="3" /><circle cx="717" cy="475" r="3" /><circle cx="727" cy="475" r="3" /></g>
+      <rect x="49" y="505" width="702" height="47" fill="#ddf4ff" />
+      <rect x="49" y="552" width="702" height="57" fill="#ffebe9" />
+      <rect x="49" y="552" width="98" height="57" fill="#ffcecb" />
+      <path d="M49 609H751V723Q751 736 739 736H61Q49 736 49 723Z" fill="#dafbe1" />
+      <path d="M49 609H147V736H61Q49 736 49 723Z" fill="#aceebb" />
+      <g font-family="Menlo, monospace" font-size="26" fill="#59636e">
+        <text x="166" y="537">@@ -7 +7,2 @@</text>
+        <text x="69" y="588">7</text><text x="116" y="649">7</text><text x="116" y="705">8</text>
+      </g>
+      <g transform="translate(358 560)">
+        <g><g><rect width="152" height="40" rx="4" fill="#ffb3ad" /><animateTransform attributeName="transform" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0.001 1;0.001 1;1 1;1 1" keyTimes="0;0.41;0.49;1" type="scale" /></g></g>
+      </g>
+      <g transform="translate(358 620)">
+        <g><g><rect width="182" height="40" rx="4" fill="#89e5a3" /><animateTransform attributeName="transform" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0.001 1;0.001 1;1 1;1 1" keyTimes="0;0.48;0.56;1" type="scale" /></g></g>
+      </g>
+      <g font-size="29">
+        <text x="164" y="590" fill="#82071e">−</text><text x="201" y="590">9 月 20 日，</text><text x="361" y="590">买方已签收。</text>
+        <text x="164" y="650" fill="#116329">+</text><text x="201" y="650">9 月 20 日，</text><text x="361" y="650">卖方称已交付。</text>
+        <text x="164" y="707" fill="#116329">+</text><text x="201" y="707">买方签收情况待核。</text>
+      </g>
+    <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="discrete" values="0;1;1" keyTimes="0;0.356;1" /></g>
+    <g transform="translate(653 393)">
+      <g opacity="0">
+        <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.044;0.076;0.392;0.434;1" /><g><animateTransform attributeName="transform" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="53 263;53 263;47 232;6 45;0 0;0 0;20 19;20 19" keyTimes="0;0.076;0.112;0.188;0.23;0.39;0.436;1" type="translate" /><g><path d="M0 0L1 40L11 30L19 48L28 44L20 27L34 26Z" fill="#101820" stroke="#fff" stroke-width="2.8" stroke-linejoin="round" />
+      <animateTransform attributeName="transform" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="1;1;0.8;0.8;1;1" keyTimes="0;0.284;0.31;0.33;0.348;1" type="scale" /></g></g></g>
+    </g>
+  </g>
+</svg>

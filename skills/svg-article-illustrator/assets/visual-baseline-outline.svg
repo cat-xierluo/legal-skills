@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-labelledby="outline-title outline-desc">
+  <title id="outline-title">三条可见边与一条推定边</title>
+  <desc id="outline-desc">已知的三条实线边保持不变，两端作为锚点，推定的第四条边在照片范围外以虚线补出。</desc>
+  <rect width="800" height="450" rx="12" fill="#F3F4F4"/>
+  <rect x="248" y="64" width="482" height="275" rx="9" fill="#E6EAEA"/>
+  <path d="M248 64V339" stroke="#AEB8B5" stroke-width="2" stroke-dasharray="4 7"/>
+  <path d="M248 116L612 92L674 280L248 290Z" fill="#FBFCFC"/>
+  <path d="M248 116L612 92L674 280L248 290" fill="none" stroke="#263230" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="none" stroke="#215D55" stroke-linecap="round">
+    <path d="M248 116L206 119M248 290L228 291" stroke-width="3" stroke-dasharray="5 6" opacity="0"><animate begin="0s" attributeName="opacity" dur="5s" values="0;0;1;1;0;0" keyTimes="0;0.10;0.22;0.93;0.98;1" repeatCount="indefinite"/></path>
+    <path d="M206 119L228 291" stroke-width="4" stroke-dasharray="8 8" opacity="0"><animate begin="0s" attributeName="opacity" dur="5s" values="0;0;1;1;0;0" keyTimes="0;0.30;0.46;0.93;0.98;1" repeatCount="indefinite"/></path>
+  </g>
+  <g fill="#215D55" opacity="0">
+    <animate begin="0s" attributeName="opacity" dur="5s" values="0;0;1;1;0;0" keyTimes="0;0.19;0.27;0.93;0.98;1" repeatCount="indefinite"/>
+    <circle cx="206" cy="119" r="5"/>
+    <circle cx="228" cy="291" r="5"/>
+  </g>
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="31">
+    <text x="75" y="215" fill="#215D55" opacity="0">推定边<animate begin="0s" attributeName="opacity" dur="5s" values="0;0;1;1;0;0" keyTimes="0;0.44;0.53;0.93;0.98;1" repeatCount="indefinite"/></text>
+    <text x="445" y="377" fill="#263230">照片范围</text>
+  </g>
+</svg>

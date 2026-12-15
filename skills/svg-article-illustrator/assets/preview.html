@@ -3,9 +3,26 @@
 <title>SVG timeline preview</title>
 <style>
 body{font:16px system-ui,sans-serif;margin:20px;background:#e9edf0;color:#15202b}button,input,select{font:inherit}nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}input[type=range]{width:230px}#stage{width:min(800px,100%);background:white}#stage>svg{display:block;width:100%;height:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:40vh;overflow:auto}#status{font-variant-numeric:tabular-nums}
+
+#compare{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+#labels{max-width:800px;margin:12px 0}
+#labels label{display:block;margin:8px 0;overflow-wrap:anywhere}
+#labels input{margin-right:8px}
+#stage svg text[data-preview-hidden]{display:none!important}
+summary{cursor:pointer}
 </style>
 <nav><button id="play">播放</button><button id="pause">暂停</button><button id="reset">重置</button><button id="back">−1 秒</button><button id="next">+1 秒</button><input aria-label="时间秒数" id="scrub" type="range" min="0" step="0.01"><output id="status"></output><select id="width" aria-label="预览宽度"><option value="800">桌面 800px</option><option value="375">手机 375px</option></select><button id="measure">测量当前帧</button></nav>
-<div id="stage"><!-- SVG --></div><pre id="report">测量覆盖文字与标注对象；请同时检查截图。公众号真机 NOT_VERIFIED。</pre>
+<div id="compare">
+  <button id="pin">记下当前帧</button>
+  <button id="replay">从头播放</button>
+  <button id="recall" disabled>回看定格</button>
+  <button id="restore" disabled>恢复全部文字</button>
+</div>
+<div id="stage"><!-- SVG --></div>
+<details id="labels">
+  <summary>选择临时遮住的文字</summary>
+</details>
+<pre id="report">测量覆盖文字与标注对象；请同时检查截图。公众号真机 NOT_VERIFIED。</pre>
 <script>
 /* MEASURE */
 const svg=document.querySelector('#stage>svg'), duration=/* DURATION */ 1;
@@ -20,10 +37,63 @@ document.querySelector('#back').onclick=()=>seek(Math.max(0,svg.getCurrentTime()
 document.querySelector('#next').onclick=()=>seek(svg.getCurrentTime()+1);
 slider.oninput=()=>seek(Number(slider.value));
 document.querySelector('#width').onchange=e=>document.querySelector('#stage').style.width=e.target.value+'px';
-document.querySelector('#measure').onclick=async()=>{
-  const output=document.querySelector('#report');output.textContent='测量中…';
+
+let pinnedTime;
+const recall = document.querySelector('#recall');
+document.querySelector('#pin').onclick = () => {
+  svg.pauseAnimations();
+  pinnedTime = svg.getCurrentTime();
+  recall.textContent = '回看 ' + pinnedTime.toFixed(2) + ' 秒';
+  recall.disabled = false;
+};
+recall.onclick = () => seek(pinnedTime);
+document.querySelector('#replay').onclick = () => {
+  svg.setCurrentTime(0);
+  svg.unpauseAnimations();
+};
+
+const labels = document.querySelector('#labels');
+const restore = document.querySelector('#restore');
+const measure = document.querySelector('#measure');
+const output = document.querySelector('#report');
+const texts = [...svg.querySelectorAll('text')].filter(text =>
+  !text.closest('defs, clipPath, mask, marker, symbol') && text.textContent.trim()
+);
+labels.hidden = texts.length === 0;
+
+function updateMask() {
+  const selected = labels.querySelectorAll('input:checked').length;
+  restore.disabled = !selected;
+  measure.disabled = selected > 0;
+  output.textContent = selected ? '已遮住 ' + selected + ' 处文字。恢复全部文字后可测量原图。' : '已恢复原图，可重新测量。';
+}
+
+texts.forEach(text => {
+  const label = document.createElement('label');
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.onchange = () => {
+    text.toggleAttribute('data-preview-hidden', checkbox.checked);
+    updateMask();
+  };
+  label.append(checkbox, text.textContent.trim());
+  labels.append(label);
+});
+restore.onclick = () => {
+  texts.forEach(text => text.removeAttribute('data-preview-hidden'));
+  labels.querySelectorAll('input').forEach(input => { input.checked = false; });
+  updateMask();
+};
+measure.onclick=async()=>{
+  output.textContent='测量中…';
+  measure.disabled = true;
+  labels.querySelectorAll('input').forEach(input => { input.disabled = true; });
   try{output.textContent=JSON.stringify(await measureSvgLayout(svg),null,2);}
   catch(error){output.textContent=JSON.stringify({status:'NOT_VERIFIED',error:error.message},null,2);}
+  finally {
+    measure.disabled = false;
+    labels.querySelectorAll('input').forEach(input => { input.disabled = false; });
+  }
 };
 seek(0);update();
 </script></html>

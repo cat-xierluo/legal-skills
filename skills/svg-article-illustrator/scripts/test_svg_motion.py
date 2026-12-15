@@ -3,6 +3,7 @@
 import copy
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,69 @@ SKELETON = ROOT.joinpath('assets/demo.skeleton.svg').read_text()
 PLAN = json.loads(ROOT.joinpath('assets/demo.timeline.json').read_text())
 
 class MotionTests(unittest.TestCase):
+    def test_published_examples_stay_playable(self):
+        assets = ROOT / 'assets'
+        expected = {'review', 'cadence', 'gate', 'speech', 'alignment', 'outline', 'reference', 'routing'}
+        for name in expected:
+            with self.subTest(name=name):
+                source = (assets / f'visual-baseline-{name}.svg').read_text()
+                report = validate(source)
+                self.assertTrue(report['ok'], report['errors'])
+                root = ET.fromstring(source)
+                self.assertEqual(root.find('{*}rect').get('fill').upper(), '#F3F4F4')
+                self.assertGreater(report['animations'], 0)
+                if name == 'outline':
+                    implied = root.find(".//{*}path[@stroke-dasharray='8 8']")
+                    self.assertIsNotNone(implied.find("{*}animate[@attributeName='opacity']"))
+                elif name == 'cadence':
+                    self.assertIsNotNone(root.find(".//{*}animate[@attributeName='stroke-dashoffset']"))
+                else:
+                    self.assertTrue(root.findall('.//{*}animateTransform'))
+
+    def test_reveal_preserves_geometry_and_static_opacity(self):
+        skeleton = ROOT.joinpath('assets/cadence.skeleton.svg').read_text()
+        plan = json.loads(ROOT.joinpath('assets/cadence.timeline.json').read_text())
+        output = compile_svg(skeleton, plan)
+        source = ET.fromstring(skeleton).find(".//{*}path[@data-cue='intervals']")
+        target = ET.fromstring(output).find(".//{*}path[@data-cue='intervals']")
+        self.assertEqual(target.get('d'), source.get('d'))
+        self.assertEqual(target.get('opacity'), source.get('opacity'))
+        self.assertEqual(target.get('stroke-dashoffset'), '100')
+        clean = ET.fromstring(publish_svg(output))
+        self.assertEqual(publish_svg(output).strip(), ROOT.joinpath('assets/visual-baseline-cadence.svg').read_text().strip())
+        track = clean.find(".//{*}animate[@attributeName='stroke-dashoffset']")
+        self.assertEqual([float(value) for value in track.get('values').split(';')],
+                         [100, 100, 87.5, 75, 25, 12.5, 0, 0])
+        self.assertTrue(validate(output)['ok'])
+
+    def test_reveal_rejects_invalid_or_ineffective_tracks(self):
+        path = '<path data-cue="line" d="M0 5H10" stroke="#263230" pathLength="100" stroke-dasharray="100 100"/>'
+        def compile_one(shape, first=100, last=0, attribute='stroke-dashoffset'):
+            skeleton = f'<svg xmlns="{SVG}" viewBox="0 0 10 10">{shape}</svg>'
+            return compile_svg(skeleton, {'duration': 4, 'tracks': [
+                {'target': 'line', 'attribute': attribute, 'keyframes': [[0, first], [4, last]]}]})
+        output = compile_one(path)
+        self.assertTrue(validate(output)['ok'])
+        for bad, message in [
+                (path.replace('pathLength="100"', ''), 'pathLength="100"'),
+                (path.replace('100 100', '1 2'), 'stroke-dasharray="100 100"'),
+                (path.replace('#263230', 'none'), 'visible stroke'),
+                (path.replace('d="M0 5H10"', 'stroke-width="0"'), 'nonempty <path>'),
+                (path.replace('/>', ' stroke-width="0"/>'), 'stroke-width > 0'),
+                (path.replace('/>', ' stroke-opacity="0"/>'), 'stroke-opacity'),
+                (path.replace('/>', ' style="stroke:none"/>'), 'presentation attributes'),
+                ('<g data-cue="line"><path d="M0 5H10"/></g>', 'nonempty <path>'),
+                ('<rect data-cue="line" width="10" height="2"/>', 'nonempty <path>')]:
+            with self.subTest(shape=bad), self.assertRaisesRegex(Invalid, re.escape(message)):
+                compile_one(bad)
+        for bad in [-1, 101, float('inf'), True, '50%', 0]:
+            with self.subTest(value=bad), self.assertRaises(Invalid):
+                compile_one(path, first=bad)
+        with self.assertRaises(Invalid):
+            compile_one(path, attribute='stroke-width')
+        for bad in ['101;0', '1;-1', '2;NaN', '50;50']:
+            self.assertFalse(validate(output.replace('values="100;0"', f'values="{bad}"'))['ok'])
+
     def test_compile_tracks_seconds_and_layers(self):
         output = compile_svg(SKELETON, PLAN)
         root = ET.fromstring(output)
@@ -89,7 +153,14 @@ class MotionTests(unittest.TestCase):
 
     def test_publish_preserves_native_svg_and_removes_only_metadata(self):
         # Add a real reference to exercise ID preservation in animated output.
-        skeleton = SKELETON.replace('<rect width="600"', '<defs><linearGradient id="publish-paint"><stop offset="0" stop-color="#123456"/></linearGradient></defs><rect fill="url(#publish-paint)" width="600"', 1).replace(' fill="#edf3f8"', '', 1)
+        root = ET.fromstring(SKELETON)
+        background = root.find(f"{{{SVG}}}rect")
+        defs = ET.Element(f"{{{SVG}}}defs")
+        gradient = ET.SubElement(defs, f"{{{SVG}}}linearGradient", id="publish-paint")
+        ET.SubElement(gradient, f"{{{SVG}}}stop", {"offset": "0", "stop-color": "#123456"})
+        root.insert(0, defs)
+        background.set("fill", "url(#publish-paint)")
+        skeleton = ET.tostring(root, encoding="unicode")
         compiled = compile_svg(skeleton, PLAN)
         output = publish_svg(compiled)
         before, after = ET.fromstring(compiled), ET.fromstring(output)

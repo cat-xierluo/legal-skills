@@ -1,0 +1,13 @@
+{
+  "duration": 5,
+  "loop": true,
+  "tracks": [
+    {"target":"intervals","attribute":"stroke-dashoffset","keyframes":[[0,100],[0.35,100],[0.79,87.5],[1.23,75],[2.99,25],[3.43,12.5],[3.87,0],[5,0]]},
+    {"target":"batch-1","attribute":"opacity","keyframes":[[0,0],[0.29,0],[0.41,1],[5,1]]},
+    {"target":"batch-2","attribute":"opacity","keyframes":[[0,0],[0.73,0],[0.85,1],[5,1]]},
+    {"target":"batch-3","attribute":"opacity","keyframes":[[0,0],[1.17,0],[1.29,1],[5,1]]},
+    {"target":"batch-4","attribute":"opacity","keyframes":[[0,0],[2.93,0],[3.05,1],[5,1]]},
+    {"target":"batch-5","attribute":"opacity","keyframes":[[0,0],[3.37,0],[3.49,1],[5,1]]},
+    {"target":"batch-6","attribute":"opacity","keyframes":[[0,0],[3.81,0],[3.93,1],[5,1]]}
+  ]
+}

@@ -9,6 +9,24 @@ python3 scripts/svg_motion.py preview /tmp/demo.svg -o /tmp/demo.html
 python3 scripts/svg_motion.py publish /tmp/demo.svg -o /tmp/demo.publish.svg
 ```
 
+## 一次试画和读回
+
+```sh
+python3 scripts/check_figure.py 01.skeleton.svg 01.timeline.json -o result-01 --at 0.8 1.6 3.2
+```
+
+复用 `svg_motion.py` 的编译、校验、预览和本地 publish。输出目录必须新建，图稿与时间轴不会被覆盖。省略 `--at` 时在周期的 35% 和 75% 处取图；指定时改为你选的秒数。首帧自动包含，周期末与下一轮起点另做布局测量。按这张图的转折、交叉和停留位置选秒数。手机和桌面分别测量，使用预览打开完整动画另看两个周期。
+
+- `figure.svg` 是清除制作标记的交付文件，`preview.html` 保留制作标记。`frames.json` 将采样结果绑定到编译版与交付版。图像文件仅供查看关键帧。
+- 控制台列出手机抽帧时每个具名对象的包围盒 `[左, 上, 宽, 高]`，单位是 SVG 画布单位。位置反映父组和本组的共同变换。透明度含祖先作用。裁切、后画的覆盖物、路径留白和子元素的局部显隐要看实际帧。用 `data-layout-id` 等标注补充[布局测量](layout-verification.md)，`data-cue` 负责跟踪对象。
+- 需逐件核对时，按同一类物件的总数分别标 `data-cue="sample-1"`、`sample-2` 等，命令加 `--count sample=2`，不同类可多次指定。按实际实例编号，模板定义与位置标记不编号。先核编号。浏览器另在取样时检查同组非透明对象的包围盒，完全相同报 `coincident-items`。有意叠放时保留证据。有位置差或局部遮挡时仍可能数不清。停留时再按图数一遍，留意重叠、重复画出起点和终点、漏标或意外消失。具名对象完全出界报 `cue-outside-canvas`，未声明裁切的对象跨边报 `cue-crosses-edge`。出画本身是内容时保留理由。
+- `cue-over-label` 仅在文字中线抽样命中其他具名对象的前景时提示。检查文字与实物之间的层次。相交本身可以传达信息，按画面判断。透明区域、局部笔画与未标图形仍可能误报或漏报。
+- 依赖 Python 3.9+。浏览器取帧另用本机已有的 Python Playwright 和 Chromium 或 Chrome，隔离无头运行。退出 0 的 `MEASURED` 表示完成采样且布局未报错。退出 2 的 `REVIEW` 列出待复核时点；`NOT_VERIFIED` 表示缺浏览器实测，改用现有预览入口。输入、编译或写出错误退出 1。未标注图形等警告随报告保留。
+- 每次有效取帧都有 `visual-check.txt`，用于对照原文、路径和时间轴复查首尾状态。即使返回 `MEASURED` 也要读一遍。只保留抽帧时透明度大于 0.05 的前十个具名对象作提示，其余见完整记录。
+- 收到 `REVIEW` 时先读 `review.txt`，再从 `frames.json` 查具体时刻。短反馈显示文字开头、实测字号或完整入画所需的最小移动距离。距离使用画布坐标，对坐标轴未缩放或旋转的平移轨给出该帧参考区间。它只计包围盒，未计描边。改父组或子物件后须重测。自修时只需原段落、上次源图和时轴、这份短反馈及相关帧。保留上一稿。改完重跑同一命令，换新目录。先看关键关系，再看文字和留白。若同一处反复失败，简化动作或[重构](visual-design.md#判断旧图该改到哪一层)。刻意出画或叠放按实际画面解释，别为消警改变事实。
+- 分镜或前后对比允许同一对象在两个画面各画一次。这种情形按画面分别编号、分别核对，避免把两次状态当成两件实物。
+- 也可分步使用原有命令。运行条件只允许文字输出时，提供不含动画的骨架和秒数时间轴，由可执行环境编译和验收。
+
 ## JSON 契约
 
 ```json
@@ -20,13 +38,26 @@ python3 scripts/svg_motion.py publish /tmp/demo.svg -o /tmp/demo.publish.svg
 
 - 顶层仅接受 `duration`（有限秒数）、可选 `loop`（boolean，默认 true）、非空 `tracks`。文章插图要求 `duration` 在 **3–5 秒**；低于 3 秒通常难以保留可读停留，高于 5 秒应先拆图或压缩过程。
 - 每轨 `target` 对应骨架唯一且非空的 `data-cue`，支持中文。目标要有实际图形或文字。transform 目标限非空 `<g>`；opacity 可用于图形或组。
-- `attribute` 仅 `opacity` 或 `transform`。transform 的 `type` 仅 `translate`、`scale`。同 target/attribute/type 不得重复，opacity 与多个不同类型的 transform 可共存。
+- `attribute` 取 `opacity`、`transform` 或 `stroke-dashoffset`。仅 transform 填 `type`，支持 `translate`、`scale`。同 target/attribute/type 不得重复。
 - `keyframes` 为至少两个 `[秒数,值]`。首点 0、末点 duration，秒数严格递增，不自动 clamp 或纠正错误时码。静止段写两点相同值；瞬间切换用 discrete，不写重复时点。
 - opacity 值为 `[0,1]` 数字。translate 为两个有限数字的字符串（`"20 30"`）或数组（`[20,30]`）。scale 为正数，或一/二个正数的字符串/数组；同轨维数一致。
 - `calcMode` 可选 linear（默认）、discrete、spline。spline 额外提供 `keySplines` 数组，每区间一项，每项四个 `[0,1]` 数字，可为数组或空格分隔字符串。非 spline 不接收 keySplines。
 - 未知字段、重复 JSON key、NaN、缺字段和非法目标均失败。所有轨道使用同一 duration、begin=0s 与 repeatCount（loop true 为 indefinite，false 为 1），末帧 freeze。浮点归一化若使极近时点合并，会被最终校验拒绝。
 
 例如 spline 两个区间：`"keySplines":[[0.4,0,0.2,1],[0.4,0,0.2,1]]`。多个图可有不同 duration；同张图内共用周期，便于对齐状态与 scrub。
+
+## 路径描线
+
+当读者需要看到一条线依次经过哪些位置时，使用 [两层间隔骨架](../assets/cadence.skeleton.svg)和[秒数轨道](../assets/cadence.timeline.json)。先画完整路径，路径上直接写 `stroke`、`pathLength="100"` 和 `stroke-dasharray="100 100"`，不用内联 style。目标是有可见描边的单条 `path`，不在文本或组上做描线。
+
+偏移量从 100 到 0 显出整条线。到达全长的 25% 时，偏移量为 75。轨道用 0 到 100 的有限数值，不加百分号或 type。描线沿几何长度前进，曲线经过某点的时间需按实际路径核对。多段互不相连的线分开编排。已用虚线表示推断或争议时保留其线型，另用端点或区域说明变化。
+
+```bash
+python3 scripts/svg_motion.py compile assets/cadence.skeleton.svg assets/cadence.timeline.json -o cadence.motion.svg
+python3 scripts/svg_motion.py publish cadence.motion.svg -o cadence.svg
+```
+
+在浏览器核对线段起点、转折和终点。静态包围盒表示整条路径的位置，不能单凭它判断已经画到了哪里。需要保留旧图时先检查原稿，旧的 begin、from/to、CSS 写法和动态属性不会自动转换。
 
 ## 变换编译
 
@@ -45,7 +76,7 @@ python3 scripts/svg_motion.py publish /tmp/demo.svg -o /tmp/demo.publish.svg
 | 资源与引用 | href 只允许现有本地 #id；url() 只允许现有本地 #id；拒绝外链、file、data URI、CSS @规则/转义/注释；id/cue 重复、use 引用递归失败。data-/aria- 是文字元数据，不作为资源解析 |
 | CSS | 仅脚本 CSS 列出的内联属性；不支持 CSS 动画或任意样式表。此检查不替代完整 CSS 值语法验证 |
 | viewBox | 四个有限数字，宽高为正。其他图形几何、path d 与所有静态属性值不作完整语义校验，留 DOM/截图验证 |
-| 动画 | 文章交付默认要求至少一组原生 SMIL；仅接受 opacity animate 和 translate/scale animateTransform，要求 values、keyTimes、共同 dur（3–5 秒）、begin=0s、repeatCount、合法 calcMode；数量、严格递增、首尾、值范围、向量维数、spline 数量和范围分别核验。无动画文件仅能经 `--allow-static` 作为已记录例外通过；全为恒定值或所有变化轨道都被可确定的display/opacity永久隐藏时拒绝动态交付 |
+| 动画 | 至少一组原生 SMIL。animate 支持 opacity 和受控的 stroke-dashoffset，animateTransform 支持 translate/scale。核对 values、keyTimes、共同 dur（3–5 秒）、begin=0s、repeatCount、calcMode、数值范围与 spline。无动画文件仅能经 `--allow-static` 作为已记录例外通过。拒绝全恒定或全部确定永久隐藏的动画。 |
 | 变换目标 | 空目标、定义区动画、同元素静态 transform 与 animateTransform、同属性竞争动画、additive=sum 或动画 href 均失败；使用有内容的嵌套组 |
 | 循环 | 所有动画周期/repeatCount 一致；首尾值不同只警告，因为作者可能有意隐藏后复位；仍需查跨循环画面 |
 
@@ -58,6 +89,8 @@ python3 scripts/svg_motion.py publish /tmp/demo.svg -o /tmp/demo.publish.svg
 ## 自包含预览
 
 preview 将 SVG、布局测量函数与控制脚本嵌入单 HTML，可用 file:// 打开，不启动服务、不复制富文本、不自动发布。支持播放、暂停、重置、±1 秒、0.01 秒滑杆、375px/800px 切换与当前帧测量。小窗口可滚动查看 800px 版本，正式测量须核实际 `width`。
+
+[定格和播放对读](reading-sequence.md#定格和播放对读)时，拖到关键结果，点「记下当前帧」，再「从头播放」。点「回看」返回该时点。可展开「选择临时遮住的文字」，勾掉会直接给出答案的说明，保留必要的对象名和条件。遮字仅影响本地预览，量版前点「恢复全部文字」。同一 `text` 内的多段文字会一起隐藏，混合了必要标注时保留该项。
 
 程序定位可用 `svg.pauseAnimations(); svg.setCurrentTime(seconds)`，调用 `window.measureSvgLayout(svg)`，函数自行有界等待字体和两帧；后台或超过 2 秒抛 NOT_VERIFIED，不能当成该时点通过。HTML 的 JS 是制作工具，最终发布的 SVG 无 JS。
 

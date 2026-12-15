@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-labelledby="routing-title routing-desc">
+  <title id="routing-title">相同格式的文件按来源归档</title>
+  <desc id="routing-desc">供货合同和传票都为 PDF。供货合同对应客户提供，传票对应法院送达，两条线在原来的位置保留。</desc>
+  <rect width="800" height="450" rx="12" fill="#F3F4F4"/>
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#54666C" font-size="28">
+    <text x="80" y="95">收到的文件</text>
+    <text x="564" y="95">归档位置</text>
+  </g>
+  <path d="M80 121H720" stroke="#AEB8B5" stroke-width="2"/>
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#263230" font-size="33" font-weight="600">
+    <text x="153" y="193">供货合同</text>
+    <text x="153" y="313">传票</text>
+    <text x="564" y="193">客户提供</text>
+    <text x="564" y="313">法院送达</text>
+  </g>
+  <g fill="#FBFCFC" stroke="#AEB8B5" stroke-width="2">
+    <path d="M80 151H115L131 167V205H80ZM115 151V167H131"/>
+    <path d="M80 271H115L131 287V325H80ZM115 271V287H131"/>
+  </g>
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#54666C" font-size="18" text-anchor="middle">
+    <text x="105" y="191">PDF</text>
+    <text x="105" y="311">PDF</text>
+  </g>
+  <g fill="#215D55">
+    <animate begin="0s" attributeName="opacity" dur="5s" values="1;1;0;0;1" keyTimes="0;0.93;0.96;0.98;1" repeatCount="indefinite"/>
+    <g transform="translate(335 181.5)">
+      <g>
+        <animateTransform begin="0s" attributeName="transform" type="scale" dur="5s" values="0.001 1;0.001 1;1 1;1 1;0.001 1;0.001 1" keyTimes="0;0.08;0.30;0.96;0.98;1" repeatCount="indefinite"/>
+        <rect width="194" height="3" rx="1.5"/>
+      </g>
+    </g>
+    <g transform="translate(335 301.5)">
+      <g>
+        <animateTransform begin="0s" attributeName="transform" type="scale" dur="5s" values="0.001 1;0.001 1;1 1;1 1;0.001 1;0.001 1" keyTimes="0;0.32;0.54;0.96;0.98;1" repeatCount="indefinite"/>
+        <rect width="194" height="3" rx="1.5"/>
+      </g>
+    </g>
+  </g>
+  <g fill="#215D55">
+    <circle cx="529" cy="183" r="5" opacity="0"><animate begin="0s" attributeName="opacity" dur="5s" values="0;0;1;1;0;0" keyTimes="0;0.28;0.32;0.93;0.98;1" repeatCount="indefinite"/></circle>
+    <circle cx="529" cy="303" r="5" opacity="0"><animate begin="0s" attributeName="opacity" dur="5s" values="0;0;1;1;0;0" keyTimes="0;0.52;0.56;0.93;0.98;1" repeatCount="indefinite"/></circle>
+  </g>
+</svg>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" role="img" aria-labelledby="demo-title">
 <title id="demo-title">提交操作改变处理状态</title>
-<rect width="600" height="360" fill="#edf3f8" data-layout-id="background" data-layout-role="background"/>
+<rect width="600" height="360" rx="12" fill="#F3F4F4" data-layout-id="background" data-layout-role="background"/>
 <text x="32" y="48" font-size="26" font-family="sans-serif">提交后，进入处理状态</text>
 <rect x="32" y="80" width="536" height="224" fill="#fff" stroke="#72889a" data-layout-id="panel" data-layout-role="container"/>
 <g data-cue="idle" data-state-group="status" data-state="idle" data-layout-within="panel">
