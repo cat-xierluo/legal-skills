@@ -51,7 +51,7 @@ class NormalizeItemTests(unittest.TestCase):
             1, {"类别": 9, "类似群": 901, "商品名称": "计算机软件"}
         )
         self.assertIsNone(item)
-        self.assertTrue(any("必须是 4 位数字字符串" in error for error in errors))
+        self.assertTrue(any("必须是 4 位 ASCII 数字字符串" in error for error in errors))
 
     def test_product_name_must_be_string(self):
         item, errors = MODULE.normalize_item(
