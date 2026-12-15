@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" role="img" aria-labelledby="flow-title">
 <title id="flow-title">输入、处理与结果</title>
-<rect width="600" height="240" fill="#f1f5f8" data-layout-id="background" data-layout-role="background"/>
+<rect width="600" height="240" rx="12" fill="#F3F4F4" data-layout-id="background" data-layout-role="background"/>
 <defs><marker id="flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#36516a"/></marker></defs>
 <g font-family="sans-serif" font-size="26" text-anchor="middle">
 <rect x="30" y="70" width="140" height="100" fill="#d9e9f5" data-layout-id="input" data-layout-role="container"/>

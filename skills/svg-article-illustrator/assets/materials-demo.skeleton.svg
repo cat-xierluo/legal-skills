@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-label="散页归拢为可回查的材料册">
-  <title>散页归拢为可回查的材料册</title><desc>非UI机制示例：几张不同来源的散页归拢为可翻阅、有页签的材料册，用实体材料隐喻整理与回查。未表示软件界面、按钮或自动执行。</desc><rect x="0" y="0" width="800" height="450" rx="12" fill="#f3f0e8" />
+  <title>散页归拢为可回查的材料册</title><desc>非UI机制示例：几张不同来源的散页归拢为可翻阅、有页签的材料册，用实体材料隐喻整理与回查。未表示软件界面、按钮或自动执行。</desc><rect x="0" y="0" width="800" height="450" rx="12" fill="#F3F4F4" />
   <path d="M72 356H728" stroke="#d2c9b9" stroke-width="1" />
   <text x="86" y="100" fill="#6A6055" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" letter-spacing="1">散页</text>
   <text x="596" y="100" fill="#6A6055" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" letter-spacing="1">可回查</text>

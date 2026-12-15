@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" style="width:100%;height:auto;display:block" role="img" font-family="PingFang SC, Hiragino Sans GB, sans-serif" aria-labelledby="voice-notes-title voice-notes-desc">
+<title id="voice-notes-title">口述转为可核对的文字</title><desc id="voice-notes-desc">手机上的录音波形先跳动，再移入纸面并化为几行文字，之后审读的标记逐行下移。动作表示先后关系。</desc>
+<rect width="800" height="450" rx="12" fill="#F3F4F4" />
+
+<path d="M260 240 H527" stroke="#C4D4D9" stroke-width="2" stroke-dasharray="4 8" />
+<rect x="115" y="111" width="151" height="242" rx="24" fill="#D8D4C8" opacity=".62" />
+<rect x="107" y="102" width="151" height="242" rx="24" fill="#263230" />
+<rect x="115" y="111" width="135" height="219" rx="17" fill="#F2F7F9" />
+<path d="M166 123 h33 M166 313 h33" stroke="#7392A5" stroke-width="4" stroke-linecap="round" />
+<circle cx="183" cy="272" r="15" fill="#AA5748" /><circle cx="183" cy="272" r="20" fill="none" stroke="#C18C7F" stroke-width="2" />
+<g transform="translate(0 223)"><g><g transform="translate(0 -223)">
+<path d="M133 228 v-10 m12 21 v-32 m12 46 v-60 m13 53 v-46 m13 35 v-24 m13 36 v-48 m13 57 v-66 m12 47 v-28 m12 19 v-10" fill="none" stroke="#215D55" stroke-width="4" stroke-linecap="round" />
+</g><animateTransform attributeName="transform" begin="0s" dur="4.8s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="1 0.38;1 0.83;1 0.52;1 1;1 0.61;1 0.85;1 0.38;1 0.38" keyTimes="0;0.05;0.0895833333333333;0.129166666666667;0.166666666666667;0.202083333333333;0.247916666666667;1" type="scale" /></g></g>
+<text x="182" y="404" text-anchor="middle" fill="#263230" font-size="31" font-weight="600">手机口述</text>
+<path d="M535 108 h144 l30 31 v208 h-174 Z" fill="#D9D4C8" opacity=".58" />
+<path d="M525 102 h144 l30 31 v208 h-174 Z" fill="#FFFFFF" stroke="#A6BFC9" stroke-width="2.5" stroke-linejoin="round" />
+<path d="M669 102 v31 h30" fill="none" stroke="#B3C8D0" stroke-width="2.5" stroke-linejoin="round" />
+<path d="M552 169 h67" stroke="#263230" stroke-width="8" stroke-linecap="round" />
+<path d="M552 216 H672 m-120 17 h92 m-92 17 h114 m-114 17 h72" fill="none" stroke="#E4E9E7" stroke-width="4" stroke-linecap="round" />
+<text x="612" y="404" text-anchor="middle" fill="#263230" font-size="31" font-weight="600">转写后校读</text>
+<g opacity="0">
+<g><rect x="-44" y="-22" width="88" height="44" rx="12" fill="#DEEDF3" stroke="#6091A7" stroke-width="2" />
+<path d="M-26 5 v-10 m10 14 v-18 m10 22 v-26 m12 21 v-16 m10 20 v-24 m10 17 v-10" fill="none" stroke="#215D55" stroke-width="3" stroke-linecap="round" />
+<animateTransform attributeName="transform" begin="0s" dur="4.8s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="183 223;183 223;273 219;371 190;477 185;605 201;605 201;183 223" keyTimes="0;0.208333333333333;0.260416666666667;0.322916666666667;0.377083333333333;0.452083333333333;0.489583333333333;1" type="translate" /></g><animate attributeName="opacity" begin="0s" dur="4.8s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.214583333333333;0.24375;0.433333333333333;0.485416666666667;1" /></g>
+<g opacity="0">
+<g><path d="M542 0 h138" fill="none" stroke="#D5E7EA" stroke-width="13" stroke-linecap="round" />
+<path d="M546 0 h104" fill="none" stroke="#9FBBC9" stroke-width="2" stroke-linecap="round" />
+<animateTransform attributeName="transform" begin="0s" dur="4.8s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0 216;0 216;0 267;0 267;0 216" keyTimes="0;0.635416666666667;0.779166666666667;0.929166666666667;1" type="translate" /></g><animate attributeName="opacity" begin="0s" dur="4.8s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;0.89;0.89;0;0" keyTimes="0;0.597916666666667;0.647916666666667;0.829166666666667;0.933333333333333;1" /></g>
+<path opacity="0" d="M552 216 h120" stroke="#215D55" stroke-width="4" stroke-linecap="round"><animate attributeName="opacity" begin="0s" dur="4.8s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.41875;0.45625;0.895833333333333;0.975;1" /></path><path opacity="0" d="M552 233 h92" stroke="#215D55" stroke-width="4" stroke-linecap="round"><animate attributeName="opacity" begin="0s" dur="4.8s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.448958333333333;0.486458333333333;0.895833333333333;0.975;1" /></path><path opacity="0" d="M552 250 h114" stroke="#215D55" stroke-width="4" stroke-linecap="round"><animate attributeName="opacity" begin="0s" dur="4.8s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.479166666666667;0.516666666666667;0.895833333333333;0.975;1" /></path><path opacity="0" d="M552 267 h72" stroke="#215D55" stroke-width="4" stroke-linecap="round"><animate attributeName="opacity" begin="0s" dur="4.8s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.509375;0.546875;0.895833333333333;0.975;1" /></path>
+</svg>

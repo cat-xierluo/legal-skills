@@ -2,6 +2,28 @@
 async function runSvgMotionBrowserChecks(options={}){
   const svg=document.querySelector('#stage>svg'),results=[];
   function assert(condition,name,details){if(!condition)throw Error(JSON.stringify({name,details}));results.push({name,details});}
+  if (options.phase === 'review') {
+    const control = id => document.getElementById(id);
+    const original = svg.outerHTML;
+    const text = svg.querySelector('text');
+    const checkbox = document.querySelector('#labels input');
+    const measure = control('measure');
+    const pinTime = 1.25;
+    svg.setCurrentTime(pinTime);
+    control('pin').click();
+    assert(svg.animationsPaused() && !control('recall').disabled, 'pin pauses and records', {});
+    control('replay').click();
+    assert(!svg.animationsPaused() && svg.getCurrentTime() < 0.2, 'play from start', {});
+    control('recall').click();
+    assert(svg.animationsPaused() && Math.abs(svg.getCurrentTime()-pinTime) < .01, 'recall frame', {});
+    checkbox.click();
+    assert(getComputedStyle(text).display === 'none' && measure.disabled, 'mask prevents partial measurement', {});
+    control('restore').click();
+    assert(getComputedStyle(text).display !== 'none' && !measure.disabled && !checkbox.checked, 'restore text', {});
+    assert(svg.outerHTML === original, 'review preserves SVG', {});
+    svg.setCurrentTime(0);
+    return {ok:true,checks:results.length,results};
+  }
   if(options.phase==='wait'){
     const descriptor=Object.getOwnPropertyDescriptor(document,'hidden');
     let hiddenRejected=false;

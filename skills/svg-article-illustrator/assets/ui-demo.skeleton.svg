@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" data-duration="4.8" style="display:block;max-width:100%;height:auto">
 <title>按任务选用工具</title>
 <desc>原创界面交互示例：选择资料处理，按需勾选识别、转写与索引。展示能力归属和选择，不表示真实产品或自动执行流程。指针与按钮包含移入、按压、释放和结果反馈。</desc>
-<rect x="0" y="0" width="800" height="450" rx="12" fill="#F4F1EA" />
+<rect x="0" y="0" width="800" height="450" rx="12" fill="#F3F4F4" />
 <text x="36" y="49" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="32" fill="#1B3C59" font-weight="600" text-anchor="start">按任务选用工具</text>
 <rect x="32" y="89" width="736" height="322" rx="20" fill="#1B3C59" fill-opacity="0.018" />
 <rect x="32" y="86" width="736" height="322" rx="20" fill="#1B3C59" fill-opacity="0.025" />

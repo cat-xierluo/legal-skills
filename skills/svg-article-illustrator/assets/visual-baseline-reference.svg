@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-labelledby="ref-title ref-desc">
+  <title id="ref-title">同一起点比较两段耗时</title>
+  <desc id="ref-desc">两段都从零开始，以每分钟六十个绘图单位的共同尺度比较。先前为七分钟，调整后为四分钟。</desc>
+  <rect width="800" height="450" rx="12" fill="#F3F4F4"/>
+  <g stroke="#AEB8B5" stroke-width="2" fill="none">
+    <path d="M200 90V328M350 96V328M500 96V328M650 96V328" stroke-dasharray="3 6"/>
+    <path d="M200 328H650M200 328v9m150-9v9m150-9v9m150-9v9"/>
+  </g>
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#263230" font-size="30">
+    <text x="75" y="147">先前</text>
+    <text x="75" y="247">调整后</text>
+    <g font-size="28" text-anchor="middle">
+      <text x="200" y="381">0</text>
+      <text x="350" y="381">2.5</text>
+      <text x="500" y="381">5</text>
+      <text x="650" y="381">7.5 分钟</text>
+    </g>
+  </g>
+  <g>
+    <animate begin="0s" attributeName="opacity" dur="5s" values="1;1;0;0;1" keyTimes="0;0.93;0.96;0.98;1" repeatCount="indefinite"/>
+    <g transform="translate(200 126)">
+      <g>
+        <animateTransform begin="0s" attributeName="transform" type="scale" dur="5s" values="0.001 1;0.001 1;1 1;1 1;0.001 1;0.001 1" keyTimes="0;0.08;0.31;0.96;0.98;1" repeatCount="indefinite"/>
+        <rect width="420" height="25" rx="5" fill="#58696D"/>
+      </g>
+    </g>
+    <g transform="translate(200 226)">
+      <g>
+        <animateTransform begin="0s" attributeName="transform" type="scale" dur="5s" values="0.001 1;0.001 1;1 1;1 1;0.001 1;0.001 1" keyTimes="0;0.34;0.58;0.96;0.98;1" repeatCount="indefinite"/>
+        <rect width="240" height="25" rx="5" fill="#215D55"/>
+      </g>
+    </g>
+  </g>
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="31" font-weight="600">
+    <text x="620" y="116" text-anchor="middle" fill="#263230" opacity="0">7<animate begin="0s" attributeName="opacity" dur="5s" values="0;0;1;1;0;0" keyTimes="0;0.30;0.34;0.93;0.98;1" repeatCount="indefinite"/></text>
+    <text x="440" y="216" text-anchor="middle" fill="#215D55" opacity="0">4<animate begin="0s" attributeName="opacity" dur="5s" values="0;0;1;1;0;0" keyTimes="0;0.56;0.61;0.93;0.98;1" repeatCount="indefinite"/></text>
+  </g>
+</svg>
