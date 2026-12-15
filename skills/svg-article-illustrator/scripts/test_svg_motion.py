@@ -62,11 +62,15 @@ class MotionTests(unittest.TestCase):
         self.assertTrue(validate(output)['ok'])
         for bad, message in [
                 (path.replace('pathLength="100"', ''), 'pathLength="100"'),
+                (path.replace('pathLength="100"', 'pathLength="abc"'), 'numeric pathLength'),
                 (path.replace('100 100', '1 2'), 'stroke-dasharray="100 100"'),
+                (path.replace('100 100', 'abc'), 'stroke-dasharray="100 100"'),
                 (path.replace('#263230', 'none'), 'visible stroke'),
                 (path.replace('d="M0 5H10"', 'stroke-width="0"'), 'nonempty <path>'),
                 (path.replace('/>', ' stroke-width="0"/>'), 'stroke-width > 0'),
+                (path.replace('/>', ' stroke-width="2px"/>'), 'numeric stroke-width'),
                 (path.replace('/>', ' stroke-opacity="0"/>'), 'stroke-opacity'),
+                (path.replace('/>', ' stroke-opacity="50%"/>'), 'numeric stroke-opacity'),
                 (path.replace('/>', ' style="stroke:none"/>'), 'presentation attributes'),
                 ('<g data-cue="line"><path d="M0 5H10"/></g>', 'nonempty <path>'),
                 ('<rect data-cue="line" width="10" height="2"/>', 'nonempty <path>')]:
@@ -284,7 +288,7 @@ class MotionTests(unittest.TestCase):
 def browser_fixture(directory):
     directory.mkdir(parents=True,exist_ok=False)
     s=f'''<svg xmlns="{SVG}" viewBox="0 0 600 360">
-    <rect width="600" height="360" fill="#eef3f7" data-layout-id="bg" data-layout-role="background"/>
+    <rect width="600" height="360" fill="#F3F4F4" data-layout-id="bg" data-layout-role="background"/>
     <g data-cue="relative" transform="translate(100 120)"><rect width="16" height="16" fill="#17609a"/></g>
     <g data-cue="absolute"><rect width="16" height="16" fill="#3a8a60"/></g>
     <g data-cue="double" transform="translate(100 120)"><rect width="16" height="16" fill="#b33a38"/></g>

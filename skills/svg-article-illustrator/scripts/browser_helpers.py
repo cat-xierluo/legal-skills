@@ -1,4 +1,5 @@
 """Detect a usable local browser for opt-in rendering regressions."""
+from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,7 +18,8 @@ def browser_available():
             if not Path(engine.executable_path).is_file():
                 options["channel"] = "chrome"
             browser = engine.launch(**options)
-            browser.close()
+            with suppress(Exception):
+                browser.close()
         return True
     except Exception:
         return False

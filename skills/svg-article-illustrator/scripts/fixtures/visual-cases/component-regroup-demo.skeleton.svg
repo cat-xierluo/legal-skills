@@ -2,7 +2,7 @@
   <title id="regroup-title">组件不变，按任务重新组合</title>
   <desc id="regroup-desc">九个组件：三种类型各三个。从按类型分成三列，转为三个任务组合，每组各含三类之一。浅色空位是原位置记忆，不是新增组件。</desc>
   <g data-cue="canvas" data-layout-id="canvas" data-layout-role="background">
-    <rect x="0" y="0" width="800" height="450" fill="#F0F3F8" rx="12" />
+    <rect x="0" y="0" width="800" height="450" fill="#F3F4F4" rx="12" />
   </g>
   <text x="44" y="53" font-size="34" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#203B42" text-anchor="start" font-weight="600">组件不变，按任务重新组合</text>
   <text x="92" y="103" font-size="28" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#203B42" text-anchor="start">按类别</text>

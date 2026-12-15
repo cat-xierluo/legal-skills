@@ -48,7 +48,7 @@ LAYOUT = """async ({rows, points, start, width}) => {
       const xml=new DOMParser().parseFromString(row.svg,'image/svg+xml');
       if(xml.querySelector('parsererror'))throw Error('SVG parse error');
       const s=document.importNode(xml.documentElement,true);
-      const prefix='p'+i+'c'+j+'-';
+      const prefix='p'+(start+i)+'c'+j+'-';
       for (const el of [s,...s.querySelectorAll('*')]) {
         if(el.id)el.id=prefix+el.id;
         for(const a of [...el.attributes]){

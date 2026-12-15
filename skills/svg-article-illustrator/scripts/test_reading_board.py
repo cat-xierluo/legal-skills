@@ -79,6 +79,7 @@ class ReadingBoardBrowserTests(unittest.TestCase):
 
     def test_layout_renders_shape_and_full_rounds(self):
         asset = Path(__file__).resolve().parents[1] / 'assets' / 'visual-baseline-review.svg'
+        self.assertIn('<text', asset.read_text(encoding='utf-8'))
         rows = [rb.prepare(asset)]
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / 'board'
@@ -88,6 +89,8 @@ class ReadingBoardBrowserTests(unittest.TestCase):
                 image = dest / mode / '01.png'
                 self.assertTrue(image.is_file(), mode)
                 self.assertGreater(image.stat().st_size, 1000, mode)
+            self.assertNotEqual((dest/'shape'/'01.png').read_bytes(),
+                                (dest/'full'/'01.png').read_bytes())
 
 
 if __name__ == '__main__':
