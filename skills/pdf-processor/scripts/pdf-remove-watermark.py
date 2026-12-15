@@ -158,62 +158,35 @@ def remove_watermarks(input_pdf, output_pdf):
     print(f"正在处理 PDF: {input_pdf}")
 
     try:
-        pdf_document = fitz.open(input_pdf)
-        total_pages = len(pdf_document)
-        print(f"共 {total_pages} 页")
+        source = Path(input_pdf)
+        target = Path(output_pdf)
+        if source.resolve() == target.resolve() or (target.exists() and source.samefile(target)):
+            raise ValueError("输出文件不能与输入文件相同")
 
-        stats = {
-            'total_pages': total_pages,
-            'pages_with_watermarks': 0,
-            'total_watermarks_removed': 0
-        }
-
-        # 创建新 PDF
-        output_pdf_document = fitz.open()
-
-        for page_num, page in enumerate(pdf_document, 1):
-            print(f"处理第 {page_num}/{total_pages} 页...", end=' ')
-
-            # 检测水印
-            watermarks = detect_watermarks(page)
-
-            if watermarks:
+        with fitz.open(source) as pdf_document:
+            total_pages = len(pdf_document)
+            print(f"共 {total_pages} 页")
+            stats = {
+                'total_pages': total_pages,
+                'pages_with_watermarks': 0,
+                'total_watermarks_removed': 0,
+            }
+            for page_num, page in enumerate(pdf_document, 1):
+                print(f"处理第 {page_num}/{total_pages} 页...", end=' ')
+                watermarks = detect_watermarks(page)
+                if not watermarks:
+                    print("未发现水印")
+                    continue
                 print(f"发现 {len(watermarks)} 个水印", end=' ')
                 stats['pages_with_watermarks'] += 1
-
-                # 尝试移除水印
                 removed = remove_watermark_page(page, watermarks)
                 stats['total_watermarks_removed'] += removed
+                print(f"已移除 {removed} 个" if removed > 0 else "无法自动移除")
 
-                if removed > 0:
-                    print(f"已移除 {removed} 个", end=' ')
-                else:
-                    print("无法自动移除", end=' ')
-
-                # 复制页面到新文档（即使无法完全移除）
-                output_pdf_document.insert_pdf(
-                    pdf_document,
-                    from_page=page_num - 1,
-                    to_page=page_num - 1,
-                )
-
-            else:
-                print("未发现水印")
-                # 直接复制页面
-                output_pdf_document.insert_pdf(
-                    pdf_document,
-                    from_page=page_num - 1,
-                    to_page=page_num - 1,
-                )
-
-            print()
-
-        # 保存结果
-        print(f"\n正在保存到: {output_pdf}")
-        Path(output_pdf).parent.mkdir(parents=True, exist_ok=True)
-        output_pdf_document.save(output_pdf)
-        output_pdf_document.close()
-        pdf_document.close()
+            # 保存完整文档结构；逐页重建会丢失目录和跨页跳转。
+            print(f"\n正在保存到: {target}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            pdf_document.save(target, encryption=fitz.PDF_ENCRYPT_KEEP)
 
         return stats
 
