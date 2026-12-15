@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" role="img" aria-labelledby="motion-title">
 <title id="motion-title">独立定位层与运动层</title>
-<rect width="300" height="200" fill="#eef3f7"/>
+<rect width="300" height="200" fill="#F3F4F4"/>
 <g transform="translate(150 110)">
   <g>
     <g>

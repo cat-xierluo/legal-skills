@@ -66,11 +66,14 @@ def visible_content(e):
     return any(visible_content(c) for c in e if tag(c) not in ANIM)
 
 def number_attr(element, name, default=None):
-    """Read a presentation attribute as a number; missing means the SVG default."""
+    """Read a presentation attribute for reveal validation; missing means default."""
     value = element.get(name, default)
     if value is None or not str(value).strip():
         return None
-    return number_text(str(value))
+    try:
+        return number_text(str(value))
+    except Invalid as exc:
+        raise Invalid(f'Reveal needs numeric {name} (got {value!r})') from exc
 
 
 def validate_reveal(path, values):
@@ -84,8 +87,11 @@ def validate_reveal(path, values):
     require(opacity is not None and 0 < opacity <= 1, 'Reveal needs 0 < stroke-opacity <= 1')
     require(number_attr(path, 'pathLength') == 100, 'Reveal needs pathLength="100"')
     dasharray = (path.get('stroke-dasharray') or '').strip()
-    require(dasharray and nums(dasharray) in ([100], [100, 100]),
-            'Reveal needs stroke-dasharray="100 100"')
+    try:
+        dash = nums(dasharray)
+    except Invalid as exc:
+        raise Invalid('Reveal needs stroke-dasharray="100 100"') from exc
+    require(dash in ([100], [100, 100]), 'Reveal needs stroke-dasharray="100 100"')
     require(all(0 <= value <= 100 for value in values), 'stroke-dashoffset outside [0,100]')
 
 
