@@ -2,7 +2,7 @@
 name: skill-publish-sync
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.2"
+version: "1.7.3"
 license: MIT
 description: 将本地开发的 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台。支持智能 .gitignore 过滤、平台独立白名单、增量与单个 skill 同步。本技能应在用户需要将本地 skills 发布到上述平台、批量同步技能或检查发布状态时使用。
 ---
@@ -44,8 +44,12 @@ description: 将本地开发的 Skills 同步到 ClawHub、腾讯 SkillHub 与�
 ### 首次安装清单（SkillHub 发布）
 
 ```bash
-# 1. 安装 CLI（macOS/Linux）
-curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash
+# 1. 安装 CLI（macOS/Linux）。安装脚本是腾讯 SkillHub 托管的第三方脚本，先下载、看过内容再执行：
+curl -fsSL -o /tmp/skillhub-install.sh https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh
+less /tmp/skillhub-install.sh    # 或用编辑器打开
+bash /tmp/skillhub-install.sh    # 只装 CLI、不装工作区技能：加 --cli-only
+# 已确认信任该来源时的便捷写法（跳过审阅）：
+# curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash
 
 # 2. 升级到支持发布的版本（≥ 2026.7.29）
 skillhub self-upgrade
@@ -59,6 +63,8 @@ skillhub login --key skh_xxx
 # 5. 确认身份
 skillhub auth whoami
 ```
+
+> **安装脚本审阅要点**：脚本由腾讯 SkillHub 托管，本仓库不控制其内容，也无法在此提供校验值。它需要 `python3`、`curl` 和 `tar`，不使用 `sudo`；默认把 CLI 写到 `~/.skillhub/`、包装命令写到 `~/.local/bin/skillhub`，并额外安装 OpenClaw 工作区技能到 `~/.openclaw/workspace/skills/`。只发布 Skill 不需要后者，可用 `--cli-only` 跳过。
 
 
 
