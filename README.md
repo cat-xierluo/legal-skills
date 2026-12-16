@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
 | 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
 | 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
 | 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-12 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.1（源码） | 更正 desktop profile 的插件安装入口：Desktop 自带 CLI 启动器的 `plugin` 子命令可用，被拒的是通用 CLI。源码待发布。 |
 | 2026-12-10 | 更新 | [legal-research](skills/legal-research/) | v2.0.0（源码） | 从案情与争点识别检索要素，使用当前可用的法律检索 MCP，核验后生成规范报告。类案与法院附件为专项。源码待发布。 |
 | 2026-12-09 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.0（源码） | 固定步骤的原生页面回归优先用 CDP，核实际载入、业务结果与重启回读。补官方宿主与生态参照，lint 扫描实际客户端源码。源码待发布。 |
-| 2026-12-07 | 更新 | [case-progress](skills/case-progress/) | v0.11.0（源码） | 用户确认后按任务 ID 标记完成，保留来源、页码和其余任务；版本冲突与重复提交均有固定回执。源码待发布。 |
 
 </details>
 
@@ -889,7 +889,7 @@
 <td>工具·发布</td>
 <td style="word-break:break-word">将本地 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台，支持智能忽略过滤、平台独立白名单、增量同步与发布记录</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.7.2</td>
+<td style="text-align:center">v1.7.3</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-publish-sync-1.7.2.zip">已发布 v1.7.2</a></td>
 <td><a href="https://github.com/openclaw/clawhub/blob/main/docs/skill-format.md">ClawHub 要求 MIT-0</a>；所属套件：<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td></tr>
 <tr>
