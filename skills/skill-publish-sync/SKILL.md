@@ -43,30 +43,45 @@ description: 将本地开发的 Skills 同步到 ClawHub、腾讯 SkillHub 与�
 
 ### 首次安装清单（SkillHub 发布）
 
+**1. 安装 CLI（macOS/Linux）**
+
+下载到独立临时目录，打开脚本审阅。
+
 ```bash
-# 1. 安装 CLI（macOS/Linux）。安装脚本是腾讯 SkillHub 托管的第三方脚本，先下载、看过内容再执行：
-curl -fsSL -o /tmp/skillhub-install.sh https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh
-less /tmp/skillhub-install.sh    # 或用编辑器打开
-bash /tmp/skillhub-install.sh    # 只装 CLI、不装工作区技能：加 --cli-only
-# 已确认信任该来源时的便捷写法（跳过审阅）：
-# curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash
-
-# 2. 升级到支持发布的版本（≥ 2026.7.29）
-skillhub self-upgrade
-
-# 3. 验证（应含 publish/login 命令）
-skillhub --help
-
-# 4. 登录（token 从 https://skillhub.cn 个人设置获取，skh_ 前缀）
-skillhub login --key skh_xxx
-
-# 5. 确认身份
-skillhub auth whoami
+skillhub_install_dir="$(mktemp -d)" &&
+  curl -fsSL -o "$skillhub_install_dir/install.sh.part" \
+    https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh &&
+  mv "$skillhub_install_dir/install.sh.part" "$skillhub_install_dir/install.sh" &&
+  less "$skillhub_install_dir/install.sh"
 ```
 
-> **安装脚本审阅要点**：脚本由腾讯 SkillHub 托管，本仓库不控制其内容，也无法在此提供校验值。它需要 `python3`、`curl` 和 `tar`，不使用 `sudo`；默认把 CLI 写到 `~/.skillhub/`、包装命令写到 `~/.local/bin/skillhub`，并额外安装 OpenClaw 工作区技能到 `~/.openclaw/workspace/skills/`。只发布 Skill 不需要后者，可用 `--cli-only` 跳过。
+确认接受脚本内容后，在同一终端执行下面的命令。只需 CLI 时，可在末尾加上 `--cli-only`。
 
+```bash
+bash "${skillhub_install_dir:?请先完成下载和审阅}/install.sh"
+```
 
+2026-12-16 查阅的腾讯 SkillHub 安装脚本默认另行下载滚动更新的 `install/latest.tar.gz`。上一步的审阅范围是 `install.sh`。需要固定 CLI 版本时，在安装命令后加上 `--kit-version <版本号>` 和 `--no-self-upgrade`，并跳过后续手动升级。请选择支持发布的版本（≥ 2026.7.29）。
+
+安装脚本使用 `python3`、`curl` 和 `tar`，无需 `sudo`。CLI 写入 `~/.skillhub/` 和 `~/.local/bin/`。默认模式还会安装 OpenClaw 工作区技能到 `~/.openclaw/workspace/skills/`，并尝试移除旧版 SkillHub 插件配置。
+
+已信任该来源且希望直接安装时，也可选用 `curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash`。此命令会直接执行下载的脚本。
+
+**2. 安装成功后，检查 `publish` 和 `login` 命令**
+
+```bash
+skillhub --help
+```
+
+如果命令缺失且未固定版本，可运行 `skillhub self-upgrade` 下载新版并替换当前 CLI，再次检查命令。
+
+**3. 登录并确认身份**
+
+```bash
+# token 从 https://skillhub.cn 个人设置获取（skh_ 前缀）
+skillhub login --key skh_xxx
+skillhub auth whoami
+```
 
 > **ClawHub 强制使用 MIT-0 许可证**（无需署名，允许商业使用）。
 > **腾讯 SkillHub 无许可证限制**，CC-BY-NC / MIT / Apache 等均可发布。
