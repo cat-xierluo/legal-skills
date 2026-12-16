@@ -56,53 +56,44 @@
 <table width="100%">
 <tr>
 <td width="33%" align="center">
-  <strong>法律材料与证据处理</strong>
-  <a href="skills/legal-material-organizer/">归档</a> · <a href="skills/legal-ocr/">识别</a>
-  <a href="expert-suites/legal-material-evidence/" title="法律材料与证据处理">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-material-evidence-0.2.1.zip" title="下载法律材料与证据处理">ZIP</a>
+  <strong>法律材料与证据处理</strong><br>
+  <a href="expert-suites/legal-material-evidence/">点击进入详情页</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-material-evidence-0.2.1.zip" title="下载法律材料与证据处理">下载 ZIP</a>
 </td>
 <td width="33%" align="center">
-  <strong>诉讼分析及文书撰写</strong>
-  <a href="skills/legal-case-analysis/">研判</a> · <a href="skills/elements-complaint-generator/">起诉</a>
-  <a href="expert-suites/litigation-analysis-drafting/" title="诉讼分析及文书撰写">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-litigation-analysis-drafting-0.2.1.zip" title="下载诉讼分析及文书撰写">ZIP</a>
+  <strong>诉讼分析及文书撰写</strong><br>
+  <a href="expert-suites/litigation-analysis-drafting/">点击进入详情页</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-litigation-analysis-drafting-0.2.1.zip" title="下载诉讼分析及文书撰写">下载 ZIP</a>
 </td>
 <td width="33%" align="center">
-  <strong>合同审查与小微企业顾问</strong>
-  <a href="skills/contract-copilot/">审查</a> · <a href="skills/opc-legal-counsel/">顾问</a>
-  <a href="expert-suites/contract-business-counsel/" title="合同审查与小微企业顾问">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-contract-business-counsel-0.1.1.zip" title="下载合同审查与小微企业顾问">ZIP</a>
+  <strong>合同审查与小微企业顾问</strong><br>
+  <a href="expert-suites/contract-business-counsel/">点击进入详情页</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-contract-business-counsel-0.1.1.zip" title="下载合同审查与小微企业顾问">下载 ZIP</a>
 </td>
 </tr>
 <tr>
 <td width="33%" align="center">
-  <strong>知识产权实务</strong>
-  <a href="skills/patent-analysis/">专利</a> · <a href="skills/trademark-assistant/">商标</a>
-  <a href="expert-suites/intellectual-property-practice/" title="知识产权实务">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-intellectual-property-practice-0.1.0.zip" title="下载知识产权实务">ZIP</a>
+  <strong>知识产权实务</strong><br>
+  <a href="expert-suites/intellectual-property-practice/">点击进入详情页</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-intellectual-property-practice-0.1.0.zip" title="下载知识产权实务">下载 ZIP</a>
 </td>
 <td width="33%" align="center">
-  <strong>法律研究与客户洞察</strong>
-  <a href="skills/legal-client-brief/">简报</a> · <a href="skills/legal-industry-report/">研报</a>
-  <a href="expert-suites/legal-research-client-insight/" title="法律研究与客户洞察">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-research-client-insight-0.1.0.zip" title="下载法律研究与客户洞察">ZIP</a>
+  <strong>法律研究与客户洞察</strong><br>
+  <a href="expert-suites/legal-research-client-insight/">点击进入详情页</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-research-client-insight-0.1.0.zip" title="下载法律研究与客户洞察">下载 ZIP</a>
 </td>
 <td width="33%" align="center">
-  <strong>律师 IP 运营专家套件</strong>
-  <a href="skills/lawyer-ip-planner/">选题</a> · <a href="skills/lawyer-ip-draft/">写稿</a>
-  <a href="expert-suites/lawyer-ip-graphics/" title="律师 IP 运营专家套件">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip" title="下载律师 IP 运营专家套件">ZIP</a>
+  <strong>律师 IP 运营专家套件</strong><br>
+  <a href="expert-suites/lawyer-ip-graphics/">点击进入详情页</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-lawyer-ip-graphics-0.1.0.zip" title="下载律师 IP 运营专家套件">下载 ZIP</a>
 </td>
 </tr>
 <tr>
 <td width="33%" align="center">
-  <strong>法律 Skill 对齐与评测</strong>
-  <a href="skills/legal-skill-alignment/">对齐</a> · <a href="skills/legal-skill-evaluation/">评测</a>
-  <a href="expert-suites/legal-skill-design-evaluation/" title="法律 Skill 对齐与评测">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-skill-design-evaluation-0.1.0.zip" title="下载法律 Skill 对齐与评测">ZIP</a>
+  <strong>法律 Skill 对齐与评测</strong><br>
+  <a href="expert-suites/legal-skill-design-evaluation/">点击进入详情页</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-legal-skill-design-evaluation-0.1.0.zip" title="下载法律 Skill 对齐与评测">下载 ZIP</a>
 </td>
 <td width="33%" align="center">
-  <strong>Skill 开发与质量保障</strong>
-  <a href="skills/project-init/">建项</a> · <a href="skills/skill-lint/">检查</a>
-  <a href="expert-suites/skill-development-quality/" title="Skill 开发与质量保障">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-development-quality-0.2.2.zip" title="下载Skill 开发与质量保障">ZIP</a>
+  <strong>Skill 开发与质量保障</strong><br>
+  <a href="expert-suites/skill-development-quality/">点击进入详情页</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-development-quality-0.2.2.zip" title="下载 Skill 开发与质量保障">下载 ZIP</a>
 </td>
 <td width="33%" align="center">
-  <strong>Skill 发布与分发</strong>
-  <a href="skills/release-workflow/">发版</a> · <a href="skills/skill-publish-sync/">同步</a>
-  <a href="expert-suites/skill-release-distribution/" title="Skill 发布与分发">详情</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-release-distribution-0.1.5.zip" title="下载Skill 发布与分发">ZIP</a>
+  <strong>Skill 发布与分发</strong><br>
+  <a href="expert-suites/skill-release-distribution/">点击进入详情页</a> · <a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/suite-skill-release-distribution-0.1.5.zip" title="下载 Skill 发布与分发">下载 ZIP</a>
 </td>
 </tr>
 </table>
