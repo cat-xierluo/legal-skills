@@ -147,6 +147,12 @@ skills/*/downloads/
 skills/*/output/*
 skills/*/tests/output/
 
+# Regenerable media outputs (never commit; un-ignore a shipped sample with !path/to/file)
+*.mp4
+*.webm
+*.mov
+*.mkv
+
 # Search history (user-specific usage data)
 **/search_history.json
 

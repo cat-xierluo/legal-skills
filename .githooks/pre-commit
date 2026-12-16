@@ -2,4 +2,20 @@
 # 复用共享预检；不在此安装 hook 或改 Git 配置。
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
+
+# 体积守卫：暂存区单个文件超过 5 MiB 即拦截，防止大文件误入公开仓库。
+# 确需提交的大文件按仓库相对路径逐行写入 .githooks/size-allowlist（精确匹配）。
+max_bytes=$((5 * 1024 * 1024))
+allowlist="$root/.githooks/size-allowlist"
+oversized=0
+while IFS= read -r -d '' path; do
+  size=$(git cat-file -s ":$path" 2>/dev/null || echo 0)
+  if [ "$size" -gt "$max_bytes" ] && ! grep -qxF -- "$path" "$allowlist" 2>/dev/null; then
+    printf 'pre-commit: %s 为 %s 字节，超过 %s 字节上限；请拆分、外置，或登记到 .githooks/size-allowlist\n' \
+      "$path" "$size" "$max_bytes" >&2
+    oversized=1
+  fi
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+[ "$oversized" -eq 0 ] || exit 1
+
 exec python3 "$root/skills/git-workflow/scripts/privacy_check.py" --repo "$root" staged
