@@ -663,6 +663,13 @@ def main(argv: list[str] | None = None) -> int:
         # ----- OCR 后端分支（PaddleOCR / MinerU） -----
         last_error: Exception | None = None
         for attempt_index, backend_name in enumerate(route.candidates):
+            if backend_name == "mineru" and attempts and attempts[-1]["backend"] == "rapid":
+                print(
+                    "本地 RapidOCR 未完成转换，即将尝试云端后端 MinerU；"
+                    "仅限本地的材料请使用 --backend rapid。",
+                    file=sys.stderr,
+                    flush=True,
+                )
             try:
                 backend_result, attempt_assets_dir = convert_once(
                     backend_name=backend_name,
