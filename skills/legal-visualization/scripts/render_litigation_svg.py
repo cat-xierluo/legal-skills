@@ -8,6 +8,12 @@ import unicodedata
 from xml.sax.saxutils import escape
 
 
+if __package__:
+    from .svg_text_metrics import text_width
+else:
+    from svg_text_metrics import text_width
+
+
 REGISTRY = Path(__file__).resolve().parents[1] / "config/visual-role-registry.json"
 RELATION_LABELS = {
     "confirmed": "已核",
@@ -18,17 +24,13 @@ RELATION_LABELS = {
 }
 
 
-def estimated_em(value):
-    return sum(0.72 if char.isascii() else 1 for char in value)
-
-
 def label(value, size, width, field):
     if not isinstance(value, str) or not value.strip() or any(
         unicodedata.category(character).startswith("C") for character in value
     ):
         raise ValueError(f"{field} 应为单行可见文字")
-    estimated = estimated_em(value) * size
-    if estimated > width:
+    estimated = text_width(value, size)
+    if width is not None and estimated > width:
         raise ValueError(f"{field} 超出固定版面，请缩短标签或拆图")
     return escape(value.strip())
 
@@ -38,7 +40,7 @@ def text(value, x, y, size, *, fill, weight=400, anchor="start"):
             f'text-anchor="{anchor}" fill="{fill}">{value}</text>')
 
 
-def render(data, registry, animate=False, *, embedded=False, monochrome=False):
+def render(data, registry, animate=False, *, embedded=False, monochrome=False, screen=False):
     if not isinstance(data, dict):
         raise ValueError("输入必须是 JSON 对象")
     diagram = data["type"]
@@ -52,20 +54,22 @@ def render(data, registry, animate=False, *, embedded=False, monochrome=False):
     color = visual["color"]
     ink = "#111111" if monochrome else color["ink"]
     paper = color["paper"]
-    surface = paper if monochrome else color["surface"]
+    electronic = screen and not monochrome
+    background = color["canvas"] if electronic else paper
+    surface = paper if monochrome or electronic else color["surface"]
     rule = ink if monochrome else color["rule"]
     secondary = ink if monochrome else color["secondary"]
     hub_fill = paper if monochrome else categories["conclusion"]["fontColor"]
     plate_stroke = ink if monochrome else "none"
-    title = label(data["title"], 27, 680, "title")
-    hub = label(data["hub"], 21, 250, "hub")
+    title = label(data["title"], 28, None if embedded else 680, "title")
+    hub = label(data["hub"], 26, 288, "hub")
     branches = data["branches"]
     if not isinstance(branches, list) or len(branches) != 2:
         raise ValueError("branches 必须有两个节点")
 
     offset = 0 if embedded else 58
     height = 248 + offset
-    body = [f'<rect width="740" height="{height}" fill="{paper}"/>']
+    body = [f'<rect width="740" height="{height}" fill="{background}"/>']
     if not embedded:
         body.extend([f'<g font-family="{font["title"]}">',
                      text(title, 20, 38, 28, fill=ink, weight=700), '</g>'])
@@ -83,7 +87,7 @@ def render(data, registry, animate=False, *, embedded=False, monochrome=False):
     for index, branch in enumerate(branches):
         if not isinstance(branch, dict):
             raise ValueError("每个分支必须是对象")
-        target = label(branch["label"], 21, 292, f"branches[{index}].label")
+        target = label(branch["label"], 26, 334, f"branches[{index}].label")
         center = (60, 184)[index]
         main_baseline = center + 9
         line_color = rule
@@ -96,16 +100,16 @@ def render(data, registry, animate=False, *, embedded=False, monochrome=False):
                 line_color = edge_style["strokeColor"]
             if edge_style.get("dashed") == "1":
                 dash = f' stroke-dasharray="{edge_style.get("dashPattern", "7 5")}"'
-            edge = label(branch["relation"] + " · " + RELATION_LABELS[status], 18, 308,
-                         f"branches[{index}].relation")
-            main_baseline = center - 4
+            relation = label(branch["relation"], 26, 334, f"branches[{index}].relation")
+            main_baseline = center - 7
             raw_edge = branch["relation"] + " · " + RELATION_LABELS[status]
-            if estimated_em(raw_edge) * 26 > 334:
+            edge = escape(raw_edge)
+            if text_width(raw_edge, 26) > 334:
                 main_baseline = center - 22
-                annotations.append(text(escape(branch["relation"]), 381, center + 9, 26, fill=secondary))
-                annotations.append(text(RELATION_LABELS[status], 381, center + 39, 26, fill=secondary))
+                annotations.append(text(relation, 381, center + 9, 22, fill=secondary))
+                annotations.append(text(RELATION_LABELS[status], 381, center + 39, 22, fill=secondary))
             else:
-                annotations.append(text(edge, 381, center + 28, 26, fill=secondary))
+                annotations.append(text(edge, 381, center + 30, 24, fill=secondary))
             descriptions.append(f"{hub} → {target}（{edge}）")
         else:
             descriptions.append(target)
@@ -130,6 +134,7 @@ def main():
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--embedded", action="store_true", help="沿用正文标题")
+    parser.add_argument("--screen", action="store_true", help="电子稿使用浅灰画布")
     parser.add_argument("--monochrome", action="store_true", help="输出同构图的黑白稿")
     parser.add_argument("--animate", action="store_true", help="旧参数，并行策略同时呈现")
     args = parser.parse_args()
@@ -138,7 +143,8 @@ def main():
         registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
         if args.output.suffix.lower() != ".svg" or args.output.resolve() == args.input.resolve():
             raise ValueError("请指定独立的 .svg 输出路径")
-        contents = render(data, registry, args.animate, embedded=args.embedded, monochrome=args.monochrome)
+        contents = render(data, registry, args.animate, embedded=args.embedded,
+                          monochrome=args.monochrome, screen=args.screen)
         if args.animate:
             print("并列策略以静态对照交付。", file=sys.stderr)
         args.output.write_text(contents, encoding="utf-8")

@@ -15,7 +15,7 @@ python3 scripts/svg_motion.py publish /tmp/demo.svg -o /tmp/demo.publish.svg
 python3 scripts/check_figure.py 01.skeleton.svg 01.timeline.json -o result-01 --at 0.8 1.6 3.2
 ```
 
-复用 `svg_motion.py` 的编译、校验、预览和本地 publish。输出目录必须新建，图稿与时间轴不会被覆盖。省略 `--at` 时在周期的 35% 和 75% 处取图；指定时改为你选的秒数。首帧自动包含，周期末与下一轮起点另做布局测量。按这张图的转折、交叉和停留位置选秒数。手机和桌面分别测量，使用预览打开完整动画另看两个周期。
+复用 `svg_motion.py` 的编译、校验、预览和本地 publish。输出目录必须新建，图稿与时间轴不会被覆盖。省略 `--at` 时，按轨道选取首帧、离散切换前后、短暂停留、变化途中与最后的结果，每种宽度最多 16 张。循环边界另做布局测量。轨道只能提示视觉变化，不能判断业务交接点。动作密集或需精查接触、遮挡时，用 `--at` 指定本轮时点，自动补首帧。手机和桌面分别看图，并在预览中复核连续播放。
 
 - `figure.svg` 是清除制作标记的交付文件，`preview.html` 保留制作标记。`frames.json` 将采样结果绑定到编译版与交付版。图像文件仅供查看关键帧。
 - 控制台列出手机抽帧时每个具名对象的包围盒 `[左, 上, 宽, 高]`，单位是 SVG 画布单位。位置反映父组和本组的共同变换。透明度含祖先作用。裁切、后画的覆盖物、路径留白和子元素的局部显隐要看实际帧。用 `data-layout-id` 等标注补充[布局测量](layout-verification.md)，`data-cue` 负责跟踪对象。
@@ -48,7 +48,9 @@ python3 scripts/check_figure.py 01.skeleton.svg 01.timeline.json -o result-01 --
 
 ## 路径描线
 
-当读者需要看到一条线依次经过哪些位置时，使用 [两层间隔骨架](../assets/cadence.skeleton.svg)和[秒数轨道](../assets/cadence.timeline.json)。先画完整路径，路径上直接写 `stroke`、`pathLength="100"` 和 `stroke-dasharray="100 100"`，不用内联 style。目标是有可见描边的单条 `path`，不在文本或组上做描线。
+当读者需要看到一条线依次经过哪些位置时，使用[两层间隔骨架](../assets/cadence.skeleton.svg)和[秒数轨道](../assets/cadence.timeline.json)。描线目标可用单个非空 `path`、两端不同的 `line` 或宽高为正的 `rect`。坐标和尺寸用无单位数。将可见的 `stroke`、`pathLength="100"` 和 `stroke-dasharray="100 100"` 直接写在目标上，不依赖父组描边或内联 style。矩形只描轮廓时加 `fill="none"`。
+
+旧图中单笔从全隐到全显、虚线段与空隙都等于轮廓全长时，可用「原偏移 × 100 ÷ 全长」换算。例如长度 80，原偏移 80、40、0，换成 100、50、0。多个子路径、循环短虚线或独立时钟不能套用这个换算。保留旧稿，另建骨架与秒数轨道，按同一时点对读新旧图。
 
 偏移量从 100 到 0 显出整条线。到达全长的 25% 时，偏移量为 75。轨道用 0 到 100 的有限数值，不加百分号或 type。描线沿几何长度前进，曲线经过某点的时间需按实际路径核对。多段互不相连的线分开编排。已用虚线表示推断或争议时保留其线型，另用端点或区域说明变化。
 

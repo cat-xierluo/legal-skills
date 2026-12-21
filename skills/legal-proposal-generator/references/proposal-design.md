@@ -54,8 +54,8 @@ subtitle: 专项服务方案
 ```
 
 - 每份文件只设置一个主标题；`##` 为章，`###` 为节，普通段落、列表、表格与引文使用语义 Markdown。
-- 图件单独占一行。默认使用相对路径，便于连同 `assets/` 一起移动；绝对路径也可读取。
-- `theme` 可以是预设名，或相对 MD 的 JSON 路径。命令行 `--theme` 优先，路径相对运行目录；JSON 正文的顶层 `theme` 同样支持。
+- 方案正文的图件单独占一行，使用源稿目录内 PNG 或 JPEG 的相对路径。详见[方案接入示例](visualization.md#方案接入示例)。
+- Word 从 `theme` 读取预设名或相对源稿的 JSON 路径，JSON 正文也可在顶层指定。命令行 `--theme` 优先，路径相对运行目录。封面、正文与插图绑定共用所选主题。切换封面装饰配色需要 `sharp`，有语义的法律图件仍沿用原图。
 - 不在正文嵌入 HTML 布局、原始 SVG、Mermaid 代码块、人工空行定位或手写页码；这些只保留在图表源文件或设计稿中。
 - 对外 Word 的团队、案例、律所和荣誉来自选定的团队配置；源稿不再复制同一套 HTML 附页。
 - 正文末尾保留一段简短结语，与自动落款相邻；避免以大图或长表格直接结束。最终分页仍需实查，不靠缩小图中文字解决溢出。
@@ -88,7 +88,7 @@ SVG 是图件载体，也可以由 Mermaid 或 draw.io 导出。Word 当前使�
 
 ## 4. 让外部制图工具拿到同一份设计要求
 
-调用 `legal-visualization` 或其他匹配的制图工具时，传入本次解析后的主题、最终物理宽度、受众、正文对应段落、允许的语义角色与事实来源。保留该工具的图形与事实校验，不以换色替代校验。不修改其他可视化 Skill 的全局默认风格。
+法律图件按 [Legal Visualization 调用契约](../../legal-visualization/references/calling-contract.md)交接阅读任务、事实及限定、来源、媒介和宽度；操作示例见[可视化指南](visualization.md#方案接入示例)。传入文档主题作为上下文，图件视觉按该契约及用户指定处理；正文、封面和表格继续使用方案主题。嵌入时省略重复可见题注并保留必要来源和限定。保留图形与事实校验，不以换色替代校验。
 
 导出可交给其他工具的主题资料：
 
@@ -112,7 +112,7 @@ NODE_PATH=$(npm root -g) node word/render.js \
 
 `--input` 也支持简单流程图 `.mmd`。本入口不自动编译任意 Mermaid 图型；复杂图由专业工具导出自包含静态 SVG。Mermaid 节点可标注 `:::focus`、`:::risk`、`:::warning`、`:::success`，由主题定义颜色；只在内容确实有该语义时使用。
 
-SVG 支持 `{{primary}}`、`{{cream}}` 等颜色字段及 `{{diagramFont}}`、`{{fontSize}}`、`{{strokeWidth}}`、`{{radius}}` 变量，数值按 96dpi 图形单位提供。参考 [SVG 示例](../word/examples/diagrams/service-roadmap.svg) 和 [Mermaid 示例](../word/examples/diagrams/service-flow.mmd)。SVG 须有有效 `viewBox`，使用主题内 HEX 色；脚本、外部资源、HTML 标签与非主题固定色会报错。工具不自动猜测如何把一张旧图中的颜色映射到新主题。
+SVG 支持 `{{primary}}`、`{{cream}}` 等颜色字段及 `{{diagramFont}}`、`{{fontSize}}`、`{{strokeWidth}}`、`{{radius}}` 变量，数值按 96dpi 图形单位提供。参考 [SVG 示例](../word/examples/diagrams/service-roadmap.svg) 和 [Mermaid 示例](../word/examples/diagrams/service-flow.mmd)。`word/visuals.js` 输入 SVG 须有有效 `viewBox`，使用主题内 HEX 色；脚本、外部资源、HTML 标签与非主题固定色会报错。Legal Visualization 图件不一定符合该入口的主题色限制，应先检验兼容性；不兼容时使用其导出的 PNG 插入，并如实记录主题绑定未验，不能声称通过该入口校验。工具不自动猜测如何把一张旧图中的颜色映射到新主题。
 
 PNG 旁的 `.visual.json` 绑定主题、源文件及 PNG 内容。生成 Word 时检查这些绑定和物理尺寸；换了主题、改了源文件或手改了 PNG，就先重新导出。没有记录的既有照片/扫描件仍可插入，其审美一致性由人工复核；不能借此声称任意图片都通过主题检查。照片和证照保留原色，不统一染色。
 

@@ -137,11 +137,48 @@ def check_instances(report):
                                         "bounds":list(bounds)})
 
 
-def review_times(duration, requested):
-    shots = requested or [duration * 0.35, duration * 0.75]
+def review_times(duration, requested, tracks=None):
+    shots = requested if requested is not None else action_times(duration, tracks or [])
     if any(not math.isfinite(t) or t < 0 or t >= duration for t in shots):
         raise ValueError("取帧秒数应从 0 开始，小于本图周期")
     return sorted({0, *shots})
+
+
+def action_times(duration, tracks, limit=16):
+    """Select a bounded set of changing, held and switched states from tracks."""
+    candidates = []
+    latest = 0
+    for track in tracks:
+        frames = track["keyframes"]
+        discrete = track.get("calcMode") == "discrete"
+        for index in range(1, len(frames)):
+            start, previous = frames[index - 1]
+            end, current = frames[index]
+            if previous == current:
+                continue
+            if discrete:
+                if end < duration:
+                    margin = min(0.02, (end - start) / 4, (duration - end) / 4)
+                    candidates.extend([(6, end - margin), (6, end + margin)])
+                    latest = max(latest, end)
+                continue
+            latest = max(latest, end)
+            candidates.append((3, (start + end) / 2))
+            if index + 1 < len(frames) and frames[index + 1][1] == current:
+                hold_end = frames[index + 1][0]
+                if hold_end < duration:
+                    candidates.append((5, (end + hold_end) / 2))
+    if latest < duration:
+        candidates.append((7, (latest + duration) / 2))
+    else:
+        candidates.append((7, duration - 0.05))
+    selected = [0.0]
+    for _, moment in sorted(candidates, key=lambda item: (-item[0], item[1])):
+        if 0 < moment < duration and all(abs(moment - shot) >= 0.025 for shot in selected):
+            selected.append(moment)
+            if len(selected) >= limit:
+                break
+    return sorted(selected)
 
 
 def inspect(folder, html, duration, times):
@@ -318,7 +355,7 @@ def main():
         final = publish_svg(compiled)
         html = preview(compiled)
         duration = plan["duration"]
-        times = review_times(duration, args.at)
+        times = review_times(duration, args.at, plan["tracks"])
         out = args.output_dir
         if out.exists():
             raise FileExistsError(f"目录已存在，请为新一轮使用新目录：{out}")

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="375" height="300" viewBox="0 0 375 300" role="img" aria-labelledby="scope-static-title scope-static-desc">
+  <title id="scope-static-title">增项范围的记录覆盖</title>
+  <desc id="scope-static-desc">合成示例：增项包括 A 东段、B 中段、C 西段。证据 1 第 12 页施工记录覆盖 A 至 C；证据 2 第 8 页验收记录覆盖 A 至 B。C 段仅见施工记录，补查验收记录，完工情况待核。</desc>
+  <rect width="375" height="300" fill="#FFFFFF"/>
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Noto Sans SC, sans-serif" fill="#1F2933">
+    <g text-anchor="middle" font-size="16" font-weight="700"><text x="78.5" y="30">A 东段</text><text x="187.5" y="30">B 中段</text><text x="296.5" y="30">C 西段</text></g>
+    <path d="M24 43H351 M24 43V51 M133 43V51 M242 43V51 M351 43V51 M133 88V107 M133 171V189" fill="none" stroke="#C3C9D2" stroke-width="1.5"/>
+    <rect x="242" y="98" width="109" height="87" fill="#215D55" fill-opacity=".10"/>
+    <path d="M242 188V196H351V188" fill="none" stroke="#215D55" stroke-width="2"/>
+    <text x="296.5" y="149" font-size="15" text-anchor="middle" font-weight="650" fill="#215D55">待补查</text>
+    <text x="24" y="77" font-size="15" font-weight="650">施工记录 A–C</text>
+    <text x="232" y="77" text-anchor="end" font-size="14" fill="#5B6670">证据 1 · 第12页</text>
+    <path d="M24 96H351 M24 90V102 M351 90V102" fill="none" stroke="#1F2933" stroke-width="3"/>
+    <text x="24" y="155" font-size="15" font-weight="650">验收记录 A–B</text>
+    <text x="232" y="155" text-anchor="end" font-size="14" fill="#5B6670">证据 2 · 第8页</text>
+    <path d="M24 179H242 M24 173V185 M242 173V185" fill="none" stroke="#215D55" stroke-width="3"/>
+    <text x="24" y="239" font-size="19" fill="#215D55" font-weight="700">C 西段仅见施工记录</text>
+    <text x="24" y="270" font-size="16">补查西段验收记录，完工情况待核。</text>
+  </g>
+</svg>

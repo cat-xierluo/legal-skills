@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
+| 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
+| 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
 | 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
 | 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
 | 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
 | 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
 | 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
-| 2026-12-12 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.1（源码） | 更正 desktop profile 的插件安装入口：Desktop 自带 CLI 启动器的 `plugin` 子命令可用，被拒的是通用 CLI。源码待发布。 |
-| 2026-12-10 | 更新 | [legal-research](skills/legal-research/) | v2.0.0（源码） | 从案情与争点识别检索要素，使用当前可用的法律检索 MCP，核验后生成规范报告。类案与法院附件为专项。源码待发布。 |
-| 2026-12-09 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.0（源码） | 固定步骤的原生页面回归优先用 CDP，核实际载入、业务结果与重启回读。补官方宿主与生态参照，lint 扫描实际客户端源码。源码待发布。 |
 
 </details>
 
@@ -231,9 +231,9 @@
 <tr>
 <td><a href="skills/legal-proposal-generator/"><strong>legal-proposal-generator</strong></a></td>
 <td>通用·文书</td>
-<td style="word-break:break-word">根据案件材料或沟通记录生成诉讼方案、咨询报告、非诉方案、建议书、沟通报告和结案汇报。对外方案支持可编辑 Word，设计版 HTML 内置服务蓝图与决策策略模板</td>
+<td style="word-break:break-word">按案情编排法律服务方案和咨询报告，交接法律图件与来源，Word 与 HTML 可共用带本地插图的 Markdown。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.6.0</td>
+<td style="text-align:center">v0.6.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-proposal-generator-0.6.0.zip">已发布 v0.6.0</a></td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td>
 </tr>
@@ -315,9 +315,9 @@
 <tr>
 <td><a href="skills/legal-visualization/"><strong>legal-visualization</strong></a></td>
 <td>专业·可视化</td>
-<td style="word-break:break-word">面向法律业务场景的法律图解与图表生成技能，把案件、合同、合规、交易、证据链和诉讼流程整理成关系图/流程图/时间轴/风险图；通过 VizSpec 2.1、几何守恒视觉编译、三套受众主题、容器感知重叠与文字容量门禁阻断坏图，默认交付 .drawio + .svg + .png 三件套</td>
+<td style="word-break:break-word">按案型、阶段和读者组织法律图件。支持证据与合同对照、时间轴、资金核对、静态与动态 SVG、同源阅卷和可编辑 draw.io。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.2</td>
+<td style="text-align:center">v0.8.8</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip">已发布 v0.8.2</a></td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td>
 </tr>
@@ -547,11 +547,11 @@
 <tr>
 <td><a href="skills/svg-article-illustrator/"><strong>svg-article-illustrator</strong></a></td>
 <td>工具·配图</td>
-<td style="word-break:break-word">默认输出3–5秒的解释性SMIL动态文章配图，校验与发布默认拒绝静态；静态仅作逐图说明并可显式放行的例外。提供时间轴编译、布局预览与保留原生SMIL的本地交接导出，保留PNG路径</td>
+<td style="word-break:break-word">按正文阅读任务制作动态 SVG，提供界面审阅与分组节奏的可编辑示例、受控描线、按动作取帧和独立试读。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.3.1</td>
+<td style="text-align:center">v1.4.0</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a></td>
-<td>：同篇统一色彩角色和同类组件，按段落选择构图与动效。下载包为 v1.2.0。</td>
+<td>同篇统一色彩角色和同类组件，按段落选择构图与动效。</td>
 </tr>
 <tr>
 <td><a href="skills/handdrawn-article-illustrator/"><strong>handdrawn-article-illustrator</strong></a></td>

@@ -63,7 +63,9 @@ subtitle: 专项服务
 | 一 | 资料核查 |
 ```
 
-封面必需 `law_firm`、`client`、`lawyer`、`date` 和标题（首个 `#` 或 frontmatter 的 `title`）。已有 Markdown 没有 frontmatter 时，可通过 `--law-firm`、`--client`、`--lawyer`、`--date`、`--title`、`--subtitle` 补充。正文支持 `##` 章标题、`###` 及更低层小节、段落、`**加粗**`、简单列表、表格和 `>` 引文。正文中的代码块、原生 HTML 与图片会报错，避免静默漏掉内容；复杂图表可改用 JSON blocks 或另行排版。Word 路径生成正文时，不要把 `team-config.md` 的 HTML 表格复制入 Markdown；完整版会直接读取该配置。
+封面必需 `law_firm`、`client`、`lawyer`、`date` 和标题（首个 `#` 或 frontmatter 的 `title`）。已有 Markdown 没有 frontmatter 时，可通过 `--law-firm`、`--client`、`--lawyer`、`--date`、`--title`、`--subtitle` 补充。正文支持 `##` 章标题、`###` 及更低层小节、段落、`**加粗**`、简单列表、表格和 `>` 引文。正文中的代码块和原生 HTML 会报错。Word 路径生成正文时，不要把 `team-config.md` 的 HTML 表格复制入 Markdown，完整版会直接读取该配置。
+
+插图写成独占一行的 `![待核区域](assets/scope.png)`，路径中的空格用 `%20`。使用方案目录内的 PNG 或 JPEG，单张不超过 8 MiB。替代文字写入图像属性。JSON 块可写 `{"type":"image","src":"assets/scope.png","alt":"待核区域"}`。正文插图或自定义封面配色需要 Node.js 的 `sharp` 包。Word 使用 `theme` 设定的图宽检查图片和已有主题记录，`--theme` 可覆盖源稿中的主题，封面与正文同时使用。图高超过 180 mm 时调整版面或拆图。参见[方案接入示例](../references/visualization.md#方案接入示例)。
 
 ## 结构化 JSON 输入
 

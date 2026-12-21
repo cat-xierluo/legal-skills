@@ -17,6 +17,19 @@ SKELETON = ROOT.joinpath('assets/demo.skeleton.svg').read_text()
 PLAN = json.loads(ROOT.joinpath('assets/demo.timeline.json').read_text())
 
 class MotionTests(unittest.TestCase):
+    def test_review_rebuild_and_feedback_sequence(self):
+        assets = ROOT / 'assets'
+        plan = json.loads((assets / 'review.timeline.json').read_text(encoding='utf-8'))
+        output = compile_svg((assets / 'review.skeleton.svg').read_text(encoding='utf-8'), plan)
+        self.assertEqual(publish_svg(output).encode(), (assets / 'visual-baseline-review.svg').read_bytes())
+        stages = {track['target']: track['keyframes'] for track in plan['tracks']}
+        switch = stages['changes'][1][0]
+        self.assertEqual(stages['conversation'][1], [switch, 0])
+        self.assertEqual(stages['files-tab'][1], [switch, 1])
+        self.assertLess(stages['control'][-2][0], switch)
+        self.assertLess(switch, stages['removed'][1][0])
+        self.assertLess(stages['removed'][1][0], stages['added'][1][0])
+
     def test_published_examples_stay_playable(self):
         assets = ROOT / 'assets'
         expected = {'review', 'cadence', 'gate', 'speech', 'alignment', 'outline', 'reference', 'routing'}
@@ -72,8 +85,7 @@ class MotionTests(unittest.TestCase):
                 (path.replace('/>', ' stroke-opacity="0"/>'), 'stroke-opacity'),
                 (path.replace('/>', ' stroke-opacity="50%"/>'), 'numeric stroke-opacity'),
                 (path.replace('/>', ' style="stroke:none"/>'), 'presentation attributes'),
-                ('<g data-cue="line"><path d="M0 5H10"/></g>', 'nonempty <path>'),
-                ('<rect data-cue="line" width="10" height="2"/>', 'nonempty <path>')]:
+                ('<g data-cue="line"><path d="M0 5H10"/></g>', 'nonempty <path>')]:
             with self.subTest(shape=bad), self.assertRaisesRegex(Invalid, re.escape(message)):
                 compile_one(bad)
         for bad in [-1, 101, float('inf'), True, '50%', 0]:
@@ -83,6 +95,42 @@ class MotionTests(unittest.TestCase):
             compile_one(path, attribute='stroke-width')
         for bad in ['101;0', '1;-1', '2;NaN', '50;50']:
             self.assertFalse(validate(output.replace('values="100;0"', f'values="{bad}"'))['ok'])
+
+    def test_simple_shape_reveal_and_native_length_mapping(self):
+        for shape, geometry, native_length in [
+                ('line', 'x1="10" y1="20" x2="90" y2="20"', 80),
+                ('rect', 'x="10" y="10" width="30" height="10"', 80)]:
+            with self.subTest(shape=shape):
+                source = f'<svg xmlns="{SVG}" viewBox="0 0 100 100"><{shape} data-cue="line" {geometry} fill="none" stroke="#123456" pathLength="100" stroke-dasharray="100 100"/></svg>'
+                native_offsets = [native_length, native_length / 2, 0]
+                normalized = [offset * 100 / native_length for offset in native_offsets]
+                plan = {'duration': 4, 'tracks': [{'target': 'line', 'attribute': 'stroke-dashoffset',
+                        'keyframes': [[second, offset] for second, offset in zip([0, 2, 4], normalized)]}]}
+                output = compile_svg(source, plan)
+                element = next(element for element in ET.fromstring(output).iter() if element.get('data-cue') == 'line')
+                self.assertEqual(element.tag, f'{{{SVG}}}{shape}')
+                original = next(element for element in ET.fromstring(source).iter() if element.get('data-cue') == 'line')
+                self.assertEqual({key: value for key, value in element.attrib.items() if key != 'stroke-dashoffset'}, original.attrib)
+                self.assertEqual(element.find(f'{{{SVG}}}animate').get('values'), '100;50;0')
+                self.assertTrue(validate(output)['ok'])
+                invalid_output = output.replace('pathLength="100"', 'pathLength="80"')
+                self.assertFalse(validate(invalid_output)['ok'])
+
+    def test_simple_shape_reveal_rejects_invalid_geometry(self):
+        for shape in [
+                '<line x1="1" y1="2" x2="1" y2="2"',
+                '<line x1="10%" x2="20"',
+                '<line x1="" x2="20"',
+                '<rect width="0" height="10"',
+                '<rect width="10" height="-1"',
+                '<rect width="10px" height="10"',
+                '<rect width="10" height="10" rx="-1"',
+                '<rect width="10" height="10" ry=""']:
+            with self.subTest(shape=shape):
+                source = f'<svg xmlns="{SVG}" viewBox="0 0 100 100">{shape} data-cue="line" stroke="#123456" pathLength="100" stroke-dasharray="100 100"/></svg>'
+                plan = {'duration': 4, 'tracks': [{'target': 'line', 'attribute': 'stroke-dashoffset', 'keyframes': [[0, 100], [4, 0]]}]}
+                with self.assertRaises(Invalid):
+                    compile_svg(source, plan)
 
     def test_compile_tracks_seconds_and_layers(self):
         output = compile_svg(SKELETON, PLAN)

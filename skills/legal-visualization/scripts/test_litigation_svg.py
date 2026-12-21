@@ -43,3 +43,25 @@ class LitigationSvgTest(unittest.TestCase):
         legacy = self.load("strategy", animate=True)
         self.assertEqual(ET.tostring(plain), ET.tostring(legacy))
         self.assertEqual(len(plain.findall(".//*[@data-role='branch']")), 2)
+
+    def test_screen_changes_canvas_without_changing_facts(self):
+        for name in ("relationship", "strategy"):
+            screen = self.load(name, screen=True, embedded=True)
+            paper = self.load(name, embedded=True)
+            mono = self.load(name, screen=True, embedded=True, monochrome=True)
+            self.assertEqual(screen.find("{*}rect").get("fill"), "#F3F4F4")
+            self.assertEqual(paper.find("{*}rect").get("fill"), "#FFFFFF")
+            self.assertEqual(mono.find("{*}rect").get("fill"), "#FFFFFF")
+            self.assertEqual(list(screen.itertext()), list(paper.itertext()))
+            self.assertEqual(list(screen.itertext()), list(mono.itertext()))
+
+    def test_fixed_layout_rejects_overflow_at_rendered_size(self):
+        data = json.loads((self.examples / "relationship.json").read_text())
+        data["title"] = "W" * 30
+        with self.assertRaisesRegex(ValueError, "title"):
+            render(data, self.registry)
+        embedded = ET.fromstring(render(data, self.registry, embedded=True))
+        self.assertEqual(embedded.find("{*}title").text, data["title"])
+        data["branches"][0]["relation"] = "一" * 13
+        with self.assertRaisesRegex(ValueError, "relation"):
+            render(data, self.registry, embedded=True)
