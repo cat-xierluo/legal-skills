@@ -243,10 +243,13 @@ class Checker:
         self.git('merge-base', '--is-ancestor', base, head)
         allow_case_cleanup = False
         if baseline_remote is not None:
-            if not isinstance(baseline_remote, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+', baseline_remote) or baseline_remote.startswith('-'):
+            if not isinstance(baseline_remote, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+', baseline_remote) or baseline_remote.startswith('-') or baseline_remote in ('.', '..'):
                 raise PrivacyError('PRIVACY_BASE_REMOTE_INVALID: 无效的主干远端')
             # An explicitly requested cleanup must be anchored in the remote main,
             # not a caller-selected feature commit or a stale local tracking ref.
+            configured = self.git('remote').decode('utf-8').splitlines()
+            if baseline_remote not in configured:
+                raise PrivacyError('PRIVACY_BASE_REMOTE_INVALID: 必须为已配置的远端名')
             advertised = self.git('ls-remote', '--exit-code', '--refs', baseline_remote, 'refs/heads/main').decode('ascii').split()
             if len(advertised) != 2 or advertised[1] != 'refs/heads/main' or not OID.fullmatch(advertised[0]):
                 raise PrivacyError('PRIVACY_MAIN_UNKNOWN: 无法核验远端主干')

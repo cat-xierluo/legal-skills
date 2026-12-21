@@ -157,6 +157,10 @@ class PrivacyIntegration(unittest.TestCase):
         checker = Checker(self.repo)
         with self.assertRaises(PrivacyError):
             checker.scan_range(false_base, self.git('rev-parse', 'HEAD').stdout.strip(), baseline_remote='origin')
+        self.git('branch', '-f', 'main', false_base)
+        for invalid in ('.', '..', 'unconfigured'):
+            with self.subTest(remote=invalid), self.assertRaisesRegex(PrivacyError, 'PRIVACY_BASE_REMOTE_INVALID'):
+                Checker(self.repo).scan_range(false_base, self.git('rev-parse', 'HEAD').stdout.strip(), baseline_remote=invalid)
 
     def test_baseline_case_number_moved_or_retained_still_blocks(self):
         self.existing_baseline('source.json', CASE + '\nkeep')
