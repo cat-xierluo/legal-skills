@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 566" role="img" aria-labelledby="clause-title clause-desc" style="width:100%;height:auto;display:block">
+  <title id="clause-title">两版付款草案的起算条件</title>
+  <desc id="clause-desc">合成示例。第 4.2 条均约定 10 日内支付合同价款。假设先收到发票，后验收合格。收票时原草案的付款期限即起算，修订草案还要等验收合格。</desc>
+  <rect width="800" height="566" rx="0" fill="#FFFFFF"/>
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#1F2933" font-size="30">
+    <g font-size="28" fill="#5B6670">
+      <text x="40" y="52" font-weight="650">第 4.2 条　付款</text>
+      <text x="760" y="52" text-anchor="end">合成示例</text>
+    </g>
+    <path d="M40 74H760 M40 328H760" stroke="#8B9D9A" fill="none" stroke-width="2"/>
+    <g font-weight="650">
+      <text x="40" y="130">原草案</text>
+      <text x="40" y="248">修订草案</text>
+    </g>
+    <g transform="translate(318 98)"><g><rect width="124" height="42" rx="4" fill="#DFEAE6"/></g></g>
+    <g transform="translate(318 216)"><g><rect width="124" height="42" rx="4" fill="#DFEAE6"/></g></g>
+    <g transform="translate(442 216)"><g><rect width="151" height="42" rx="4" fill="#B6DED3"/></g></g>
+    <g font-size="30">
+      <text x="200" y="130">甲方应在收到发票后</text>
+      <text x="200" y="176">10 日内支付合同价款。</text>
+      <text x="200" y="248">甲方应在收到发票<tspan font-weight="650" fill="#164F46">且验收合格</tspan>后</text>
+      <text x="200" y="294">10 日内支付合同价款。</text>
+    </g>
+    <path d="M40 208H760 M40 413H760 M40 480H760" stroke="#C3C9D2" stroke-width="1.5" fill="none"/>
+    <g font-size="28" fill="#5B6670">
+      <text x="40" y="393">假设情形</text>
+      <text x="40" y="461">原草案</text>
+      <text x="40" y="524">修订草案</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="344" y="393">已收票，未验收</text>
+      <text x="621" y="393">随后验收合格</text>
+      <g>
+        <text x="344" y="461" fill="#215D55" font-weight="650">此时起算</text>
+        <text x="344" y="524" font-weight="650" fill="#794E1B">仍待验收</text>
+      </g>
+      <g>
+        <text x="621" y="461" fill="#5B6670" font-weight="400">此前已起算</text>
+        <text x="621" y="524" font-weight="650" fill="#215D55">此时起算</text>
+      </g>
+    </g>
+  </g>
+</svg>

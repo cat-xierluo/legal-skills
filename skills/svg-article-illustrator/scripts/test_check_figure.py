@@ -133,6 +133,46 @@ class CheckFigureTests(unittest.TestCase):
         self.assertEqual(self.invoke(), 1)
         self.assertFalse(self.out.exists())
 
+    def test_automatic_frames_cover_holds_switches_changes_and_final_state(self):
+        tracks = [
+            {'attribute':'transform', 'keyframes':[[0,0],[1,0],[1.2,1],[1.3,1],[1.4,0],[5,0]]},
+            {'attribute':'opacity', 'calcMode':'discrete', 'keyframes':[[0,1],[1.5,0],[5,0]]},
+            {'attribute':'transform', 'keyframes':[[0,0],[2,0],[2.4,1],[5,1]]},
+        ]
+        shots = check_figure.review_times(5, None, tracks)
+        self.assertIn(0, shots)
+        self.assertTrue(any(1.2 <= moment <= 1.3 for moment in shots))
+        self.assertTrue(any(1.45 < moment < 1.5 for moment in shots))
+        self.assertTrue(any(1.5 < moment < 1.55 for moment in shots))
+        self.assertTrue(any(2 < moment < 2.4 for moment in shots))
+        self.assertTrue(any(2.4 < moment < 5 for moment in shots))
+
+    def test_automatic_frames_are_bounded_and_manual_frames_are_preserved(self):
+        tracks = [{'attribute':'opacity', 'keyframes':[[0,0],[moment / 100,1],[5,1]]}
+                  for moment in range(1, 300)]
+        shots = check_figure.review_times(5, None, tracks)
+        self.assertLessEqual(len(shots), 16)
+        self.assertEqual(shots[0], 0)
+        self.assertTrue(any(moment > 2.99 for moment in shots))
+        self.assertEqual(check_figure.review_times(5, [3.2, 0.1, 3.2], tracks), [0, 0.1, 3.2])
+        self.assertEqual(check_figure.review_times(5, None, []), [0, 2.5])
+
+    def test_uninterrupted_motion_has_a_late_frame(self):
+        tracks = [{'attribute': 'opacity', 'keyframes': [[0, 0], [4, 1]]}]
+        self.assertEqual(check_figure.review_times(4, None, tracks), [0, 2, 3.95])
+
+    def test_reference_shots_follow_the_actual_action(self):
+        assets = Path(__file__).resolve().parents[1] / 'assets'
+        def samples(name):
+            plan = check_figure.load_plan(assets / f'{name}.timeline.json')
+            return check_figure.review_times(plan['duration'], None, plan['tracks'])
+
+        review = samples('review')
+        for start, end in [(1.55, 1.65), (1.74, 1.78), (1.78, 1.96), (2.05, 2.45), (2.45, 2.8), (2.8, 5)]:
+            with self.subTest(start=start, end=end):
+                self.assertTrue(any(start <= moment < end for moment in review))
+        self.assertTrue(any(3.93 < moment < 5 for moment in samples('cadence')))
+
     def test_layout_findings_are_not_hidden_by_successful_compilation(self):
         frames = [{'time':1.5,'width':375,'errors':[{'kind':'small-text'}],'warnings':[]}]
         with patch.object(check_figure, 'inspect', return_value={'frames':frames}):

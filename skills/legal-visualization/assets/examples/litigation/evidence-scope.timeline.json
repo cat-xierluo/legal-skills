@@ -1,0 +1,10 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target": "acceptance-line", "attribute": "transform", "type": "scale", "keyframes": [[0, [0.01, 1]], [0.4, [0.01, 1]], [1.6, [1, 1]], [5, [1, 1]]]},
+    {"target": "projection", "attribute": "transform", "type": "scale", "keyframes": [[0, [1, 0.01]], [1.6, [1, 0.01]], [2.2, [1, 1]], [5, [1, 1]]]},
+    {"target": "difference", "attribute": "opacity", "keyframes": [[0, 0], [2, 0], [2.3, 1], [5, 1]]},
+    {"target": "finding", "attribute": "opacity", "keyframes": [[0, 0], [2.3, 0], [2.6, 1], [5, 1]]}
+  ]
+}

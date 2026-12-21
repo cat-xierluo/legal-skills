@@ -2,7 +2,7 @@
 name: svg-article-illustrator
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.3.10"
+version: "1.4.0"
 license: MIT
 description: 根据文章内容创作动态 SVG 文章配图，以构图、图形关系和状态变化解释内容；默认输出3–5秒原生SMIL动画，静态图仅作为明确例外。支持时间轴编译、布局检查与PNG导出；不用于完整视频制作或自动发布。
 ---
@@ -37,7 +37,7 @@ description: 根据文章内容创作动态 SVG 文章配图，以构图、图�
 ]}
 ```
 
-优先用默认线性插值。每轨从 0 递增至全图周期。变换只用 `g` 上的相对平移或正值缩放。沿刻度、连接或轮廓逐段建立关系可用[路径描线](references/timeline-tools.md#路径描线)，文字与刻度保持原位。透明度可表示切换。默认循环，核查末尾是否误读成撤回。[时间轴契约](references/timeline-tools.md#json-契约)
+优先用默认线性插值。每轨从 0 递增至全图周期。变换只用 `g` 上的相对平移或正值缩放。沿刻度、连接或轮廓逐段建立关系可用[路径描线](references/timeline-tools.md#路径描线)，文字与刻度保持原位。界面操作可拆看[仓库审阅的源图和轨道](references/ui-interaction.md#变换与可运行示例)。默认循环，核查末尾是否误读成撤回。[时间轴契约](references/timeline-tools.md#json-契约)
 
 在 Skill 目录运行，输入和输出换成实际路径。每轮用新目录。
 

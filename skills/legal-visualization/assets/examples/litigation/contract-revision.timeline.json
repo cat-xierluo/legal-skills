@@ -1,0 +1,11 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target":"first-receipt","attribute":"transform","type":"scale","keyframes":[[0,[0.001,1]],[0.25,[0.001,1]],[0.78,[1,1]],[5,[1,1]]]},
+    {"target":"second-receipt","attribute":"transform","type":"scale","keyframes":[[0,[0.001,1]],[0.25,[0.001,1]],[0.78,[1,1]],[5,[1,1]]]},
+    {"target":"invoice","attribute":"opacity","keyframes":[[0,0],[0.78,0],[1.02,1],[5,1]]},
+    {"target":"additional","attribute":"transform","type":"scale","keyframes":[[0,[0.001,1]],[2.08,[0.001,1]],[2.7,[1,1]],[5,[1,1]]]},
+    {"target":"both","attribute":"opacity","keyframes":[[0,0],[2.7,0],[2.94,1],[5,1]]}
+  ]
+}

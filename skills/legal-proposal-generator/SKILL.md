@@ -2,7 +2,7 @@
 name: legal-proposal-generator
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: 0.6.1
+version: 0.6.2
 license: CC-BY-NC
 description: 根据案件材料或沟通记录生成诉讼方案、非诉方案、建议书、咨询报告、结案汇报等法律服务文档。对外方案可生成可编辑的设计版 Word，或按审定源稿生成带目录和打印样式的 HTML。用户需要法律服务文档或设计版方案时使用。
 disable-model-invocation: true
@@ -218,9 +218,9 @@ disable-model-invocation: true
 
 可根据需要使用 Mermaid 图表辅助说明，详见 [可视化指南](references/visualization.md)。
 
-**外部可视化 skill 配图（推荐）**：
+**法律图件与正文的衔接**：
 
-对于案件时间轴、主体关系、程序流程、证据链、服务阶段、风险矩阵等需要正式图表的段落，优先扫描当前可用的可视化类 skill（如 `legal-visualization`、`canvas-design` 等），按 [可视化指南 · 外部可视化 skill 路由](references/visualization.md#外部可视化-skill-路由) 的规则选用最合适的一个产出 PNG/SVG/PDF 等高保真图件，再以 `![图示](绝对路径)` 形式插入正文。**不要硬编码**到某个具体 skill；如果当前环境没有合适的可视化 skill，退回 Mermaid 内联方案。
+案件时间轴、主体关系、程序流程、证据链、服务阶段等法律图件默认按[可视化指南](references/visualization.md#外部可视化-skill-路由)与 `legal-visualization` 交接。用户指定优先，缺少合适工具时可回退到 Mermaid。逐项核对优先保留可编辑表格。Word 与 HTML 共用独占一行的本地 PNG 或 JPEG 相对路径，按[方案接入示例](references/visualization.md#方案接入示例)核对成品。Word 正文插图另需 `sharp`。
 
 **结案汇报补充要求**：
 

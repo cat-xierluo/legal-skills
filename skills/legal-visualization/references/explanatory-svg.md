@@ -22,6 +22,7 @@
 - 每个状态切换都要能指出具体触发事件和依据。收到材料时写收件与待核事项，确认材料齐备后再切换到齐备。显示“核对后给初评”时，把条件和下一步一起留在画面上。讲者翻页和读者点击仅控制观看位置。
 - 通常把一段解释安排在 3–5 秒，给结果留可读停留。电子方案默认播放一次或由讲解者触发，适合复读的载体按约定循环。复杂过程可按阅读任务拆段。
 - 静态稿保留必须看见的标签、条件、事实状态和来源。法院材料、Word、纸面和减少动效环境用静态副本。线上播放器、Markdown 与各类编辑器按实际载体验证。
+- 对照证据覆盖时，先固定共同的对象或部位基准，再让各来源的覆盖沿该基准形成；最后指出缺少哪一份记录及下一核查动作。缺少验收记录不等于工程未完成，也不等于已经验收。标识来源、覆盖和待核边界，静态稿独立保留这些信息。
 
 ## 按载体交付
 
@@ -56,9 +57,20 @@ python3 "$illustrator_dir/scripts/svg_motion.py" publish "$sample_dir/service-ch
 
 客户分工交接可用[骨架](../assets/examples/litigation/client-handoff.skeleton.svg)和[秒数轨道](../assets/examples/litigation/client-handoff.timeline.json)。运行前述前三条命令，文件名前缀换成 `client-handoff`。[静态对照 SVG](../assets/examples/litigation/client-handoff.static.svg)单独提供，展示待补、收到后待核，以及核对后的下一动作，可直接嵌入纸稿。
 
+证据覆盖关系可参考合成示例：[骨架](../assets/examples/litigation/evidence-scope.skeleton.svg)、[秒数轨道](../assets/examples/litigation/evidence-scope.timeline.json)和[静态稿](../assets/examples/litigation/evidence-scope.static.svg)。两份记录沿相同部位对齐，以范围线和投影显出差异；证据号、页码及覆盖文字始终可读，运动只用于建立关系。该构图只是示例，实际图型应由材料和阅读任务决定。前三条编译命令的文件名前缀换成 `evidence-scope`。
+
 将[讲解页样例](../assets/examples/litigation/client-handoff-demo.html)与两份客户交接 SVG 放在一起，可试实际的播放入口。它先显示静态对照。网页可用 `picture` 在 `print` 或 `prefers-reduced-motion: reduce` 下选择静态图。Word 与 PDF 从静态副本生成。正式文件使用清理后的 SVG，保留制作骨架和时间轴供修改。用编译产物执行有标注的 DOM 测量。
 
 ## 真实画面复核
+
+两组可复用的合成对照如下。按上文命令替换同名前缀编译和导出，打印使用配套静态稿。
+
+| 读者问题 | 可编辑示例 | 换一个条件复核 |
+| --- | --- | --- |
+| 付款仍为 10 日，新增的词改变了哪一步？ | [草案对读](../assets/examples/litigation/contract-revision.skeleton.svg) · [轨道](../assets/examples/litigation/contract-revision.timeline.json) · [静态](../assets/examples/litigation/contract-revision.static.svg) | 两版同时保留。假设先收票，再验收，分两次核对起算条件。若收票时验收已合格，两版在此例中应同时满足条件。 |
+| 两份凭证的三行记录能合计成几笔？ | [入账核对](../assets/examples/litigation/payment-match.skeleton.svg) · [轨道](../assets/examples/litigation/payment-match.timeline.json) · [静态](../assets/examples/litigation/payment-match.static.svg) | 示例已核准交易号可跨材料对应。若只有金额相同，去掉匹配线与确定合计，标出仍需核对的依据。款项用途另核。 |
+
+入账示例的直线描绘需要支持 `line` 描线的文章工具链（1.4.0 起）。两组示例均可独立用静态稿逐项核对。只有需要带读者理解条件或查重过程时才播放。将讲解页中的时点当作阅读位置，暂停或复位不改变案件状态。
 
 遇到交接、归集或证据定位，先把初态、关系实际改变的一刻、结果停留并排看一次。中间画面按业务动作选取：材料刚跨过两方边界、两段日期第一次重合、标注落到对应原文处。检查同一对象能否认出、条件在哪一刻成立、结果是否提前出现。关键画面对照供制作复核；纸面交付另按读者任务决定用并排状态还是一张对照表。
 

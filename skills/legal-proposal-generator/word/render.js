@@ -5,7 +5,9 @@ const path = require('path');
 let docx;
 try { docx = require('docx'); }
 catch (_) { console.error('缺少 docx 包。安装：npm install -g docx；运行：NODE_PATH=$(npm root -g) node word/render.js ...'); process.exit(2); }
-const {Document, Packer, Paragraph} = docx;
+const {Document, Packer, Paragraph, ImageRun, AlignmentType} = docx;
+const {loadTheme} = require('./theme');
+const {checkVisual} = require('./visuals');
 const B = require('./builders');
 const {loadProfile} = require('./profile');
 
@@ -18,7 +20,7 @@ function args(argv) {
     const split = arg.indexOf('=');
     const key = arg.slice(2, split < 0 ? undefined : split);
     const value = split < 0 ? argv[++i] : arg.slice(split + 1);
-    if (!['input', 'output', 'cover', 'team-config', 'lawyers', 'law-firm', 'client', 'lawyer', 'date', 'title', 'subtitle', 'back-matter'].includes(key) || !value || value.startsWith('--')) throw new Error('无效参数：' + arg);
+    if (!['input', 'output', 'cover', 'team-config', 'lawyers', 'law-firm', 'client', 'lawyer', 'date', 'title', 'subtitle', 'back-matter', 'theme'].includes(key) || !value || value.startsWith('--')) throw new Error('无效参数：' + arg);
     out[key] = value;
   }
   if (!out.input || !out.output) throw new Error('用法：node word/render.js --input 方案.md --output 方案.docx [--cover C|D|E|F] [--full --team-config config/team-config.md --lawyers 姓名1,姓名2]');
@@ -55,8 +57,10 @@ function frontmatter(source) {
   return [meta, source.slice(close + 4).replace(/^\n/, '')];
 }
 
+const imageLine = /^!\[([^\]]*)\]\(([^()\s]+)\)$/;
+
 function isSpecial(line) {
-  return /^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|\|)|^\s*```|^\s*---\s*$/.test(line);
+  return imageLine.test(line.trim()) || /^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|\|)|^\s*```|^\s*---\s*$/.test(line);
 }
 
 function inlineRuns(text) {
@@ -68,10 +72,13 @@ function tableCells(line) { return line.trim().replace(/^\||\|$/g, '').split(/(?
 
 function parseMarkdown(source) {
   const [meta, markdown] = frontmatter(source.replace(/\r\n/g, '\n'));
-  if (/^\s*```/m.test(markdown) || /<\/?(?:table|div|img|svg|p|h[1-6])\b/i.test(markdown) || /!\[[^\]]*\]\([^)]+\)/.test(markdown)) {
-    throw new Error('正文含代码块、HTML 或图片。请将图表另行处理，或用 JSON blocks 明确构造，不要静默丢失内容。');
+  if (/^\s*```/m.test(markdown) || /<\/?(?:table|div|img|svg|p|h[1-6])\b/i.test(markdown)) {
+    throw new Error('正文含代码块或 HTML。请将图件另存为本地 PNG 或 JPEG。');
   }
   const lines = markdown.split('\n');
+  if (lines.some(line => line.includes('![') && !imageLine.test(line.trim()))) {
+    throw new Error('图片须独占一行，使用 ![说明](assets/图.png)，路径空格写成 %20。');
+  }
   const blocks = [];
   let title = meta.title || '';
   let listId = 0;
@@ -80,6 +87,11 @@ function parseMarkdown(source) {
   for (let i = 0; i < lines.length;) {
     const line = lines[i].trim();
     if (!line || /^---+$/.test(line)) { i++; inList = false; continue; }
+    const image = line.match(imageLine);
+    if (image) {
+      blocks.push({type: 'image', alt: image[1], src: image[2]});
+      i++; inList = false; continue;
+    }
     const heading = line.match(/^(#{1,6})\s+(.+)$/);
     if (heading) {
       if (heading[1].length === 1 && !title) title = heading[2];
@@ -114,7 +126,7 @@ function parseMarkdown(source) {
   return {cover: {lawFirm: meta.law_firm || meta.lawFirm, title, subtitle: meta.subtitle || '',
     client: meta.client, lawyer: meta.lawyer || meta.lead_lawyer, date: meta.date,
     badge: meta.badge || ((meta.date || '').slice(0, 4) + ' · 法律服务方案')}, blocks,
-    signature: meta.signature !== 'false'};
+    theme: meta.theme, signature: meta.signature !== 'false'};
 }
 
 function requireText(value, key) {
@@ -129,7 +141,7 @@ function validate(data) {
   cover.subtitle = typeof cover.subtitle === 'string' ? cover.subtitle : '';
   cover.badge = cover.badge || cover.date.slice(0, 4) + ' · 法律服务方案';
   for (const block of data.blocks) {
-    if (!['h1', 'h2', 'body', 'list', 'quote', 'table'].includes(block.type)) throw new Error('未知正文块类型：' + block.type);
+    if (!['h1', 'h2', 'body', 'list', 'quote', 'table', 'image'].includes(block.type)) throw new Error('未知正文块类型：' + block.type);
     if (block.type === 'table' && (!Array.isArray(block.headers) || !Array.isArray(block.rows) || !block.headers.length)) throw new Error('表格须有 headers 和 rows');
     if (block.type === 'quote' && (!Array.isArray(block.lines) || (!block.lines.length && !block.label))) throw new Error('引文块须有非空 lines 或 label');
   }
@@ -145,11 +157,46 @@ function dropRepeatedSignature(data) {
   }
 }
 
-function bodyChildren(data) {
+async function figureParagraph(block, root, theme) {
+  if (typeof block.src !== 'string' || /[?#]/.test(block.src)) throw new Error('图片须为本地相对路径');
+  const relative = decodeURIComponent(block.src);
+  if (/^[a-z][a-z0-9+.-]*:|\\/i.test(relative) || path.isAbsolute(relative)) throw new Error('图片须为本地相对路径');
+  const file = fs.realpathSync(path.resolve(root, relative));
+  const suffix = path.extname(file).toLowerCase();
+  if (!file.startsWith(root + path.sep) || !['.png', '.jpg', '.jpeg'].includes(suffix)) {
+    throw new Error('图片须为方案目录内的 PNG 或 JPEG');
+  }
+  const info = fs.statSync(file);
+  if (!info.isFile() || info.size > 8 * 1024 * 1024) throw new Error('图片须为不超过 8 MiB 的文件');
+  let sharp;
+  try { sharp = require('sharp'); }
+  catch { throw new Error('正文插图需要 sharp，或用无图正文和独立插图工具。'); }
+  const bytes = fs.readFileSync(file);
+  const metadata = await sharp(bytes).metadata();
+  const format = suffix === '.png' ? 'png' : 'jpeg';
+  if (metadata.format !== format || !metadata.width || !metadata.height) throw new Error('图片格式与扩展名不符');
+  const record = checkVisual(file, theme);
+  const width = record ? record.widthMm : theme.diagram.widthMm;
+  const height = width * metadata.height / metadata.width;
+  if (height > 180) throw new Error('图片高度超过正文版面，请拆图或调整画布');
+  return new Paragraph({
+    alignment: AlignmentType.CENTER, keepNext: true,
+    children: [new ImageRun({
+      data: bytes, type: format === 'png' ? 'png' : 'jpg',
+      altText: {name: path.basename(file), title: block.alt || '', description: block.alt || ''},
+      transformation: {width: Math.round(width * 96 / 25.4), height: Math.round(height * 96 / 25.4)},
+    })],
+  });
+}
+
+async function bodyChildren(data, root, theme) {
   const children = [...B.sectionHeader('PROPOSAL', data.cover.title)];
   const lists = new Map();
   for (const block of data.blocks) {
     if (block.type === 'h1') children.push(B.h1(block.text));
+    else if (block.type === 'image') {
+      children.push(await figureParagraph(block, root, theme));
+    }
     else if (block.type === 'h2') children.push(B.h2(block.text));
     else if (block.type === 'body') children.push(block.runs ? B.bodyRuns(block.runs) : B.body(block.text));
     else if (block.type === 'list') {
@@ -209,13 +256,23 @@ async function main() {
   }
   validate(data);
   dropRepeatedSignature(data);
-  const rendered = bodyChildren(data);
+  const root = fs.realpathSync(path.dirname(input));
+  const theme = option.theme ? loadTheme(option.theme) : loadTheme(data.theme, root);
+  const customBand = ['primary', 'gold', 'deep'].some(key => theme.colors[key] !== B.LP[key]);
+  Object.assign(B.LP, theme.colors);
+  if (option.theme || data.theme) {
+    B.FONT.eastAsia = theme.fonts.eastAsia;
+    B.FONT.ascii = theme.fonts.ascii;
+  }
+  const rendered = await bodyChildren(data, root, theme);
   let backPages = [];
   if (option.full) {
     const config = path.resolve(option['team-config'] || path.join(__dirname, '..', 'config', 'team-config.md'));
     backPages = backMatterPages(loadProfile(config, option.selectedLawyers, option.backMatter));
   }
-  const cover = B.buildCover(option.cover, data.cover, __dirname);
+  const band = customBand && option.cover !== 'F'
+    ? await require('./decor').coverBand(option.cover, theme) : undefined;
+  const cover = B.buildCover(option.cover, data.cover, __dirname, band);
   const doc = new Document({styles: B.docStyles(), numbering: B.makeNumbering(rendered.lists), sections: [
     B.makeSection({cover: true, footer: cover.footer, children: cover.children}),
     B.makeSection({pageNumbersStart: 1, footer: B.bodyFooter(data.cover.lawFirm), children: rendered.children}),
