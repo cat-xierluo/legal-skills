@@ -145,7 +145,7 @@ class Checker:
             return
         self.scan_text(text, source)
 
-    def scan_patch(self, data, source):
+    def scan_patch(self, data, source, *, allow_baseline_case_removal=False):
         # Scan original bytes first: preserve review hashes and all other rules.
         first = len(self.findings)
         self.scan_bytes(data, source)
@@ -190,7 +190,8 @@ class Checker:
                 pending = set()
         # Only complete Git hunks qualify. Headers, context and added lines do not.
         self.findings[first:] = [finding for finding in self.findings[first:]
-                                 if not (finding[0] == 'local-user-path' and finding[3] in removed)]
+                                 if not (finding[3] in removed and (finding[0] == 'local-user-path' or
+                                         (allow_baseline_case_removal and finding[0] == 'case-number')))]
 
     def scan_tree_changes(self, tree, paths):
         seen = set()
@@ -232,7 +233,7 @@ class Checker:
         if grafts.exists() and grafts.stat().st_size:
             raise PrivacyError('PRIVACY_HISTORY_INCOMPLETE: 拒绝 graft 改写历史视图')
 
-    def scan_range(self, base, head):
+    def scan_range(self, base, head, *, baseline_remote=None):
         # Only immutable OIDs: callers resolve/fetch their actual integration base.
         if not OID.fullmatch(base) or not OID.fullmatch(head):
             raise PrivacyError('PRIVACY_RANGE_INVALID: 范围必须使用完整不可变 OID')
@@ -240,6 +241,20 @@ class Checker:
         self.git('cat-file', '-e', base + '^{commit}')
         self.git('cat-file', '-e', head + '^{commit}')
         self.git('merge-base', '--is-ancestor', base, head)
+        allow_case_cleanup = False
+        if baseline_remote is not None:
+            if not isinstance(baseline_remote, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+', baseline_remote) or baseline_remote.startswith('-') or baseline_remote in ('.', '..'):
+                raise PrivacyError('PRIVACY_BASE_REMOTE_INVALID: 无效的主干远端')
+            # An explicitly requested cleanup must be anchored in the remote main,
+            # not a caller-selected feature commit or a stale local tracking ref.
+            configured = self.git('remote').decode('utf-8').splitlines()
+            if baseline_remote not in configured:
+                raise PrivacyError('PRIVACY_BASE_REMOTE_INVALID: 必须为已配置的远端名')
+            advertised = self.git('ls-remote', '--exit-code', '--refs', baseline_remote, 'refs/heads/main').decode('ascii').split()
+            if len(advertised) != 2 or advertised[1] != 'refs/heads/main' or not OID.fullmatch(advertised[0]):
+                raise PrivacyError('PRIVACY_MAIN_UNKNOWN: 无法核验远端主干')
+            self.git('merge-base', '--is-ancestor', base, advertised[0])
+            allow_case_cleanup = True
         commits = self.git('rev-list', '--reverse', base + '..' + head).decode('ascii').splitlines()
         if not commits:
             raise PrivacyError('PRIVACY_EMPTY_RANGE: 待发布范围为空')
@@ -249,9 +264,13 @@ class Checker:
             if not OID.fullmatch(oid):
                 raise PrivacyError('PRIVACY_RANGE_INVALID: 无效提交列表')
             self.scan_bytes(self.git('show', '-s', '--format=%B', oid), 'commit:' + oid + ':message')
+            # Only a direct, single-parent delta from the verified integration base
+            # can remove a baseline case number. Later or merge deltas remain strict.
+            parents = self.git('show', '-s', '--format=%P', oid).decode('ascii').split()
             self.scan_patch(self.git('show', '--format=', '--root', '-m', '--no-ext-diff',
                                      '--no-textconv', '--no-renames', '--full-index', '--binary', oid),
-                            'commit:' + oid + ':patch')
+                            'commit:' + oid + ':patch',
+                            allow_baseline_case_removal=allow_case_cleanup and parents == [base])
             paths = [os.fsdecode(p) for p in self.git('diff-tree', '--root', '-m', '-r',
                      '--no-commit-id', '--name-only', '--no-renames', '-z', oid).split(b'\0') if p]
             self.scan_tree_changes(oid, paths)
@@ -276,6 +295,7 @@ def main():
     outgoing = sub.add_parser('range')
     outgoing.add_argument('--base-oid', required=True)
     outgoing.add_argument('--head-oid', required=True)
+    outgoing.add_argument('--baseline-remote', help='仅用于核验远端 main 中既存案号的删除')
     args = parser.parse_args()
     try:
         checker = Checker(args.repo)
@@ -284,7 +304,7 @@ def main():
         elif args.mode == 'text':
             checker.scan_text(read_text(args.file), args.source)
         else:
-            checker.scan_range(args.base_oid, args.head_oid)
+            checker.scan_range(args.base_oid, args.head_oid, baseline_remote=args.baseline_remote)
         checker.finish()
         print('PRIVACY_OK')
         return 0
