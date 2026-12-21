@@ -3,7 +3,7 @@
 ## [1.8.4] - 2026-12-21
 
 ### 文档完善
-- `references/cross-device-sync.md` 增补 Tailscale/代理双隧道共存时的 WebDAV 超时排查：核实际路由与代理链、保留原配置、区分关闭 Tailscale 的隔离证据与长期修复。
+- `references/cross-device-sync.md` 增补 Tailscale/代理双隧道共存时的 WebDAV 超时排查：按实际拨号地址族、只读预览和双端配置收敛逐项验证，避免把匿名响应当作同步成功。
 
 ## [1.8.3] - 2026-11-26
 
