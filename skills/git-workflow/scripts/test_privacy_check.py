@@ -58,9 +58,10 @@ class PrivacyIntegration(unittest.TestCase):
         self.git('commit', '-m', message)
         return self.git('rev-parse', 'HEAD').stdout.strip()
 
-    def outgoing(self):
+    def outgoing(self, *, baseline_remote=None):
         checker = Checker(self.repo)
-        checker.scan_range(self.base, self.git('rev-parse', 'HEAD').stdout.strip())
+        checker.scan_range(self.base, self.git('rev-parse', 'HEAD').stdout.strip(),
+                           baseline_remote=baseline_remote)
         checker.finish()
 
     def batch(self, *args):
@@ -125,7 +126,7 @@ class PrivacyIntegration(unittest.TestCase):
 
     def test_deleted_other_sensitive_rules_still_block(self):
         private_key = '-----BEGIN ' + 'PRIVATE KEY-----'
-        for value, rule in ((CASE, 'case-number'), (PHONE, 'mobile'), (private_key, 'private-key')):
+        for value, rule in ((PHONE, 'mobile'), (private_key, 'private-key')):
             with self.subTest(rule=rule):
                 self.existing_baseline('old.md', value)
                 (self.repo / 'old.md').unlink()
@@ -134,6 +135,52 @@ class PrivacyIntegration(unittest.TestCase):
                 self.commit('remove old material')
                 with self.assertRaisesRegex(PrivacyError, rule):
                     self.outgoing()
+
+    def test_verified_base_case_redaction_only_passes_range(self):
+        self.existing_baseline('source.json', CASE + '\nkeep\n')
+        self.write('source.json', 'redacted-source\nkeep\n')
+        with self.assertRaisesRegex(PrivacyError, 'case-number'):
+            self.staged()
+        self.commit('redact baseline identifier')
+        with self.assertRaisesRegex(PrivacyError, 'case-number'):
+            self.outgoing()
+        self.outgoing(baseline_remote='origin')
+
+    def test_case_number_added_then_removed_still_blocks(self):
+        self.write('source.json', CASE)
+        self.commit('add identifier')
+        self.write('source.json', 'redacted')
+        self.commit('remove identifier')
+        with self.assertRaisesRegex(PrivacyError, 'case-number'):
+            self.outgoing(baseline_remote='origin')
+        false_base = self.git('rev-parse', 'HEAD^').stdout.strip()
+        checker = Checker(self.repo)
+        with self.assertRaises(PrivacyError):
+            checker.scan_range(false_base, self.git('rev-parse', 'HEAD').stdout.strip(), baseline_remote='origin')
+
+    def test_baseline_case_number_moved_or_retained_still_blocks(self):
+        self.existing_baseline('source.json', CASE + '\nkeep')
+        self.write('source.json', 'redacted')
+        self.write('other.json', CASE)
+        self.commit('move identifier')
+        with self.assertRaisesRegex(PrivacyError, 'case-number'):
+            self.outgoing(baseline_remote='origin')
+
+    def test_baseline_case_redaction_message_still_blocks(self):
+        self.existing_baseline('source.json', CASE)
+        self.write('source.json', 'redacted')
+        self.commit('remove ' + CASE)
+        with self.assertRaisesRegex(PrivacyError, 'case-number'):
+            self.outgoing(baseline_remote='origin')
+
+    def test_later_case_redaction_remains_strict(self):
+        self.existing_baseline('source.json', CASE)
+        self.write('base.txt', 'unrelated')
+        self.commit('unrelated change')
+        self.write('source.json', 'redacted')
+        self.commit('redact after another change')
+        with self.assertRaisesRegex(PrivacyError, 'case-number'):
+            self.outgoing(baseline_remote='origin')
 
     def link_conversion(self, content='portable content\n'):
         (self.repo / 'suite').symlink_to('shared')

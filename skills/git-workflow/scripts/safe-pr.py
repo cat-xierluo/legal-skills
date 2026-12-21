@@ -110,7 +110,8 @@ def run(args):
     # Fetch exactly the advertised objects; missing/unreadable history fails closed.
     checker.git('fetch', '--', args.remote, base_oid, head_oid)
     scan_base = pr_merge_base(checker, base_oid, head_oid)
-    checker.scan_range(scan_base, head_oid)
+    checker.scan_range(scan_base, head_oid,
+                       baseline_remote=args.remote if base == "main" else None)
     checker.finish()
     if remote_oid(checker, args.remote, base_ref) != base_oid or remote_oid(checker, args.remote, head_ref) != head_oid:
         raise PrivacyError('SAFE_PR_REMOTE_CHANGED: 预检期间远端发生变化')

@@ -66,8 +66,12 @@ verified_oid=$(git --no-replace-objects -C "$REPO" rev-parse --verify 'HEAD^{com
 "$SCRIPT_DIR/check-outgoing-identities.sh" \
   --repo "$REPO" --base "$BASE_REF" --head "$verified_oid" --expected-base-oid "$verified_base" \
   --expected-name "$EXPECTED_NAME" --expected-email "$EXPECTED_EMAIL"
+privacy_baseline_args=()
+if [ "$base_branch" = main ]; then
+  privacy_baseline_args=(--baseline-remote "$REMOTE")
+fi
 python3 "$SCRIPT_DIR/privacy_check.py" --repo "$REPO" range \
-  --base-oid "$verified_base" --head-oid "$verified_oid"
+  --base-oid "$verified_base" --head-oid "$verified_oid" "${privacy_baseline_args[@]}"
 [ "$(git --no-replace-objects -C "$REPO" rev-parse --verify "$BASE_REF^{commit}")" = "$verified_base" ] || \
   die "SAFE_PUSH_BASE_CHANGED" "隐私/身份核验期间 integration base 已变化"
 [ "$(git --no-replace-objects -C "$REPO" rev-parse --verify 'HEAD^{commit}')" = "$verified_oid" ] || \
