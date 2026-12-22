@@ -169,12 +169,12 @@
 
 **庭期变更后的逐项待办复核。** 用户逐条确认后，向 `case_store.py review-hearing-task --root <绝对案库>` 发送 stdin JSON；字段必须且只能为 `directory`、`expectedRevision`、`changeKey`、`taskId`、`taskFingerprint`、`reviewKey`、`decision`、`note`、`confirmed`。其中 `expectedRevision`、`changeKey`、`taskFingerprint`、`reviewKey` 均为 64 位小写十六进制；`changeKey` 指向唯一、由用户确认的该庭期最新一条 `reschedule` 或 `cancel` 历史，`taskId` 精确指向唯一 `todo` 或 `in_progress` 任务。`decision` 为 `keep` 或 `needs-adjustment`，`note` 为 0–500 个 Unicode 字符的字符串，需调整时须含非空白字符；`confirmed` 必须为 true。律师可选择任何符合条件的待办，不按标题或日期推断关联。
 
-`taskFingerprint` 是以下数组紧凑 JSON（UTF-8，Unicode 原样输出，无额外空格）的 SHA-256：`[id, 名称, 状态, 截止日期, 负责人, 关联文件, 描述, 优先级, source, 导入来源.key, 导入来源.sha256, 导入来源.page]`。前 11 项字符串逐字保留，日期或日期时间转 ISO 字符串，其他类型为 null；最后一项仅为 1 至 9007199254740991 的安全整数（含值相同的整数型浮点数，如 YAML 的 2.0），统一按整数编码，否则为 null。调用方应基于读取台账时得到的相同日期语义先转 ISO 字符串。JavaScript 使用 `JSON.stringify` 和 UTF-8 SHA-256；以下对已将日期转换为 ISO 字符串的任务同构：
+`taskFingerprint` 是以下数组紧凑 JSON（UTF-8，Unicode 原样输出，无额外空格）的 SHA-256：`[id, 名称, 状态, 截止日期, 负责人, 关联文件, 描述, 优先级, source, 导入来源.key, 导入来源.path, 导入来源.fingerprint, 导入来源.sha256, 导入来源.page]`。前 13 项字符串逐字保留，日期或日期时间转 ISO 字符串，其他类型为 null；最后一项仅为 1 至 9007199254740991 的安全整数（含值相同的整数型浮点数，如 YAML 的 2.0），统一按整数编码，否则为 null。调用方应基于读取台账时得到的相同日期语义先转 ISO 字符串。JavaScript 使用 `JSON.stringify` 和 UTF-8 SHA-256；以下对已将日期转换为 ISO 字符串的任务同构：
 
 ```js
 const src = task['导入来源'] && typeof task['导入来源'] === 'object' && !Array.isArray(task['导入来源']) ? task['导入来源'] : {};
 const fields = ['id','名称','状态','截止日期','负责人','关联文件','描述','优先级','source'];
-const values = [...fields.map(k => task[k]), src.key, src.sha256].map(v => typeof v === 'string' ? v : null);
+const values = [...fields.map(k => task[k]), src.key, src.path, src.fingerprint, src.sha256].map(v => typeof v === 'string' ? v : null);
 values.push(Number.isSafeInteger(src.page) && src.page > 0 ? src.page : null);
 const fingerprint = createHash('sha256').update(JSON.stringify(values), 'utf8').digest('hex');
 ```

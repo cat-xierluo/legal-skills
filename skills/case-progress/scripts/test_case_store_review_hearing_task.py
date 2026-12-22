@@ -150,12 +150,14 @@ class ReviewTests(unittest.TestCase):
                 '描述': 'é', '优先级': 'high', 'source': 'user', '导入来源': {'key': 'k', 'sha256': 's', 'page': 2}}
         js = """const {createHash}=require('crypto'); let task=JSON.parse(process.argv[1]);
         let src=task['导入来源'] || {}; let fields=['id','名称','状态','截止日期','负责人','关联文件','描述','优先级','source'];
-        let values=[...fields.map(k=>task[k]),src.key,src.sha256].map(v=>typeof v==='string'?v:null);
+        let values=[...fields.map(k=>task[k]),src.key,src.path,src.fingerprint,src.sha256].map(v=>typeof v==='string'?v:null);
         values.push(Number.isSafeInteger(src.page)&&src.page>0?src.page:null);
         process.stdout.write(createHash('sha256').update(JSON.stringify(values),'utf8').digest('hex'));"""
         result = subprocess.run(['node', '-e', js, json.dumps(task, ensure_ascii=False)], capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout, store.hearing_task_fingerprint(task))
         task['导入来源']['page'] = 2.0
+        task['导入来源']['path'] = 'a.pdf'
+        task['导入来源']['fingerprint'] = 'source-fingerprint'
         result = subprocess.run(['node', '-e', js, json.dumps(task, ensure_ascii=False)], capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout, store.hearing_task_fingerprint(task))
 
@@ -163,9 +165,14 @@ class ReviewTests(unittest.TestCase):
         task = {'id':'甲', '名称':' x ', '状态':'todo', '截止日期':datetime.date(2026,1,2), '负责人':12,
                 '关联文件':None, '描述':'é', '优先级':'high', 'source':'user',
                 '导入来源':{'key':'k', 'sha256':'s', 'page':2}}
-        values = ['甲',' x ','todo','2026-01-02',None,None,'é','high','user','k','s',2]
+        values = ['甲',' x ','todo','2026-01-02',None,None,'é','high','user','k',None,None,'s',2]
         expected = hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(',',':')).encode()).hexdigest()
         self.assertEqual(store.hearing_task_fingerprint(task), expected)
+        task['导入来源']['path'] = 'a.pdf'
+        first = store.hearing_task_fingerprint(task)
+        task['导入来源']['path'] = 'b.pdf'
+        self.assertNotEqual(first, store.hearing_task_fingerprint(task))
+        del task['导入来源']['path']
         task['导入来源']['page'] = 2.0
         self.assertEqual(store.hearing_task_fingerprint(task), expected)
         for invalid in (True, 0, -1, 2.5, float('nan'), float('inf'), 9007199254740992, '2'):
