@@ -27,6 +27,8 @@ python3 <case_store 路径>/case_store.py show <案件短码>   # 结构化状�
 | 人确认完成 | `complete-task --root <案库>`（stdin JSON，宿主转发用户确认） |
 | 人确认变更庭期 | `change-hearing --root <案库>`（stdin JSON，改期 / 另排 / 取消，带修订与幂等键） |
 | 人确认逐项复核庭期待办 | `review-hearing-task --root <案库>`（stdin JSON，见 [schema](schema.md)；只追加复核记录，不修改任务） |
+| 人确认保存摘录 | `save-excerpt --root <案库>`（stdin JSON，引句 + 原件摘要/页码/可核位置，或 `来源=null` 的手工主张；见 [schema §2.19](schema.md)） |
+| 人确认追加摘录笔记 | `note-excerpt --root <案库>`（stdin JSON，按摘录 id 追加，不改正文） |
 | 登记期限 | `add-deadline <案件> <名称> --end <日期> [--start] [--days]` |
 | 更新阶段 | `set-stage <案件> <阶段> [--lock]` |
 | 其余（时间线/证据/校验/迁移） | `validate` / `migrate` 等，见 SKILL.md |
