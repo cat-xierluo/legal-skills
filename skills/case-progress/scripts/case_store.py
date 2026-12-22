@@ -807,7 +807,7 @@ def hearing_task_fingerprint(task):
     values += [source.get("key"), source.get("sha256")]
     values = [v.isoformat() if isinstance(v, (datetime.date, datetime.datetime)) else v if isinstance(v, str) else None for v in values]
     page = source.get("page")
-    values.append(page if type(page) is int and 1 <= page <= 9007199254740991 else None)
+    values.append(int(page) if type(page) in (int, float) and 1 <= page <= 9007199254740991 and page == int(page) else None)
     return hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 

@@ -155,6 +155,9 @@ class ReviewTests(unittest.TestCase):
         process.stdout.write(createHash('sha256').update(JSON.stringify(values),'utf8').digest('hex'));"""
         result = subprocess.run(['node', '-e', js, json.dumps(task, ensure_ascii=False)], capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout, store.hearing_task_fingerprint(task))
+        task['导入来源']['page'] = 2.0
+        result = subprocess.run(['node', '-e', js, json.dumps(task, ensure_ascii=False)], capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout, store.hearing_task_fingerprint(task))
 
     def test_fingerprint_canonical_vector(self):
         task = {'id':'甲', '名称':' x ', '状态':'todo', '截止日期':datetime.date(2026,1,2), '负责人':12,
@@ -163,7 +166,9 @@ class ReviewTests(unittest.TestCase):
         values = ['甲',' x ','todo','2026-01-02',None,None,'é','high','user','k','s',2]
         expected = hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(',',':')).encode()).hexdigest()
         self.assertEqual(store.hearing_task_fingerprint(task), expected)
-        for invalid in (True, 0, -1, 9007199254740992, '2'):
+        task['导入来源']['page'] = 2.0
+        self.assertEqual(store.hearing_task_fingerprint(task), expected)
+        for invalid in (True, 0, -1, 2.5, float('nan'), float('inf'), 9007199254740992, '2'):
             task['导入来源']['page'] = invalid
             self.assertEqual(store.hearing_task_fingerprint(task), hashlib.sha256(json.dumps(values[:-1]+[None], ensure_ascii=False, separators=(',',':')).encode()).hexdigest())
 
