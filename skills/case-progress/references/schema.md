@@ -167,6 +167,20 @@
 
 成功只返回 `status`（`changed` 或 `existing`）、`action`、变更后的 `locator` 和当前 `contentRevision`，另以 `viewsSynced` 表示已有派生视图的刷新结果。同键同内容重试返回 `existing`，不改台账并重试视图刷新。同键不同内容返回 `IMPORT_CONFLICT`，另排的同内容不同键返回 `DUPLICATE_CANDIDATE`。缺行返回 `HEARING_NOT_FOUND`，重号或改到已有行键返回 `HEARING_AMBIGUOUS`，已进行、已取消或未知非空状态的行返回 `HEARING_NOT_WRITABLE`，旧卷缺状态的行须经用户明确确认才可变更，改类型返回 `HEARING_TYPE_LOCKED`，依据原件变化返回 `SOURCE_CHANGED`。待办、期限与时间线一律不动。
 
+**庭期变更后的逐项待办复核。** 用户逐条确认后，向 `case_store.py review-hearing-task --root <绝对案库>` 发送 stdin JSON；字段必须且只能为 `directory`、`expectedRevision`、`changeKey`、`taskId`、`taskFingerprint`、`reviewKey`、`decision`、`note`、`confirmed`。其中 `expectedRevision`、`changeKey`、`taskFingerprint`、`reviewKey` 均为 64 位小写十六进制；`changeKey` 指向唯一、由用户确认的该庭期最新一条 `reschedule` 或 `cancel` 历史，`taskId` 精确指向唯一 `todo` 或 `in_progress` 任务。`decision` 为 `keep` 或 `needs-adjustment`，`note` 为 0–500 个 Unicode 字符的字符串，需调整时须含非空白字符；`confirmed` 必须为 true。律师可选择任何符合条件的待办，不按标题或日期推断关联。
+
+`taskFingerprint` 是以下数组紧凑 JSON（UTF-8，Unicode 原样输出，无额外空格）的 SHA-256：`[id, 名称, 状态, 截止日期, 负责人, 关联文件, 描述, 优先级, source, 导入来源.key, 导入来源.sha256, 导入来源.page]`。前 11 项字符串逐字保留，日期或日期时间转 ISO 字符串，其他类型为 null；最后一项仅为 1 至 9007199254740991 的安全整数，否则为 null。调用方应基于读取台账时得到的相同日期语义先转 ISO 字符串。JavaScript 使用 `JSON.stringify` 和 UTF-8 SHA-256；以下对已将日期转换为 ISO 字符串的任务同构：
+
+```js
+const src = task['导入来源'] && typeof task['导入来源'] === 'object' && !Array.isArray(task['导入来源']) ? task['导入来源'] : {};
+const fields = ['id','名称','状态','截止日期','负责人','关联文件','描述','优先级','source'];
+const values = [...fields.map(k => task[k]), src.key, src.sha256].map(v => typeof v === 'string' ? v : null);
+values.push(Number.isSafeInteger(src.page) && src.page > 0 ? src.page : null);
+const fingerprint = createHash('sha256').update(JSON.stringify(values), 'utf8').digest('hex');
+```
+
+复核以 `{reviewKey, taskId, taskFingerprint, decision, note, confirmedBy: 'user', date, previousRevision}` 追加到该变更的 `taskReviews`；保留旧记录，**不更改任务、任务状态或期限**。任务变化后旧指纹不代表当前确认，可用新键和新指纹重新确认。同一 `reviewKey` 与同一变更、任务、指纹、决定和备注重试返回 `existing` 且不写台账；内容冲突返回 `IMPORT_CONFLICT`。成功返回 `status`（`recorded` 或 `existing`）、`changeKey`、`taskId`、`taskFingerprint`、`reviewKey`、`contentRevision`、`viewsSynced`；重试会尝试恢复派生视图。旧修订或指纹不匹配返回 `REVISION_CONFLICT`，不存在的变更或任务返回 `HEARING_NOT_FOUND` 或 `TASK_NOT_FOUND`，旧变更/不适用变更返回 `HEARING_NOT_WRITABLE`，重复任务 ID 或不可复核状态返回 `TASK_NOT_WRITABLE`，其他错误沿用现有接口。收到 `WRITE_MISMATCH` 时先对账，不盲目重试不同键。
+
 ### 2.6 案件时间线（list）
 
 | 字段 | 类型 | 必填 | 说明 | 消费者 |
