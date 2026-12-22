@@ -417,7 +417,7 @@ def import_file_hash(case_dir, relative):
 
 
 @contextlib.contextmanager
-def import_safe_targets(ledger):
+def import_safe_targets(ledger, *, include_views=True):
     handles = {}
     try:
         for path, flags, required in (
@@ -425,6 +425,8 @@ def import_safe_targets(ledger):
             (ledger.parent / "案件视图.md", os.O_WRONLY, False),
             (ledger.parent / "案件视图.html", os.O_WRONLY, False),
         ):
+            if not required and not include_views:
+                continue
             try:
                 before = path.lstat()
             except FileNotFoundError:
@@ -704,7 +706,7 @@ def import_change_hearing(root, request):
         sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     with case_lock(ledger, nofollow=True):
         import_require(import_location(root, request) == (case_dir, ledger, case_id), "CASE_MISMATCH")
-        with import_safe_targets(ledger) as targets:
+        with import_safe_targets(ledger, include_views=False) as targets:
             import_validate_targets(targets)
             with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
                 raw = stream.read()
@@ -1571,11 +1573,11 @@ def render_md(data, case_id):
     if hearings:
         L.append("## 开庭与听证")
         L.append("")
-        L.append("| 日期 | 类型 | 事项 | 地点/法庭 | 状态 |")
-        L.append("| --- | --- | --- | --- | --- |")
+        L.append("| 日期 | 时间 | 类型 | 事项 | 地点/法庭 | 状态 |")
+        L.append("| --- | --- | --- | --- | --- | --- |")
         for h in hearings:
             loc = " / ".join(str(x) for x in (h.get("地点"), h.get("法庭")) if x) or "—"
-            L.append(f"| {h.get('日期')} | {h.get('类型')} | {h.get('事项')} | {loc} | {HEARING_STATUS_LABELS.get(h.get('状态'), '状态待核对')} |")
+            L.append(f"| {h.get('日期')} | {h.get('时间') or '—'} | {h.get('类型')} | {h.get('事项')} | {loc} | {HEARING_STATUS_LABELS.get(h.get('状态'), '状态待核对')} |")
         L.append("")
 
     tl = data.get("案件时间线") or []
@@ -1843,11 +1845,11 @@ tr:hover td{background:#faf6ea}
     hearings = data.get("开庭与听证") or []
     if hearings:
         rows = "".join(
-            f"<tr><td><b>{e(h.get('日期'))}</b></td><td>{e(h.get('类型'))}</td><td>{e(h.get('事项'))}</td>"
+            f"<tr><td><b>{e(h.get('日期'))}</b></td><td>{e(h.get('时间') or '—')}</td><td>{e(h.get('类型'))}</td><td>{e(h.get('事项'))}</td>"
             f"<td>{e(' / '.join(str(x) for x in (h.get('地点'), h.get('法庭')) if x) or '—')}</td>"
             f"<td>{e(HEARING_STATUS_LABELS.get(h.get('状态', h.get('status')), '状态待核对'))}</td></tr>"
             for h in sorted(hearings, key=lambda x: str(x.get("日期")), reverse=True))
-        dl_html.append('<div class="card"><h3>开庭与听证</h3><table><tr><th>日期</th><th>类型</th><th>事项</th>'
+        dl_html.append('<div class="card"><h3>开庭与听证</h3><table><tr><th>日期</th><th>时间</th><th>类型</th><th>事项</th>'
                        '<th>地点/法庭</th><th>状态</th></tr>' + rows + "</table></div>")
     if not dl_html:
         dl_html.append('<div class="card">暂无期限与开庭记录</div>')

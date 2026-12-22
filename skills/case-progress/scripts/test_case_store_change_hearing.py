@@ -267,6 +267,26 @@ class ChangeHearingTests(unittest.TestCase):
         self.assertEqual(saved, self.ledger.read_bytes())
         self.assertIn("已取消", view.read_text(encoding="utf-8"))
 
+    def test_time_only_updates_both_views_and_unsafe_view_does_not_prevent_receipt(self):
+        md = self.ledger.with_name("案件视图.md")
+        html = self.ledger.with_name("案件视图.html")
+        md.write_text("old", encoding="utf-8")
+        html.write_text("old", encoding="utf-8")
+        req = self.request(hearing={"时间": "15:17"})
+        receipt = self.call(req)
+        self.assertTrue(receipt["viewsSynced"])
+        self.assertIn("15:17", md.read_text(encoding="utf-8"))
+        self.assertIn("15:17", html.read_text(encoding="utf-8"))
+        saved = self.ledger.read_bytes()
+        md.unlink()
+        outside = self.root / "outside.txt"
+        outside.write_text("protected", encoding="utf-8")
+        md.symlink_to(outside)
+        again = self.call(req)
+        self.assertEqual(again, {**receipt, "status": "existing", "viewsSynced": False})
+        self.assertEqual(outside.read_text(encoding="utf-8"), "protected")
+        self.assertEqual(self.ledger.read_bytes(), saved)
+
     def test_concurrent_changes_with_one_revision_admit_exactly_one(self):
         requests = [self.request(hearing={"日期": "2026-12-29"}, key="1" * 64),
                     self.request(hearing={"日期": "2026-12-30"}, key="2" * 64)]
