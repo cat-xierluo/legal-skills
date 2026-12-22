@@ -199,7 +199,23 @@ class ExcerptTests(unittest.TestCase):
         self.assertEqual(self.save_excerpt(excerptKey='f' * 64, source=self.source(offset=40))['excerptId'], 'excerpt_008')
         self.assertEqual(store._base_v4('260101', '260101 合成案', None)['摘录笔记'], [])
 
+    def test_set_fields_cannot_create_section_on_fresh_volume(self):
+        self.assertNotIn('摘录笔记', self.data())
+        row = {'id': 'excerpt_001', '引句': 'AI 自行写入的摘录',
+               '来源': {'path': '08 - 法院送达/传票.pdf', 'sha256': '0' * 64, 'page': 1, 'offset': None, 'textSha256': None},
+               '笔记': [], 'source': 'user', '创建日期': '2026-12-22',
+               '导入来源': {'key': 'a' * 64, 'fingerprint': 'b' * 64}}
+        for payload in (json.dumps({'摘录笔记': [row]}), json.dumps({'摘录笔记': []})):
+            before = self.f.ledger.read_bytes()
+            p = subprocess.run([sys.executable, '-B', str(SCRIPT), '--root', str(self.f.root), 'set-fields',
+                                self.f.case_id, payload, '--actor', 'ai'], capture_output=True, text=True, timeout=20)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertEqual(self.f.ledger.read_bytes(), before)
+        self.assertEqual(self.save_excerpt()['status'], 'created')
+
     def test_malformed_ledger_section_refuses_write(self):
+        # A non-list section or non-dict rows block the write; an extra field on an
+        # existing row does not (validate_data does not reject unknown keys).
         row = {'id': 'excerpt_001', '引句': 'x', '来源': None, '笔记': [], 'source': 'user',
                '创建日期': '2026-12-22', '导入来源': {'key': 'a' * 64, 'fingerprint': 'b' * 64}}
         for bad, expected in (({'id': 'excerpt_001'}, 'LEDGER_INVALID'), ([dict(row, extra=1)], 'excerpt_002'),
@@ -215,6 +231,8 @@ class ExcerptTests(unittest.TestCase):
                 '创建日期': '2026-12-22', '导入来源': {'key': 'a' * 64, 'fingerprint': 'b' * 64}}
         note = {'key': 'c' * 64, '日期': '2026-12-22', '内容': 'n'}
         variants = [[good, good], [dict(good, id='x1')], [dict(good, 引句=' ')], [dict(good, 来源={'path': 'a.pdf'})],
+                    [{k: v for k, v in good.items() if k != '来源'}], [dict(good, source='bogus')],
+                    [{k: v for k, v in good.items() if k != 'source'}],
                     [dict(good, 笔记={'key': 'c' * 64})], [dict(good, 笔记=['n'])],
                     [dict(good, 笔记=[note]), dict(good, id='excerpt_002', 笔记=[dict(note, 内容='m')])],
                     [dict(good, 笔记=[dict(note, 日期='2026年12月22日')])],
@@ -226,6 +244,49 @@ class ExcerptTests(unittest.TestCase):
         data = self.data()
         data['摘录笔记'] = [good]
         self.assertEqual(store.validate_data(data, self.f.case_id)[0], [])
+
+    def test_source_path_with_control_character_or_table_pipe(self):
+        self.reject('save-excerpt', self.save_req(source=self.source(relativePath='08 - 法院送达/传\n票.pdf')),
+                    'INVALID_REQUEST')
+        piped = self.f.case / '03 - 证据/合同|甲乙.md'
+        piped.write_text('x', encoding='utf-8')
+        piped_sha = hashlib.sha256(piped.read_bytes()).hexdigest()
+        source = {'relativePath': '03 - 证据/合同|甲乙.md', 'sha256': piped_sha, 'page': None, 'offset': None, 'textSha256': None}
+        self.assertEqual(self.save_excerpt(excerptKey='e' * 64, source=source, quote='带竖线的路径')['status'], 'created')
+        md = store.render_md(self.data(), self.f.case_id)
+        self.assertIn('| 03 - 证据/合同\\|甲乙.md | 0 条 |', md)
+        html = store.render_html(self.data(), self.f.case_id)
+        self.assertIn('03 - 证据/合同|甲乙.md', html)
+
+    def test_symlink_source_is_refused(self):
+        link = self.f.case / '03 - 证据/传票链接.pdf'
+        link.symlink_to(self.f.basis_file)
+        self.reject('save-excerpt', self.save_req(source=self.source(relativePath='03 - 证据/传票链接.pdf')), 'UNSAFE_PATH')
+
+    def test_existing_branch_on_broken_row_reports_ledger_invalid(self):
+        row = {'引句': self.save_req()['quote'], '来源': None, '笔记': [], 'source': 'user',
+               '创建日期': '2026-12-22', '导入来源': {'key': 'a' * 64, 'fingerprint': 'c' * 64}}
+        data = self.data()
+        data['摘录笔记'] = [row]
+        self.save(data)
+        self.reject('save-excerpt', self.save_req(), 'LEDGER_INVALID')
+        data = self.data()
+        data['摘录笔记'] = [dict(row, id='excerpt_001')]
+        self.save(data)
+        self.call('note-excerpt', self.note_req(noteKey='d' * 64))
+        data = self.data()
+        del data['摘录笔记'][0]['id']
+        self.save(data)
+        self.reject('note-excerpt', self.note_req(noteKey='d' * 64), 'LEDGER_INVALID')
+
+    def test_note_existing_on_closed_case(self):
+        self.save_excerpt()
+        self.call('note-excerpt', self.note_req())
+        data = self.data()
+        data['案件基本信息']['生命周期状态'] = '已结案'
+        self.save(data)
+        self.assertEqual(self.call('note-excerpt', self.note_req())['status'], 'existing')
+        self.assertEqual(len(self.data()['摘录笔记'][0]['笔记']), 1)
 
     def test_set_fields_cannot_replace_excerpts(self):
         self.save_excerpt()
@@ -296,8 +357,9 @@ class ExcerptTests(unittest.TestCase):
         self.assertEqual(sum(1 for row in data['更新历史'] if row['动作'] == '确认保存摘录'), 1)
         # Sequential retries after re-reading the revision still allocate distinct ids.
         for index in range(2, 5):
-            self.assertEqual(self.save_excerpt(excerptKey=str(index) * 64, source=self.source(offset=index))['excerptId'],
-                             f'excerpt_{index:03d}')
+            result = self.save_excerpt(excerptKey=chr(ord('a') + index) * 64, source=self.source(offset=index))
+            self.assertEqual(result.get('status'), 'created', result)
+            self.assertEqual(result['excerptId'], f'excerpt_{index:03d}')
 
 
 if __name__ == '__main__':

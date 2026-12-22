@@ -292,7 +292,7 @@ const fingerprint = createHash('sha256').update(JSON.stringify(values), 'utf8').
 
 - `来源` 为 `{path: str（案件内相对路径）, sha256: str（原件 SHA-256）, page: int|null（PDF 必填）, offset: int|null（引句在该页文字层中的字符位置）, textSha256: str|null（该页文字层摘要，与 offset 同有同无）}`。手工录入的引句带 path/sha256/page 但 offset/textSha256 为 null；没有任何来源的手工主张 `来源` 为 null，由消费方标明**来源待补**。
 - `笔记` 行为 `{key: str（64 位十六进制幂等键）, 日期: date, 内容: str（≤2000 字）}`，只追加，不改原文。`source=user` 由律师确认接口写入。
-- 保存经 `save-excerpt`，追加笔记经 `note-excerpt`（均为 stdin JSON，带修订与幂等键）。同一来源位置的同一引句只保留一条；同键重试无写回读，内容不同报冲突。`set-fields` 拒绝整表替换本节。旧卷没有本节时视为空，无需迁移。
+- 本节只由 `save-excerpt`（保存）与 `note-excerpt`（追加笔记）写入（均为 stdin JSON，带修订与幂等键），原件摘要在锁内与实际文件核对。同一来源位置的同一引句只保留一条；同键重试无写回读，内容不同报冲突。`set-fields` 一律拒绝本节（含空表），旧卷没有本节时视为空，无需迁移。
 - `offset` 的字符计数以消费方的文字层为准，脚本只校验范围不解释；读回时由消费方用同版原件的该页文字重新核对位置。
 
 ---

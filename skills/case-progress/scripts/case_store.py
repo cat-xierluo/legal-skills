@@ -647,6 +647,7 @@ EXCERPT_SECTION = "摘录笔记"
 EXCERPT_ID_RE = re.compile(r"^excerpt_(\d{3,})$")
 EXCERPT_TEXT_MAX = 2000
 EXCERPT_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+EXCERPT_PATH_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 EXCERPT_SOURCE_FIELDS = {"path", "sha256", "page", "offset", "textSha256"}
 
 
@@ -667,6 +668,7 @@ def excerpt_source_ok(source):
         return False
     path = source["path"]
     if (not isinstance(path, str) or not path or "\\" in path or "\0" in path
+            or EXCERPT_PATH_CONTROL_RE.search(path)
             or any(part in ("", ".", "..") for part in path.split("/"))):
         return False
     if not isinstance(source["sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", source["sha256"]):
@@ -707,8 +709,12 @@ def validate_excerpts(data, errs):
             seen.add(rid)
         if not excerpt_text_ok(row.get("引句")):
             errs.append(f"摘录 {rid} 引句缺失或格式非法")
+        if "来源" not in row:
+            errs.append(f"摘录 {rid} 缺少来源（手工主张请写 null）")
         if not excerpt_source_ok(row.get("来源")):
             errs.append(f"摘录 {rid} 来源格式非法")
+        if row.get("source") not in ("user", "ai"):
+            errs.append(f"摘录 {rid} 行缺/非法 source: {row.get('source')}")
         notes = row.get("笔记")
         if not isinstance(notes, list):
             errs.append(f"摘录 {rid} 笔记须为列表")
@@ -1248,6 +1254,8 @@ def import_save_excerpt(root, request):
                  and row["导入来源"].get("key") == request["excerptKey"]]
         import_require(len(found) <= 1, "IMPORT_CONFLICT")
         if found:
+            import_require(isinstance(found[0].get("id"), str) and EXCERPT_ID_RE.fullmatch(found[0]["id"]),
+                           "LEDGER_INVALID")
             import_require(found[0]["导入来源"].get("fingerprint") == fingerprint, "IMPORT_CONFLICT")
             return {"status": "existing", "excerptId": found[0]["id"], "contentRevision": current_revision,
                     "viewsSynced": _resync_existing_views(ledger, data, case_id, current_revision)}
@@ -1308,6 +1316,7 @@ def import_note_excerpt(root, request):
         import_require(len(found) <= 1, "IMPORT_CONFLICT")
         if found:
             row, note = found[0]
+            import_require(isinstance(row.get("id"), str) and EXCERPT_ID_RE.fullmatch(row["id"]), "LEDGER_INVALID")
             import_require(row.get("id") == request["excerptId"] and note.get("内容") == request["note"],
                            "IMPORT_CONFLICT")
             return {"status": "existing", "excerptId": row["id"], "noteKey": request["noteKey"],
@@ -2094,7 +2103,7 @@ def _party_line(p):
 def _excerpt_source_label(source):
     if not source:
         return "来源待补"
-    path = str(source.get("path") or "")
+    path = " ".join(str(source.get("path") or "").split())
     return f"{path} · 第 {source.get('page')} 页" if source.get("page") else (path or "来源待补")
 
 
@@ -2205,7 +2214,8 @@ def render_md(data, case_id):
         L.append("| 编号 | 引句 | 来源 | 笔记 |")
         L.append("| --- | --- | --- | --- |")
         for x in excerpts:
-            L.append(f"| {x.get('id')} | {_excerpt_quote_brief(x.get('引句'))} | {_excerpt_source_label(x.get('来源'))} | {len(x.get('笔记') or [])} 条 |")
+            origin = _excerpt_source_label(x.get("来源")).replace("|", "\\|")
+            L.append(f"| {x.get('id')} | {_excerpt_quote_brief(x.get('引句'))} | {origin} | {len(x.get('笔记') or [])} 条 |")
         L.append("")
 
     fees = data.get("费用信息") or {}
@@ -3102,14 +3112,14 @@ def cmd_set_fields(root, case_id, args):
     patch = json.loads(src)
     if "邮寄跟踪" in patch:
         die("邮寄跟踪请用 add-mailing/set-mailing；禁止 set-fields 整表替换")
+    if EXCERPT_SECTION in patch:
+        die("摘录笔记请用 save-excerpt / note-excerpt；禁止 set-fields 写入")
     with case_lock(path):
         data = load_case(path)
         if "任务" in patch and any(row.get("调整历史") for row in data.get("任务") or []):
             die("已有任务调整历史，禁止 set-fields 整表替换任务")
         if "开庭与听证" in patch and any(row.get(HEARING_HISTORY) for row in data.get("开庭与听证") or []):
             die("已有庭期变更历史，请用 change-hearing，禁止整表替换")
-        if EXCERPT_SECTION in patch and data.get(EXCERPT_SECTION):
-            die("已有摘录笔记，禁止 set-fields 整表替换")
         if data.get("案件基本信息", {}).get("生命周期状态") == CLOSED and args.actor != "user":
             if "生命周期状态" in json.dumps(patch, ensure_ascii=False):
                 die("生命周期状态=已结案 的变更属律师操作（--actor user）")
