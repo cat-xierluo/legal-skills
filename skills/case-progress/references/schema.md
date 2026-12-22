@@ -158,6 +158,15 @@
 
 成功经标准输出只返回 `status`（`completed` 或 `existing`）、`taskId` 和当前 `contentRevision`。原状态为 `todo` 或 `in_progress` 时改为 `done`，来源、导入位置和其余行不变；匹配修订下的 `done` 无写返回 `existing`。未知状态或同号重复返回 `TASK_NOT_WRITABLE`，缺行返回 `TASK_NOT_FOUND`，旧修订返回 `REVISION_CONFLICT`，闭案返回 `CASE_CLOSED`。错误经标准错误返回 `code`。收到未知回执时先重扫同一台账确认状态；旧修订不得盲重试。
 
+**庭期变更确认接口。** 仅在用户已对照传票或通知原件并确认后，向 `case_store.py change-hearing --root <绝对案库>` 的标准输入发送一个 JSON 对象，字段固定为：
+
+- `directory`、`expectedRevision`、`confirmed` 的含义同上。`changeKey` 为调用方生成的 64 位十六进制幂等键。
+- `action` 为 `reschedule`（改期）、`add`（另排一场）或 `cancel`（取消本场）。`locator` 为现有行键 `日期|类型|次序`，改期和取消必填；另排须为空。
+- `hearing` 为要写入的 `日期`、`时间`、`类型`、`地点`、`法庭`、`事项`、`来源文件` 子集，取消时须为空对象。改期不得改变类型，次序保持不变；另排在同类型内取下一个次序。
+- `basis` 可为空，或为 `{relativePath, sha256, page?}`，指向案内经核对的依据原件。写入确认前在锁内核对原件摘要。改期或另排的来源文件取自本次依据；没有依据时清空来源路径，之前的来源路径保留在历史中。
+
+成功只返回 `status`（`changed` 或 `existing`）、`action`、变更后的 `locator` 和当前 `contentRevision`。同键同内容重试返回 `existing` 且不写，同键不同内容返回 `IMPORT_CONFLICT`，同内容不同键返回 `DUPLICATE_CANDIDATE`。缺行返回 `HEARING_NOT_FOUND`，重号或改到已有行键返回 `HEARING_AMBIGUOUS`，非 `todo` 行返回 `HEARING_NOT_WRITABLE`，改类型返回 `HEARING_TYPE_LOCKED`，依据原件变化返回 `SOURCE_CHANGED`。待办、期限与时间线一律不动。
+
 ### 2.6 案件时间线（list）
 
 | 字段 | 类型 | 必填 | 说明 | 消费者 |
@@ -225,7 +234,9 @@
 
 ### 2.15 开庭与听证（litigation，行键 = 日期|类型|次序）
 
-`{日期: date✅, 类型: enum✅（开庭|听证|谈话|质证）, 地点: str|null, 法庭: str|null, 事项: str✅, 次序: int|null（第几次）, 来源文件: str|null, 状态: enum✅（todo=已排期未开|done=已进行）, source}`——材料盘点确认：多轮庭审跨月进行、听证传票含完整时间/地点/法庭号为真实形态；M5 月历视图的直接数据源。时间线仍记一条对应事件（事件类型=开庭），明细在本表。
+`{日期: date✅, 时间: str|null（HH:MM）, 类型: enum✅（开庭|听证|谈话|质证）, 地点: str|null, 法庭: str|null, 事项: str✅, 次序: int|null（第几次）, 来源文件: str|null, 状态: enum✅（todo=已排期未开|done=已进行|cancelled=已取消）, 变更历史: list|null, source}`——材料盘点确认：多轮庭审跨月进行、听证传票含完整时间/地点/法庭号为真实形态；M5 月历视图的直接数据源。时间线仍记一条对应事件（事件类型=开庭），明细在本表。
+
+改期后行键随日期变化，旧行键不能再定位。经确认接口写入的变更在该行 `变更历史` 追加一条 `{key, fingerprint, action, previousLocator, previous, basis, previousRevision, confirmedBy, nextLocator, date}`，`previous` 保存变更前的日期、时间、地点、法庭、事项、次序、状态和来源文件。已有变更历史的庭期表不得用 set-fields 整表覆盖。`cancelled` 只表示本场取消，不完成任何待办，也不再接受改期或取消。
 
 ### 2.16 扩展信息（core，类型档案插件容器）
 
