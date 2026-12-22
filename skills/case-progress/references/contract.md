@@ -25,6 +25,7 @@ python3 <case_store 路径>/case_store.py show <案件短码>   # 结构化状�
 | 新增任务 | `add-task <案件> <标题> [--priority] [--deadline]` |
 | 推进任务 | `set-status <案件> <task_id> <todo\|in_progress\|done>` |
 | 人确认完成 | `complete-task --root <案库>`（stdin JSON，宿主转发用户确认） |
+| 人确认变更庭期 | `change-hearing --root <案库>`（stdin JSON，改期 / 另排 / 取消，带修订与幂等键） |
 | 登记期限 | `add-deadline <案件> <名称> --end <日期> [--start] [--days]` |
 | 更新阶段 | `set-stage <案件> <阶段> [--lock]` |
 | 其余（时间线/证据/校验/迁移） | `validate` / `migrate` 等，见 SKILL.md |

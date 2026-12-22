@@ -292,9 +292,10 @@ def commit_write(path, data, actor, action, detail, *, view_fds=None):
         "细节": detail,
     })
     atomic_write(path, data)
-    _refresh_views(path, data, (data.get("meta") or {}).get("案件短码") or "?", view_fds=view_fds)
+    views_synced = _refresh_views(path, data, (data.get("meta") or {}).get("案件短码") or "?", view_fds=view_fds)
     for w in warns:
         print(f"⚠️ {w}")
+    return views_synced
 
 
 # ---------------------------------------------------------------------------
@@ -416,7 +417,7 @@ def import_file_hash(case_dir, relative):
 
 
 @contextlib.contextmanager
-def import_safe_targets(ledger):
+def import_safe_targets(ledger, *, include_views=True):
     handles = {}
     try:
         for path, flags, required in (
@@ -424,6 +425,8 @@ def import_safe_targets(ledger):
             (ledger.parent / "案件视图.md", os.O_WRONLY, False),
             (ledger.parent / "案件视图.html", os.O_WRONLY, False),
         ):
+            if not required and not include_views:
+                continue
             try:
                 before = path.lstat()
             except FileNotFoundError:
@@ -622,6 +625,194 @@ def import_json_object(pairs):
         import_require(key not in value)
         value[key] = item
     return value
+
+
+HEARING_TYPES = ("开庭", "听证", "谈话", "质证")
+HEARING_TIME_RE = re.compile(r"^\d{2}:\d{2}$")
+HEARING_LOCATOR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\|(?:开庭|听证|谈话|质证)\|\d*$")
+HEARING_FIELDS = ("日期", "时间", "类型", "地点", "法庭", "事项", "来源文件")
+HEARING_HISTORY = "变更历史"
+HEARING_STATUS_LABELS = {"todo": "已排期", "done": "已进行", "cancelled": "已取消"}
+
+
+def hearing_locator(row):
+    sequence = row.get("次序")
+    return f"{row.get('日期')}|{row.get('类型')}|{'' if sequence is None else sequence}"
+
+
+def import_change_hearing(root, request):
+    """律师确认后变更一条庭期：改期、另排一场或取消本场。
+
+    行键仍是 日期|类型|次序，所以改期后行键会变。每条变更写入该行的
+    变更历史（幂等键、变更前字段、旧行键、依据页与旧修订），其他庭期、
+    待办和期限不动。取消只改本场状态，不完成任何待办。
+    """
+    required = {"directory", "expectedRevision", "changeKey", "action", "locator", "hearing", "basis", "confirmed"}
+    import_require(isinstance(request, dict) and set(request) == required and request["confirmed"] is True)
+    for key in ("expectedRevision", "changeKey"):
+        import_require(isinstance(request[key], str) and re.fullmatch(r"[0-9a-f]{64}", request[key]) is not None)
+    action, locator = request["action"], request["locator"]
+    import_require(action in ("reschedule", "add", "cancel"))
+    import_require(locator is None or (isinstance(locator, str) and HEARING_LOCATOR_RE.fullmatch(locator) is not None))
+    import_require((action == "add") == (locator is None))
+    hearing = request["hearing"]
+    import_require(isinstance(hearing, dict) and set(hearing) <= set(HEARING_FIELDS))
+    if action == "cancel":
+        import_require(hearing == {})
+    date, time, kind = hearing.get("日期"), hearing.get("时间"), hearing.get("类型")
+    if action == "add":
+        import_require(date is not None and kind is not None and hearing.get("事项") is not None)
+    if action == "reschedule":
+        import_require(date is not None or time is not None)
+        import_require("日期" not in hearing or date is not None)
+    import_require("类型" not in hearing or kind is not None)
+    import_require("事项" not in hearing or hearing["事项"] is not None)
+    if date is not None:
+        import_require(isinstance(date, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) is not None)
+        try:
+            datetime.date.fromisoformat(date)
+        except ValueError:
+            raise ImportErrorCode("INVALID_REQUEST")
+    import_require(time is None or (isinstance(time, str) and HEARING_TIME_RE.fullmatch(time) is not None))
+    if time is not None:
+        try:
+            datetime.time.fromisoformat(time)
+        except ValueError:
+            raise ImportErrorCode("INVALID_REQUEST")
+    import_require(kind is None or kind in HEARING_TYPES)
+    for key, limit in (("地点", 200), ("法庭", 100), ("事项", 500)):
+        value = hearing.get(key)
+        import_require(value is None or (isinstance(value, str) and value == value.strip() and 0 < len(value) <= limit and not any(ord(c) < 32 for c in value)))
+    source_file = hearing.get("来源文件")
+    import_require(source_file is None or (isinstance(source_file, str) and 0 < len(source_file) <= 4096
+                                           and not source_file.startswith("/") and "\\" not in source_file and "\0" not in source_file))
+    basis = request["basis"]
+    if basis is not None:
+        import_require(isinstance(basis, dict) and {"relativePath", "sha256"} <= set(basis) <= {"relativePath", "sha256", "page"})
+        import_require(re.fullmatch(r"[0-9a-f]{64}", str(basis["sha256"])) is not None)
+        page = basis.get("page")
+        import_require(page is None or (type(page) is int and 1 <= page <= 100000))
+    if basis is not None:
+        relative = basis["relativePath"]
+        import_require(isinstance(relative, str) and relative and not relative.startswith("/")
+                       and "\\" not in relative and "\0" not in relative
+                       and all(part not in ("", ".", "..") for part in relative.split("/")))
+        import_require(page is None or relative.lower().endswith(".pdf"))
+    if "来源文件" in hearing:
+        import_require(source_file is None or (basis is not None and source_file == basis["relativePath"]))
+    case_dir, ledger, case_id = import_location(root, request)
+    fingerprint = hashlib.sha256(json.dumps(
+        {"action": action, "locator": locator, "hearing": hearing, "basis": basis},
+        sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+    with case_lock(ledger, nofollow=True):
+        import_require(import_location(root, request) == (case_dir, ledger, case_id), "CASE_MISMATCH")
+        with import_safe_targets(ledger, include_views=False) as targets:
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                raw = stream.read()
+        data = yaml.safe_load(raw)
+        import_require(isinstance(data, dict), "LEDGER_INVALID")
+        import_require((data.get("meta") or {}).get("案件短码") == case_id, "CASE_MISMATCH")
+        hearings = data.get("开庭与听证", [])
+        import_require(isinstance(hearings, list) and all(isinstance(row, dict) for row in hearings), "LEDGER_INVALID")
+        import_require(all(isinstance(row.get(HEARING_HISTORY, []), list)
+                           and all(isinstance(entry, dict) for entry in row.get(HEARING_HISTORY, []))
+                           for row in hearings), "LEDGER_INVALID")
+        entries = [(row, entry) for row in hearings for entry in row.get(HEARING_HISTORY, [])]
+        found = [(row, entry) for row, entry in entries if entry.get("key") == request["changeKey"]]
+        import_require(len(found) <= 1, "IMPORT_CONFLICT")
+        current_revision = hashlib.sha256(raw).hexdigest()
+        if found:
+            import_require(found[0][1].get("fingerprint") == fingerprint, "IMPORT_CONFLICT")
+            try:
+                with import_safe_targets(ledger) as targets:
+                    import_validate_targets(targets)
+                    with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                        import_require(hashlib.sha256(stream.read()).hexdigest() == current_revision, "REVISION_CONFLICT")
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        views_synced = _refresh_views(ledger, data, case_id, view_fds=targets)
+            except (OSError, ImportErrorCode):
+                views_synced = False
+            return {"status": "existing", "action": action, "locator": hearing_locator(found[0][0]),
+                    "contentRevision": current_revision, "viewsSynced": views_synced}
+        import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
+        errors, _ = validate_data(data, case_id)
+        import_require(not errors, "LEDGER_INVALID")
+        import_require(current_revision == request["expectedRevision"], "REVISION_CONFLICT")
+        if basis is not None:
+            basis_path = import_safe_file(case_dir, basis["relativePath"])
+            import_require(basis_path not in (ledger, ledger.parent / "案件视图.md", ledger.parent / "案件视图.html"), "UNSAFE_PATH")
+            import_require(import_file_hash(case_dir, basis["relativePath"]) == basis["sha256"], "SOURCE_CHANGED")
+        if action == "add":
+            import_require(not any(entry.get("fingerprint") == fingerprint for _, entry in entries), "DUPLICATE_CANDIDATE")
+        keys = [hearing_locator(row) for row in hearings]
+        import_require(len(set(keys)) == len(keys), "HEARING_AMBIGUOUS")
+        before = copy.deepcopy(data)
+        data.setdefault("开庭与听证", hearings)
+        if action == "add":
+            used = {int(row["次序"]) for row in hearings if row.get("类型") == kind
+                    and isinstance(row.get("次序"), int) and not isinstance(row.get("次序"), bool)}
+            target = {"日期": date, "时间": time, "类型": kind, "地点": hearing.get("地点"), "法庭": hearing.get("法庭"),
+                      "事项": hearing.get("事项"), "次序": max(used, default=0) + 1,
+                      "来源文件": basis["relativePath"] if basis else None,
+                      "状态": "todo", "source": "user"}
+            import_require(hearing_locator(target) not in keys, "HEARING_AMBIGUOUS")
+            hearings.append(target)
+            previous = None
+        else:
+            matches = [row for row in hearings if hearing_locator(row) == locator]
+            import_require(bool(matches), "HEARING_NOT_FOUND")
+            target = matches[0]
+            import_require(target.get("状态") in (None, "", "todo"), "HEARING_NOT_WRITABLE")
+            if kind is not None:
+                import_require(kind == target.get("类型"), "HEARING_TYPE_LOCKED")
+            previous = {key: target.get(key).isoformat() if isinstance(target.get(key), (datetime.date, datetime.datetime))
+                        else target.get(key) for key in (*HEARING_FIELDS, "次序", "状态", "source")}
+            if action == "reschedule":
+                target.update(hearing)
+                import_require(str(target.get("日期")) != previous["日期"] or target.get("时间") != previous["时间"])
+                target["来源文件"] = basis["relativePath"] if basis else None
+                target["状态"] = "todo"
+                target["source"] = "user"
+                import_require(sum(hearing_locator(row) == hearing_locator(target) for row in hearings) == 1, "HEARING_AMBIGUOUS")
+            else:
+                target["状态"] = "cancelled"
+        entry = {"key": request["changeKey"], "fingerprint": fingerprint, "action": action,
+                 "previousLocator": locator, "previous": previous, "basis": basis,
+                 "previousRevision": request["expectedRevision"], "confirmedBy": "user",
+                 "nextLocator": hearing_locator(target), "date": TODAY.isoformat()}
+        target.setdefault(HEARING_HISTORY, []).append(entry)
+        with import_safe_targets(ledger) as targets:
+            if basis is not None:
+                import_require(import_file_hash(case_dir, basis["relativePath"]) == basis["sha256"], "SOURCE_CHANGED")
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                import_require(hashlib.sha256(stream.read()).hexdigest() == current_revision, "REVISION_CONFLICT")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                views_synced = commit_write(ledger, data, "user", "确认变更庭期", f"{action} {locator or ''}", view_fds=targets)
+        updated = ledger.read_bytes()
+        stored = yaml.safe_load(updated)
+        import_require(stored == data, "WRITE_MISMATCH")
+        for section in ("任务", "法定期限", "案件时间线"):
+            import_require(stored.get(section) == before.get(section), "WRITE_MISMATCH")
+        return {"status": "changed", "action": action, "locator": hearing_locator(target),
+                "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": views_synced}
+
+
+def cmd_change_hearing(root):
+    try:
+        raw = sys.stdin.buffer.read(65537)
+        import_require(len(raw) <= 65536)
+        request = json.loads(raw, object_pairs_hook=import_json_object)
+        result = import_change_hearing(root, request)
+    except ImportErrorCode as error:
+        print(json.dumps({"code": error.code}), file=sys.stderr)
+        return 1
+    except (Exception, SystemExit):
+        print(json.dumps({"code": "IMPORT_FAILED"}), file=sys.stderr)
+        return 1
+    print(json.dumps(result))
+    return 0
 
 
 def cmd_import_summons_task(root):
@@ -1382,11 +1573,11 @@ def render_md(data, case_id):
     if hearings:
         L.append("## 开庭与听证")
         L.append("")
-        L.append("| 日期 | 类型 | 事项 | 地点/法庭 | 状态 |")
-        L.append("| --- | --- | --- | --- | --- |")
+        L.append("| 日期 | 时间 | 类型 | 事项 | 地点/法庭 | 状态 |")
+        L.append("| --- | --- | --- | --- | --- | --- |")
         for h in hearings:
             loc = " / ".join(str(x) for x in (h.get("地点"), h.get("法庭")) if x) or "—"
-            L.append(f"| {h.get('日期')} | {h.get('类型')} | {h.get('事项')} | {loc} | {'已进行' if h.get('状态') == 'done' else '已排期'} |")
+            L.append(f"| {h.get('日期')} | {h.get('时间') or '—'} | {h.get('类型')} | {h.get('事项')} | {loc} | {HEARING_STATUS_LABELS.get(h.get('状态'), '状态待核对')} |")
         L.append("")
 
     tl = data.get("案件时间线") or []
@@ -1654,11 +1845,11 @@ tr:hover td{background:#faf6ea}
     hearings = data.get("开庭与听证") or []
     if hearings:
         rows = "".join(
-            f"<tr><td><b>{e(h.get('日期'))}</b></td><td>{e(h.get('类型'))}</td><td>{e(h.get('事项'))}</td>"
+            f"<tr><td><b>{e(h.get('日期'))}</b></td><td>{e(h.get('时间') or '—')}</td><td>{e(h.get('类型'))}</td><td>{e(h.get('事项'))}</td>"
             f"<td>{e(' / '.join(str(x) for x in (h.get('地点'), h.get('法庭')) if x) or '—')}</td>"
-            f"<td>{'已进行' if h.get('status') == 'done' or h.get('状态') == 'done' else '<b style=color:#b08d3f>已排期</b>'}</td></tr>"
+            f"<td>{e(HEARING_STATUS_LABELS.get(h.get('状态', h.get('status')), '状态待核对'))}</td></tr>"
             for h in sorted(hearings, key=lambda x: str(x.get("日期")), reverse=True))
-        dl_html.append('<div class="card"><h3>开庭与听证</h3><table><tr><th>日期</th><th>类型</th><th>事项</th>'
+        dl_html.append('<div class="card"><h3>开庭与听证</h3><table><tr><th>日期</th><th>时间</th><th>类型</th><th>事项</th>'
                        '<th>地点/法庭</th><th>状态</th></tr>' + rows + "</table></div>")
     if not dl_html:
         dl_html.append('<div class="card">暂无期限与开庭记录</div>')
@@ -1769,6 +1960,8 @@ def _refresh_views(path, data, case_id, *, view_fds=None):
                     stream.write(content)
     except Exception as e:  # noqa: BLE001
         print(f"⚠️ 视图刷新失败（不影响写入）：{e}", file=sys.stderr)
+        return False
+    return True
 
 
 def cmd_report(root, case_id, args):
@@ -1791,7 +1984,7 @@ def cmd_report(root, case_id, args):
             if n is not None and n <= args.days:
                 rows.append((n, cid, dl_.get("名称")))
         for h in data.get("开庭与听证") or []:
-            if h.get("状态") == "done":
+            if h.get("状态") in ("done", "cancelled"):
                 continue
             n = days_left(h.get("日期"))
             if n is not None and 0 <= n <= args.days:
@@ -2295,6 +2488,8 @@ def cmd_set_fields(root, case_id, args):
         die("邮寄跟踪请用 add-mailing/set-mailing；禁止 set-fields 整表替换")
     with case_lock(path):
         data = load_case(path)
+        if "开庭与听证" in patch and any(row.get(HEARING_HISTORY) for row in data.get("开庭与听证") or []):
+            die("已有庭期变更历史，请用 change-hearing，禁止整表替换")
         if data.get("案件基本信息", {}).get("生命周期状态") == CLOSED and args.actor != "user":
             if "生命周期状态" in json.dumps(patch, ensure_ascii=False):
                 die("生命周期状态=已结案 的变更属律师操作（--actor user）")
@@ -2402,6 +2597,8 @@ def main():
     sp.add_argument("--root", required=True, dest="import_root")
     sp = sub.add_parser("complete-task", help="从标准输入确认完成单条任务")
     sp.add_argument("--root", required=True, dest="import_root")
+    sp = sub.add_parser("change-hearing", help="从标准输入确认变更庭期（改期、另排、取消）")
+    sp.add_argument("--root", required=True, dest="import_root")
     sub.add_parser("list", help="全部案件摘要")
     sp = sub.add_parser("add-task", help="新增任务"); common(sp)
     sp.add_argument("title", metavar="标题")
@@ -2481,6 +2678,8 @@ def main():
         raise SystemExit(cmd_import_summons_task(args.import_root))
     if args.cmd == "complete-task":
         raise SystemExit(cmd_complete_task(args.import_root))
+    if args.cmd == "change-hearing":
+        raise SystemExit(cmd_change_hearing(args.import_root))
     root = find_root(args.root)
     table = {"show": cmd_show, "list": cmd_list, "add-task": cmd_add_task,
              "set-status": cmd_set_status, "add-deadline": cmd_add_deadline,
