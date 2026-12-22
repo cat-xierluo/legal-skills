@@ -881,6 +881,142 @@ def import_review_hearing_task(root, request):
         return {"status": "recorded", **result, "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": synced}
 
 
+def import_update_task_details(root, request):
+    required = {"directory", "expectedRevision", "taskId", "taskFingerprint", "adjustmentKey", "fields", "note", "hearingReview", "confirmed"}
+    import_require(isinstance(request, dict) and set(request) == required and request["confirmed"] is True)
+    for key in ("expectedRevision", "taskFingerprint", "adjustmentKey"):
+        import_require(isinstance(request[key], str) and re.fullmatch(r"[0-9a-f]{64}", request[key]) is not None)
+    import_require(isinstance(request["taskId"], str) and bool(request["taskId"]))
+    fields = request["fields"]
+    import_require(isinstance(fields, dict) and bool(fields) and set(fields) <= {"deadline", "owner"})
+    if "deadline" in fields and fields["deadline"] is not None:
+        value = fields["deadline"]
+        import_require(isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value) is not None)
+        try:
+            datetime.date.fromisoformat(value)
+        except ValueError:
+            raise ImportErrorCode("INVALID_REQUEST")
+    if "owner" in fields and fields["owner"] is not None:
+        value = fields["owner"]
+        import_require(isinstance(value, str) and value == value.strip() and 1 <= len(value) <= 80
+                       and not any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value))
+    import_require(isinstance(request["note"], str) and len(request["note"]) <= 500)
+    relation = request["hearingReview"]
+    if relation is not None:
+        import_require(isinstance(relation, dict) and set(relation) == {"changeKey", "reviewKey"})
+        for key in ("changeKey", "reviewKey"):
+            import_require(isinstance(relation[key], str) and re.fullmatch(r"[0-9a-f]{64}", relation[key]) is not None)
+    case_dir, ledger, case_id = import_location(root, request)
+    with case_lock(ledger, nofollow=True):
+        import_require(import_location(root, request) == (case_dir, ledger, case_id), "CASE_MISMATCH")
+        with import_safe_targets(ledger, include_views=False) as targets:
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                raw = stream.read()
+        revision = hashlib.sha256(raw).hexdigest()
+        data = yaml.safe_load(raw)
+        import_require(isinstance(data, dict), "LEDGER_INVALID")
+        import_require((data.get("meta") or {}).get("案件短码") == case_id, "CASE_MISMATCH")
+        tasks = data.get("任务")
+        import_require(isinstance(tasks, list) and all(isinstance(t, dict) and isinstance(t.get("调整历史", []), list)
+                       and all(isinstance(e, dict) for e in t.get("调整历史", [])) for t in tasks), "LEDGER_INVALID")
+        found = [(t, e) for t in tasks for e in t.get("调整历史", []) if e.get("adjustmentKey") == request["adjustmentKey"]]
+        import_require(len(found) <= 1, "IMPORT_CONFLICT")
+        if found:
+            task, entry = found[0]
+            import_require(task.get("id") == request["taskId"] and all(entry.get(k) == request[k]
+                           for k in ("fields", "taskFingerprint", "hearingReview", "note")), "IMPORT_CONFLICT")
+            try:
+                with import_safe_targets(ledger) as targets:
+                    import_validate_targets(targets)
+                    with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                        import_require(hashlib.sha256(stream.read()).hexdigest() == revision, "REVISION_CONFLICT")
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        synced = _refresh_views(ledger, data, case_id, view_fds=targets)
+            except (OSError, ImportErrorCode):
+                synced = False
+            return {"status": "existing", "taskId": task["id"], "adjustmentKey": request["adjustmentKey"],
+                    "previousFingerprint": entry["taskFingerprint"], "resultingFingerprint": entry["resultingFingerprint"],
+                    "contentRevision": revision, "viewsSynced": synced}
+        import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
+        import_require(revision == request["expectedRevision"], "REVISION_CONFLICT")
+        matches = [t for t in tasks if t.get("id") == request["taskId"]]
+        import_require(len(matches) <= 1, "TASK_NOT_WRITABLE")
+        import_require(bool(matches), "TASK_NOT_FOUND")
+        task = matches[0]
+        import_require(task.get("状态") in ("todo", "in_progress"), "TASK_NOT_WRITABLE")
+        errors, _ = validate_data(data, case_id)
+        import_require(not errors, "LEDGER_INVALID")
+        import_require(hearing_task_fingerprint(task) == request["taskFingerprint"], "REVISION_CONFLICT")
+        if relation is not None:
+            hearings = data.get("开庭与听证", [])
+            import_require(isinstance(hearings, list) and all(isinstance(r, dict) and isinstance(r.get(HEARING_HISTORY, []), list)
+                           and all(isinstance(e, dict) and isinstance(e.get("taskReviews", []), list)
+                                   and all(isinstance(x, dict) for x in e.get("taskReviews", [])) for e in r.get(HEARING_HISTORY, []))
+                           for r in hearings), "LEDGER_INVALID")
+            entries = [(r, e) for r in hearings for e in r.get(HEARING_HISTORY, [])]
+            changes = [(r, e) for r, e in entries if e.get("key") == relation["changeKey"]]
+            import_require(len(changes) <= 1, "IMPORT_CONFLICT")
+            import_require(bool(changes), "HEARING_NOT_FOUND")
+            row, entry = changes[0]
+            import_require(entry is row[HEARING_HISTORY][-1] and entry.get("action") in ("reschedule", "cancel")
+                           and entry.get("confirmedBy") == "user", "HEARING_NOT_WRITABLE")
+            all_reviews = [(e, review) for _, e in entries for review in e.get("taskReviews", [])
+                           if review.get("reviewKey") == relation["reviewKey"]]
+            import_require(len(all_reviews) == 1, "IMPORT_CONFLICT")
+            saved_entry, review = all_reviews[0]
+            task_reviews = [x for x in entry.get("taskReviews", []) if x.get("taskId") == request["taskId"]]
+            import_require(saved_entry is entry and task_reviews and task_reviews[-1] is review
+                           and review.get("decision") == "needs-adjustment" and review.get("confirmedBy") == "user"
+                           and review.get("taskFingerprint") == request["taskFingerprint"], "HEARING_NOT_WRITABLE")
+        def normalized(value):
+            return value.isoformat() if isinstance(value, (datetime.date, datetime.datetime)) else value
+        previous = {"deadline": normalized(task.get("截止日期")), "owner": normalized(task.get("负责人"))}
+        import_require(all(value is None or isinstance(value, str) for value in previous.values()), "LEDGER_INVALID")
+        next_values = {**previous, **fields}
+        import_require(any(previous[k] != fields[k] for k in fields))
+        before = copy.deepcopy(data)
+        for key, value in fields.items():
+            task[{"deadline": "截止日期", "owner": "负责人"}[key]] = value
+        resulting = hearing_task_fingerprint(task)
+        task.setdefault("调整历史", []).append({"adjustmentKey": request["adjustmentKey"], "fields": fields,
+            "previous": previous, "next": next_values, "taskFingerprint": request["taskFingerprint"],
+            "resultingFingerprint": resulting, "hearingReview": relation, "note": request["note"],
+            "confirmedBy": "user", "date": TODAY.isoformat(), "previousRevision": revision})
+        with import_safe_targets(ledger) as targets:
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                import_require(hashlib.sha256(stream.read()).hexdigest() == revision, "REVISION_CONFLICT")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                synced = commit_write(ledger, data, "user", "确认调整任务", request["taskId"], view_fds=targets)
+        updated = ledger.read_bytes()
+        stored = yaml.safe_load(updated)
+        import_require(stored == data and all(stored.get(k) == before.get(k) for k in ("法定期限", "案件时间线", "开庭与听证")), "WRITE_MISMATCH")
+        import_require([t for t in stored["任务"] if t.get("id") != request["taskId"]] ==
+                       [t for t in before["任务"] if t.get("id") != request["taskId"]], "WRITE_MISMATCH")
+        return {"status": "changed", "taskId": request["taskId"], "adjustmentKey": request["adjustmentKey"],
+                "previousFingerprint": request["taskFingerprint"], "resultingFingerprint": resulting,
+                "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": synced}
+
+
+def cmd_update_task_details(root):
+    try:
+        raw = sys.stdin.buffer.read(65537)
+        import_require(len(raw) <= 65536)
+        result = import_update_task_details(root, json.loads(raw, object_pairs_hook=import_json_object))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        print(json.dumps({"code": "INVALID_REQUEST"}), file=sys.stderr)
+        return 1
+    except ImportErrorCode as error:
+        print(json.dumps({"code": error.code}), file=sys.stderr)
+        return 1
+    except (Exception, SystemExit):
+        print(json.dumps({"code": "IMPORT_FAILED"}), file=sys.stderr)
+        return 1
+    print(json.dumps(result))
+    return 0
+
+
 def cmd_review_hearing_task(root):
     try:
         raw = sys.stdin.buffer.read(65537)
@@ -2588,6 +2724,8 @@ def cmd_set_fields(root, case_id, args):
         die("邮寄跟踪请用 add-mailing/set-mailing；禁止 set-fields 整表替换")
     with case_lock(path):
         data = load_case(path)
+        if "任务" in patch and any(row.get("调整历史") for row in data.get("任务") or []):
+            die("已有任务调整历史，禁止 set-fields 整表替换任务")
         if "开庭与听证" in patch and any(row.get(HEARING_HISTORY) for row in data.get("开庭与听证") or []):
             die("已有庭期变更历史，请用 change-hearing，禁止整表替换")
         if data.get("案件基本信息", {}).get("生命周期状态") == CLOSED and args.actor != "user":
@@ -2701,6 +2839,8 @@ def main():
     sp.add_argument("--root", required=True, dest="import_root")
     sp = sub.add_parser("review-hearing-task", help="从标准输入确认复核庭期待办")
     sp.add_argument("--root", required=True, dest="import_root")
+    sp = sub.add_parser("update-task-details", help="从标准输入确认调整待办字段")
+    sp.add_argument("--root", required=True, dest="import_root")
     sub.add_parser("list", help="全部案件摘要")
     sp = sub.add_parser("add-task", help="新增任务"); common(sp)
     sp.add_argument("title", metavar="标题")
@@ -2784,6 +2924,8 @@ def main():
         raise SystemExit(cmd_change_hearing(args.import_root))
     if args.cmd == "review-hearing-task":
         raise SystemExit(cmd_review_hearing_task(args.import_root))
+    if args.cmd == "update-task-details":
+        raise SystemExit(cmd_update_task_details(args.import_root))
     root = find_root(args.root)
     table = {"show": cmd_show, "list": cmd_list, "add-task": cmd_add_task,
              "set-status": cmd_set_status, "add-deadline": cmd_add_deadline,

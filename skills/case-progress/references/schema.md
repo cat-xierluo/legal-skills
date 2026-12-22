@@ -181,6 +181,14 @@ const fingerprint = createHash('sha256').update(JSON.stringify(values), 'utf8').
 
 复核以 `{reviewKey, taskId, taskFingerprint, decision, note, confirmedBy: 'user', date, previousRevision}` 追加到该变更的 `taskReviews`；保留旧记录，**不更改任务、任务状态或期限**。任务变化后旧指纹不代表当前确认，可用新键和新指纹重新确认。同一 `reviewKey` 与同一变更、任务、指纹、决定和备注重试返回 `existing` 且不写台账；内容冲突返回 `IMPORT_CONFLICT`。成功返回 `status`（`recorded` 或 `existing`）、`changeKey`、`taskId`、`taskFingerprint`、`reviewKey`、`contentRevision`、`viewsSynced`；重试会尝试恢复派生视图。旧修订或指纹不匹配返回 `REVISION_CONFLICT`，不存在的变更或任务返回 `HEARING_NOT_FOUND` 或 `TASK_NOT_FOUND`，旧变更/不适用变更返回 `HEARING_NOT_WRITABLE`，重复任务 ID 或不可复核状态返回 `TASK_NOT_WRITABLE`，其他错误沿用现有接口。收到 `WRITE_MISMATCH` 时先对账，不盲目重试不同键。
 
+**人工确认调整待办字段。** 向 `case_store.py update-task-details --root <绝对案库>` 的标准输入发送 JSON，必须且只能包含 `directory`、`expectedRevision`、`taskId`、`taskFingerprint`、`adjustmentKey`、`fields`、`note`、`hearingReview`、`confirmed`。修订、指纹和幂等键为 64 位小写十六进制；指纹算法同上；`confirmed` 必须为 true。`fields` 非空，只能包含 `deadline` 和 `owner`：截止日期为有效 `YYYY-MM-DD` 或 null，负责人为 1–80 字符、无首尾空白或控制字符的字符串或 null；不传字段保留原值，显式 null 清空，至少一项实际变化。`note` 为 0–500 字符字符串。旧的月级日期在未选择时保持原值。
+
+`hearingReview` 可以为 null；如提供则必须是 `{changeKey, reviewKey}`，两个键均为 64 位小写十六进制，须指向当前该庭期最新的用户确认改期或取消记录，以及该变更下此任务最新的、唯一键对应的 `needs-adjustment` 用户复核；复核指纹必须与当前任务一致。普通待办可不关联复核；不得据名称或日期推断关联。
+
+目标任务行追加 `调整历史`，每项包括 `{adjustmentKey, fields, previous, next, taskFingerprint, resultingFingerprint, hearingReview, note, confirmedBy, date, previousRevision}`。`previous` 和 `next` 均为 `{deadline, owner}`，日期按 ISO 字符串记录，未选择字段保留实际原值；`confirmedBy` 为 `user`。不改变任务状态、材料、其他行、法定期限或时间线。存在调整历史时禁止 `set-fields` 整体替换任务列表，旧专用命令仍可操作并保留历史。
+
+成功返回 `status`（`changed` 或 `existing`）、`taskId`、`adjustmentKey`、`previousFingerprint`、`resultingFingerprint`、`contentRevision`、`viewsSynced`。同键、同任务、字段、备注、指纹和复核关系重试返回 `existing`，不写台账并尝试修复已有视图；同键不同内容返回 `IMPORT_CONFLICT`。旧版本或指纹返回 `REVISION_CONFLICT`；任务不存在返回 `TASK_NOT_FOUND`，重复 ID 或不可操作状态返回 `TASK_NOT_WRITABLE`；闭案返回 `CASE_CLOSED`；缺失庭期变更返回 `HEARING_NOT_FOUND`，失效复核关系返回 `HEARING_NOT_WRITABLE`，重复复核键返回 `IMPORT_CONFLICT`。非法输入或无实际变化返回 `INVALID_REQUEST`。其他安全路径及写后回读错误沿用已有接口。接到未知回执可用原键和原请求重试；`WRITE_MISMATCH` 先对账。
+
 ### 2.6 案件时间线（list）
 
 | 字段 | 类型 | 必填 | 说明 | 消费者 |
