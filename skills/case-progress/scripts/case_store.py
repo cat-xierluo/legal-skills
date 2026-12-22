@@ -816,9 +816,10 @@ def latest_task_adjustment_key(task):
     import_require(isinstance(history, list) and all(isinstance(entry, dict) for entry in history), "LEDGER_INVALID")
     if not history:
         return None
-    key = history[-1].get("adjustmentKey")
-    import_require(isinstance(key, str) and re.fullmatch(r"[0-9a-f]{64}", key) is not None, "LEDGER_INVALID")
-    return key
+    keys = [entry.get("adjustmentKey") for entry in history]
+    import_require(all(isinstance(key, str) and re.fullmatch(r"[0-9a-f]{64}", key) is not None for key in keys)
+                   and len(set(keys)) == len(keys), "LEDGER_INVALID")
+    return keys[-1]
 
 
 def import_review_hearing_task(root, request):
@@ -958,6 +959,7 @@ def import_update_task_details(root, request):
         errors, _ = validate_data(data, case_id)
         import_require(not errors, "LEDGER_INVALID")
         import_require(hearing_task_fingerprint(task) == request["taskFingerprint"], "REVISION_CONFLICT")
+        adjustment_version = latest_task_adjustment_key(task)
         if relation is not None:
             hearings = data.get("开庭与听证", [])
             import_require(isinstance(hearings, list) and all(isinstance(r, dict) and isinstance(r.get(HEARING_HISTORY, []), list)
@@ -979,7 +981,7 @@ def import_update_task_details(root, request):
             import_require(saved_entry is entry and task_reviews and task_reviews[-1] is review
                            and review.get("decision") == "needs-adjustment" and review.get("confirmedBy") == "user"
                            and review.get("taskFingerprint") == request["taskFingerprint"]
-                           and review.get("taskAdjustmentKey") == latest_task_adjustment_key(task), "HEARING_NOT_WRITABLE")
+                           and review.get("taskAdjustmentKey") == adjustment_version, "HEARING_NOT_WRITABLE")
         def normalized(value):
             return value.isoformat() if isinstance(value, (datetime.date, datetime.datetime)) else value
         previous = {"deadline": normalized(task.get("截止日期")), "owner": normalized(task.get("负责人"))}

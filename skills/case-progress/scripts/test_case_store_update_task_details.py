@@ -131,6 +131,13 @@ class AdjustmentTests(unittest.TestCase):
         self.f.call(self.f.request(action='cancel', locator='2026-12-29|开庭|2', hearing={}, basis=None, key='e'*64))
         self.reject(self.req(adjustmentKey='b'*64, hearingReview=relation, fields={'owner':'B'}), 'HEARING_NOT_WRITABLE')
 
+    def test_duplicate_adjustment_sequence_refuses_new_write(self):
+        self.assertEqual(self.call(self.req())['status'], 'changed')
+        data = self.f.data()
+        data['任务'][0]['调整历史'].append(copy.deepcopy(data['任务'][0]['调整历史'][0]))
+        self.save(data)
+        self.reject(self.req(adjustmentKey='b'*64, fields={'owner':'B'}), 'LEDGER_INVALID')
+
     def test_restored_fields_cannot_reactivate_prior_hearing_review(self):
         self.f.call(self.f.request(basis=None))
         relation = self.review()
