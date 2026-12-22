@@ -169,17 +169,18 @@
 
 **庭期变更后的逐项待办复核。** 用户逐条确认后，向 `case_store.py review-hearing-task --root <绝对案库>` 发送 stdin JSON；字段必须且只能为 `directory`、`expectedRevision`、`changeKey`、`taskId`、`taskFingerprint`、`reviewKey`、`decision`、`note`、`confirmed`。其中 `expectedRevision`、`changeKey`、`taskFingerprint`、`reviewKey` 均为 64 位小写十六进制；`changeKey` 指向唯一、由用户确认的该庭期最新一条 `reschedule` 或 `cancel` 历史，`taskId` 精确指向唯一 `todo` 或 `in_progress` 任务。`decision` 为 `keep` 或 `needs-adjustment`，`note` 为 0–500 个 Unicode 字符的字符串，需调整时须含非空白字符；`confirmed` 必须为 true。律师可选择任何符合条件的待办，不按标题或日期推断关联。
 
-`taskFingerprint` 是以下数组紧凑 JSON（UTF-8，Unicode 原样输出，无额外空格）的 SHA-256：`[id, 名称, 状态, 截止日期, 负责人, 关联文件, 描述, 优先级, source, 导入来源.key, 导入来源.path, 导入来源.fingerprint, 导入来源.sha256, 导入来源.page]`。前 13 项字符串逐字保留，日期或日期时间转 ISO 字符串，其他类型为 null；最后一项仅为 1 至 9007199254740991 的安全整数（含值相同的整数型浮点数，如 YAML 的 2.0），统一按整数编码，否则为 null。调用方应基于读取台账时得到的相同日期语义先转 ISO 字符串。JavaScript 使用 `JSON.stringify` 和 UTF-8 SHA-256；以下对已将日期转换为 ISO 字符串的任务同构：
+`taskFingerprint` 是以下数组紧凑 JSON（UTF-8，Unicode 原样输出，无额外空格）的 SHA-256：`[id, 名称, 状态, 截止日期, 负责人, 关联文件, 描述, 优先级, source, 导入来源.key, 导入来源.path, 导入来源.fingerprint, 导入来源.sha256, 导入来源.page]`。前 13 项字符串逐字保留，日期或日期时间转 ISO 字符串，其他类型为 null；最后一项仅为 1 至 9007199254740991 的安全整数（含值相同的整数型浮点数，如 YAML 的 2.0），统一按整数编码，否则为 null。调用方应基于读取台账时得到的相同日期语义先转 ISO 字符串。如任务已有合法的 `任务版本`（64 位小写十六进制），在数组末尾追加该字符串；已进入庭期复核或调整历史的任务实际字段变化时，共用写入路径推进该版本，含旧版状态命令及允许的整表写入。未变更的任务不推进版本。JavaScript 使用 `JSON.stringify` 和 UTF-8 SHA-256；以下对已将日期转换为 ISO 字符串的任务同构：
 
 ```js
 const src = task['导入来源'] && typeof task['导入来源'] === 'object' && !Array.isArray(task['导入来源']) ? task['导入来源'] : {};
 const fields = ['id','名称','状态','截止日期','负责人','关联文件','描述','优先级','source'];
 const values = [...fields.map(k => task[k]), src.key, src.path, src.fingerprint, src.sha256].map(v => typeof v === 'string' ? v : null);
 values.push(Number.isSafeInteger(src.page) && src.page > 0 ? src.page : null);
+if (typeof task['任务版本'] === 'string' && /^[a-f0-9]{64}$/.test(task['任务版本'])) values.push(task['任务版本']);
 const fingerprint = createHash('sha256').update(JSON.stringify(values), 'utf8').digest('hex');
 ```
 
-复核以 `{reviewKey, taskId, taskFingerprint, decision, note, confirmedBy: 'user', date, previousRevision}` 追加到该变更的 `taskReviews`；保留旧记录，**不更改任务、任务状态或期限**。任务变化后旧指纹不代表当前确认，可用新键和新指纹重新确认。同一 `reviewKey` 与同一变更、任务、指纹、决定和备注重试返回 `existing` 且不写台账；内容冲突返回 `IMPORT_CONFLICT`。成功返回 `status`（`recorded` 或 `existing`）、`changeKey`、`taskId`、`taskFingerprint`、`reviewKey`、`contentRevision`、`viewsSynced`；重试会尝试恢复派生视图。旧修订或指纹不匹配返回 `REVISION_CONFLICT`，不存在的变更或任务返回 `HEARING_NOT_FOUND` 或 `TASK_NOT_FOUND`，旧变更/不适用变更返回 `HEARING_NOT_WRITABLE`，重复任务 ID 或不可复核状态返回 `TASK_NOT_WRITABLE`，其他错误沿用现有接口。收到 `WRITE_MISMATCH` 时先对账，不盲目重试不同键。
+复核以 `{reviewKey, taskId, taskFingerprint, decision, note, confirmedBy: 'user', date, previousRevision, taskAdjustmentKey}` 追加到该变更的 `taskReviews`；保留旧记录，**不更改任务、任务状态或期限**。任务变化后旧指纹不代表当前确认，可用新键和新指纹重新确认。taskAdjustmentKey 固定复核时的最近调整键（没有调整时为 null）；复核须与当前最近调整键一致，即使字段改回原值也必须重新复核。旧复核缺该字段按 null 解释。同一 `reviewKey` 与同一变更、任务、指纹、决定和备注重试返回 `existing` 且不写台账；内容冲突返回 `IMPORT_CONFLICT`。成功返回 `status`（`recorded` 或 `existing`）、`changeKey`、`taskId`、`taskFingerprint`、`reviewKey`、`contentRevision`、`viewsSynced`；重试会尝试恢复派生视图。旧修订或指纹不匹配返回 `REVISION_CONFLICT`，不存在的变更或任务返回 `HEARING_NOT_FOUND` 或 `TASK_NOT_FOUND`，旧变更/不适用变更返回 `HEARING_NOT_WRITABLE`，重复任务 ID 或不可复核状态返回 `TASK_NOT_WRITABLE`，其他错误沿用现有接口。收到 `WRITE_MISMATCH` 时先对账，不盲目重试不同键。
 
 **人工确认调整待办字段。** 向 `case_store.py update-task-details --root <绝对案库>` 的标准输入发送 JSON，必须且只能包含 `directory`、`expectedRevision`、`taskId`、`taskFingerprint`、`adjustmentKey`、`fields`、`note`、`hearingReview`、`confirmed`。修订、指纹和幂等键为 64 位小写十六进制；指纹算法同上；`confirmed` 必须为 true。`fields` 非空，只能包含 `deadline` 和 `owner`：截止日期为有效 `YYYY-MM-DD` 或 null，负责人为 1–80 字符、无首尾空白或控制字符的字符串或 null；不传字段保留原值，显式 null 清空，至少一项实际变化。`note` 为 0–500 字符字符串。旧的月级日期在未选择时保持原值。
 

@@ -131,6 +131,53 @@ class AdjustmentTests(unittest.TestCase):
         self.f.call(self.f.request(action='cancel', locator='2026-12-29|开庭|2', hearing={}, basis=None, key='e'*64))
         self.reject(self.req(adjustmentKey='b'*64, hearingReview=relation, fields={'owner':'B'}), 'HEARING_NOT_WRITABLE')
 
+    def test_legacy_status_and_set_fields_return_to_previous_values_do_not_revive_review(self):
+        self.f.call(self.f.request(basis=None))
+        relation = self.review()
+        old = self.req()
+        task_id = old['taskId']
+        for status in ('in_progress', 'todo'):
+            process = subprocess.run([sys.executable, '-B', str(SCRIPT), '--root', str(self.f.root),
+                'set-status', self.f.case_id, task_id, status, '--actor', 'user'], capture_output=True, text=True, timeout=20)
+            self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertNotEqual(self.req()['taskFingerprint'], old['taskFingerprint'])
+        self.reject(self.req(hearingReview=relation), 'HEARING_NOT_WRITABLE')
+        relation = self.review(key='2'*64)
+        before = self.req()
+        original = self.f.data()['任务'][0]['负责人']
+        for owner in ('临时承办', original):
+            data = self.f.data()
+            data['任务'][0]['负责人'] = owner
+            payload = json.dumps({'任务': data['任务']}, ensure_ascii=False, default=str)
+            process = subprocess.run([sys.executable, '-B', str(SCRIPT), '--root', str(self.f.root),
+                'set-fields', self.f.case_id, payload, '--actor', 'user'], capture_output=True, text=True, timeout=20)
+            self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertNotEqual(self.req()['taskFingerprint'], before['taskFingerprint'])
+        self.reject(self.req(hearingReview=relation), 'HEARING_NOT_WRITABLE')
+
+    def test_duplicate_adjustment_sequence_refuses_new_write(self):
+        self.assertEqual(self.call(self.req())['status'], 'changed')
+        data = self.f.data()
+        data['任务'][0]['调整历史'].append(copy.deepcopy(data['任务'][0]['调整历史'][0]))
+        self.save(data)
+        self.reject(self.req(adjustmentKey='b'*64, fields={'owner':'B'}), 'LEDGER_INVALID')
+
+    def test_restored_fields_cannot_reactivate_prior_hearing_review(self):
+        self.f.call(self.f.request(basis=None))
+        relation = self.review()
+        original = self.f.data()['任务'][0]['截止日期']
+        original = original.isoformat() if hasattr(original, 'isoformat') else original
+        first = self.req(hearingReview=relation, fields={'deadline':'2027-01-02'})
+        self.assertEqual(self.call(first)['status'], 'changed')
+        self.assertEqual(self.call(self.req(adjustmentKey='b'*64, fields={'deadline':original}))['status'], 'changed')
+        self.assertNotEqual(self.req()['taskFingerprint'], first['taskFingerprint'])
+        self.reject(self.req(adjustmentKey='c'*64, hearingReview=relation, fields={'owner':'B'}), 'HEARING_NOT_WRITABLE')
+        latest = self.review(key='2'*64)
+        record = self.f.data()['开庭与听证'][2]['变更历史'][-1]['taskReviews'][-1]
+        self.assertEqual(record['taskAdjustmentKey'], 'b'*64)
+        self.assertEqual(self.call(self.req(adjustmentKey='c'*64, hearingReview=latest, fields={'owner':'B'}))['status'], 'changed')
+        self.assertEqual(self.call(first)['status'], 'existing')
+
     def test_two_cases_and_set_fields_protection(self):
         other = self.f.root/'261208-B 合成二案'
         shutil.copytree(self.f.case, other)

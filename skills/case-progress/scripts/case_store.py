@@ -37,6 +37,7 @@ import contextlib
 import datetime
 import fcntl
 import hashlib
+import secrets
 import io
 import json
 import os
@@ -212,6 +213,8 @@ def validate_data(data, case_id):
     ids = set()
     for t in data.get("任务") or []:
         tid = t.get("id")
+        if "任务版本" in t and not (isinstance(t["任务版本"], str) and re.fullmatch(r"[0-9a-f]{64}", t["任务版本"])):
+            errs.append("任务版本格式非法")
         if not tid:
             errs.append("任务行缺 id")
         elif tid in ids:
@@ -284,6 +287,7 @@ def commit_write(path, data, actor, action, detail, *, view_fds=None):
     errs, warns = validate_data(data, (data.get("meta") or {}).get("案件短码") or "?")
     if errs:
         die("写入被 schema 校验拦截：\n  - " + "\n  - ".join(errs))
+    advance_tracked_task_versions(path, data, action, view_fds=view_fds)
     data.setdefault("同步", {})["最后同步时间"] = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     data.setdefault("更新历史", []).append({
         "日期": TODAY.isoformat(),
@@ -799,7 +803,7 @@ def import_change_hearing(root, request):
                 "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": views_synced}
 
 
-def hearing_task_fingerprint(task):
+def hearing_task_fingerprint(task, *, include_version=True):
     """Canonical task snapshot shared with callers; never derive associations."""
     source = task.get("导入来源")
     source = source if isinstance(source, dict) else {}
@@ -808,7 +812,72 @@ def hearing_task_fingerprint(task):
     values = [v.isoformat() if isinstance(v, (datetime.date, datetime.datetime)) else v if isinstance(v, str) else None for v in values]
     page = source.get("page")
     values.append(int(page) if type(page) in (int, float) and 1 <= page <= 9007199254740991 and page == int(page) else None)
+    version = task.get("任务版本")
+    if include_version and isinstance(version, str) and re.fullmatch(r"[0-9a-f]{64}", version):
+        values.append(version)
     return hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def tracked_task_ids(data):
+    tracked = set()
+    for hearing in data.get("开庭与听证") or []:
+        if not isinstance(hearing, dict) or not isinstance(hearing.get(HEARING_HISTORY), list):
+            continue
+        for change in hearing[HEARING_HISTORY]:
+            if not isinstance(change, dict) or not isinstance(change.get("taskReviews"), list):
+                continue
+            for review in change["taskReviews"]:
+                if isinstance(review, dict) and isinstance(review.get("taskId"), str):
+                    tracked.add(review["taskId"])
+    return tracked
+
+
+def advance_tracked_task_versions(path, data, action, *, view_fds=None):
+    """Stamp actual changes to tracked tasks, including legacy status and list writers."""
+    if not path.exists():
+        return
+    if view_fds is not None and path in view_fds:
+        with os.fdopen(os.dup(view_fds[path]), "rb") as stream:
+            stream.seek(0)
+            previous = yaml.safe_load(stream.read())
+    else:
+        previous = load_case(path)
+    tracked = tracked_task_ids(previous) | tracked_task_ids(data)
+    before = {}
+    for row in previous.get("任务") or []:
+        if isinstance(row, dict) and isinstance(row.get("id"), str):
+            before.setdefault(row["id"], []).append(row)
+    for task in data.get("任务") or []:
+        key = task.get("id")
+        old_rows = before.get(key, [])
+        old = old_rows[0] if len(old_rows) == 1 else None
+        if key not in tracked and not task.get("调整历史") and not task.get("任务版本") and not (old and old.get("任务版本")):
+            continue
+        if old is not None and hearing_task_fingerprint(old, include_version=False) == hearing_task_fingerprint(task, include_version=False):
+            if "任务版本" in old:
+                task["任务版本"] = old["任务版本"]
+            else:
+                task.pop("任务版本", None)
+            continue
+        # The confirmed adjustment command already bound its resulting
+        # fingerprint to its own immutable adjustment key.
+        history = task.get("调整历史") or []
+        if (action == "确认调整任务" and history
+                and history[-1].get("adjustmentKey") == task.get("任务版本")
+                and history[-1].get("resultingFingerprint") == hearing_task_fingerprint(task)):
+            continue
+        task["任务版本"] = secrets.token_hex(32)
+
+
+def latest_task_adjustment_key(task):
+    history = task.get("调整历史", [])
+    import_require(isinstance(history, list) and all(isinstance(entry, dict) for entry in history), "LEDGER_INVALID")
+    if not history:
+        return None
+    keys = [entry.get("adjustmentKey") for entry in history]
+    import_require(all(isinstance(key, str) and re.fullmatch(r"[0-9a-f]{64}", key) is not None for key in keys)
+                   and len(set(keys)) == len(keys), "LEDGER_INVALID")
+    return keys[-1]
 
 
 def import_review_hearing_task(root, request):
@@ -868,7 +937,7 @@ def import_review_hearing_task(root, request):
         import_require(not errors, "LEDGER_INVALID")
         import_require(hearing_task_fingerprint(matches[0]) == request["taskFingerprint"], "REVISION_CONFLICT")
         before = copy.deepcopy(data)
-        entry.setdefault("taskReviews", []).append({"reviewKey": request["reviewKey"], "taskId": request["taskId"], "taskFingerprint": request["taskFingerprint"], "decision": request["decision"], "note": note, "confirmedBy": "user", "date": TODAY.isoformat(), "previousRevision": revision})
+        entry.setdefault("taskReviews", []).append({"reviewKey": request["reviewKey"], "taskId": request["taskId"], "taskFingerprint": request["taskFingerprint"], "decision": request["decision"], "note": note, "confirmedBy": "user", "date": TODAY.isoformat(), "previousRevision": revision, "taskAdjustmentKey": latest_task_adjustment_key(matches[0])})
         with import_safe_targets(ledger) as targets:
             import_validate_targets(targets)
             with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
@@ -948,6 +1017,7 @@ def import_update_task_details(root, request):
         errors, _ = validate_data(data, case_id)
         import_require(not errors, "LEDGER_INVALID")
         import_require(hearing_task_fingerprint(task) == request["taskFingerprint"], "REVISION_CONFLICT")
+        adjustment_version = latest_task_adjustment_key(task)
         if relation is not None:
             hearings = data.get("开庭与听证", [])
             import_require(isinstance(hearings, list) and all(isinstance(r, dict) and isinstance(r.get(HEARING_HISTORY, []), list)
@@ -968,7 +1038,8 @@ def import_update_task_details(root, request):
             task_reviews = [x for x in entry.get("taskReviews", []) if x.get("taskId") == request["taskId"]]
             import_require(saved_entry is entry and task_reviews and task_reviews[-1] is review
                            and review.get("decision") == "needs-adjustment" and review.get("confirmedBy") == "user"
-                           and review.get("taskFingerprint") == request["taskFingerprint"], "HEARING_NOT_WRITABLE")
+                           and review.get("taskFingerprint") == request["taskFingerprint"]
+                           and review.get("taskAdjustmentKey") == adjustment_version, "HEARING_NOT_WRITABLE")
         def normalized(value):
             return value.isoformat() if isinstance(value, (datetime.date, datetime.datetime)) else value
         previous = {"deadline": normalized(task.get("截止日期")), "owner": normalized(task.get("负责人"))}
@@ -978,6 +1049,7 @@ def import_update_task_details(root, request):
         before = copy.deepcopy(data)
         for key, value in fields.items():
             task[{"deadline": "截止日期", "owner": "负责人"}[key]] = value
+        task["任务版本"] = request["adjustmentKey"]
         resulting = hearing_task_fingerprint(task)
         task.setdefault("调整历史", []).append({"adjustmentKey": request["adjustmentKey"], "fields": fields,
             "previous": previous, "next": next_values, "taskFingerprint": request["taskFingerprint"],
