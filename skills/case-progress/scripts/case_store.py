@@ -292,9 +292,10 @@ def commit_write(path, data, actor, action, detail, *, view_fds=None):
         "细节": detail,
     })
     atomic_write(path, data)
-    _refresh_views(path, data, (data.get("meta") or {}).get("案件短码") or "?", view_fds=view_fds)
+    views_synced = _refresh_views(path, data, (data.get("meta") or {}).get("案件短码") or "?", view_fds=view_fds)
     for w in warns:
         print(f"⚠️ {w}")
+    return views_synced
 
 
 # ---------------------------------------------------------------------------
@@ -721,8 +722,17 @@ def import_change_hearing(root, request):
         current_revision = hashlib.sha256(raw).hexdigest()
         if found:
             import_require(found[0][1].get("fingerprint") == fingerprint, "IMPORT_CONFLICT")
+            try:
+                with import_safe_targets(ledger) as targets:
+                    import_validate_targets(targets)
+                    with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                        import_require(hashlib.sha256(stream.read()).hexdigest() == current_revision, "REVISION_CONFLICT")
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        views_synced = _refresh_views(ledger, data, case_id, view_fds=targets)
+            except (OSError, ImportErrorCode):
+                views_synced = False
             return {"status": "existing", "action": action, "locator": hearing_locator(found[0][0]),
-                    "contentRevision": current_revision}
+                    "contentRevision": current_revision, "viewsSynced": views_synced}
         import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
         errors, _ = validate_data(data, case_id)
         import_require(not errors, "LEDGER_INVALID")
@@ -731,7 +741,8 @@ def import_change_hearing(root, request):
             basis_path = import_safe_file(case_dir, basis["relativePath"])
             import_require(basis_path not in (ledger, ledger.parent / "案件视图.md", ledger.parent / "案件视图.html"), "UNSAFE_PATH")
             import_require(import_file_hash(case_dir, basis["relativePath"]) == basis["sha256"], "SOURCE_CHANGED")
-        import_require(not any(entry.get("fingerprint") == fingerprint for _, entry in entries), "DUPLICATE_CANDIDATE")
+        if action == "add":
+            import_require(not any(entry.get("fingerprint") == fingerprint for _, entry in entries), "DUPLICATE_CANDIDATE")
         keys = [hearing_locator(row) for row in hearings]
         import_require(len(set(keys)) == len(keys), "HEARING_AMBIGUOUS")
         before = copy.deepcopy(data)
@@ -750,7 +761,7 @@ def import_change_hearing(root, request):
             matches = [row for row in hearings if hearing_locator(row) == locator]
             import_require(bool(matches), "HEARING_NOT_FOUND")
             target = matches[0]
-            import_require(target.get("状态") == "todo", "HEARING_NOT_WRITABLE")
+            import_require(target.get("状态") in (None, "", "todo"), "HEARING_NOT_WRITABLE")
             if kind is not None:
                 import_require(kind == target.get("类型"), "HEARING_TYPE_LOCKED")
             previous = {key: target.get(key).isoformat() if isinstance(target.get(key), (datetime.date, datetime.datetime))
@@ -759,6 +770,7 @@ def import_change_hearing(root, request):
                 target.update(hearing)
                 import_require(str(target.get("日期")) != previous["日期"] or target.get("时间") != previous["时间"])
                 target["来源文件"] = basis["relativePath"] if basis else None
+                target["状态"] = "todo"
                 target["source"] = "user"
                 import_require(sum(hearing_locator(row) == hearing_locator(target) for row in hearings) == 1, "HEARING_AMBIGUOUS")
             else:
@@ -775,14 +787,14 @@ def import_change_hearing(root, request):
             with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
                 import_require(hashlib.sha256(stream.read()).hexdigest() == current_revision, "REVISION_CONFLICT")
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                commit_write(ledger, data, "user", "确认变更庭期", f"{action} {locator or ''}", view_fds=targets)
+                views_synced = commit_write(ledger, data, "user", "确认变更庭期", f"{action} {locator or ''}", view_fds=targets)
         updated = ledger.read_bytes()
         stored = yaml.safe_load(updated)
         import_require(stored == data, "WRITE_MISMATCH")
         for section in ("任务", "法定期限", "案件时间线"):
             import_require(stored.get(section) == before.get(section), "WRITE_MISMATCH")
         return {"status": "changed", "action": action, "locator": hearing_locator(target),
-                "contentRevision": hashlib.sha256(updated).hexdigest()}
+                "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": views_synced}
 
 
 def cmd_change_hearing(root):
@@ -1946,6 +1958,8 @@ def _refresh_views(path, data, case_id, *, view_fds=None):
                     stream.write(content)
     except Exception as e:  # noqa: BLE001
         print(f"⚠️ 视图刷新失败（不影响写入）：{e}", file=sys.stderr)
+        return False
+    return True
 
 
 def cmd_report(root, case_id, args):

@@ -2,6 +2,8 @@
 import concurrent.futures
 import copy
 import hashlib
+import importlib.util
+from unittest.mock import patch
 import json
 from pathlib import Path
 import re
@@ -96,7 +98,7 @@ class ChangeHearingTests(unittest.TestCase):
         expected = self.revision()
         result = self.call(self.request())
         self.assertEqual(result, {"status": "changed", "action": "reschedule",
-                                  "locator": "2026-12-29|开庭|2", "contentRevision": self.revision()})
+                                  "locator": "2026-12-29|开庭|2", "contentRevision": self.revision(), "viewsSynced": True})
         after = self.data()
         for section in set(before) - {"开庭与听证", "同步", "更新历史"}:
             self.assertEqual(after[section], before[section])
@@ -125,7 +127,7 @@ class ChangeHearingTests(unittest.TestCase):
         before = self.ledger.read_bytes()
         again = self.call(self.request(expected=first["contentRevision"]))
         self.assertEqual(again, {"status": "existing", "action": "reschedule", "locator": "2026-12-29|开庭|2",
-                                 "contentRevision": first["contentRevision"]})
+                                 "contentRevision": first["contentRevision"], "viewsSynced": True})
         self.assertEqual(self.ledger.read_bytes(), before)
         conflict = self.call({**self.request(expected=first["contentRevision"]), "hearing": {"日期": "2026-12-30"}})
         self.assertEqual(conflict, {"code": "IMPORT_CONFLICT"})
@@ -150,7 +152,7 @@ class ChangeHearingTests(unittest.TestCase):
                    "地点": "合成法院", "法庭": "第一法庭", "来源文件": "08 - 法院送达/传票.pdf"}
         result = self.call(self.request(action="add", locator=None, hearing=hearing))
         self.assertEqual(result, {"status": "changed", "action": "add", "locator": "2026-12-30|开庭|3",
-                                  "contentRevision": self.revision()})
+                                  "contentRevision": self.revision(), "viewsSynced": True})
         after = self.data()
         self.assertEqual(len(after["开庭与听证"]), 5)
         added = self.row("2026-12-30|开庭|3")
@@ -168,14 +170,14 @@ class ChangeHearingTests(unittest.TestCase):
         before = self.data()
         result = self.call(self.request(action="cancel", hearing={}))
         self.assertEqual(result, {"status": "changed", "action": "cancel", "locator": "2026-12-22|开庭|2",
-                                  "contentRevision": self.revision()})
+                                  "contentRevision": self.revision(), "viewsSynced": True})
         after = self.data()
         self.assertEqual(self.row("2026-12-22|开庭|2")["状态"], "cancelled")
         self.assertEqual(after["任务"], before["任务"])
         self.assertEqual(self.row("2026-12-22|开庭|1")["状态"], "todo")
         self.assertEqual(self.row("2026-12-22|开庭|2")["变更历史"][0]["previous"]["时间"], "14:00")
         self.rejected(self.request(action="cancel", hearing={}, key="f" * 64,
-                                   expected=result["contentRevision"]), "DUPLICATE_CANDIDATE")
+                                   expected=result["contentRevision"]), "HEARING_NOT_WRITABLE")
         self.rejected(self.request(action="cancel", locator="2026-12-20|开庭|1", hearing={}, key="9" * 64), "HEARING_NOT_WRITABLE")
 
     def test_basis_must_be_the_same_file_and_inside_the_case(self):
@@ -228,6 +230,41 @@ class ChangeHearingTests(unittest.TestCase):
         view = self.ledger.with_name("案件视图.md")
         view.write_text("旧视图", encoding="utf-8")
         self.assertEqual(self.call(self.request(action="cancel", hearing={}))["status"], "changed")
+        self.assertIn("已取消", view.read_text(encoding="utf-8"))
+
+    def test_legacy_missing_status_can_be_confirmed(self):
+        data = self.data()
+        del data["开庭与听证"][2]["状态"]
+        self.ledger.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        receipt = self.call(self.request())
+        row = self.row(receipt["locator"])
+        self.assertEqual(row["状态"], "todo")
+        self.assertIsNone(row["变更历史"][0]["previous"]["状态"])
+
+    def test_second_identical_reschedule_after_returning_is_allowed(self):
+        first = self.call(self.request(basis=None))
+        second = self.call(self.request(locator=first["locator"], hearing={"日期": "2026-12-22", "时间": "14:00"},
+                                       basis=None, key="a" * 64))
+        third = self.call(self.request(locator=second["locator"], basis=None, key="b" * 64))
+        self.assertEqual(third["status"], "changed")
+        self.assertEqual(len(self.row(third["locator"])["变更历史"]), 3)
+
+    def test_derivative_refresh_failure_is_reported_and_recoverable(self):
+        spec = importlib.util.spec_from_file_location("case_store", SCRIPT)
+        store = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(store)
+        view = self.ledger.with_name("案件视图.md")
+        view.write_text("旧视图", encoding="utf-8")
+        req = self.request(action="cancel", hearing={})
+        with patch.object(store, "render_md", side_effect=OSError("synthetic failure")):
+            receipt = store.import_change_hearing(self.root, req)
+        self.assertEqual(receipt["status"], "changed")
+        self.assertFalse(receipt["viewsSynced"])
+        saved = self.ledger.read_bytes()
+        again = self.call(req)
+        self.assertEqual(again["status"], "existing")
+        self.assertTrue(again["viewsSynced"])
+        self.assertEqual(saved, self.ledger.read_bytes())
         self.assertIn("已取消", view.read_text(encoding="utf-8"))
 
     def test_concurrent_changes_with_one_revision_admit_exactly_one(self):

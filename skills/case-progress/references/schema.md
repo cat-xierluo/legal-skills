@@ -165,7 +165,7 @@
 - `hearing` 为要写入的 `日期`、`时间`、`类型`、`地点`、`法庭`、`事项`、`来源文件` 子集，取消时须为空对象。改期不得改变类型，次序保持不变；另排在同类型内取下一个次序。
 - `basis` 可为空，或为 `{relativePath, sha256, page?}`，指向案内经核对的依据原件。写入确认前在锁内核对原件摘要。改期或另排的来源文件取自本次依据；没有依据时清空来源路径，之前的来源路径保留在历史中。
 
-成功只返回 `status`（`changed` 或 `existing`）、`action`、变更后的 `locator` 和当前 `contentRevision`。同键同内容重试返回 `existing` 且不写，同键不同内容返回 `IMPORT_CONFLICT`，同内容不同键返回 `DUPLICATE_CANDIDATE`。缺行返回 `HEARING_NOT_FOUND`，重号或改到已有行键返回 `HEARING_AMBIGUOUS`，非 `todo` 行返回 `HEARING_NOT_WRITABLE`，改类型返回 `HEARING_TYPE_LOCKED`，依据原件变化返回 `SOURCE_CHANGED`。待办、期限与时间线一律不动。
+成功只返回 `status`（`changed` 或 `existing`）、`action`、变更后的 `locator` 和当前 `contentRevision`，另以 `viewsSynced` 表示已有派生视图的刷新结果。同键同内容重试返回 `existing`，不改台账并重试视图刷新。同键不同内容返回 `IMPORT_CONFLICT`，另排的同内容不同键返回 `DUPLICATE_CANDIDATE`。缺行返回 `HEARING_NOT_FOUND`，重号或改到已有行键返回 `HEARING_AMBIGUOUS`，已进行、已取消或未知非空状态的行返回 `HEARING_NOT_WRITABLE`，旧卷缺状态的行须经用户明确确认才可变更，改类型返回 `HEARING_TYPE_LOCKED`，依据原件变化返回 `SOURCE_CHANGED`。待办、期限与时间线一律不动。
 
 ### 2.6 案件时间线（list）
 
