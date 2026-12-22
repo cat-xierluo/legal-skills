@@ -55,7 +55,7 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(before[k], after[k])
         self.assertEqual(before['开庭与听证'][:2] + before['开庭与听证'][3:], after['开庭与听证'][:2] + after['开庭与听证'][3:])
         review = after['开庭与听证'][2]['变更历史'][-1]['taskReviews'][0]
-        self.assertEqual(review, {**{k:req[k] for k in ('reviewKey','taskId','taskFingerprint','decision','note')}, 'confirmedBy':'user', 'date':store.TODAY.isoformat(), 'previousRevision':req['expectedRevision']})
+        self.assertEqual(review, {**{k:req[k] for k in ('reviewKey','taskId','taskFingerprint','decision','note')}, 'confirmedBy':'user', 'date':store.TODAY.isoformat(), 'previousRevision':req['expectedRevision'], 'taskAdjustmentKey':None})
         saved = self.f.ledger.read_bytes()
         self.assertEqual(self.call(req), {**out, 'status':'existing'})
         self.assertEqual(saved, self.f.ledger.read_bytes())

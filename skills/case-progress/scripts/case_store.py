@@ -811,6 +811,16 @@ def hearing_task_fingerprint(task):
     return hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
+def latest_task_adjustment_key(task):
+    history = task.get("调整历史", [])
+    import_require(isinstance(history, list) and all(isinstance(entry, dict) for entry in history), "LEDGER_INVALID")
+    if not history:
+        return None
+    key = history[-1].get("adjustmentKey")
+    import_require(isinstance(key, str) and re.fullmatch(r"[0-9a-f]{64}", key) is not None, "LEDGER_INVALID")
+    return key
+
+
 def import_review_hearing_task(root, request):
     required = {"directory", "expectedRevision", "changeKey", "taskId", "taskFingerprint", "reviewKey", "decision", "note", "confirmed"}
     import_require(isinstance(request, dict) and set(request) == required and request["confirmed"] is True)
@@ -868,7 +878,7 @@ def import_review_hearing_task(root, request):
         import_require(not errors, "LEDGER_INVALID")
         import_require(hearing_task_fingerprint(matches[0]) == request["taskFingerprint"], "REVISION_CONFLICT")
         before = copy.deepcopy(data)
-        entry.setdefault("taskReviews", []).append({"reviewKey": request["reviewKey"], "taskId": request["taskId"], "taskFingerprint": request["taskFingerprint"], "decision": request["decision"], "note": note, "confirmedBy": "user", "date": TODAY.isoformat(), "previousRevision": revision})
+        entry.setdefault("taskReviews", []).append({"reviewKey": request["reviewKey"], "taskId": request["taskId"], "taskFingerprint": request["taskFingerprint"], "decision": request["decision"], "note": note, "confirmedBy": "user", "date": TODAY.isoformat(), "previousRevision": revision, "taskAdjustmentKey": latest_task_adjustment_key(matches[0])})
         with import_safe_targets(ledger) as targets:
             import_validate_targets(targets)
             with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
@@ -968,7 +978,8 @@ def import_update_task_details(root, request):
             task_reviews = [x for x in entry.get("taskReviews", []) if x.get("taskId") == request["taskId"]]
             import_require(saved_entry is entry and task_reviews and task_reviews[-1] is review
                            and review.get("decision") == "needs-adjustment" and review.get("confirmedBy") == "user"
-                           and review.get("taskFingerprint") == request["taskFingerprint"], "HEARING_NOT_WRITABLE")
+                           and review.get("taskFingerprint") == request["taskFingerprint"]
+                           and review.get("taskAdjustmentKey") == latest_task_adjustment_key(task), "HEARING_NOT_WRITABLE")
         def normalized(value):
             return value.isoformat() if isinstance(value, (datetime.date, datetime.datetime)) else value
         previous = {"deadline": normalized(task.get("截止日期")), "owner": normalized(task.get("负责人"))}

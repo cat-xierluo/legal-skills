@@ -131,6 +131,22 @@ class AdjustmentTests(unittest.TestCase):
         self.f.call(self.f.request(action='cancel', locator='2026-12-29|开庭|2', hearing={}, basis=None, key='e'*64))
         self.reject(self.req(adjustmentKey='b'*64, hearingReview=relation, fields={'owner':'B'}), 'HEARING_NOT_WRITABLE')
 
+    def test_restored_fields_cannot_reactivate_prior_hearing_review(self):
+        self.f.call(self.f.request(basis=None))
+        relation = self.review()
+        original = self.f.data()['任务'][0]['截止日期']
+        original = original.isoformat() if hasattr(original, 'isoformat') else original
+        first = self.req(hearingReview=relation, fields={'deadline':'2027-01-02'})
+        self.assertEqual(self.call(first)['status'], 'changed')
+        self.assertEqual(self.call(self.req(adjustmentKey='b'*64, fields={'deadline':original}))['status'], 'changed')
+        self.assertEqual(self.req()['taskFingerprint'], first['taskFingerprint'])
+        self.reject(self.req(adjustmentKey='c'*64, hearingReview=relation, fields={'owner':'B'}), 'HEARING_NOT_WRITABLE')
+        latest = self.review(key='2'*64)
+        record = self.f.data()['开庭与听证'][2]['变更历史'][-1]['taskReviews'][-1]
+        self.assertEqual(record['taskAdjustmentKey'], 'b'*64)
+        self.assertEqual(self.call(self.req(adjustmentKey='c'*64, hearingReview=latest, fields={'owner':'B'}))['status'], 'changed')
+        self.assertEqual(self.call(first)['status'], 'existing')
+
     def test_two_cases_and_set_fields_protection(self):
         other = self.f.root/'261208-B 合成二案'
         shutil.copytree(self.f.case, other)
