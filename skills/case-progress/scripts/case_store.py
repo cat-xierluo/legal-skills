@@ -799,6 +799,106 @@ def import_change_hearing(root, request):
                 "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": views_synced}
 
 
+def hearing_task_fingerprint(task):
+    """Canonical task snapshot shared with callers; never derive associations."""
+    source = task.get("导入来源")
+    source = source if isinstance(source, dict) else {}
+    values = [task.get(k) for k in ("id", "名称", "状态", "截止日期", "负责人", "关联文件", "描述", "优先级", "source")]
+    values += [source.get("key"), source.get("path"), source.get("fingerprint"), source.get("sha256")]
+    values = [v.isoformat() if isinstance(v, (datetime.date, datetime.datetime)) else v if isinstance(v, str) else None for v in values]
+    page = source.get("page")
+    values.append(int(page) if type(page) in (int, float) and 1 <= page <= 9007199254740991 and page == int(page) else None)
+    return hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def import_review_hearing_task(root, request):
+    required = {"directory", "expectedRevision", "changeKey", "taskId", "taskFingerprint", "reviewKey", "decision", "note", "confirmed"}
+    import_require(isinstance(request, dict) and set(request) == required and request["confirmed"] is True)
+    for key in ("expectedRevision", "changeKey", "taskFingerprint", "reviewKey"):
+        import_require(isinstance(request[key], str) and re.fullmatch(r"[0-9a-f]{64}", request[key]) is not None)
+    import_require(isinstance(request["taskId"], str) and bool(request["taskId"]))
+    import_require(request["decision"] in ("keep", "needs-adjustment"))
+    note = request["note"]
+    import_require(isinstance(note, str) and len(note) <= 500 and (request["decision"] != "needs-adjustment" or bool(note.strip())))
+    case_dir, ledger, case_id = import_location(root, request)
+    with case_lock(ledger, nofollow=True):
+        import_require(import_location(root, request) == (case_dir, ledger, case_id), "CASE_MISMATCH")
+        with import_safe_targets(ledger, include_views=False) as targets:
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                raw = stream.read()
+        revision = hashlib.sha256(raw).hexdigest()
+        data = yaml.safe_load(raw)
+        import_require(isinstance(data, dict), "LEDGER_INVALID")
+        import_require((data.get("meta") or {}).get("案件短码") == case_id, "CASE_MISMATCH")
+        hearings = data.get("开庭与听证", [])
+        import_require(isinstance(hearings, list) and all(isinstance(r, dict) and isinstance(r.get(HEARING_HISTORY, []), list) and all(isinstance(e, dict) for e in r.get(HEARING_HISTORY, [])) for r in hearings), "LEDGER_INVALID")
+        entries = [(row, entry) for row in hearings for entry in row.get(HEARING_HISTORY, [])]
+        import_require(all(isinstance(e.get("taskReviews", []), list) and all(isinstance(x, dict) for x in e.get("taskReviews", [])) for _, e in entries), "LEDGER_INVALID")
+        reviews = [(entry, review) for _, entry in entries for review in entry.get("taskReviews", []) if review.get("reviewKey") == request["reviewKey"]]
+        import_require(len(reviews) <= 1, "IMPORT_CONFLICT")
+        result = {"changeKey": request["changeKey"], "taskId": request["taskId"], "taskFingerprint": request["taskFingerprint"], "reviewKey": request["reviewKey"]}
+        if reviews:
+            entry, saved = reviews[0]
+            import_require(entry.get("key") == request["changeKey"] and all(saved.get(k) == request[k] for k in ("taskId", "taskFingerprint", "decision", "note")), "IMPORT_CONFLICT")
+            try:
+                with import_safe_targets(ledger) as targets:
+                    import_validate_targets(targets)
+                    with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                        import_require(hashlib.sha256(stream.read()).hexdigest() == revision, "REVISION_CONFLICT")
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        synced = _refresh_views(ledger, data, case_id, view_fds=targets)
+            except (OSError, ImportErrorCode):
+                synced = False
+            return {"status": "existing", **result, "contentRevision": revision, "viewsSynced": synced}
+        import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
+        import_require(revision == request["expectedRevision"], "REVISION_CONFLICT")
+        matches = [(row, entry) for row, entry in entries if entry.get("key") == request["changeKey"]]
+        import_require(len(matches) <= 1, "IMPORT_CONFLICT")
+        import_require(bool(matches), "HEARING_NOT_FOUND")
+        row, entry = matches[0]
+        import_require(entry is row[HEARING_HISTORY][-1] and entry.get("action") in ("reschedule", "cancel") and entry.get("confirmedBy") == "user", "HEARING_NOT_WRITABLE")
+        tasks = data.get("任务")
+        import_require(isinstance(tasks, list), "LEDGER_INVALID")
+        matches = [t for t in tasks if isinstance(t, dict) and t.get("id") == request["taskId"]]
+        import_require(len(matches) <= 1, "TASK_NOT_WRITABLE")
+        import_require(bool(matches), "TASK_NOT_FOUND")
+        import_require(matches[0].get("状态") in ("todo", "in_progress"), "TASK_NOT_WRITABLE")
+        errors, _ = validate_data(data, case_id)
+        import_require(not errors, "LEDGER_INVALID")
+        import_require(hearing_task_fingerprint(matches[0]) == request["taskFingerprint"], "REVISION_CONFLICT")
+        before = copy.deepcopy(data)
+        entry.setdefault("taskReviews", []).append({"reviewKey": request["reviewKey"], "taskId": request["taskId"], "taskFingerprint": request["taskFingerprint"], "decision": request["decision"], "note": note, "confirmedBy": "user", "date": TODAY.isoformat(), "previousRevision": revision})
+        with import_safe_targets(ledger) as targets:
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                import_require(hashlib.sha256(stream.read()).hexdigest() == revision, "REVISION_CONFLICT")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                synced = commit_write(ledger, data, "user", "确认复核庭期待办", request["taskId"], view_fds=targets)
+        updated = ledger.read_bytes()
+        stored = yaml.safe_load(updated)
+        import_require(stored == data and all(stored.get(k) == before.get(k) for k in ("任务", "法定期限", "案件时间线")), "WRITE_MISMATCH")
+        return {"status": "recorded", **result, "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": synced}
+
+
+def cmd_review_hearing_task(root):
+    try:
+        raw = sys.stdin.buffer.read(65537)
+        import_require(len(raw) <= 65536)
+        result = import_review_hearing_task(root, json.loads(raw, object_pairs_hook=import_json_object))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        print(json.dumps({"code": "INVALID_REQUEST"}), file=sys.stderr)
+        return 1
+    except ImportErrorCode as error:
+        print(json.dumps({"code": error.code}), file=sys.stderr)
+        return 1
+    except (Exception, SystemExit):
+        print(json.dumps({"code": "IMPORT_FAILED"}), file=sys.stderr)
+        return 1
+    print(json.dumps(result))
+    return 0
+
+
 def cmd_change_hearing(root):
     try:
         raw = sys.stdin.buffer.read(65537)
@@ -2599,6 +2699,8 @@ def main():
     sp.add_argument("--root", required=True, dest="import_root")
     sp = sub.add_parser("change-hearing", help="从标准输入确认变更庭期（改期、另排、取消）")
     sp.add_argument("--root", required=True, dest="import_root")
+    sp = sub.add_parser("review-hearing-task", help="从标准输入确认复核庭期待办")
+    sp.add_argument("--root", required=True, dest="import_root")
     sub.add_parser("list", help="全部案件摘要")
     sp = sub.add_parser("add-task", help="新增任务"); common(sp)
     sp.add_argument("title", metavar="标题")
@@ -2680,6 +2782,8 @@ def main():
         raise SystemExit(cmd_complete_task(args.import_root))
     if args.cmd == "change-hearing":
         raise SystemExit(cmd_change_hearing(args.import_root))
+    if args.cmd == "review-hearing-task":
+        raise SystemExit(cmd_review_hearing_task(args.import_root))
     root = find_root(args.root)
     table = {"show": cmd_show, "list": cmd_list, "add-task": cmd_add_task,
              "set-status": cmd_set_status, "add-deadline": cmd_add_deadline,
