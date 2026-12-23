@@ -137,7 +137,8 @@ class FactLinkTests(unittest.TestCase):
 
     def test_link_fact_appends_and_is_idempotent(self):
         self.two_excerpts()
-        self.call('save-fact', self.fact_req(excerpts=['excerpt_001']))
+        initial_req = self.fact_req(excerpts=['excerpt_001'])
+        self.call('save-fact', initial_req)
         self.call('save-fact', self.fact_req(factKey='e' * 64, claim='另一条主张', excerpts=['excerpt_002']))
         before = self.data()
         result = self.call('link-fact', self.link_req())
@@ -149,8 +150,13 @@ class FactLinkTests(unittest.TestCase):
         self.assertEqual(fact['关联历史'][-1], {'key': 'b' * 64, 'excerptId': 'excerpt_002', '日期': store.TODAY.isoformat()})
         self.assertEqual(fact['主张'], before['事实主张'][0]['主张'])
         self.assertEqual(data['事实主张'][1], before['事实主张'][1])
-        # Extending the links moves the row fingerprint: saving the same claim with the full set is a duplicate.
-        self.assertNotEqual(fact['导入来源']['fingerprint'], before['事实主张'][0]['导入来源']['fingerprint'])
+        # Extending the links preserves the original confirmed save fingerprint.
+        self.assertEqual(fact['导入来源']['fingerprint'], before['事实主张'][0]['导入来源']['fingerprint'])
+        saved = self.ledger.read_bytes()
+        self.assertEqual(self.call('save-fact', initial_req),
+                         {'status': 'existing', 'factId': 'fact_001', 'contentRevision': result['contentRevision'], 'viewsSynced': True})
+        self.assertEqual(self.ledger.read_bytes(), saved)
+        self.reject('save-fact', dict(initial_req, excerpts=['excerpt_001', 'excerpt_002']), 'IMPORT_CONFLICT')
         self.reject('save-fact', self.fact_req(factKey='f' * 64, claim='合成甲公司为原告', excerpts=['excerpt_001', 'excerpt_002'],
                                                expectedRevision=result['contentRevision']), 'DUPLICATE_CANDIDATE')
         for key in ('任务', '摘录笔记', '开庭与听证'):
@@ -180,6 +186,8 @@ class FactLinkTests(unittest.TestCase):
         self.assertEqual(closed_existing['linkKey'], 'b' * 64)
         raw = self.ledger.read_bytes()
         self.assertEqual(self.call('link-fact', self.link_req(linkKey='e' * 64, factId='fact_001', excerptId='excerpt_002'))['status'], 'existing')
+        self.assertEqual(self.ledger.read_bytes(), raw)
+        self.assertEqual(self.call('save-fact', initial_req)['status'], 'existing')
         self.assertEqual(self.ledger.read_bytes(), raw)
 
     def test_add_excerpt_task_with_source(self):
