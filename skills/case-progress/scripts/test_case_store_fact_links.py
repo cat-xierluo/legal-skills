@@ -157,7 +157,7 @@ class FactLinkTests(unittest.TestCase):
                           'contentRevision': result['contentRevision'], 'viewsSynced': True})
         self.assertEqual(self.ledger.read_bytes(), raw)
         already = self.call('link-fact', self.link_req(linkKey='c' * 64, expectedRevision=result['contentRevision']))
-        self.assertEqual(already, {'status': 'existing', 'factId': 'fact_001', 'linkKey': None,
+        self.assertEqual(already, {'status': 'existing', 'factId': 'fact_001', 'linkKey': 'b' * 64, 'alreadyLinked': True,
                                    'contentRevision': result['contentRevision'], 'viewsSynced': True})
         self.assertEqual(self.ledger.read_bytes(), raw)
         rev = result['contentRevision']
@@ -166,12 +166,17 @@ class FactLinkTests(unittest.TestCase):
         self.reject('link-fact', self.link_req(linkKey='d' * 64, excerptId='excerpt_404', expectedRevision=rev), 'EXCERPT_NOT_FOUND')
         self.reject('link-fact', self.link_req(linkKey='d' * 64, factId='task_001', expectedRevision=rev), 'INVALID_REQUEST')
         self.reject('link-fact', self.link_req(linkKey='d' * 64, confirmed=False, expectedRevision=rev), 'INVALID_REQUEST')
-        self.reject('link-fact', self.link_req(linkKey='d' * 64, expectedRevision='0' * 64), 'REVISION_CONFLICT')
+        self.reject('link-fact', self.link_req(linkKey='d' * 64, factId='fact_002', excerptId='excerpt_001', expectedRevision='0' * 64), 'REVISION_CONFLICT')
         data = self.data()
         data['案件基本信息']['生命周期状态'] = '已结案'
         self.save(data)
-        self.reject('link-fact', self.link_req(linkKey='d' * 64), 'CASE_CLOSED')
-        self.assertEqual(self.call('link-fact', self.link_req(linkKey='b' * 64, factId='fact_001', excerptId='excerpt_002'))['status'], 'existing')
+        self.reject('link-fact', self.link_req(linkKey='d' * 64, factId='fact_002', excerptId='excerpt_001'), 'CASE_CLOSED')
+        closed_existing = self.call('link-fact', self.link_req(linkKey='b' * 64, factId='fact_001', excerptId='excerpt_002'))
+        self.assertEqual(closed_existing['status'], 'existing')
+        self.assertEqual(closed_existing['linkKey'], 'b' * 64)
+        raw = self.ledger.read_bytes()
+        self.assertEqual(self.call('link-fact', self.link_req(linkKey='e' * 64, factId='fact_001', excerptId='excerpt_002'))['status'], 'existing')
+        self.assertEqual(self.ledger.read_bytes(), raw)
 
     def test_add_excerpt_task_with_source(self):
         self.two_excerpts()
@@ -263,6 +268,51 @@ class FactLinkTests(unittest.TestCase):
         data['事实主张'] = [good]
         self.assertEqual(store.validate_data(data, self.case_id)[0], [])
         self.assertEqual(store._base_v4('260101', '260101 合成案', None)['事实主张'], [])
+
+    def test_fingerprint_ignores_excerpt_order(self):
+        self.two_excerpts()
+        first = self.call('save-fact', self.fact_req())
+        raw = self.ledger.read_bytes()
+        reordered = self.fact_req(excerpts=['excerpt_002', 'excerpt_001'])
+        self.assertEqual(self.call('save-fact', reordered),
+                         {'status': 'existing', 'factId': 'fact_001', 'contentRevision': first['contentRevision'], 'viewsSynced': True})
+        self.assertEqual(self.ledger.read_bytes(), raw)
+        self.reject('save-fact', self.fact_req(factKey='e' * 64, excerpts=['excerpt_002', 'excerpt_001']), 'DUPLICATE_CANDIDATE')
+        self.assertEqual(self.data()['事实主张'][0]['关联摘录'], ['excerpt_001', 'excerpt_002'])
+        errs = []
+        store.validate_facts(self.data(), errs)
+        self.assertEqual(errs, [])
+
+    def test_reordered_links_do_not_freeze_the_ledger(self):
+        self.two_excerpts()
+        self.call('save-fact', self.fact_req())
+        data = self.data()
+        data['事实主张'][0]['关联摘录'] = ['excerpt_002', 'excerpt_001']
+        self.save(data)
+        self.assertEqual(store.validate_data(data, self.case_id)[0], [])
+        self.assertEqual(self.call('save-fact', self.fact_req(factKey='e' * 64, claim='另一条主张', excerpts=['excerpt_001']))['status'], 'created')
+
+    def test_dangling_reference_warns_without_blocking(self):
+        self.two_excerpts()
+        self.call('save-fact', self.fact_req())
+        data = self.data()
+        data['事实主张'][0]['关联摘录'] = ['excerpt_999']
+        data['事实主张'][0]['关联历史'] = [{'key': 'c' * 64, 'excerptId': 'excerpt_999', '日期': '2026-12-23'}]
+        self.save(data)
+        errors, warns = store.validate_data(self.data(), self.case_id)
+        self.assertEqual(errors, [])
+        self.assertTrue(any('不存在的摘录' in warn for warn in warns), warns)
+        self.assertEqual(self.call('save-fact', self.fact_req(factKey='e' * 64, claim='另一条主张', excerpts=['excerpt_001']))['status'], 'created')
+
+    def test_add_excerpt_task_missing_original_and_no_task_version(self):
+        self.two_excerpts()
+        self.f.f.basis_file.unlink()
+        self.reject('add-excerpt-task', self.task_req(), 'SOURCE_CHANGED')
+        self.f.f.basis_file.write_bytes(self.f.f.basis_bytes)
+        result = self.call('add-excerpt-task', self.task_req())
+        task = self.data()['任务'][1]
+        self.assertEqual(task['id'], result['taskId'])
+        self.assertNotIn('任务版本', task)
 
     def test_concurrent_same_revision_admits_exactly_one(self):
         self.two_excerpts()
