@@ -24,11 +24,13 @@ description: 案件进度与状态台账管理。案件 case.yaml 的唯一写�
 
 宿主可在用户确认后调用 `case_store.py save-excerpt --root <案库>` 保存一条摘录：引句连同原件相对路径、SHA-256、页码和可核位置写入 `摘录笔记`，没有来源的手工主张以 `来源=null` 保存并由消费方标明来源待补；`note-excerpt --root <案库>` 给已保存的摘录追加笔记。两者只动本节，待办、期限、庭期与时间线不变；同一来源位置的同一引句只保留一条。字段与重试规则见[数据契约](references/schema.md)。
 
+宿主可在用户确认后调用 `case_store.py save-fact --root <案库>` 保存一条从摘录归纳的事实主张并关联已存在的摘录，`link-fact --root <案库>` 给既有主张追加一条摘录关联，`add-excerpt-task --root <案库>` 从摘录登记一条待办（`关联文件` 与 `导入来源` 指向摘录原件，手工主张无来源时为空）。三者只动各自的小节，摘录本身不变；字段与重试规则见[数据契约](references/schema.md)。
+
 ## 职责
 
 | 功能 | 形式 |
 | --- | --- |
-| 状态写入 | `scripts/case_store.py` CLI：show / list / add-task / set-status / **complete-task / change-hearing / review-hearing-task / update-task-details / save-excerpt / note-excerpt / add-deadline / add-mailing / set-mailing** / set-stage / set-fields / validate / migrate / render（audit / report 留 M6） |
+| 状态写入 | `scripts/case_store.py` CLI：show / list / add-task / set-status / **complete-task / change-hearing / review-hearing-task / update-task-details / save-excerpt / note-excerpt / save-fact / link-fact / add-excerpt-task / add-deadline / add-mailing / set-mailing** / set-stage / set-fields / validate / migrate / render（audit / report 留 M6） |
 | 视图渲染 | `render <短码>`：生成 `案件视图.md` + `案件视图.html`（00 目录，一页纸派生视图，勿手改）；**每次写入自动刷新已存在的视图文件**——无需 hooks 即保持新鲜 |
 | 会话契约 | `references/contract.md`：Agent 会话开始 `show` 加载状态 + 按 context 指针读叙事文档；结束经 CLI 写回，**禁止手改 yaml** |
 | **列表写入陷阱（set-fields）** | `set-fields` 的**列表是整体替换而非追加**：传 `{"任务": [新增一条]}` 会把该列表原有的全部条目冲掉。schema 校验（每行需 `source`）拦不住"漏传其余条目"——新条目若恰好带合法 `source`，校验直接通过、数据已被清空。**追加一条前必须先 `show`/读出该列表全量，把原条目 + 新条目一起传入**；写入后立刻复核条数与关键 id，异常从备份恢复 |
