@@ -1565,6 +1565,10 @@ def import_link_fact(root, request):
         fact["关联摘录"].append(request["excerptId"])
         fact.setdefault("关联历史", []).append({"key": request["linkKey"], "excerptId": request["excerptId"],
                                                 "日期": TODAY.isoformat()})
+        # The row fingerprint follows the linked set, so a later save of the same claim with the
+        # same complete set is still recognised as a duplicate candidate.
+        if isinstance(fact.get("导入来源"), dict):
+            fact["导入来源"]["fingerprint"] = _fact_fingerprint(fact.get("主张"), fact["关联摘录"])
         with import_safe_targets(ledger) as targets:
             import_validate_targets(targets)
             with os.fdopen(os.dup(targets[ledger]), "rb") as stream:

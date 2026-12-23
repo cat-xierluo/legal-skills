@@ -149,6 +149,10 @@ class FactLinkTests(unittest.TestCase):
         self.assertEqual(fact['关联历史'][-1], {'key': 'b' * 64, 'excerptId': 'excerpt_002', '日期': store.TODAY.isoformat()})
         self.assertEqual(fact['主张'], before['事实主张'][0]['主张'])
         self.assertEqual(data['事实主张'][1], before['事实主张'][1])
+        # Extending the links moves the row fingerprint: saving the same claim with the full set is a duplicate.
+        self.assertNotEqual(fact['导入来源']['fingerprint'], before['事实主张'][0]['导入来源']['fingerprint'])
+        self.reject('save-fact', self.fact_req(factKey='f' * 64, claim='合成甲公司为原告', excerpts=['excerpt_001', 'excerpt_002'],
+                                               expectedRevision=result['contentRevision']), 'DUPLICATE_CANDIDATE')
         for key in ('任务', '摘录笔记', '开庭与听证'):
             self.assertEqual(data.get(key), before.get(key))
         raw = self.ledger.read_bytes()
