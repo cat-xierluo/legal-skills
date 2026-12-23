@@ -275,6 +275,7 @@ def validate_data(data, case_id):
             errs.append("邮寄跟踪凭证文件须为案件内相对路径列表")
 
     validate_excerpts(data, errs)
+    validate_facts(data, errs, warns)
 
     for s in _walk_strings(data.get("上下文")):
         if s.startswith("/") or re.match(r"^[A-Za-z]:\\\\", s):
@@ -361,6 +362,7 @@ def build_show(data):
         "法定期限": [deadline_display(d) for d in data.get("法定期限") or []],
         "开庭与听证": data.get("开庭与听证") or [],
         "摘录笔记": data.get("摘录笔记") or [],
+        "事实主张": data.get("事实主张") or [],
         "邮寄跟踪": data.get("邮寄跟踪") or [],
         "审级记录": data.get("审级记录") or [],
         "工时统计": data.get("工时统计") or {},
@@ -650,6 +652,11 @@ EXCERPT_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 EXCERPT_PATH_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 EXCERPT_SOURCE_FIELDS = {"path", "sha256", "page", "offset", "textSha256"}
 
+# 事实主张：从摘录归纳的一条主张，关联到一个或多个摘录。陈述方、时间精度、
+# 是否争议与修订历史留第二片；本片只保存主张与关联关系。
+FACT_SECTION = "事实主张"
+FACT_ID_RE = re.compile(r"^fact_(\d{3,})$")
+
 
 def excerpt_text_ok(value):
     return (isinstance(value, str) and value == value.strip() and 0 < len(value) <= EXCERPT_TEXT_MAX
@@ -728,13 +735,81 @@ def validate_excerpts(data, errs):
                     errs.append(f"摘录笔记 key 重复: {note['key']}")
                 else:
                     note_keys.add(note["key"])
-        origin = row.get("导入来源")
-        if (not isinstance(origin, dict) or set(origin) != {"key", "fingerprint"}
-                or not isinstance(origin["key"], str) or not re.fullmatch(r"[0-9a-f]{64}", origin["key"])
-                or not isinstance(origin["fingerprint"], str) or not re.fullmatch(r"[0-9a-f]{64}", origin["fingerprint"])):
+        if not _origin_ok(row.get("导入来源")):
             errs.append(f"摘录 {rid} 导入来源非法")
         if not excerpt_day_ok(row.get("创建日期")):
             errs.append(f"摘录 {rid} 创建日期非法")
+
+
+def fact_rows(data):
+    rows = data.get(FACT_SECTION)
+    if rows is None:
+        return []
+    import_require(isinstance(rows, list) and all(isinstance(row, dict) for row in rows), "LEDGER_INVALID")
+    return rows
+
+
+def _origin_ok(origin):
+    return (isinstance(origin, dict) and set(origin) == {"key", "fingerprint"}
+            and isinstance(origin["key"], str) and re.fullmatch(r"[0-9a-f]{64}", origin["key"])
+            and isinstance(origin["fingerprint"], str) and re.fullmatch(r"[0-9a-f]{64}", origin["fingerprint"]))
+
+
+def validate_facts(data, errs, warns=None):
+    rows = data.get(FACT_SECTION)
+    if rows is None:
+        return
+    known_excerpts = {row.get("id") for row in (data.get(EXCERPT_SECTION) or []) if isinstance(row, dict)}
+    if not isinstance(rows, list):
+        errs.append("事实主张须为列表")
+        return
+    seen, link_keys = set(), set()
+    for row in rows:
+        if not isinstance(row, dict):
+            errs.append("事实主张行须为映射")
+            continue
+        rid = row.get("id")
+        if not isinstance(rid, str) or not FACT_ID_RE.fullmatch(rid):
+            errs.append(f"事实主张行 id 非法: {rid!r}")
+        elif rid in seen:
+            errs.append(f"事实主张 id 重复: {rid}")
+        else:
+            seen.add(rid)
+        if not excerpt_text_ok(row.get("主张")):
+            errs.append(f"事实 {rid} 主张缺失或格式非法")
+        links = row.get("关联摘录")
+        if (not isinstance(links, list) or any(not isinstance(x, str) or not EXCERPT_ID_RE.fullmatch(x) for x in links)
+                or len(set(links)) != len(links)):
+            errs.append(f"事实 {rid} 关联摘录须为不重复的摘录编号列表")
+            links = []
+        history = row.get("关联历史")
+        if not isinstance(history, list):
+            errs.append(f"事实 {rid} 关联历史须为列表")
+            history = []
+        linked = []
+        for entry in history:
+            if (not isinstance(entry, dict) or set(entry) != {"key", "excerptId", "日期"}
+                    or not isinstance(entry["key"], str) or not re.fullmatch(r"[0-9a-f]{64}", entry["key"])
+                    or not isinstance(entry["excerptId"], str) or not EXCERPT_ID_RE.fullmatch(entry["excerptId"])
+                    or not excerpt_day_ok(entry["日期"])):
+                errs.append(f"事实 {rid} 关联历史格式非法")
+                continue
+            if entry["key"] in link_keys:
+                errs.append(f"事实关联 key 重复: {entry['key']}")
+            else:
+                link_keys.add(entry["key"])
+            if entry["excerptId"] not in linked:
+                linked.append(entry["excerptId"])
+        if sorted(links) != sorted(linked):
+            errs.append(f"事实 {rid} 关联摘录与关联历史不一致")
+        if warns is not None and any(link not in known_excerpts for link in links):
+            warns.append(f"事实 {rid} 关联了台账中不存在的摘录")
+        if row.get("source") not in ("user", "ai"):
+            errs.append(f"事实 {rid} 行缺/非法 source: {row.get('source')}")
+        if not _origin_ok(row.get("导入来源")):
+            errs.append(f"事实 {rid} 导入来源非法")
+        if not excerpt_day_ok(row.get("创建日期")):
+            errs.append(f"事实 {rid} 创建日期非法")
 
 
 def hearing_locator(row):
@@ -1349,6 +1424,253 @@ def import_note_excerpt(root, request):
                 "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": synced}
 
 
+def _unique_excerpt(excerpts, excerpt_id):
+    matches = [row for row in excerpts if row.get("id") == excerpt_id]
+    import_require(len(matches) <= 1, "LEDGER_INVALID")
+    import_require(bool(matches), "EXCERPT_NOT_FOUND")
+    return matches[0]
+
+
+def _fact_link_key(fact_key, excerpt_id):
+    return hashlib.sha256(f"{fact_key}:{excerpt_id}".encode()).hexdigest()
+
+
+def _fact_fingerprint(claim, excerpts):
+    # The order of excerpts is not part of the claim: the same set must map to one fingerprint.
+    return hashlib.sha256(json.dumps({"claim": claim, "excerpts": sorted(excerpts)}, sort_keys=True, ensure_ascii=False,
+                                     separators=(",", ":")).encode()).hexdigest()
+
+
+def import_save_fact(root, request):
+    """律师确认后保存一条事实主张并关联若干摘录。
+
+    主张只能关联已存在且编号唯一的摘录；关联关系记在事实行的 关联摘录 与
+    关联历史（幂等键、摘录、日期）。同一主张关联同一组摘录只保留一条；重试沿用
+    相同事实键。只新增一行，摘录、待办、期限与庭期不动。
+    """
+    required = {"directory", "expectedRevision", "factKey", "claim", "excerpts", "confirmed"}
+    import_require(isinstance(request, dict) and set(request) == required and request["confirmed"] is True)
+    for key in ("expectedRevision", "factKey"):
+        import_require(isinstance(request[key], str) and re.fullmatch(r"[0-9a-f]{64}", request[key]) is not None)
+    claim, excerpts = request["claim"], request["excerpts"]
+    import_require(excerpt_text_ok(claim))
+    import_require(isinstance(excerpts, list) and excerpts
+                   and all(isinstance(x, str) and EXCERPT_ID_RE.fullmatch(x) for x in excerpts)
+                   and len(set(excerpts)) == len(excerpts))
+    case_dir, ledger, case_id = import_location(root, request)
+    fingerprint = _fact_fingerprint(claim, excerpts)
+    with case_lock(ledger, nofollow=True):
+        import_require(import_location(root, request) == (case_dir, ledger, case_id), "CASE_MISMATCH")
+        raw = ledger.read_bytes()
+        data = yaml.safe_load(raw)
+        import_require(isinstance(data, dict), "LEDGER_INVALID")
+        import_require((data.get("meta") or {}).get("案件短码") == case_id, "CASE_MISMATCH")
+        facts = fact_rows(data)
+        current_revision = hashlib.sha256(raw).hexdigest()
+        found = [row for row in facts if isinstance(row.get("导入来源"), dict)
+                 and row["导入来源"].get("key") == request["factKey"]]
+        import_require(len(found) <= 1, "IMPORT_CONFLICT")
+        if found:
+            import_require(isinstance(found[0].get("id"), str) and FACT_ID_RE.fullmatch(found[0]["id"]),
+                           "LEDGER_INVALID")
+            import_require(found[0]["导入来源"].get("fingerprint") == fingerprint, "IMPORT_CONFLICT")
+            return {"status": "existing", "factId": found[0]["id"], "contentRevision": current_revision,
+                    "viewsSynced": _resync_existing_views(ledger, data, case_id, current_revision)}
+        import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
+        import_require(current_revision == request["expectedRevision"], "REVISION_CONFLICT")
+        import_require(not any(isinstance(row.get("导入来源"), dict)
+                               and row["导入来源"].get("fingerprint") == fingerprint for row in facts),
+                       "DUPLICATE_CANDIDATE")
+        errors, _ = validate_data(data, case_id)
+        import_require(not errors, "LEDGER_INVALID")
+        rows = excerpt_rows(data)
+        for excerpt_id in excerpts:
+            _unique_excerpt(rows, excerpt_id)
+        numbers = [int(match.group(1)) for row in facts
+                   if (match := FACT_ID_RE.fullmatch(str(row.get("id") or "")))]
+        fact_id = f"fact_{max(numbers, default=0) + 1:03d}"
+        before = copy.deepcopy(data)
+        data.setdefault(FACT_SECTION, []).append({
+            "id": fact_id, "主张": claim, "关联摘录": sorted(excerpts),
+            # One history key per link, derived from the fact key and the excerpt, so keys stay unique.
+            "关联历史": [{"key": _fact_link_key(request["factKey"], excerpt_id), "excerptId": excerpt_id,
+                         "日期": TODAY.isoformat()} for excerpt_id in sorted(excerpts)],
+            "source": "user", "创建日期": TODAY.isoformat(),
+            "导入来源": {"key": request["factKey"], "fingerprint": fingerprint}})
+        with import_safe_targets(ledger) as targets:
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                import_require(hashlib.sha256(stream.read()).hexdigest() == current_revision, "REVISION_CONFLICT")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                synced = commit_write(ledger, data, "user", "确认保存事实主张", fact_id, view_fds=targets)
+        updated = ledger.read_bytes()
+        stored_data = yaml.safe_load(updated)
+        import_require(stored_data == data and all(stored_data.get(k) == before.get(k)
+                       for k in ("任务", "法定期限", "案件时间线", "开庭与听证", "证据索引", EXCERPT_SECTION)),
+                       "WRITE_MISMATCH")
+        import_require([row for row in stored_data[FACT_SECTION] if row.get("id") != fact_id]
+                       == before.get(FACT_SECTION, []), "WRITE_MISMATCH")
+        return {"status": "created", "factId": fact_id,
+                "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": synced}
+
+
+def import_link_fact(root, request):
+    """律师确认后给一条事实主张追加一条摘录关联；不改主张，也不动其他事实与摘录。"""
+    required = {"directory", "expectedRevision", "factId", "excerptId", "linkKey", "confirmed"}
+    import_require(isinstance(request, dict) and set(request) == required and request["confirmed"] is True)
+    for key in ("expectedRevision", "linkKey"):
+        import_require(isinstance(request[key], str) and re.fullmatch(r"[0-9a-f]{64}", request[key]) is not None)
+    import_require(isinstance(request["factId"], str) and FACT_ID_RE.fullmatch(request["factId"]) is not None)
+    import_require(isinstance(request["excerptId"], str) and EXCERPT_ID_RE.fullmatch(request["excerptId"]) is not None)
+    case_dir, ledger, case_id = import_location(root, request)
+    with case_lock(ledger, nofollow=True):
+        import_require(import_location(root, request) == (case_dir, ledger, case_id), "CASE_MISMATCH")
+        raw = ledger.read_bytes()
+        data = yaml.safe_load(raw)
+        import_require(isinstance(data, dict), "LEDGER_INVALID")
+        import_require((data.get("meta") or {}).get("案件短码") == case_id, "CASE_MISMATCH")
+        facts = fact_rows(data)
+        import_require(all(isinstance(row.get("关联历史", []), list)
+                       and all(isinstance(e, dict) for e in row.get("关联历史", [])) for row in facts), "LEDGER_INVALID")
+        revision = hashlib.sha256(raw).hexdigest()
+        found = [(row, entry) for row in facts for entry in row.get("关联历史", [])
+                 if entry.get("key") == request["linkKey"]]
+        import_require(len(found) <= 1, "IMPORT_CONFLICT")
+        if found:
+            row, entry = found[0]
+            import_require(isinstance(row.get("id"), str) and FACT_ID_RE.fullmatch(row["id"]), "LEDGER_INVALID")
+            import_require(row.get("id") == request["factId"] and entry.get("excerptId") == request["excerptId"],
+                           "IMPORT_CONFLICT")
+            return {"status": "existing", "factId": row["id"], "linkKey": request["linkKey"],
+                    "contentRevision": revision,
+                    "viewsSynced": _resync_existing_views(ledger, data, case_id, revision)}
+        matches = [row for row in facts if row.get("id") == request["factId"]]
+        import_require(len(matches) <= 1, "LEDGER_INVALID")
+        import_require(bool(matches), "FACT_NOT_FOUND")
+        fact = matches[0]
+        _unique_excerpt(excerpt_rows(data), request["excerptId"])
+        import_require(isinstance(fact.get("关联摘录"), list), "LEDGER_INVALID")
+        if request["excerptId"] in fact["关联摘录"]:
+            # Already linked under another key: echo the key the ledger holds so the caller can tell.
+            stored_key = next((entry.get("key") for entry in fact.get("关联历史", [])
+                               if isinstance(entry, dict) and entry.get("excerptId") == request["excerptId"]), None)
+            return {"status": "existing", "factId": fact["id"], "linkKey": stored_key, "alreadyLinked": True,
+                    "contentRevision": revision,
+                    "viewsSynced": _resync_existing_views(ledger, data, case_id, revision)}
+        import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
+        import_require(revision == request["expectedRevision"], "REVISION_CONFLICT")
+        errors, warns_ = validate_data(data, case_id)
+        import_require(not errors, "LEDGER_INVALID")
+        before = copy.deepcopy(data)
+        fact["关联摘录"].append(request["excerptId"])
+        fact.setdefault("关联历史", []).append({"key": request["linkKey"], "excerptId": request["excerptId"],
+                                                "日期": TODAY.isoformat()})
+        # The row fingerprint follows the linked set, so a later save of the same claim with the
+        # same complete set is still recognised as a duplicate candidate.
+        if isinstance(fact.get("导入来源"), dict):
+            fact["导入来源"]["fingerprint"] = _fact_fingerprint(fact.get("主张"), fact["关联摘录"])
+        with import_safe_targets(ledger) as targets:
+            import_validate_targets(targets)
+            with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
+                import_require(hashlib.sha256(stream.read()).hexdigest() == revision, "REVISION_CONFLICT")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                synced = commit_write(ledger, data, "user", "确认关联事实摘录", request["factId"], view_fds=targets)
+        updated = ledger.read_bytes()
+        stored = yaml.safe_load(updated)
+        import_require(stored == data and all(stored.get(k) == before.get(k)
+                       for k in ("任务", "法定期限", "案件时间线", "开庭与听证", "证据索引", EXCERPT_SECTION)),
+                       "WRITE_MISMATCH")
+        import_require([row for row in stored[FACT_SECTION] if row.get("id") != request["factId"]]
+                       == [row for row in before.get(FACT_SECTION, []) if row.get("id") != request["factId"]],
+                       "WRITE_MISMATCH")
+        return {"status": "created", "factId": request["factId"], "linkKey": request["linkKey"],
+                "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": synced}
+
+
+def import_add_excerpt_task(root, request):
+    """律师确认后从一条摘录登记待办；不改摘录，也不完成任何任务。
+
+    待办的 关联文件 与 导入来源 指向摘录的原件（手工主张无来源时为空），并记录
+    关联摘录 编号，消费方据此回到同版原页。同一摘录同一组任务字段只登记一条。
+    """
+    required = {"directory", "expectedRevision", "taskKey", "excerptId", "title", "owner", "deadline", "confirmed"}
+    import_require(isinstance(request, dict) and set(request) == required and request["confirmed"] is True)
+    for key in ("expectedRevision", "taskKey"):
+        import_require(isinstance(request[key], str) and re.fullmatch(r"[0-9a-f]{64}", request[key]) is not None)
+    import_require(isinstance(request["excerptId"], str) and EXCERPT_ID_RE.fullmatch(request["excerptId"]) is not None)
+    title, owner, deadline = request["title"], request["owner"], request["deadline"]
+    import_require(isinstance(title, str) and title == title.strip() and 0 < len(title) <= 500)
+    import_require(owner is None or (isinstance(owner, str) and owner == owner.strip() and 0 < len(owner) <= 200))
+    if deadline is not None:
+        import_require(isinstance(deadline, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", deadline) is not None)
+        try:
+            datetime.date.fromisoformat(deadline)
+        except ValueError:
+            raise ImportErrorCode("INVALID_REQUEST")
+    case_dir, ledger, case_id = import_location(root, request)
+    with case_lock(ledger, nofollow=True):
+        import_require(import_location(root, request) == (case_dir, ledger, case_id), "CASE_MISMATCH")
+        raw = ledger.read_bytes()
+        data = yaml.safe_load(raw)
+        import_require(isinstance(data, dict), "LEDGER_INVALID")
+        import_require((data.get("meta") or {}).get("案件短码") == case_id, "CASE_MISMATCH")
+        tasks = data.get("任务")
+        import_require(isinstance(tasks, list) and all(isinstance(item, dict) for item in tasks), "LEDGER_INVALID")
+        excerpt = _unique_excerpt(excerpt_rows(data), request["excerptId"])
+        source = excerpt.get("来源")
+        fingerprint = hashlib.sha256(json.dumps(
+            {"excerptId": request["excerptId"], "source": source, "task": {"title": title, "owner": owner, "deadline": deadline}},
+            sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+        current_revision = hashlib.sha256(raw).hexdigest()
+        found = [item for item in tasks if isinstance(item.get("导入来源"), dict)
+                 and item["导入来源"].get("key") == request["taskKey"]]
+        import_require(len(found) <= 1, "IMPORT_CONFLICT")
+        if found:
+            import_require(isinstance(found[0].get("id"), str) and re.fullmatch(r"task_\d{3,}", found[0]["id"]), "LEDGER_INVALID")
+            import_require(found[0]["导入来源"].get("fingerprint") == fingerprint
+                           and found[0]["导入来源"].get("excerptId") == request["excerptId"], "IMPORT_CONFLICT")
+            return {"status": "existing", "taskId": found[0]["id"], "contentRevision": current_revision,
+                    "viewsSynced": _resync_existing_views(ledger, data, case_id, current_revision)}
+        import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
+        import_require(current_revision == request["expectedRevision"], "REVISION_CONFLICT")
+        import_require(not any(isinstance(item.get("导入来源"), dict)
+                               and item["导入来源"].get("fingerprint") == fingerprint for item in tasks),
+                       "DUPLICATE_CANDIDATE")
+        errors, _ = validate_data(data, case_id)
+        import_require(not errors, "LEDGER_INVALID")
+        used = {int(match.group(1)) for item in tasks if (match := re.fullmatch(r"task_(\d+)", str(item.get("id") or "")))}
+        task_id = f"task_{max(used, default=0) + 1:03d}"
+        before = copy.deepcopy(data)
+        origin = {"key": request["taskKey"], "fingerprint": fingerprint, "excerptId": request["excerptId"]}
+        relative = None
+        if isinstance(source, dict):
+            relative = source.get("path")
+            origin.update({"path": relative, "sha256": source.get("sha256"), "page": source.get("page")})
+            import_require((case_dir / relative).exists() and not (case_dir / relative).is_symlink(), "SOURCE_CHANGED")
+            source_path = import_safe_file(case_dir, relative)
+            import_require(source_path not in (ledger, ledger.parent / "案件视图.md", ledger.parent / "案件视图.html"),
+                           "UNSAFE_PATH")
+            import_require(import_file_hash(case_dir, relative) == source.get("sha256"), "SOURCE_CHANGED")
+        tasks.append({"id": task_id, "名称": title, "状态": "todo", "优先级": "medium",
+                      "截止日期": deadline, "负责人": owner, "描述": "",
+                      "关联文件": relative, "关联摘录": request["excerptId"],
+                      "source": "user", "导入来源": origin})
+        with import_safe_targets(ledger) as targets:
+            if relative is not None:
+                import_require(import_file_hash(case_dir, relative) == source.get("sha256"), "SOURCE_CHANGED")
+            import_validate_targets(targets)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                synced = commit_write(ledger, data, "user", "确认从摘录登记待办", task_id, view_fds=targets)
+        updated = ledger.read_bytes()
+        stored = yaml.safe_load(updated)
+        import_require(stored == data and all(stored.get(k) == before.get(k)
+                       for k in ("法定期限", "案件时间线", "开庭与听证", "证据索引", EXCERPT_SECTION, FACT_SECTION)),
+                       "WRITE_MISMATCH")
+        import_require([t for t in stored["任务"] if t.get("id") != task_id] == before.get("任务", []), "WRITE_MISMATCH")
+        return {"status": "created", "taskId": task_id,
+                "contentRevision": hashlib.sha256(updated).hexdigest(), "viewsSynced": synced}
+
+
 def _excerpt_command(root, handler):
     try:
         raw = sys.stdin.buffer.read(65537)
@@ -1373,6 +1695,18 @@ def cmd_save_excerpt(root):
 
 def cmd_note_excerpt(root):
     return _excerpt_command(root, import_note_excerpt)
+
+
+def cmd_save_fact(root):
+    return _excerpt_command(root, import_save_fact)
+
+
+def cmd_link_fact(root):
+    return _excerpt_command(root, import_link_fact)
+
+
+def cmd_add_excerpt_task(root):
+    return _excerpt_command(root, import_add_excerpt_task)
 
 
 def cmd_review_hearing_task(root):
@@ -1718,7 +2052,7 @@ def _base_v4(case_id, dir_name, warn):
                        "标的额": None, "标的额备注": None, "关联案件": []},
         "当事人与代理": {"我方当事人": [], "对方当事人": [], "律师": [], "其他诉讼参与人": []},
         "法定期限": [], "任务": [], "案件时间线": [], "开庭与听证": [], "证据索引": [],
-        "摘录笔记": [],
+        "摘录笔记": [], "事实主张": [],
         "费用信息": {"支出": {k: {"金额": None, "状态": "待确定"} for k in ("律师费", "诉讼费", "鉴定费", "其他费用")},
                     "索赔与评估": []},
         "争议焦点与法律研究": {"争议焦点": [], "法律研究": []},
@@ -2218,6 +2552,16 @@ def render_md(data, case_id):
             L.append(f"| {x.get('id')} | {_excerpt_quote_brief(x.get('引句'))} | {origin} | {len(x.get('笔记') or [])} 条 |")
         L.append("")
 
+    facts = data.get(FACT_SECTION) or []
+    if facts:
+        L.append("## 事实主张")
+        L.append("")
+        L.append("| 编号 | 主张 | 关联摘录 |")
+        L.append("| --- | --- | --- |")
+        for x in facts:
+            L.append(f"| {x.get('id')} | {_excerpt_quote_brief(x.get('主张'))} | {'、'.join(x.get('关联摘录') or [])} |")
+        L.append("")
+
     fees = data.get("费用信息") or {}
     pay = fees.get("支出") or {}
     claims = fees.get("索赔与评估") or []
@@ -2501,6 +2845,12 @@ tr:hover td{background:#faf6ea}
             f"<td>{e(_excerpt_source_label(x.get('来源')))}</td><td>{len(x.get('笔记') or [])} 条</td></tr>"
             for x in excerpts)
         ef.append('<div class="card"><h3>摘录笔记</h3><table><tr><th>编号</th><th>引句</th><th>来源</th><th>笔记</th></tr>'
+                  + rows + "</table></div>")
+    facts = data.get(FACT_SECTION) or []
+    if facts:
+        rows = "".join(f"<tr><td>{e(x.get('id'))}</td><td>{e(_excerpt_quote_brief(x.get('主张')))}</td>"
+                       f"<td>{e('、'.join(x.get('关联摘录') or []))}</td></tr>" for x in facts)
+        ef.append('<div class="card"><h3>事实主张</h3><table><tr><th>编号</th><th>主张</th><th>关联摘录</th></tr>'
                   + rows + "</table></div>")
     fees = data.get("费用信息") or {}
     pay, claims = fees.get("支出") or {}, fees.get("索赔与评估") or []
@@ -3114,6 +3464,8 @@ def cmd_set_fields(root, case_id, args):
         die("邮寄跟踪请用 add-mailing/set-mailing；禁止 set-fields 整表替换")
     if EXCERPT_SECTION in patch:
         die("摘录笔记请用 save-excerpt / note-excerpt；禁止 set-fields 写入")
+    if FACT_SECTION in patch:
+        die("事实主张请用 save-fact / link-fact；禁止 set-fields 写入")
     with case_lock(path):
         data = load_case(path)
         if "任务" in patch and any(row.get("调整历史") for row in data.get("任务") or []):
@@ -3237,6 +3589,12 @@ def main():
     sp.add_argument("--root", required=True, dest="import_root")
     sp = sub.add_parser("note-excerpt", help="从标准输入确认给摘录追加笔记")
     sp.add_argument("--root", required=True, dest="import_root")
+    sp = sub.add_parser("save-fact", help="从标准输入确认保存事实主张并关联摘录")
+    sp.add_argument("--root", required=True, dest="import_root")
+    sp = sub.add_parser("link-fact", help="从标准输入确认给事实主张追加关联摘录")
+    sp.add_argument("--root", required=True, dest="import_root")
+    sp = sub.add_parser("add-excerpt-task", help="从标准输入确认从摘录登记待办")
+    sp.add_argument("--root", required=True, dest="import_root")
     sub.add_parser("list", help="全部案件摘要")
     sp = sub.add_parser("add-task", help="新增任务"); common(sp)
     sp.add_argument("title", metavar="标题")
@@ -3326,6 +3684,12 @@ def main():
         raise SystemExit(cmd_save_excerpt(args.import_root))
     if args.cmd == "note-excerpt":
         raise SystemExit(cmd_note_excerpt(args.import_root))
+    if args.cmd == "save-fact":
+        raise SystemExit(cmd_save_fact(args.import_root))
+    if args.cmd == "link-fact":
+        raise SystemExit(cmd_link_fact(args.import_root))
+    if args.cmd == "add-excerpt-task":
+        raise SystemExit(cmd_add_excerpt_task(args.import_root))
     root = find_root(args.root)
     table = {"show": cmd_show, "list": cmd_list, "add-task": cmd_add_task,
              "set-status": cmd_set_status, "add-deadline": cmd_add_deadline,
