@@ -3,8 +3,11 @@
 
 全部敏感样本均为运行时拼接构造的合成数据，源码中不出现可直接匹配的字面量。
 """
+import hashlib
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -16,6 +19,11 @@ sys.path.insert(0, str(SCRIPTS))
 CHECKER = SCRIPTS / 'privacy_check.py'
 MAPPER = SCRIPTS / 'privacy-map.py'
 SEG = '/Use' + 'rs/'  # 拼接构造，避免本文件自身命中 local-user-path
+# 证件号形态的合成值与含它的文本都在运行时拼接，源码里不出现能直接命中规则的字面量。
+NUMBER = '0' * 18
+TWO = 'first ' + NUMBER + '\nsecond ' + NUMBER + '\n'
+DRAFT = 'intro\n' + TWO
+DIAGNOSTIC = re.compile(r'rule=(\S+) source_sha256=([0-9a-f]{64}) content_sha256=([0-9a-f]{64}) line=(\d+)')
 ENV = dict(os.environ, GIT_AUTHOR_NAME='Privacy Map Test', GIT_AUTHOR_EMAIL='map@example.invalid',
            GIT_COMMITTER_NAME='Privacy Map Test', GIT_COMMITTER_EMAIL='map@example.invalid',
            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
@@ -111,6 +119,125 @@ class PrivacyMapIntegration(unittest.TestCase):
         empty = subprocess.run([sys.executable, str(MAPPER), '--repo', self.repo, base, head],
                                input='', capture_output=True, text=True, env=ENV)
         self.assertEqual(empty.returncode, 2)
+
+    # --confirm：一次只登记一处本人确认例外（owner-confirmed）。
+
+    def draft_with_two_hits(self):
+        """A range whose only change adds two identifier-shaped strings; also the confirm arguments."""
+        self.addCleanup(self.tmp.cleanup)
+        base = self.commit('base', ('docs/draft.md', 'intro\n'))
+        head = self.commit('add two synthetic identifier-shaped strings', ('docs/draft.md', DRAFT))
+        self.quote = Path(self.tmp.name) / 'answer.txt'
+        self.quote.write_text('合成样例：同意按现状提交。')
+        self.blob_source = hashlib.sha256(b'blob:docs/draft.md').hexdigest()
+        self.blob_content = hashlib.sha256(DRAFT.encode('utf-8')).hexdigest()
+        return base, head
+
+    def confirm(self, base, head, *extra):
+        return run(MAPPER, '--repo', self.repo, base, head, '--confirm', '--rule', 'identity-number',
+                   '--source-sha256', self.blob_source, '--content-sha256', self.blob_content,
+                   '--reviewer', 'Privacy Map Test', '--matter', '合成事项', '--event', 'synthetic-event-1',
+                   '--quote-file', self.quote, *extra)
+
+    def test_confirm_registers_exactly_one_hit_and_leaves_the_rest_blocked(self):
+        base, head = self.draft_with_two_hits()
+        registry = self.repo / '.git' / 'privacy-reviewed.json'
+        blocked = self.diagnostics(base, head)
+        self.assertEqual(4, len(DIAGNOSTIC.findall(blocked.stderr)))  # blob 两处 + patch 两处
+        mapped = run(MAPPER, '--repo', self.repo, base, head, input=blocked.stderr)
+        ordinal_lines = [line for line in mapped.stdout.splitlines() if line.startswith('   命中序号')]
+        self.assertEqual(['   命中序号（登记本人确认例外时 --hit 取此序号）：hit=1(L7) hit=2(L8)',
+                          '   命中序号（登记本人确认例外时 --hit 取此序号）：hit=1(L2) hit=2(L3)'], ordinal_lines)
+
+        preview = self.confirm(base, head, '--hit', '1', '--dry-run')
+        self.assertEqual(0, preview.returncode, preview.stdout + preview.stderr)
+        self.assertIn('只读预演', preview.stdout)
+        self.assertIn('"hit": 1', preview.stdout)
+        self.assertFalse(registry.exists())
+
+        written = self.confirm(base, head, '--hit', '1')
+        self.assertEqual(0, written.returncode, written.stdout + written.stderr)
+        self.assertIn('已通过 checker 加载校验', written.stdout)
+        saved = json.loads(registry.read_text(encoding='utf-8'))
+        self.assertEqual(['owner-confirmed'], [item['kind'] for item in saved])
+        self.assertEqual(1, saved[0]['hit'])
+        self.assertEqual({'matter': '合成事项', 'event': 'synthetic-event-1', 'quote': '合成样例：同意按现状提交。'},
+                         saved[0]['evidence'])
+
+        # Only that one hit is released: the file's second hit and both patch hits remain.
+        again = self.diagnostics(base, head)
+        self.assertEqual(1, again.returncode)
+        remaining = DIAGNOSTIC.findall(again.stderr)
+        self.assertEqual(3, len(remaining))
+        self.assertEqual(['3'], [line for rule, source, content, line in remaining if source == self.blob_source])
+        report = run(CHECKER, '--repo', self.repo, 'audit', 'range', '--base-oid', base, '--head-oid', head)
+        self.assertEqual(0, report.returncode, report.stdout + report.stderr)
+        self.assertIn('登记 1 条，本次用到 1 条，未用到 0 条；仍待核对 3 处', report.stdout)
+        self.assertIn('hit=1', report.stdout)
+        self.assertIn('used=1 lines=2', report.stdout)
+        self.assertNotIn('合成样例：同意按现状提交。', report.stdout)
+
+        # The second hit of the same source is a second record; then only the patch hits remain.
+        second = self.confirm(base, head, '--hit', '2')
+        self.assertEqual(0, second.returncode, second.stdout + second.stderr)
+        self.assertEqual(2, len(json.loads(registry.read_text(encoding='utf-8'))))
+        finally_blocked = DIAGNOSTIC.findall(self.diagnostics(base, head).stderr)
+        self.assertEqual(1, len({group[1] for group in finally_blocked}))
+        self.assertNotIn(self.blob_source, {group[1] for group in finally_blocked})
+
+    def test_confirm_rejects_incomplete_or_impossible_registrations_without_writing(self):
+        base, head = self.draft_with_two_hits()
+        registry = self.repo / '.git' / 'privacy-reviewed.json'
+        blank = Path(self.tmp.name) / 'blank.txt'
+        blank.write_text(' \n')
+        common = ['--confirm', '--rule', 'identity-number', '--source-sha256', self.blob_source,
+                  '--content-sha256', self.blob_content, '--reviewer', 'Privacy Map Test', '--quote-file', self.quote]
+        evidence = ['--matter', '合成事项', '--event', 'synthetic-event-1']
+        hit_one = [*common, '--hit', '1']
+        for case, args in (('missing --matter', [*common, '--hit', '1', '--event', 'synthetic-event-1']),
+                           ('missing --quote-file', [*common[:9], '--hit', '1', *evidence]),
+                           ('blank matter', [*common, '--hit', '1', '--matter', ' ', '--event', 'synthetic-event-1']),
+                           ('unknown digests', [*hit_one, *evidence, '--source-sha256', 'f' * 64]),
+                           ('no such hit', [*common, '--hit', '3', *evidence]),
+                           ('hit zero', [*common, '--hit', '0', *evidence]),
+                           ('blank quote', [*common[:9], '--quote-file', blank, '--hit', '1', *evidence]),
+                           ('denylist rule', [*hit_one, *evidence, '--rule', 'local-denylist'])):
+            with self.subTest(case=case):
+                result = run(MAPPER, '--repo', self.repo, base, head, *args)
+                self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+                self.assertFalse(registry.exists())
+        # --record 与 --confirm 是两个入口；会被静默忽略的 --dry-run 一律拒绝。
+        for case, args in (('record and confirm', ['--record', '--confirm', '--hit', '1', *evidence]),
+                           ('dry-run alone', ['--dry-run'])):
+            with self.subTest(case=case):
+                self.assertEqual(2, run(MAPPER, '--repo', self.repo, base, head, *args).returncode)
+        reversed_range = run(MAPPER, '--repo', self.repo, head, base, '--confirm', '--rule', 'identity-number',
+                             '--source-sha256', self.blob_source, '--content-sha256', self.blob_content,
+                             '--hit', '1', '--reviewer', 'Privacy Map Test', *evidence, '--quote-file', self.quote)
+        self.assertEqual(2, reversed_range.returncode, reversed_range.stdout + reversed_range.stderr)
+        self.assertFalse(registry.exists())
+        # 同一处命中第二次登记被拒，已写入的内容不变。
+        self.assertEqual(0, self.confirm(base, head, '--hit', '1').returncode)
+        before = registry.read_bytes()
+        duplicate = self.confirm(base, head, '--hit', '1')
+        self.assertEqual(2, duplicate.returncode, duplicate.stdout + duplicate.stderr)
+        self.assertIn('已指向同一处命中', duplicate.stdout)
+        self.assertEqual(before, registry.read_bytes())
+
+    def test_confirm_reports_an_invalid_registry_and_leaves_it_untouched(self):
+        base, head = self.draft_with_two_hits()
+        registry = self.repo / '.git' / 'privacy-reviewed.json'
+        elsewhere = dict(rule='identity-number', source_sha256='a' * 64, content_sha256='b' * 64, hit=1,
+                         kind='owner-confirmed', reason='synthetic reason', reviewed_by='other registrar',
+                         evidence=dict(matter='synthetic matter', event='synthetic-event-2', quote=' \n'))
+        for case, record in (('incomplete record', dict(kind='owner-confirmed')), ('blank quote elsewhere', elsewhere)):
+            with self.subTest(case=case):
+                registry.write_text(json.dumps([record], ensure_ascii=False))
+                before = registry.read_bytes()
+                result = self.confirm(base, head, '--hit', '1')
+                self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+                self.assertIn('PRIVACY_POLICY_INVALID', result.stdout + result.stderr)
+                self.assertEqual(before, registry.read_bytes())
 
 
 if __name__ == '__main__':

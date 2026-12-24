@@ -3,6 +3,7 @@
 
 Heuristics flag data for review, not a claim that a case number is confidential.
 Reviewed exceptions are local, exact-content-bound, and never directory ignores.
+An owner-confirmed exception names one hit and records the owner's answer about it.
 """
 import argparse
 import hashlib
@@ -32,6 +33,12 @@ REVIEW_FORMATS = {
     '.zip', '.gz', '.7z', '.rar', '.tar', '.mp3', '.wav', '.mp4', '.mov', '.mkv',
 }
 OID = re.compile(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})$')
+RECORD_KEYS = {'rule', 'source_sha256', 'content_sha256', 'kind', 'reason', 'reviewed_by', 'evidence'}
+# An owner-confirmed record registers the owner's explicit answer about one hit. It is not a
+# finding that the hit is or is not personal data; the verbatim answer is kept as evidence.
+OWNER_CONFIRMED = 'owner-confirmed'
+OWNER_KEYS = RECORD_KEYS | {'hit'}
+OWNER_EVIDENCE_KEYS = ('matter', 'event', 'quote')
 
 
 def digest(text):
@@ -48,6 +55,78 @@ def read_text(path):
         raise PrivacyError('PRIVACY_READ_FAILED: 无法完整读取 UTF-8 输入') from None
 
 
+def owner_record_problem(item):
+    """Why an owner-confirmed record cannot be used, or None. Never echoes a record value."""
+    if set(item) != OWNER_KEYS:
+        return '字段不完整或多出字段'
+    if item['rule'] not in RULES:
+        return 'rule 必须是六种文本规则之一；local-denylist 与 binary-content 不能用本人确认放行'
+    # type() instead of isinstance(): a JSON true/false is not a hit number.
+    if type(item['hit']) is not int or item['hit'] < 1:
+        return 'hit 必须是从 1 开始的整数'
+    for key in ('source_sha256', 'content_sha256'):
+        if not isinstance(item[key], str) or not re.fullmatch(r'[0-9a-f]{64}', item[key]):
+            return key + ' 必须是 64 位小写十六进制摘要'
+    if any(not isinstance(item[key], str) or not item[key].strip() for key in ('reason', 'reviewed_by')):
+        return 'reason、reviewed_by 必须是非空文本'
+    evidence = item['evidence']
+    if not isinstance(evidence, dict):
+        return 'evidence 必须是含 matter、event、quote 三项的对象'
+    missing = [key for key in OWNER_EVIDENCE_KEYS if key not in evidence]
+    if missing:
+        return 'evidence 缺少 ' + '、'.join(missing)
+    if set(evidence) != set(OWNER_EVIDENCE_KEYS):
+        return 'evidence 含 matter、event、quote 之外的字段'
+    for key in OWNER_EVIDENCE_KEYS:
+        if not isinstance(evidence[key], str):
+            return 'evidence 的 ' + key + ' 必须是文本'
+        if not evidence[key].strip():
+            return 'evidence 的 ' + key + ' 只有空白'
+    return None
+
+
+def oneline(value):
+    return ' '.join(value.split())
+
+
+def invalid_record(number, problem):
+    """Reject one owner-confirmed record by position and requirement; never by value."""
+    return PrivacyError(f'PRIVACY_POLICY_INVALID: 精确审查记录格式无效（第 {number} 条 owner-confirmed：{problem}）')
+
+
+def audit_report(checker):
+    """Read-only view of the local registry: every record and where this scan used it."""
+    findings = sorted(set(checker.findings))
+    unused = [number for number, count in enumerate(checker.used) if not count]
+    lines = [f'PRIVACY_EXCEPTION_AUDIT: 登记 {len(checker.exceptions)} 条，本次用到 {len(checker.exceptions) - len(unused)} 条，'
+             f'未用到 {len(unused)} 条；仍待核对 {len(findings)} 处']
+    for number, item in enumerate(checker.exceptions):
+        owner = item['kind'] == OWNER_CONFIRMED
+        count = checker.used[number]
+        where = sorted(checker.used_lines[number])
+        text = (f'#{number + 1} kind={item["kind"]} rule={item["rule"]} source_sha256={item["source_sha256"]} '
+                f'content_sha256={item["content_sha256"]}')
+        if owner:
+            text += f' hit={item["hit"]}'
+        text += f' reviewed_by={oneline(item["reviewed_by"])} used={count}'
+        if not count:
+            text += ' 未用到'
+        if where:
+            text += ' lines=' + ','.join(map(str, where))
+        if owner:
+            evidence = item['evidence']
+            text += (f' matter={oneline(evidence["matter"])} event={oneline(evidence["event"])}'
+                     '（原话见登记文件）')
+            if not count:
+                text += ' <- 过期登记：本次范围没有它绑定的一处命中；若范围无误应撤销'
+        lines.append(text)
+    if findings:
+        lines.append('仍待核对（与门禁诊断同格式，未输出原文）：')
+        for rule, source_hash, text_hash, line in findings:
+            lines.append(f'rule={rule} source_sha256={source_hash} content_sha256={text_hash} line={line}')
+    return lines
+
+
 class Checker:
     def __init__(self, repo='.'):
         self.repo = str(repo)
@@ -58,6 +137,19 @@ class Checker:
             common = Path(self.repo) / common
         self.common = common.resolve()
         self.exceptions = self.load_exceptions()
+        # Every record is bound by (rule, source digest, content digest). Existing kinds exempt
+        # the whole source content (whole); an owner-confirmed record names one hit (placed).
+        # used / used_lines record where a scan relied on a record, for the read-only audit.
+        self.whole, self.placed = {}, {}
+        self.used, self.used_lines = [], []
+        for number, item in enumerate(self.exceptions):
+            binding = (item['rule'], item['source_sha256'], item['content_sha256'])
+            self.used.append(0)
+            self.used_lines.append(set())
+            if item['kind'] == OWNER_CONFIRMED:
+                self.placed[binding + (item['hit'],)] = number
+            else:
+                self.whole.setdefault(binding, []).append(number)
         self.denylist = []
         root = Path(os.fsdecode(self.git('rev-parse', '--show-toplevel')).strip())
         for path in (self.common / 'privacy-denylist', root / '.githooks/local-denylist'):
@@ -87,10 +179,15 @@ class Checker:
             data = json.loads(read_text(path))
             if not isinstance(data, list):
                 raise ValueError
-            for item in data:
-                if not isinstance(item, dict) or set(item) != {
-                    'rule', 'source_sha256', 'content_sha256', 'kind', 'reason', 'reviewed_by', 'evidence'
-                }:
+            for number, item in enumerate(data, 1):
+                if isinstance(item, dict) and item.get('kind') == OWNER_CONFIRMED:
+                    # This kind has its own fields and requirements; a defect is reported by
+                    # record position so the registrar can find it. The check fails closed.
+                    problem = owner_record_problem(item)
+                    if problem:
+                        raise invalid_record(number, problem)
+                    continue
+                if not isinstance(item, dict) or set(item) != RECORD_KEYS:
                     raise ValueError
                 if item['rule'] not in {*RULES, 'binary-content'} or item['kind'] not in ('synthetic', 'public-judgment', 'reviewed-binary'):
                     raise ValueError
@@ -107,6 +204,21 @@ class Checker:
                 for key in ('source_sha256', 'content_sha256'):
                     if not re.fullmatch(r'[0-9a-f]{64}', item[key]):
                         raise ValueError
+            # No two records may exempt the same hit: neither two owner-confirmed records
+            # naming one hit, nor an owner-confirmed record beneath one that already exempts
+            # the whole source content.
+            whole = {(item['rule'], item['source_sha256'], item['content_sha256'])
+                     for item in data if item['kind'] != OWNER_CONFIRMED}
+            named = set()
+            for number, item in enumerate(data, 1):
+                binding = (item['rule'], item['source_sha256'], item['content_sha256'])
+                if item['kind'] != OWNER_CONFIRMED:
+                    continue
+                if binding in whole:
+                    raise invalid_record(number, '同一来源内容已有整条放行的登记')
+                if binding + (item['hit'],) in named:
+                    raise invalid_record(number, '与另一条登记指向同一处命中')
+                named.add(binding + (item['hit'],))
             return data
         except (ValueError, TypeError, AttributeError):
             raise PrivacyError('PRIVACY_POLICY_INVALID: 精确审查记录格式无效') from None
@@ -119,12 +231,22 @@ class Checker:
             matches = list(pattern.finditer(text))
             if not matches:
                 continue
-            reviewed = any(item['rule'] == rule and item['source_sha256'] == source_hash
-                           and item['content_sha256'] == text_hash for item in self.exceptions)
+            binding = (rule, source_hash, text_hash)
+            # The existing kinds exempt every hit of this rule in this exact source content.
+            reviewed = self.whole.get(binding)
             if reviewed:
+                for number in reviewed:
+                    self.used[number] += 1
                 continue
-            for match in matches:
-                self.findings.append((rule, source_hash, text_hash, text.count('\n', 0, match.start()) + 1))
+            for hit, match in enumerate(matches, 1):
+                line = text.count('\n', 0, match.start()) + 1
+                # An owner-confirmed record exempts only the single hit it names.
+                number = self.placed.get(binding + (hit,))
+                if number is not None:
+                    self.used[number] += 1
+                    self.used_lines[number].add(line)
+                    continue
+                self.findings.append((rule, source_hash, text_hash, line))
 
     def scan_bytes(self, data, source):
         try:
@@ -139,9 +261,13 @@ class Checker:
         except UnicodeError:
             source_hash = digest(source)
             content_hash = hashlib.sha256(data).hexdigest()
-            if not any(item['rule'] == 'binary-content' and item['source_sha256'] == source_hash
-                       and item['content_sha256'] == content_hash for item in self.exceptions):
+            reviewed = [number for number, item in enumerate(self.exceptions)
+                        if item['rule'] == 'binary-content' and item['source_sha256'] == source_hash
+                        and item['content_sha256'] == content_hash]
+            if not reviewed:
                 self.findings.append(('binary-content', source_hash, content_hash, 0))
+            for number in reviewed:
+                self.used[number] += 1
             return
         self.scan_text(text, source)
 
@@ -283,11 +409,17 @@ class Checker:
                 lines.append(f'rule={rule} source_sha256={source_hash} content_sha256={text_hash} line={line}')
             raise PrivacyError('\n'.join(lines))
 
+    def scan(self, scope, args):
+        """One of the three gate scopes: staged, text --file, range --base-oid --head-oid."""
+        if scope == 'staged':
+            self.scan_staged()
+        elif scope == 'text':
+            self.scan_text(read_text(args.file), args.source)
+        else:
+            self.scan_range(args.base_oid, args.head_oid, baseline_remote=args.baseline_remote)
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--repo', default='.')
-    sub = parser.add_subparsers(dest='mode', required=True)
+
+def add_scopes(sub):
     sub.add_parser('staged')
     text = sub.add_parser('text')
     text.add_argument('--file', required=True)
@@ -296,15 +428,25 @@ def main():
     outgoing.add_argument('--base-oid', required=True)
     outgoing.add_argument('--head-oid', required=True)
     outgoing.add_argument('--baseline-remote', help='仅用于核验远端 main 中既存案号的删除')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo', default='.')
+    sub = parser.add_subparsers(dest='mode', required=True)
+    add_scopes(sub)
+    # The audit takes the same scopes and runs the same scan as the gate, then reports the
+    # local registry instead of raising on findings. It never changes the registry.
+    audit = sub.add_parser('audit', help='只读：列出本地例外登记及每条在给定范围内是否用到')
+    add_scopes(audit.add_subparsers(dest='scope', required=True))
     args = parser.parse_args()
     try:
         checker = Checker(args.repo)
-        if args.mode == 'staged':
-            checker.scan_staged()
-        elif args.mode == 'text':
-            checker.scan_text(read_text(args.file), args.source)
-        else:
-            checker.scan_range(args.base_oid, args.head_oid, baseline_remote=args.baseline_remote)
+        if args.mode == 'audit':
+            checker.scan(args.scope, args)
+            print('\n'.join(audit_report(checker)))
+            return 0
+        checker.scan(args.mode, args)
         checker.finish()
         print('PRIVACY_OK')
         return 0
