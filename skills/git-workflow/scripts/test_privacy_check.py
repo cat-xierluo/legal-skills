@@ -503,6 +503,9 @@ class PrivacyIntegration(unittest.TestCase):
         for case, evidence in (('no matter', without('matter')), ('no event', without('event')),
                                ('no quote', without('quote')), ('blank quote', dict(full, quote=' \t\n')),
                                ('blank matter', dict(full, matter=' ')), ('blank event', dict(full, event='')),
+                               ('zero-width quote', dict(full, quote='\u200b\u200d\ufeff')),
+                               ('zero-width matter', dict(full, matter='\u200b')),
+                               ('zero-width event', dict(full, event='\u200b\u2060')),
                                ('extra field', dict(full, note='x')), ('not an object', 'synthetic answer words'),
                                ('quote not text', dict(full, quote=7))):
             with self.subTest(case=case):

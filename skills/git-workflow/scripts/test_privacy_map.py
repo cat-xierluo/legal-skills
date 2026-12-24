@@ -212,7 +212,7 @@ class PrivacyMapIntegration(unittest.TestCase):
                           ('mobile', blob_source[:12]), ('identity-number', blob_source[:12]),
                           ('identity-number', unmapped[:12])], groups)
         self.assertIn('L2:', mapper.stdout.split('== rule=mobile')[1].split('== rule=')[0])
-        self.assertIn('未在范围内任何提交', mapper.stdout.split('== rule=')[4])
+        self.assertIn('没有出现在范围内任何提交', mapper.stdout.split('== rule=')[4])
         self.assertEqual(2, mapper.returncode)
 
     def confirm(self, base, head, *extra):
@@ -272,6 +272,8 @@ class PrivacyMapIntegration(unittest.TestCase):
         registry = self.repo / '.git' / 'privacy-reviewed.json'
         blank = Path(self.tmp.name) / 'blank.txt'
         blank.write_text(' \n')
+        zero = Path(self.tmp.name) / 'zero-width.txt'
+        zero.write_text('\u200b\u200d\ufeff')
         common = ['--confirm', '--rule', 'identity-number', '--source-sha256', self.blob_source,
                   '--content-sha256', self.blob_content, '--reviewer', 'Privacy Map Test', '--quote-file', self.quote]
         evidence = ['--matter', '合成事项', '--event', 'synthetic-event-1']
@@ -279,10 +281,12 @@ class PrivacyMapIntegration(unittest.TestCase):
         for case, args in (('missing --matter', [*common, '--hit', '1', '--event', 'synthetic-event-1']),
                            ('missing --quote-file', [*common[:9], '--hit', '1', *evidence]),
                            ('blank matter', [*common, '--hit', '1', '--matter', ' ', '--event', 'synthetic-event-1']),
+                           ('zero-width matter', [*common, '--hit', '1', '--matter', '\u200b', '--event', 'synthetic-event-1']),
                            ('unknown digests', [*hit_one, *evidence, '--source-sha256', 'f' * 64]),
                            ('no such hit', [*common, '--hit', '3', *evidence]),
                            ('hit zero', [*common, '--hit', '0', *evidence]),
                            ('blank quote', [*common[:9], '--quote-file', blank, '--hit', '1', *evidence]),
+                           ('zero-width quote', [*common[:9], '--quote-file', zero, '--hit', '1', *evidence]),
                            ('denylist rule', [*hit_one, *evidence, '--rule', 'local-denylist'])):
             with self.subTest(case=case):
                 result = run(MAPPER, '--repo', self.repo, base, head, *args)
@@ -320,6 +324,92 @@ class PrivacyMapIntegration(unittest.TestCase):
                 self.assertEqual(1, result.returncode, result.stdout + result.stderr)
                 self.assertIn('PRIVACY_POLICY_INVALID', result.stdout + result.stderr)
                 self.assertEqual(before, registry.read_bytes())
+
+    def test_confirm_registers_both_versions_of_one_path(self):
+        self.addCleanup(self.tmp.cleanup)
+        first_line, second_line = 'one ' + NUMBER + '\n', 'two ' + NUMBER + '\n'
+        base = self.commit('base', ('docs/a.md', 'intro\n'))
+        self.commit('add one hit', ('docs/a.md', 'intro\n' + first_line))
+        head = self.commit('add a second hit', ('docs/a.md', 'intro\n' + first_line + second_line))
+        blob = hashlib.sha256(b'blob:docs/a.md').hexdigest()
+        first = hashlib.sha256(('intro\n' + first_line).encode('utf-8')).hexdigest()
+        second = hashlib.sha256(('intro\n' + first_line + second_line).encode('utf-8')).hexdigest()
+        quote = Path(self.tmp.name) / 'answer.txt'
+        quote.write_text('合成样例：同意按现状提交。')
+
+        def scan():
+            checker = self.diagnostics(base, head)
+            mapper = run(MAPPER, '--repo', self.repo, base, head, input=checker.stderr)
+            return checker, mapper, DIAGNOSTIC.findall(checker.stderr)
+
+        def confirm(version, hit):
+            return run(MAPPER, '--repo', self.repo, base, head, '--confirm', '--rule', 'identity-number',
+                       '--source-sha256', blob, '--content-sha256', version, '--hit', hit,
+                       '--reviewer', 'Privacy Map Test', '--matter', '合成事项', '--event', 'synthetic-event-1',
+                       '--quote-file', quote)
+
+        checker, mapper, groups = scan()
+        self.assertEqual(1, checker.returncode)
+        self.assertEqual({first, second}, {content for rule, source, content, line in groups if source == blob})
+        # 同一路径的两版内容都在映射里定位得到：旧版 1 处（第 2 行），新版 2 处（第 2、3 行）。
+        self.assertNotIn('没有出现在范围内', mapper.stdout)
+        self.assertIn(f'cnt={first[:12]}… lines=[2]', mapper.stdout)
+        self.assertIn(f'cnt={second[:12]}… lines=[2, 3]', mapper.stdout)
+        self.assertEqual(0, confirm(first, 1).returncode)
+        # 登记旧版不放行新版：新版两处都还在拦。
+        checker, mapper, groups = scan()
+        self.assertEqual(['2', '3'], [line for rule, source, content, line in groups if content == second])
+        self.assertNotIn(first, {content for _, _, content, _ in groups})
+        confirmed = confirm(second, 2)
+        self.assertEqual(0, confirmed.returncode, confirmed.stdout + confirmed.stderr)
+        # 登记新版的第 2 处也不放行新版的第 1 处；两版都不存在的摘要仍被拒绝。
+        checker, mapper, groups = scan()
+        self.assertEqual(['2'], [line for rule, source, content, line in groups if content == second])
+        self.assertEqual(2, confirm('e' * 64, 1).returncode)
+        audit = run(CHECKER, '--repo', self.repo, 'audit', 'range', '--base-oid', base, '--head-oid', head)
+        self.assertEqual(0, audit.returncode, audit.stdout + audit.stderr)
+        self.assertIn('登记 2 条，本次用到 2 条，未用到 0 条', audit.stdout)
+        entries = [line for line in audit.stdout.splitlines() if line.startswith('#')]
+        self.assertRegex(entries[0], rf'^#1 kind=owner-confirmed rule=identity-number source_sha256={blob} '
+                                     rf'content_sha256={first} hit=1 .* used=1 lines=2 ')
+        self.assertRegex(entries[1], rf'^#2 kind=owner-confirmed .* content_sha256={second} hit=2 .* used=1 lines=3 ')
+
+    def test_record_reports_owner_confirmed_conflict_instead_of_skipping(self):
+        self.addCleanup(self.tmp.cleanup)
+        demo = SEG + 'de' + 'mo'
+        content = f'a {demo}/one.png\nb {demo}/two.png\n'
+        base = self.commit('base', ('docs/x.md', 'intro\n'))
+        head = self.commit('add two placeholder paths', ('docs/x.md', content))
+        blob = hashlib.sha256(b'blob:docs/x.md').hexdigest()
+        blob_content = hashlib.sha256(content.encode('utf-8')).hexdigest()
+        registry = self.repo / '.git' / 'privacy-reviewed.json'
+        registry.write_text(json.dumps([dict(
+            rule='local-user-path', source_sha256=blob, content_sha256=blob_content, hit=1,
+            kind='owner-confirmed', reason='synthetic reason', reviewed_by='other registrar',
+            evidence=dict(matter='synthetic matter', event='synthetic-event-3', quote='synthetic words'))], ensure_ascii=False))
+        blocked = self.diagnostics(base, head)
+        recorded = run(MAPPER, '--repo', self.repo, base, head, '--record', '--reviewer', 'Privacy Map Test',
+                       input=blocked.stderr)
+        self.assertEqual(2, recorded.returncode, recorded.stdout + recorded.stderr)
+        self.assertIn('同一来源内容已有本人确认登记', recorded.stdout)
+        self.assertIn('需人工处理', recorded.stdout)
+        saved = json.loads(registry.read_text(encoding='utf-8'))
+        self.assertEqual(['owner-confirmed', 'synthetic'], [item['kind'] for item in saved])
+        self.assertEqual({hashlib.sha256(f'commit:{head}:patch'.encode()).hexdigest()},
+                         {item['source_sha256'] for item in saved if item['kind'] == 'synthetic'})
+        self.assertNotIn(blob_content, {item['content_sha256'] for item in saved if item['kind'] == 'synthetic'})
+        remaining = DIAGNOSTIC.findall(self.diagnostics(base, head).stderr)
+        self.assertEqual(['2'], [line for rule, source, content_, line in remaining if content_ == blob_content])
+        quote = Path(self.tmp.name) / 'answer.txt'
+        quote.write_text('合成样例：同意按现状提交。')
+        cleared = run(MAPPER, '--repo', self.repo, base, head, '--confirm', '--rule', 'local-user-path',
+                      '--source-sha256', blob, '--content-sha256', blob_content, '--hit', '2',
+                      '--reviewer', 'Privacy Map Test', '--matter', '合成事项', '--event', 'synthetic-event-1',
+                      '--quote-file', quote)
+        self.assertEqual(0, cleared.returncode, cleared.stdout + cleared.stderr)
+        gate = self.diagnostics(base, head)
+        self.assertEqual(0, gate.returncode, gate.stdout + gate.stderr)
+        self.assertIn('PRIVACY_OK', gate.stdout)
 
 
 if __name__ == '__main__':

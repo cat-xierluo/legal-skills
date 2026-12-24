@@ -80,9 +80,14 @@ def owner_record_problem(item):
     for key in OWNER_EVIDENCE_KEYS:
         if not isinstance(evidence[key], str):
             return 'evidence 的 ' + key + ' 必须是文本'
-        if not evidence[key].strip():
-            return 'evidence 的 ' + key + ' 只有空白'
+        if not evidence[key].strip() or not visible(evidence[key]):
+            return 'evidence 的 ' + key + ' 只有空白或不可见字符'
     return None
+
+
+def visible(value):
+    """At least one character that is neither whitespace nor a format control (e.g. U+200B)."""
+    return any(ch.isprintable() and not ch.isspace() for ch in value)
 
 
 def oneline(value):

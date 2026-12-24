@@ -13,7 +13,8 @@ path: 与 blob:），按 (rule, source_sha256, content_sha256) 精确匹配，�
 - 不联网、不改写历史、不打印黑名单词；定位依据与 privacy-preflight.md「定位来源」一致。
 - 来源组的先后是固定约定：按 checker 扫描范围的顺序（逐提交的说明、patch、变更路径与
   blob），同一来源内按 checker 检查规则的顺序；不在范围内的来源组排在最后，按规则顺序和
-  两个摘要排。不按摘要排序，因为提交来源的摘要含提交 OID，OID 里带提交时间。
+  两个摘要排。不按摘要排序，因为提交来源的摘要含提交 OID，OID 里带提交时间。同一路径在
+  范围内有几版不同内容，就按（来源摘要, 完整内容摘要）各有几组，都能定位与登记。
 - --record 仅当规则为 local-user-path 且命中行中的用户名段全部属于占位符白名单时，把
   synthetic 例外写入 Git 公共目录的 privacy-reviewed.json，并复用 checker 的加载校验自检；
   其他规则、非占位符用户名或未能映射的诊断一律转人工并以退出码 2 结束，不静默放行。
@@ -40,7 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from privacy_check import (  # noqa: E402
-    Checker, OWNER_CONFIRMED, PrivacyError, RULES, digest,
+    Checker, OWNER_CONFIRMED, PrivacyError, RULES, digest, visible,
 )
 
 DIAGNOSTIC = re.compile(r'rule=(\S+) source_sha256=([0-9a-f]{64}) content_sha256=([0-9a-f]{64}) line=(\d+)')
@@ -80,13 +81,17 @@ class Candidate:
 
 
 def collect_sources(repo, base, head):
-    """按 checker 的 scan_range 语义枚举范围内每个提交的全部来源（message / patch / path / blob）。"""
+    """按 checker 的 scan_range 语义枚举范围内每个提交的全部来源（message / patch / path / blob）。
+
+    同一来源字符串（例如同一路径的 blob）在范围内有几份不同内容，就各是一个候选，键是
+    （来源摘要, 完整内容摘要）；顺序按这对摘要在扫描中第一次出现的位置。
+    """
     commits = git(repo, 'rev-list', '--reverse', f'{base}..{head}').decode().split()
     subjects = {oid: git(repo, 'log', '-1', '--format=%s', oid).decode().strip() for oid in commits}
     candidates = {}
 
     def add(source, content, oid):
-        key = digest(source)
+        key = (digest(source), hashlib.sha256(content).hexdigest())
         candidate = candidates.get(key)
         if candidate is None:
             candidate = candidates[key] = Candidate(source, content)
@@ -118,10 +123,18 @@ def record_exceptions(repo, recordable, reviewer, reason_prefix):
         common = Path(repo) / common
     path = common / 'privacy-reviewed.json'
     existing = json.loads(path.read_text()) if path.exists() else []
-    have = {(item['rule'], item['source_sha256'], item['content_sha256']) for item in existing}
+    # Only whole-content records mean a group is already covered; an owner-confirmed record
+    # names one hit and cannot stand in for a synthetic record on the same binding.
+    have = {(item['rule'], item['source_sha256'], item['content_sha256']) for item in existing
+            if item['kind'] != OWNER_CONFIRMED}
+    confirmed = {(item['rule'], item['source_sha256'], item['content_sha256']) for item in existing
+                 if item['kind'] == OWNER_CONFIRMED}
     added = 0
     for group in recordable:
         key = (group['rule'], group['source_sha256'], group['content_sha256'])
+        if key in confirmed:
+            raise SystemExit('PRIVACY_MAP_RECORD_CONFLICT: 同一来源内容已有本人确认登记，'
+                             '整条放行的 synthetic 登记与它冲突；未写入')
         if key in have:
             continue
         existing.append({
@@ -195,17 +208,21 @@ def confirm_owner_exception(repo, base, head, args):
     except (OSError, UnicodeError):
         print('PRIVACY_MAP_CONFIRM_REJECTED: 原话文件无法按 UTF-8 完整读取；未写入')
         return 2
-    if not quote.strip():
-        print('PRIVACY_MAP_CONFIRM_REJECTED: 原话只有空白，不能登记；未写入')
+    if not quote.strip() or not visible(quote):
+        print('PRIVACY_MAP_CONFIRM_REJECTED: 原话只有空白或不可见字符，不能登记；未写入')
+        return 2
+    if not visible(args.matter) or not visible(args.event):
+        print('PRIVACY_MAP_CONFIRM_REJECTED: 事项或事件号只有空白或不可见字符，不能登记；未写入')
         return 2
     Checker(repo)  # An already invalid registry is reported as is, never repaired here.
     if args.rule not in RULES:
         print(f'PRIVACY_MAP_CONFIRM_REJECTED: 规则 {args.rule} 不能用本人确认放行'
               '（local-denylist 与 binary-content 不可例外）；未写入')
         return 2
-    candidate = collect_sources(repo, base, head).get(args.source_sha256)
-    if candidate is None or hashlib.sha256(candidate.content).hexdigest() != args.content_sha256:
-        print('PRIVACY_MAP_CONFIRM_REJECTED: 这对来源摘要与完整内容摘要不在范围内任何提交的来源里；未写入')
+    candidate = collect_sources(repo, base, head).get((args.source_sha256, args.content_sha256))
+    if candidate is None:
+        print('PRIVACY_MAP_CONFIRM_REJECTED: 这对来源摘要与完整内容摘要不是范围内任何提交的'
+              'message / patch / path / blob 来源；未写入')
         return 2
     try:
         text = candidate.content.decode('utf-8')
@@ -347,21 +364,23 @@ def main():
 
     candidates = collect_sources(args.repo, base, head)
     # The group order is a fixed contract: the order the checker scans the range's sources,
-    # which is the order collect_sources records them in, then every group whose source is not
-    # in the range. Sorting by digest would not be fixed: a commit's source digest holds its OID.
+    # which is the order collect_sources records them in (one candidate per source and content),
+    # then every group not in the range. Sorting by digest would not be fixed: a commit's source
+    # digest holds its OID.
     scan_position = {key: number for number, key in enumerate(candidates)}
 
     def group_key(item):
         (rule, source_sha, content_sha), _ = item
-        position = scan_position.get(source_sha)
+        position = scan_position.get((source_sha, content_sha))
         return (position is None, position or 0, RULE_ORDER.get(rule, len(RULES)), source_sha, content_sha)
+    existing = None
     recordable, manual = [], []
     for (rule, source_sha, content_sha), lines in sorted(groups.items(), key=group_key):
         print(f'== rule={rule} src={source_sha[:12]}… cnt={content_sha[:12]}… lines={sorted(lines)}')
-        candidate = candidates.get(source_sha)
-        if candidate is None or hashlib.sha256(candidate.content).hexdigest() != content_sha:
-            print('   !! 未在范围内任何提交的 message / patch / path / blob 来源中找到'
-                  '（可能是 PR / squash 文本或其他范围）→ 人工')
+        candidate = candidates.get((source_sha, content_sha))
+        if candidate is None:
+            print('   !! 这对来源摘要与完整内容摘要没有出现在范围内任何提交的 message / patch / path / blob 来源里'
+                  '（可能是 PR 标题正文、批处理 / 钩子说明或暂存 patch）→ 人工')
             manual.append((rule, 'unmapped'))
             continue
         print(f'   来源={candidate.source}  提交={candidate.commits}')
@@ -377,10 +396,23 @@ def main():
             print('   → 非 local-user-path 规则，占位符白名单不适用 → 人工')
             manual.append((rule, candidate.source))
         elif segments and segments <= PLACEHOLDER_SEGMENTS:
-            print(f'   → 全部占位符 ✓ {sorted(segments)}')
-            recordable.append({'rule': rule, 'source_sha256': source_sha, 'content_sha256': content_sha,
-                               'source': candidate.source, 'commits': candidate.commits,
-                               'lines': sorted(lines), 'segments': sorted(segments)})
+            if existing is None:
+                try:
+                    existing = Checker(args.repo).exceptions
+                except PrivacyError as error:
+                    print(str(error))
+                    return 1
+            binding = (rule, source_sha, content_sha)
+            if any(item['kind'] == OWNER_CONFIRMED and
+                   (item['rule'], item['source_sha256'], item['content_sha256']) == binding for item in existing):
+                # A whole-content synthetic record may not sit under an owner-confirmed record.
+                print(f'   → 同一来源内容已有本人确认登记，整条放行的 synthetic 与它冲突 {sorted(segments)} → 人工')
+                manual.append((rule, candidate.source))
+            else:
+                print(f'   → 全部占位符 ✓ {sorted(segments)}')
+                recordable.append({'rule': rule, 'source_sha256': source_sha, 'content_sha256': content_sha,
+                                   'source': candidate.source, 'commits': candidate.commits,
+                                   'lines': sorted(lines), 'segments': sorted(segments)})
         else:
             print(f'   → 含非占位符用户名段 {sorted(segments) or "（未解析出段）"} → 人工')
             manual.append((rule, candidate.source))
