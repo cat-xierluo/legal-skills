@@ -14,11 +14,13 @@
 
 ### 修复
 
+- 门禁诊断、`audit` 的「仍待核对」和 `privacy-map.py` 的来源组改为按扫描顺序列出，不再按摘要排序。提交来源的摘要含提交 OID，OID 里带提交时间，同样的内容在不同时间提交会得到不同的先后；`test_privacy_map.py` 每次新建仓库，因此间歇失败。三处的顺序现在写进隐私预检，是固定约定。新增回归测试：两个提交日期不同、摘要顺序相反的仓库，各在三个 `PYTHONHASHSEED` 的子进程里跑门禁与映射，断言输出逐字相同。
 - 支持核验已存在的集成基线案号脱敏，直接单父提交的完整删除行可通过范围检查，新增及其他敏感内容继续拦截。
 
 ### 验证
 
-- `test_privacy_check.py` 由 53 项增至 65 项，`test_privacy_map.py` 由 3 项增至 6 项，既有断言未改，全部通过；`test-safe-push-hook-guard.sh` 52 项、`test-check-outgoing-identities.sh` 14 项照旧通过。
+- `test_privacy_check.py` 由 53 项增至 65 项，`test_privacy_map.py` 由 3 项增至 7 项，既有断言未改，全部通过；`test-safe-push-hook-guard.sh` 52 项、`test-check-outgoing-identities.sh` 14 项照旧通过。
+- 两套测试在 30 个不同的 `PYTHONHASHSEED`（0 到 29）下各跑一遍，再不设种子各跑 10 遍，全部通过。
 - 变异自检（工作树外的隔离副本，同一套测试）：跳过证据校验后 `test_privacy_check.py` 一项测试的 9 个反例失败、`test_privacy_map.py` 一项测试的 1 个反例失败；改成一条登记放行整条规则后 `test_privacy_check.py` 5 项失败、`test_privacy_map.py` 1 项失败。未变异的对照两套全过。
 - 按文档步骤在临时仓库完整走了一遍：4 处合成命中需要 8 条登记（每处各登 blob 与 patch），门禁由拦截转为通过；删掉其中两条后，对应的两处命中恢复拦截。
 

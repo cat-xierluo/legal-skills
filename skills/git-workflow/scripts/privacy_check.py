@@ -89,6 +89,20 @@ def oneline(value):
     return ' '.join(value.split())
 
 
+def ordered(findings):
+    """Findings in the order the scan met them, each listed once.
+
+    That order is fixed for a given range. Sorting by digest is not: a commit's source
+    digest contains its OID, and an OID contains the commit time.
+    """
+    seen, unique = set(), []
+    for finding in findings:
+        if finding not in seen:
+            seen.add(finding)
+            unique.append(finding)
+    return unique
+
+
 def invalid_record(number, problem):
     """Reject one owner-confirmed record by position and requirement; never by value."""
     return PrivacyError(f'PRIVACY_POLICY_INVALID: 精确审查记录格式无效（第 {number} 条 owner-confirmed：{problem}）')
@@ -96,7 +110,7 @@ def invalid_record(number, problem):
 
 def audit_report(checker):
     """Read-only view of the local registry: every record and where this scan used it."""
-    findings = sorted(set(checker.findings))
+    findings = ordered(checker.findings)
     unused = [number for number, count in enumerate(checker.used) if not count]
     lines = [f'PRIVACY_EXCEPTION_AUDIT: 登记 {len(checker.exceptions)} 条，本次用到 {len(checker.exceptions) - len(unused)} 条，'
              f'未用到 {len(unused)} 条；仍待核对 {len(findings)} 处']
@@ -405,7 +419,7 @@ class Checker:
     def finish(self):
         if self.findings:
             lines = ['PRIVACY_REVIEW_REQUIRED: 检测到待核对内容；未输出原文']
-            for rule, source_hash, text_hash, line in sorted(set(self.findings)):
+            for rule, source_hash, text_hash, line in ordered(self.findings):
                 lines.append(f'rule={rule} source_sha256={source_hash} content_sha256={text_hash} line={line}')
             raise PrivacyError('\n'.join(lines))
 

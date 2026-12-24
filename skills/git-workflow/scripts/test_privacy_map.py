@@ -133,6 +133,63 @@ class PrivacyMapIntegration(unittest.TestCase):
         self.blob_content = hashlib.sha256(DRAFT.encode('utf-8')).hexdigest()
         return base, head
 
+    # 输出顺序是固定约定：不随提交时间（它进到提交 OID 和来源摘要里）或 PYTHONHASHSEED 变化。
+
+    def dated_draft(self, name, stamp):
+        """draft_with_two_hits 的那个两提交仓库，两个提交的日期都固定为 stamp。"""
+        repo = Path(self.tmp.name) / name
+        repo.mkdir()
+        subprocess.run(['git', '-C', str(repo), 'init', '-q'], check=True, env=ENV, capture_output=True)
+        dated = dict(ENV, GIT_AUTHOR_DATE=stamp, GIT_COMMITTER_DATE=stamp)
+        (repo / 'docs').mkdir()
+        for text in ('intro\n', DRAFT):
+            (repo / 'docs/draft.md').write_text(text)
+            subprocess.run(['git', '-C', str(repo), 'add', '-A'], check=True, env=ENV, capture_output=True)
+            subprocess.run(['git', '-C', str(repo), 'commit', '-q', '-m', 'draft'], check=True, env=dated, capture_output=True)
+        rev = subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD', 'HEAD~1'], check=True, env=ENV,
+                             capture_output=True, text=True).stdout.split()
+        return repo, rev[1], rev[0]
+
+    def scan_under_seed(self, repo, base, head, seed):
+        """门禁诊断与映射输出，各在一个设了 PYTHONHASHSEED 的子进程里跑。"""
+        env = dict(ENV, PYTHONHASHSEED=str(seed))
+        checker = subprocess.run([sys.executable, str(CHECKER), '--repo', str(repo), 'range',
+                                  '--base-oid', base, '--head-oid', head], capture_output=True, text=True, env=env)
+        mapper = subprocess.run([sys.executable, str(MAPPER), '--repo', str(repo), base, head],
+                                input=checker.stderr, capture_output=True, text=True, env=env)
+        return checker, mapper
+
+    def test_output_order_is_fixed_across_hash_seeds_and_commit_digests(self):
+        self.addCleanup(self.tmp.cleanup)
+        blob_source = hashlib.sha256(b'blob:docs/draft.md').hexdigest()
+        # 同样内容的仓库，提交日期不同，提交来源的摘要就会落到 blob 摘要的两侧。
+        both = {}
+        for year in range(2001, 2033):
+            stamp = f'{year}-01-01T00:00:00Z'
+            repo, base, head = self.dated_draft(f'dated-{year}', stamp)
+            patch_first = hashlib.sha256(f'commit:{head}:patch'.encode()).hexdigest() < blob_source
+            both.setdefault(patch_first, (stamp, repo, base, head))
+            if len(both) == 2:
+                break
+        self.assertEqual({True, False}, set(both), '固定的提交日期必须让摘要顺序两种各出现一次')
+        for patch_first in (True, False):
+            stamp, repo, base, head = both[patch_first]
+            runs = [self.scan_under_seed(repo, base, head, seed) for seed in (0, 1, 2)]
+            with self.subTest(commit_date=stamp, patch_digest_first=patch_first):
+                self.assertEqual([(1, 2)] * 3, [(checker.returncode, mapper.returncode) for checker, mapper in runs])
+                # 同一范围换三个哈希种子，输出逐字相同。
+                self.assertEqual(1, len({checker.stderr for checker, _ in runs}))
+                self.assertEqual(1, len({mapper.stdout for _, mapper in runs}))
+                output = runs[0][1].stdout.splitlines()
+                self.assertEqual(['   命中序号（登记本人确认例外时 --hit 取此序号）：hit=1(L7) hit=2(L8)',
+                                  '   命中序号（登记本人确认例外时 --hit 取此序号）：hit=1(L2) hit=2(L3)'],
+                                 [line for line in output if line.startswith('   命中序号')])
+                self.assertEqual([f'commit:{head}:patch', 'blob:docs/draft.md'],
+                                 [line.split()[0][3:] for line in output if line.startswith('   来源=')])
+                # 门禁诊断是同一扫描顺序：先这笔提交的 patch（第 7、8 行），再文件（第 2、3 行）。
+                self.assertEqual(['7', '8', '2', '3'],
+                                 [number for _, _, _, number in DIAGNOSTIC.findall(runs[0][0].stderr)])
+
     def confirm(self, base, head, *extra):
         return run(MAPPER, '--repo', self.repo, base, head, '--confirm', '--rule', 'identity-number',
                    '--source-sha256', self.blob_source, '--content-sha256', self.blob_content,

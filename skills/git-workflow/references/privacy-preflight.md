@@ -79,6 +79,14 @@ python3 scripts/privacy-map.py --repo <仓库> <base> <head> \
 python3 scripts/privacy-map.py --repo <仓库> <base> <head> --confirm … [--dry-run]
 ```
 
+输出顺序是固定的约定，不随提交时间或哈希种子变化：
+
+- 门禁诊断与 `audit` 的「仍待核对」按扫描顺序列出，同一处只列一次。`range` 按 `git rev-list --reverse` 给出的提交顺序（线性历史即从旧到新），每笔提交先提交说明、再 patch、再变更路径与 blob（路径按字节序）；`staged` 先变更路径与 blob，再暂存 patch。一段文本内按规则声明顺序（手机号、身份证、座机、本机用户目录、法院案号、私钥标记），然后是本地黑名单词，同一规则按行号。
+- `privacy-map.py` 的来源组按同一扫描顺序排，同一来源内按同样的规则顺序；不在范围内的来源组排在最后，按规则顺序和两个摘要排。组内 `hit=` 按命中序号，行详情按行号。
+- `audit` 的登记列表按登记文件里的条目顺序。
+
+不按摘要排序：提交来源的摘要含提交 OID，而 OID 里带提交时间，同样的内容在不同时间提交会得到不同的先后。
+
 `--record` 仅对规则为 `local-user-path` 且命中行用户名段全部属于占位符白名单（demo / example / your-path 等合成取值）的组写入 `synthetic` 例外；其他规则、含非占位符用户名段或未能映射到范围内来源的诊断一律转人工并退出码 2，不静默放行。工具不联网、不改写历史。回归：`python3 scripts/test_privacy_map.py`。
 
 本地策略放在 `git rev-parse --git-common-dir` 指向的 Git 目录：

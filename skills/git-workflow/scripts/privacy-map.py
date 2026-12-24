@@ -11,6 +11,9 @@ path: 与 blob:），按 (rule, source_sha256, content_sha256) 精确匹配，�
   python3 privacy-map.py [--repo PATH] BASE HEAD [--record --reviewer 名字] [--reason-prefix 前缀] < 诊断文本
 
 - 不联网、不改写历史、不打印黑名单词；定位依据与 privacy-preflight.md「定位来源」一致。
+- 来源组的先后是固定约定：按 checker 扫描范围的顺序（逐提交的说明、patch、变更路径与
+  blob），同一来源内按 checker 检查规则的顺序；不在范围内的来源组排在最后，按规则顺序和
+  两个摘要排。不按摘要排序，因为提交来源的摘要含提交 OID，OID 里带提交时间。
 - --record 仅当规则为 local-user-path 且命中行中的用户名段全部属于占位符白名单时，把
   synthetic 例外写入 Git 公共目录的 privacy-reviewed.json，并复用 checker 的加载校验自检；
   其他规则、非占位符用户名或未能映射的诊断一律转人工并以退出码 2 结束，不静默放行。
@@ -41,6 +44,8 @@ from privacy_check import (  # noqa: E402
 )
 
 DIAGNOSTIC = re.compile(r'rule=(\S+) source_sha256=([0-9a-f]{64}) content_sha256=([0-9a-f]{64}) line=(\d+)')
+# Groups that share one source follow the order the checker checks the rules in.
+RULE_ORDER = {name: number for number, name in enumerate(RULES)}
 # 占位符用户名段：文档示例与合成夹具的常见取值；命中行含任何其他段都转人工。
 PLACEHOLDER_SEGMENTS = frozenset({
     'demo', 'example', 'sample', 'test', 'testuser', 'user', 'username', 'someone',
@@ -341,8 +346,17 @@ def main():
     base, head = resolved
 
     candidates = collect_sources(args.repo, base, head)
+    # The group order is a fixed contract: the order the checker scans the range's sources,
+    # which is the order collect_sources records them in, then every group whose source is not
+    # in the range. Sorting by digest would not be fixed: a commit's source digest holds its OID.
+    scan_position = {key: number for number, key in enumerate(candidates)}
+
+    def group_key(item):
+        (rule, source_sha, content_sha), _ = item
+        position = scan_position.get(source_sha)
+        return (position is None, position or 0, RULE_ORDER.get(rule, len(RULES)), source_sha, content_sha)
     recordable, manual = [], []
-    for (rule, source_sha, content_sha), lines in sorted(groups.items()):
+    for (rule, source_sha, content_sha), lines in sorted(groups.items(), key=group_key):
         print(f'== rule={rule} src={source_sha[:12]}… cnt={content_sha[:12]}… lines={sorted(lines)}')
         candidate = candidates.get(source_sha)
         if candidate is None or hashlib.sha256(candidate.content).hexdigest() != content_sha:
