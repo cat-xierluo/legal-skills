@@ -150,19 +150,21 @@ class PrivacyMapIntegration(unittest.TestCase):
                              capture_output=True, text=True).stdout.split()
         return repo, rev[1], rev[0]
 
-    def scan_under_seed(self, repo, base, head, seed):
-        """门禁诊断与映射输出，各在一个设了 PYTHONHASHSEED 的子进程里跑。"""
+    def scan_under_seed(self, repo, base, head, seed, diagnostics=None):
+        """门禁诊断、audit 和映射输出，各在一个设了 PYTHONHASHSEED 的子进程里跑。"""
         env = dict(ENV, PYTHONHASHSEED=str(seed))
-        checker = subprocess.run([sys.executable, str(CHECKER), '--repo', str(repo), 'range',
-                                  '--base-oid', base, '--head-oid', head], capture_output=True, text=True, env=env)
-        mapper = subprocess.run([sys.executable, str(MAPPER), '--repo', str(repo), base, head],
-                                input=checker.stderr, capture_output=True, text=True, env=env)
-        return checker, mapper
 
-    def test_output_order_is_fixed_across_hash_seeds_and_commit_digests(self):
-        self.addCleanup(self.tmp.cleanup)
+        def under_seed(*command, **options):
+            return subprocess.run([sys.executable, *map(str, command)], capture_output=True, text=True, env=env, **options)
+        checker = under_seed(CHECKER, '--repo', repo, 'range', '--base-oid', base, '--head-oid', head)
+        audit = under_seed(CHECKER, '--repo', repo, 'audit', 'range', '--base-oid', base, '--head-oid', head)
+        mapper = under_seed(MAPPER, '--repo', repo, base, head,
+                            input=checker.stderr if diagnostics is None else diagnostics)
+        return checker, audit, mapper
+
+    def dated_repos_with_both_digest_orders(self):
+        """同样内容的两个仓库，提交来源的摘要一个排在文件来源之前，一个排在之后。"""
         blob_source = hashlib.sha256(b'blob:docs/draft.md').hexdigest()
-        # 同样内容的仓库，提交日期不同，提交来源的摘要就会落到 blob 摘要的两侧。
         both = {}
         for year in range(2001, 2033):
             stamp = f'{year}-01-01T00:00:00Z'
@@ -172,23 +174,46 @@ class PrivacyMapIntegration(unittest.TestCase):
             if len(both) == 2:
                 break
         self.assertEqual({True, False}, set(both), '固定的提交日期必须让摘要顺序两种各出现一次')
-        for patch_first in (True, False):
-            stamp, repo, base, head = both[patch_first]
+        return both
+
+    def test_output_order_is_fixed_across_hash_seeds_and_commit_digests(self):
+        self.addCleanup(self.tmp.cleanup)
+        for patch_first, (stamp, repo, base, head) in self.dated_repos_with_both_digest_orders().items():
             runs = [self.scan_under_seed(repo, base, head, seed) for seed in (0, 1, 2)]
             with self.subTest(commit_date=stamp, patch_digest_first=patch_first):
-                self.assertEqual([(1, 2)] * 3, [(checker.returncode, mapper.returncode) for checker, mapper in runs])
-                # 同一范围换三个哈希种子，输出逐字相同。
-                self.assertEqual(1, len({checker.stderr for checker, _ in runs}))
-                self.assertEqual(1, len({mapper.stdout for _, mapper in runs}))
-                output = runs[0][1].stdout.splitlines()
+                self.assertEqual([(1, 0, 2)] * 3, [(c.returncode, a.returncode, m.returncode) for c, a, m in runs])
+                # 同一范围换三个哈希种子，三份输出各自逐字相同。
+                self.assertEqual(1, len({checker.stderr for checker, _, _ in runs}))
+                self.assertEqual(1, len({audit.stdout for _, audit, _ in runs}))
+                self.assertEqual(1, len({mapper.stdout for _, _, mapper in runs}))
+                output = runs[0][2].stdout.splitlines()
                 self.assertEqual(['   命中序号（登记本人确认例外时 --hit 取此序号）：hit=1(L7) hit=2(L8)',
                                   '   命中序号（登记本人确认例外时 --hit 取此序号）：hit=1(L2) hit=2(L3)'],
                                  [line for line in output if line.startswith('   命中序号')])
                 self.assertEqual([f'commit:{head}:patch', 'blob:docs/draft.md'],
                                  [line.split()[0][3:] for line in output if line.startswith('   来源=')])
-                # 门禁诊断是同一扫描顺序：先这笔提交的 patch（第 7、8 行），再文件（第 2、3 行）。
-                self.assertEqual(['7', '8', '2', '3'],
-                                 [number for _, _, _, number in DIAGNOSTIC.findall(runs[0][0].stderr)])
+                # 门禁诊断和 audit 的「仍待核对」是同一扫描顺序：先这笔提交的 patch（第 7、8 行），再文件（第 2、3 行）。
+                self.assertEqual(['7', '8', '2', '3'], [number for *_, number in DIAGNOSTIC.findall(runs[0][0].stderr)])
+                self.assertEqual(['7', '8', '2', '3'], [number for *_, number in DIAGNOSTIC.findall(runs[0][1].stdout)])
+
+    def test_mapper_group_order_follows_rule_order_then_unmapped_sources(self):
+        self.addCleanup(self.tmp.cleanup)
+        stamp, repo, base, head = self.dated_repos_with_both_digest_orders()[True]
+        blob_source = hashlib.sha256(b'blob:docs/draft.md').hexdigest()
+        blob_content = hashlib.sha256(DRAFT.encode('utf-8')).hexdigest()
+        unmapped = 'f' * 64
+        # 真实诊断之外再给两组：同一文件来源上的一条 mobile 命中，和一个不在范围内的来源。
+        diagnostics = self.scan_under_seed(repo, base, head, 0)[0].stderr + (
+            f'rule=mobile source_sha256={blob_source} content_sha256={blob_content} line=2\n'
+            f'rule=identity-number source_sha256={unmapped} content_sha256={"e" * 64} line=1\n')
+        mapper = self.scan_under_seed(repo, base, head, 0, diagnostics)[2]
+        groups = [(line.split()[1][5:], line.split()[2][4:16]) for line in mapper.stdout.splitlines() if line.startswith('== rule=')]
+        self.assertEqual([('identity-number', hashlib.sha256(f'commit:{head}:patch'.encode()).hexdigest()[:12]),
+                          ('mobile', blob_source[:12]), ('identity-number', blob_source[:12]),
+                          ('identity-number', unmapped[:12])], groups)
+        self.assertIn('L2:', mapper.stdout.split('== rule=mobile')[1].split('== rule=')[0])
+        self.assertIn('未在范围内任何提交', mapper.stdout.split('== rule=')[4])
+        self.assertEqual(2, mapper.returncode)
 
     def confirm(self, base, head, *extra):
         return run(MAPPER, '--repo', self.repo, base, head, '--confirm', '--rule', 'identity-number',
