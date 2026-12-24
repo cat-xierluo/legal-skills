@@ -1,5 +1,10 @@
 # 变更记录
 
+## [1.8.5] - 2026-12-24
+
+### 文档完善
+- `references/cross-device-sync.md` 补充：默认同步不带登录态（`sign-ins=yes`、`sign-ins-except`、`sign-ins-park` 边界与各机单独登录）；DERP 中继下大备份 60 秒无数据超时的判据与实测口径；`magpie-backup` 信封格式和 AAD、library 主导体积的原因与压小顺序；`upload` 会从缓存补回未同步的 library 且要求服务端不是合法备份；`restore` 是拉取不是推送。
+
 ## [1.8.4] - 2026-12-21
 
 ### 文档完善
