@@ -15,7 +15,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 - 只配置 MinerU Token：所有 MinerU 支持的输入统一走 MinerU，包含 PDF、图片、Office、远程文档 URL 和网页 URL。
 - 同时配置两套 API：本地 PDF / 图片优先 PaddleOCR，Office / 网页 URL 优先 MinerU；首选后端出现额度、频率、鉴权、网络或服务失败时自动尝试候选后端。
 - 本机已安装 RapidOCR 时，本地 PDF / 图片把本地 RapidOCR 作为云端失败后的最后一级候选。
-- 两套 API 都未配置：本机已装 RapidOCR 时优先本地识别（材料不出本机），MinerU 轻量接口退为兜底；未装 RapidOCR 时使用 MinerU 轻量接口处理小文件，并在超限时提示补充 Token。
+- 两套 API 都未配置：本机已装 RapidOCR 时优先本地识别；若本地转换失败且输入受支持，`auto` 仍可能把输入提交给 MinerU 云端轻量接口。未装 RapidOCR 时，支持的小文件可直接走该云端接口。没有配置 API 或 Token 不代表仅限本机。
 - 敏感材料不允许外传时，显式使用 `--backend rapid`（本地 onnx 推理，全程不出本机）。
 
 旧的 `paddle-ocr` 和 `mineru-ocr` 保持可用；本技能是新的统一入口，目标是覆盖两者的常用 OCR/转换场景。
