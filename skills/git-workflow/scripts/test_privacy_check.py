@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,12 @@ from privacy_check import Checker, PrivacyError, digest
 BATCH = SCRIPTS.parents[1] / 'git-batch-commit/scripts/interactive_commit.py'
 CASE = '(' + '2099' + ')' + '示例法院' + '民初' + '7654321' + '号'
 PHONE = '1' + '38' + '0000' + '0000'
+# Identifier-shaped value and the texts holding it are assembled at run time, so this
+# source never contains a literal that matches a rule.
+ID_NUMBER = '0' * 18
+ONE = 'source https://example.invalid/item/' + ID_NUMBER + '\n'
+TWO = 'first ' + ID_NUMBER + '\nsecond ' + ID_NUMBER + '\n'
+DIAGNOSTIC = re.compile(r'rule=(\S+) source_sha256=([0-9a-f]{64}) content_sha256=([0-9a-f]{64}) line=(\d+)')
 ENV = dict(os.environ, GIT_AUTHOR_NAME='Privacy Test', GIT_AUTHOR_EMAIL='privacy@example.invalid',
            GIT_COMMITTER_NAME='Privacy Test', GIT_COMMITTER_EMAIL='privacy@example.invalid',
            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
@@ -418,6 +425,225 @@ class PrivacyIntegration(unittest.TestCase):
         (self.repo / '.git/privacy-reviewed.json').write_text(json.dumps([entry]))
         with self.assertRaisesRegex(PrivacyError, 'POLICY_INVALID'):
             Checker(self.repo)
+
+    # owner-confirmed exception: one record exempts one hit of one rule in one source.
+
+    def policy(self, *entries):
+        (self.repo / '.git/privacy-reviewed.json').write_text(json.dumps(list(entries), ensure_ascii=False))
+
+    def confirm(self, source='sample', text=ONE, rule='identity-number', hit=1, **changes):
+        entry = dict(rule=rule, source_sha256=digest(source), content_sha256=digest(text), hit=hit,
+                     kind='owner-confirmed', reason='Registers the synthetic owner answer, not a judgement',
+                     reviewed_by='test registrar', evidence=dict(matter='synthetic matter', event='synthetic-event-7',
+                                                                 quote='synthetic answer words'))
+        entry.update(changes)
+        return entry
+
+    def checker_cli(self, *args):
+        return self.cmd(sys.executable, str(SCRIPTS / 'privacy_check.py'), '--repo', str(self.repo), *args, check=False)
+
+    def test_owner_confirmed_registered_hit_passes_and_unregistered_hit_blocks(self):
+        checker = Checker(self.repo)
+        checker.scan_text(ONE, 'sample')
+        with self.assertRaisesRegex(PrivacyError, 'rule=identity-number'):
+            checker.finish()
+        self.policy(self.confirm())
+        checker = Checker(self.repo)
+        checker.scan_text(ONE, 'sample')
+        checker.finish()
+
+    def test_owner_confirmed_unbound_record_still_blocks(self):
+        for case, changes, text, source in (('content changed', {}, ONE + 'changed\n', 'sample'),
+                                            ('source changed', {}, ONE, 'another-file'),
+                                            ('rule mismatch', dict(rule='mobile'), ONE, 'sample')):
+            with self.subTest(case=case):
+                self.policy(self.confirm(**changes))
+                checker = Checker(self.repo)
+                checker.scan_text(text, source)
+                with self.assertRaisesRegex(PrivacyError, 'REVIEW_REQUIRED') as error:
+                    checker.finish()
+                self.assertIn('rule=identity-number', str(error.exception))
+
+    def test_owner_confirmed_exempts_exactly_one_hit(self):
+        same_line = 'both ' + ID_NUMBER + ' and ' + ID_NUMBER + '\n'
+        for case, text, remaining in (('two lines', TWO, [2]), ('one line', same_line, [1])):
+            with self.subTest(case=case):
+                self.policy(self.confirm(text=text))
+                checker = Checker(self.repo)
+                checker.scan_text(text, 'sample')
+                with self.assertRaises(PrivacyError):
+                    checker.finish()
+                self.assertEqual([('identity-number', line) for line in remaining],
+                                 [(finding[0], finding[3]) for finding in checker.findings])
+        self.policy(self.confirm(text=TWO), self.confirm(text=TWO, hit=2))
+        checker = Checker(self.repo)
+        checker.scan_text(TWO, 'sample')
+        checker.finish()
+
+    def test_owner_confirmed_cannot_exempt_other_rules_or_the_denylist(self):
+        (self.repo / '.git/privacy-denylist').write_text('private synthetic client\n')
+        text = ONE.rstrip('\n') + ' ' + PHONE + ' private synthetic client\n'
+        self.policy(self.confirm(text=text))
+        checker = Checker(self.repo)
+        checker.scan_text(text, 'sample')
+        with self.assertRaises(PrivacyError) as error:
+            checker.finish()
+        self.assertEqual({'mobile', 'local-denylist'}, {finding[0] for finding in checker.findings})
+        self.assertNotIn('private synthetic client', str(error.exception))
+        for rule in ('local-denylist', 'binary-content', 'unknown-rule'):
+            with self.subTest(rule=rule), self.assertRaisesRegex(PrivacyError, 'POLICY_INVALID'):
+                self.policy(self.confirm(text=text, rule=rule))
+                Checker(self.repo)
+
+    def test_owner_confirmed_requires_matter_event_and_verbatim_quote(self):
+        full = dict(matter='synthetic matter', event='synthetic-event-7', quote='synthetic answer words')
+
+        def without(key):
+            return {name: value for name, value in full.items() if name != key}
+        for case, evidence in (('no matter', without('matter')), ('no event', without('event')),
+                               ('no quote', without('quote')), ('blank quote', dict(full, quote=' \t\n')),
+                               ('blank matter', dict(full, matter=' ')), ('blank event', dict(full, event='')),
+                               ('zero-width quote', dict(full, quote='\u200b\u200d\ufeff')),
+                               ('zero-width matter', dict(full, matter='\u200b')),
+                               ('zero-width event', dict(full, event='\u200b\u2060')),
+                               ('extra field', dict(full, note='x')), ('not an object', 'synthetic answer words'),
+                               ('quote not text', dict(full, quote=7))):
+            with self.subTest(case=case):
+                self.policy(self.confirm(evidence=evidence))
+                with self.assertRaisesRegex(PrivacyError, 'POLICY_INVALID'):
+                    Checker(self.repo)
+                # Fail closed end to end: the gate neither passes nor treats the record as absent.
+                sample = self.root / 'sample.txt'
+                sample.write_text(ONE)
+                result = self.checker_cli('text', '--file', str(sample), '--source', 'sample')
+                self.assertEqual(1, result.returncode)
+                self.assertIn('PRIVACY_POLICY_INVALID', result.stderr)
+                self.assertNotIn('PRIVACY_OK', result.stdout)
+                self.assertNotIn('REVIEW_REQUIRED', result.stderr)
+                self.assertNotIn('synthetic answer words', result.stderr)
+                audit = self.checker_cli('audit', 'text', '--file', str(sample), '--source', 'sample')
+                self.assertEqual(1, audit.returncode)
+                self.assertIn('PRIVACY_POLICY_INVALID', audit.stderr)
+
+    def test_owner_confirmed_malformed_record_is_invalid(self):
+        missing_hit = self.confirm()
+        del missing_hit['hit']
+        wrong_digest = self.confirm()
+        wrong_digest['source_sha256'] = '0' * 63
+        for case, entry in (('hit zero', self.confirm(hit=0)), ('hit negative', self.confirm(hit=-2)),
+                            ('hit text', self.confirm(hit='1')), ('hit bool', self.confirm(hit=True)),
+                            ('hit float', self.confirm(hit=1.0)), ('hit missing', missing_hit),
+                            ('extra field', dict(self.confirm(), extra='x')),
+                            ('digest shape', wrong_digest), ('blank reason', self.confirm(reason=' ')),
+                            ('blank reviewer', self.confirm(reviewed_by=''))):
+            with self.subTest(case=case), self.assertRaisesRegex(PrivacyError, 'POLICY_INVALID'):
+                self.policy(entry)
+                Checker(self.repo)
+        self.policy(self.confirm(hit=0))
+        with self.assertRaisesRegex(PrivacyError, '第 1 条 owner-confirmed：hit'):
+            Checker(self.repo)
+
+    def test_owner_confirmed_duplicate_records_are_invalid(self):
+        synthetic = dict(rule='identity-number', source_sha256=digest('sample'), content_sha256=digest(TWO),
+                         kind='synthetic', reason='Reviewed artificial test fixture', reviewed_by='test reviewer',
+                         evidence='generated test fixture')
+        self.policy(self.confirm(text=TWO), self.confirm(text=TWO, hit=2))
+        Checker(self.repo)
+        for case, entries in (('same hit twice', [self.confirm(text=TWO), self.confirm(text=TWO)]),
+                              ('under a whole-content record', [synthetic, self.confirm(text=TWO)])):
+            with self.subTest(case=case), self.assertRaisesRegex(PrivacyError, 'POLICY_INVALID'):
+                self.policy(*entries)
+                Checker(self.repo)
+
+    def test_owner_confirmed_audit_reports_use_and_stale_records(self):
+        registry = self.repo / '.git/privacy-reviewed.json'
+        self.policy(self.confirm(text=TWO), self.confirm(source='blob:gone.md', hit=3))
+        before = registry.read_bytes()
+        sample = self.root / 'sample.txt'
+        sample.write_text(TWO)
+        audit = self.checker_cli('audit', 'text', '--file', str(sample), '--source', 'sample')
+        self.assertEqual(0, audit.returncode, audit.stderr)
+        lines = audit.stdout.splitlines()
+        self.assertRegex(lines[0], r'^PRIVACY_EXCEPTION_AUDIT: 登记 2 条，本次用到 1 条，未用到 1 条；仍待核对 1 处$')
+        self.assertRegex(lines[1], r'^#1 kind=owner-confirmed rule=identity-number .* hit=1 .* used=1 lines=1 '
+                                  r'matter=synthetic matter event=synthetic-event-7（原话见登记文件）$')
+        self.assertRegex(lines[2], r'^#2 kind=owner-confirmed .* hit=3 .* used=0 未用到 .* <- 过期登记')
+        self.assertRegex(lines[-1], r'^rule=identity-number .* line=2$')
+        self.assertNotIn('synthetic answer words', audit.stdout)
+        self.assertEqual(before, registry.read_bytes())
+
+    def test_owner_confirmed_audit_staged_scope_reports_the_remaining_hits(self):
+        self.write('note.md', TWO)
+        self.git('add', '-A')
+        self.policy(self.confirm(source='blob:note.md', text=TWO))
+        result = self.checker_cli('audit', 'staged')
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertRegex(result.stdout.splitlines()[0], r'登记 1 条，本次用到 1 条，未用到 0 条；仍待核对 3 处$')
+        self.assertIn('used=1 lines=1', result.stdout)
+
+    def test_owner_confirmed_range_needs_one_record_per_source(self):
+        self.write('note.md', ONE)
+        head = self.commit('add synthetic identifier-shaped string')
+
+        def gate():
+            result = self.checker_cli('range', '--base-oid', self.base, '--head-oid', head)
+            return result, DIAGNOSTIC.findall(result.stderr)
+        patch_source = digest('commit:' + head + ':patch')
+        result, groups = gate()
+        self.assertEqual(1, result.returncode)
+        # The same text is scanned twice: as the file's blob and inside the commit's patch.
+        self.assertEqual({digest('blob:note.md'), patch_source}, {group[1] for group in groups})
+        blob = self.confirm(source='blob:note.md')
+        self.policy(blob)
+        result, groups = gate()
+        self.assertEqual(1, result.returncode)
+        self.assertEqual([patch_source], [group[1] for group in groups])
+        self.policy(blob, self.confirm(source='commit:' + head + ':patch', hit=1,
+                                       **{'content_sha256': groups[0][2]}))
+        result, groups = gate()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual('PRIVACY_OK\n', result.stdout)
+        audit = self.checker_cli('audit', 'range', '--base-oid', self.base, '--head-oid', head)
+        self.assertEqual(0, audit.returncode, audit.stderr)
+        self.assertRegex(audit.stdout.splitlines()[0], r'登记 2 条，本次用到 2 条，未用到 0 条；仍待核对 0 处$')
+        self.assertIn('used=1 lines=1', audit.stdout)
+
+    def test_owner_confirmed_revoked_record_blocks_again(self):
+        registry = self.repo / '.git/privacy-reviewed.json'
+        for case in ('entry removed', 'file deleted'):
+            with self.subTest(case=case):
+                self.policy(self.confirm())
+                checker = Checker(self.repo)
+                checker.scan_text(ONE, 'sample')
+                checker.finish()
+                if case == 'entry removed':
+                    self.policy()
+                else:
+                    registry.unlink()
+                checker = Checker(self.repo)
+                checker.scan_text(ONE, 'sample')
+                with self.assertRaisesRegex(PrivacyError, 'REVIEW_REQUIRED'):
+                    checker.finish()
+
+    def test_existing_kinds_keep_whole_content_exemption_and_appear_in_the_audit(self):
+        text = CASE + ' ' + CASE
+        # An existing kind still exempts every hit of its rule in the bound source content.
+        synthetic = dict(rule='case-number', source_sha256=digest('sample'), content_sha256=digest(text),
+                         kind='synthetic', reason='Reviewed artificial test fixture', reviewed_by='test reviewer',
+                         evidence='generated test fixture')
+        self.policy(synthetic, self.confirm())
+        checker = Checker(self.repo)
+        checker.scan_text(text, 'sample')
+        checker.finish()
+        self.assertEqual([], checker.findings)
+        sample = self.root / 'sample.txt'
+        sample.write_text(text)
+        audit = self.checker_cli('audit', 'text', '--file', str(sample), '--source', 'sample')
+        self.assertEqual(0, audit.returncode, audit.stderr)
+        lines = audit.stdout.splitlines()
+        self.assertRegex(lines[0], r'登记 2 条，本次用到 1 条，未用到 1 条；仍待核对 0 处$')
+        self.assertRegex(lines[1], r'^#1 kind=synthetic rule=case-number .* used=1$')
+        self.assertRegex(lines[2], r'^#2 kind=owner-confirmed .* used=0 未用到 .* <- 过期登记')
 
     def test_later_generated_message_failure_creates_no_earlier_commit(self):
         self.write('a.json', '{"clean": true}')
