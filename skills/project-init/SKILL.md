@@ -2,7 +2,7 @@
 name: project-init
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.2.6"
+version: "1.2.7"
 license: MIT
 description: |
   项目初始化工具。读取全局协议 ~/.claude/CLAUDE.md，分析项目实际情况，生成项目特定的 CLAUDE.md 和 docs/ 上下文。本技能应在用户说"初始化项目"、"项目设置"、"配置 Claude Code"、"新建项目配置"时使用，或在进入一个新项目需要快速配置时使用。不要用于：Skill 内容开发或验收（用 skill-lint）、单次 Skill 安装（用 skill-manager）、代码生成。
@@ -26,11 +26,11 @@ description: |
 
 ### Step 3: 检测项目类型
 
-1. 调用 `scripts/init.sh detect <project_dir>` 获取指示文件列表。
+1. 把上一步读取的 `detect.extensions` 逐项作为独立参数传给 `scripts/init.sh detect <project_dir> [extension ...]`。多个 profile 的后缀可合并传入。省略时默认统计 `.docx .pdf .doc`。
 2. 按配置中 profiles 的定义顺序评估 `detect` 规则：
    - `any_of`: 任一文件存在即匹配
    - `has_skill_md`: 根目录或 `skills/` 子目录下存在 SKILL.md
-   - `extensions`: 指定扩展名文件数 >= `min_count`
+   - `extensions`: 仅合计当前 profile 指定的后缀，达到 `min_count` 即匹配。只统计根目录及其直接子目录中的普通文件，忽略大小写和重复后缀，排除符号链接。未列出的后缀按 0 计。
    - `dir_patterns`: 任一目录名存在即匹配
 3. 第一个命中的 profile 即为检测结果。未命中则使用 `default_profile`。
 

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.2.7] - 2026-12-26
+
+### 修复
+
+- `detect` 可按 profile 传入扩展名，默认文档统计补计 `.doc`。在项目根目录和下一层按后缀忽略大小写统计普通文件，目录、符号链接和文件名中的换行不再抬高计数。
+
 ## [1.2.6] - 2026-09-29
 
 ### 新增
