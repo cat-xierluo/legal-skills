@@ -86,8 +86,7 @@ def run_platform(platform: str, method: str, patents: list, args):
     
     # 特殊处理 Google Patents（使用独立 SDK，不需要动态加载 main）
     if platform == "google":
-        _run_google_patents(patents, args)
-        return
+        return _run_google_patents(patents, args)
     
     # 动态导入模块（其他平台）
     script_name = config[f"script_{method}"]
@@ -189,7 +188,7 @@ def main():
     parser.add_argument("-p", "--password", help="密码")
     parser.add_argument("-o", "--output", default=".", help="输出目录")
     parser.add_argument("--headless", action="store_true", help="无头模式（浏览器方式）")
-    parser.add_argument("--info", action="store_true", help="仅查询信息，不下载（仅 Google Patents）")
+    parser.add_argument("--info", action="store_true", help="仅查询信息，不下载（仅 Google Patents，需 patent-downloader）")
     
     args = parser.parse_args()
     
@@ -197,6 +196,9 @@ def main():
         list_platforms()
         return
     
+    if args.info and (args.platform.lower() != "google" or not args.patents):
+        parser.error("--info 需指定 google 和至少一个专利号")
+
     if not args.patents:
         parser.print_help()
         list_platforms()
@@ -216,7 +218,7 @@ def main():
         args.method = "browser"
     
     # 从环境变量加载账号（凭证单一来源；回退 config/.env，见 platforms/_creds.py）
-    creds = _load_platform_creds(platform)
+    creds = {} if platform == "google" else _load_platform_creds(platform)
     if not args.username:
         args.username = creds.get("username")
     if not args.password:
@@ -230,27 +232,30 @@ def main():
     print("=" * 60)
     
     # 运行
-    run_platform(platform, args.method, args.patents, args)
+    return run_platform(platform, args.method, args.patents, args)
 
 
-def _run_google_patents(patents: list, args):
-    """运行 Google Patents 下载"""
+def _run_google_patents(patents: list, args) -> int:
+    """逐项处理 Google Patents 请求，任一项失败则整批返回非零状态。"""
     script_dir = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, script_dir)
     
     try:
         module = __import__("platforms.google_patents", fromlist=["main"])
     except ImportError as e:
-        print(f"❌ 导入失败: {e}")
-        print("   请执行: pip install patent-downloader")
-        return
-    
+        print(f"❌ 无法导入 Google Patents 平台模块: {e}", file=sys.stderr)
+        return 1
+
+    status = 0
     for pn in patents:
         if getattr(args, "info", False):
-            module.get_info(pn)
+            result = module.get_info(pn)
         else:
-            module.download_patent(pn, args.output)
+            result = module.download_patent(pn, args.output)
+        if not result:
+            status = 1
+    return status
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
