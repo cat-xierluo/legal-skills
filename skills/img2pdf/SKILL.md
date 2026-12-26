@@ -2,7 +2,7 @@
 name: img2pdf
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.3.1"
+version: "1.3.2"
 description: 将图片或 PDF 页面编排为 A4 PDF，按原文页边界裁切文书滚动截图，或将连续长图转为长页 PDF。本技能应在用户需要截图合并为 PDF、庭审笔录截图裁掉手机界面和上下邻页、每页只留当页内容时使用。不要用于：OCR 文字识别、PDF 正文编辑、独立图片格式转换。
 license: MIT
 ---

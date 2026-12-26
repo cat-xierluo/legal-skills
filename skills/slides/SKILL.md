@@ -2,7 +2,7 @@
 name: slides
 license: MIT
 metadata:
-  version: "1.6.1"
+  version: "1.6.2"
   homepage: https://github.com/cat-xierluo/legal-skills
   author: 杨卫薪律师（微信ywxlaw）
 description: 幻灯片全流程创作工具。本技能应在需要从文稿或主题生成幻灯片、制作讲者可控制的页内动效、将 HTML 转换为可编辑 PPTX/PDF、从现有课件提取风格、或围绕主题做结构化研究时使用。不要用于纯文档排版（用 md2word）或图片处理（用 imagemagick）。
@@ -223,7 +223,7 @@ await html2pdf('deck.html', 'deck.pdf', { backgroundStrategy: 'freeze' });
 await html2pdf('deck.html', 'deck.pdf', { preferExactSize: true, tagged: true });
 ```
 
-**回归保证**：v1.5.11 已通过 7 项单元测试（`scripts/tests/test-html2pdf-fidelity.mjs`），覆盖默认路径与所有新选项组合；默认调用产物与 v1.5.10 二进制兼容。
+**PDF 回归**：`node scripts/tests/test-html2pdf-fidelity.mjs` 检查多页转换、页面尺寸、标签及单页紧凑边距。缺少 `pdfinfo` 时，相应断言记为跳过（未验证），退出码为 2。转换、读取或断言失败时退出码为 1，全部通过才返回 0。
 
 
 

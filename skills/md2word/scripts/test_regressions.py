@@ -330,20 +330,38 @@ class Md2WordRegressionTest(unittest.TestCase):
                 generic_centered.paragraph_format.first_line_indent.pt, 24
             )
 
+    def test_quote_and_code_presets_share_background_color(self):
+        for preset_name in ("book-publish", "legal", "report"):
+            preset = md2word.get_preset(preset_name)
+            self.assertEqual(
+                preset.get("quote.background_color"),
+                preset.get("code_block.content.background_color"),
+                f"{preset_name} 的引用框与代码框必须使用完全相同的背景色 token",
+            )
+            self.assertEqual(preset.get("quote.background_color"), "#F5F5F5")
+
+    def test_report_quote_and_code_share_paragraph_shading(self):
+        from docx.blkcntnr import BlockItemContainer
+        from docx.oxml import OxmlElement
+
+        self.addCleanup(md2word.set_config, md2word.get_config())
+        md2word.set_config(md2word.get_preset("report"))
+        body = BlockItemContainer(OxmlElement("w:body"), None)
+        md2word.add_quote(body, "引用正文")
+        md2word.add_code_block(body, ["code_one", "code_two"], "")
+        self.assertEqual([p.text for p in body.paragraphs], ["引用正文", "code_one", "code_two"])
+        for paragraph in body.paragraphs:
+            with self.subTest(text=paragraph.text):
+                shading = paragraph._p.find(f"{qn('w:pPr')}/{qn('w:shd')}")
+                self.assertIsNotNone(shading, f"{paragraph.text} 缺少段落底纹")
+                self.assertEqual(shading.get(qn("w:fill")), "F5F5F5")
+
     def test_quote_callouts_share_one_full_width_paragraph_style_without_tables(self):
         with TemporaryDirectory() as temp:
             temp_dir = Path(temp)
             markdown = HERE / "fixtures" / "quote-callout.md"
             output = temp_dir / "quote-callout.docx"
             config = md2word.get_preset("book-publish")
-            for preset_name in ("book-publish", "legal"):
-                preset = md2word.get_preset(preset_name)
-                self.assertEqual(
-                    preset.get("quote.background_color"),
-                    preset.get("code_block.content.background_color"),
-                    f"{preset_name} 的引用框与代码框必须使用完全相同的背景色 token",
-                )
-                self.assertEqual(preset.get("quote.background_color"), "#F5F5F5")
             md2word.set_config(config)
 
             md2word.create_word_document(str(markdown), str(output), config=config)

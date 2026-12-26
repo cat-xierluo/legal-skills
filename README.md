@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [img2pdf](skills/img2pdf/) | v1.3.2（源码） | 四图按两行两列从左上依次排布，保持原顺序和等比缩放。源码待发布。 |
+| 2026-12-26 | 更新 | [pdf-organizer](skills/pdf-organizer/) | v0.6.2（源码） | 按旋转后的可见区域适配 A4，替换前回读核对页面、内容矩阵和注释坐标。源码待发布。 |
+| 2026-12-26 | 更新 | [md2word](skills/md2word/) | v1.3.9（源码） | 报告预设的代码段和引用段使用相同底纹。源码待发布。 |
+| 2026-12-26 | 更新 | [slides](skills/slides/) | v1.6.2（源码） | 区分缺少 pdfinfo、文档读取失败和不合法的页数。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
 | 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
-| 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
-| 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 
 </details>
 
@@ -468,8 +468,8 @@
 <td>工具·幻灯片创作</td>
 <td style="word-break:break-word">从文稿或主题创作 HTML 幻灯片，支持讲者控制的页内演示及静态后备，可导出可编辑 PPTX、PDF 或双格式；含风格预设、模板与隐私检查。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.6.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/slides-1.6.1.zip">已发布 v1.6.1</a></td>
+<td style="text-align:center">v1.6.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/slides-1.6.1.zip">已发布 v1.6.1</a><br>源码 v1.6.2 待发布</td>
 <td>首次运行安装 npm 依赖与 Playwright Chromium；使用说明见 SKILL.md</td>
 </tr>
 <tr>
@@ -486,8 +486,8 @@
 <td>工具·PDF排版</td>
 <td style="word-break:break-word">将图片或 PDF 页面编排为 A4 PDF；文书滚动截图先视觉确认原文页，再裁掉手机界面及上下邻页，一页一图。保留连续长图模式与 1/2/3/4 张每页布局。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.3.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/img2pdf-1.3.1.zip">已发布 v1.3.1</a></td>
+<td style="text-align:center">v1.3.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/img2pdf-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.3.2 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -495,8 +495,8 @@
 <td>通用·PDF整理</td>
 <td style="word-break:break-word">法律 PDF 文书整理工具：按内容拆分、合并或直接重命名 OCR 后双层扫描件，生成页面索引、manifest 草稿和下游交接文件；支持旋转与倾斜校正，不做 OCR 或压缩</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.6.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/pdf-organizer-0.6.1.zip">已发布 v0.6.1</a></td>
+<td style="text-align:center">v0.6.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/pdf-organizer-0.6.1.zip">已发布 v0.6.1</a><br>源码 v0.6.2 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>、<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td>
 </tr>
 <tr>
@@ -585,8 +585,8 @@
 <td>工具·格式转换</td>
 <td style="word-break:break-word">将 Markdown 文档转换为专业格式 Word 文档，支持法律文书标准，自动应用字体、字号、行距和段落格式</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.3.8</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/md2word-1.3.8.zip">已发布 v1.3.8</a></td>
+<td style="text-align:center">v1.3.9</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/md2word-1.3.8.zip">已发布 v1.3.8</a><br>源码 v1.3.9 待发布</td>
 <td><a href="https://github.com/cat-xierluo/md2word.skill">独立仓库</a>；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td></tr>
 <tr>
 <td><a href="skills/de-ai-polish/"><strong>de-ai-polish</strong></a></td>
