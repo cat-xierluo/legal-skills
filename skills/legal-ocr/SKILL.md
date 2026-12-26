@@ -1,7 +1,7 @@
 ---
 name: legal-ocr
 description: 本技能应在用户需要 OCR、扫描识别、图片文字识别、文档识别，或将 PDF、图片、Office 文档、URL 转换为 Markdown 时使用。检测到法律材料时可进行保守的法律术语与文书结构优化。不要用于法律事实判断、补写缺失内容、语义改写、印章深度识别或图表实体分析。
-version: "1.6.0"
+version: "1.6.1"
 license: MIT
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -165,7 +165,7 @@ PaddleOCR 同步接口会校验后端实际返回页数。若返回页数少于�
 | `LEGAL_OCR_TEXT_LAYER_MAX_GARBLE_RATIO` | `0.05` | PUA + 替换字符 + 非常见字符占比上限 |
 | `LEGAL_OCR_TEXT_LAYER_MIN_TOTAL_CHARS` | `100` | 非空白字符总数下限 |
 
-阈值默认值的理由见 `references/text-layer-detection.md` 与 `DECISIONS.md`。如果你拿到一批真实卷宗发现误判（例如应该走 OCR 的 PDF 走了文本层，或反之），把指标和样本反馈给维护者，再调阈值或加新规则。
+在自动模式下，按随附的[判定顺序](references/text-layer-detection.md#4-决策)核对 `probe.reason`，定位回退 OCR 的条件。默认值依据见[阈值默认值与理由](references/text-layer-detection.md#阈值默认值与理由)。结果与预期不符时，按[已知失败模式](references/text-layer-detection.md#已知失败模式)和[调试技巧](references/text-layer-detection.md#调试技巧)排查。
 
 ### archive 记录
 
@@ -248,6 +248,6 @@ archive 内包含：
 | PaddleOCR 返回页数不足 | 降低 `PADDLEOCR_BATCH_PAGES` 或使用 `--pages` 按较小范围重跑；当前云端接口实测单次稳定返回上限约 100 页 |
 | 转换质量需复核 | 查看 archive 中的 `result_raw.md`、`result.json` 和 `backend_result/` |
 
-## 维护
+## 维护者资料
 
-修改本技能后，同步更新本目录下的 `TASKS.md`、`DECISIONS.md` 和 `CHANGELOG.md`。
+维护者修改技能后更新 `CHANGELOG.md`，并同步已有的 `TASKS.md` 和 `DECISIONS.md`。运行转换无需提供或补建这些记录。

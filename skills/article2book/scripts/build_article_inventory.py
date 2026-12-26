@@ -5,10 +5,13 @@ import argparse
 import csv
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 TEXT_EXTENSIONS = {".md", ".markdown", ".mdx", ".txt", ".srt", ".vtt"}
-PREPROCESS_EXTENSIONS = {".docx", ".pdf"}
+SLIDE_EXTENSIONS = {".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".ppsm", ".odp", ".key"}
+WEB_EXTENSIONS = {".html", ".htm", ".xhtml", ".mht", ".mhtml", ".webarchive"}
+PREPROCESS_EXTENSIONS = {".docx", ".pdf"} | SLIDE_EXTENSIONS | WEB_EXTENSIONS
 ALLOWED_EXTENSIONS = TEXT_EXTENSIONS | PREPROCESS_EXTENSIONS
 IGNORED_DIR_NAMES = {
     ".git",
@@ -119,6 +122,10 @@ def detect_source_type(path: Path) -> str:
         return "需预处理：Word 文档"
     if suffix == ".pdf":
         return "需预处理：PDF 文档"
+    if suffix in SLIDE_EXTENSIONS:
+        return "需预处理：演示课件"
+    if suffix in WEB_EXTENSIONS:
+        return "需预处理：网页存档"
     return "其他文本"
 
 
@@ -126,10 +133,10 @@ def detect_processing_status(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix in TEXT_EXTENSIONS:
         return "可直接通读"
-    if suffix == ".docx":
-        return "需转换格式"
     if suffix == ".pdf":
         return "需提取文本或 OCR"
+    if suffix in PREPROCESS_EXTENSIONS:
+        return "需转换格式"
     return "需人工确认"
 
 
@@ -142,17 +149,21 @@ def make_preprocess_preview(path: Path) -> str:
     return "需先转换为可读文本后再纳入通读判断。"
 
 
-def collect_records(source_dir: Path) -> list[dict[str, object]]:
+def collect_records(
+    source_dir: Path, *, unindexed: Counter[str] | None = None
+) -> list[dict[str, object]]:
     records: list[dict[str, object]] = []
-    candidate_files = sorted(
-        path
-        for path in source_dir.rglob("*")
-        if path.is_file()
-        and path.suffix.lower() in ALLOWED_EXTENSIONS
-        and not should_skip(path.relative_to(source_dir))
-    )
+    candidate_files = []
+    for path in source_dir.rglob("*"):
+        if should_skip(path.relative_to(source_dir)) or not path.is_file():
+            continue
+        suffix = path.suffix.lower()
+        if suffix in ALLOWED_EXTENSIONS:
+            candidate_files.append(path)
+        elif unindexed is not None:
+            unindexed[suffix or "无扩展名"] += 1
 
-    for index, path in enumerate(candidate_files, start=1):
+    for index, path in enumerate(sorted(candidate_files), start=1):
         relative_path = path.relative_to(source_dir).as_posix()
         preprocess_only = is_preprocess_only(path)
 
@@ -217,11 +228,20 @@ def write_jsonl(path: Path, records: list[dict[str, object]]) -> None:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
-def write_markdown(path: Path, records: list[dict[str, object]]) -> None:
+def write_markdown(
+    path: Path, records: list[dict[str, object]], *, unindexed: dict[str, int] | None = None
+) -> None:
     lines = [
         "# 素材清单",
         "",
-        f"- 共扫描到 **{len(records)}** 份候选素材",
+        f"- 已索引 **{len(records)}** 份候选素材（含待预处理文件）",
+    ]
+    if unindexed:
+        counts = "、".join(f"`{ext}` × {count}" for ext, count in unindexed.items())
+        lines.append(f"- 未纳入索引 **{sum(unindexed.values())}** 份，按扩展名统计为 {counts}")
+        if not records:
+            lines.append("- 当前格式均未纳入索引，请核对并转换为可读文本后再通读。")
+    lines += [
         "",
         "| 编号 | 标题 | 素材类型 | 处理状态 | 路径 | 字数估计 | 发布状态 | 预览 |",
         "|------|------|----------|----------|------|----------|----------|------|",
@@ -247,16 +267,23 @@ def main() -> None:
     output_dir = Path(args.output_dir).expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    records = collect_records(source_dir)
+    unindexed = Counter()
+    records = collect_records(source_dir, unindexed=unindexed)
+    by_extension = dict(sorted(unindexed.items()))
 
     write_csv(output_dir / "article_inventory.csv", records)
     write_jsonl(output_dir / "article_inventory.jsonl", records)
-    write_markdown(output_dir / "article_inventory.md", records)
+    write_markdown(output_dir / "article_inventory.md", records, unindexed=by_extension)
 
     summary = {
         "source_dir": str(source_dir),
         "output_dir": str(output_dir),
         "source_count": len(records),
+        "preprocess_count": sum(
+            record["extension"] in PREPROCESS_EXTENSIONS for record in records
+        ),
+        "unindexed_count": sum(unindexed.values()),
+        "unindexed_by_extension": by_extension,
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 

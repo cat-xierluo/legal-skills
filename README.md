@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.1（源码） | 区分运行说明和维护记录，直接链接文字层判据与排障章节。源码待发布。 |
+| 2026-12-26 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.16（源码） | 补充逐页层类型和纠偏适用条件，保留整卷处理策略。源码待发布。 |
+| 2026-12-26 | 更新 | [article2book](skills/article2book/) | v1.0.1（源码） | 课件和网页存档登记为待转换，另列未纳入的素材类型与数量。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
 | 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
 | 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
-| 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 
 </details>
 
@@ -407,8 +407,8 @@
 <td>工具·OCR</td>
 <td style="word-break:break-word">OCR、扫描识别、图片文字识别和文档识别工具，支持 PDF、图片、Office 文档和 URL 转 Markdown；法律材料可进行保守的术语与文书结构优化</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.6.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-ocr-1.6.0.zip">已发布 v1.6.0</a></td>
+<td style="text-align:center">v1.6.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-ocr-1.6.0.zip">已发布 v1.6.0</a><br>源码 v1.6.1 待发布</td>
 <td>推荐统一入口；所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>、<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/local-asr/"><strong>local-asr</strong></a></td>
@@ -477,8 +477,8 @@
 <td>工具·PDF处理</td>
 <td style="word-break:break-word">PDF 处理工具，支持拍照件单张或批量规整合并、扫描件预处理、OCR 双层 PDF 生成、页码添加、PDF 合并、解密、水印去除和压缩</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.18.8</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/pdf-processor-2.18.8.zip">已发布 v2.18.8</a></td>
+<td style="text-align:center">v2.18.16</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/pdf-processor-2.18.8.zip">已发布 v2.18.8</a><br>源码 v2.18.16 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
@@ -540,8 +540,8 @@
 <td>工具·内容</td>
 <td style="word-break:break-word">现有内容资产再组织技能。基于文章、专栏、课程讲稿、逐字稿、访谈、课件、会议纪要、案例材料、PDF 文本、Word 文档和笔记等素材，判断最适合转化为书、小册子、课程、系列文章、实务手册或知识库，并输出精简策划意见</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.0.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/article2book-1.0.0.zip">已发布 v1.0.0</a></td>
+<td style="text-align:center">v1.0.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/article2book-1.0.0.zip">已发布 v1.0.0</a><br>源码 v1.0.1 待发布</td>
 <td></td>
 </tr>
 <tr>

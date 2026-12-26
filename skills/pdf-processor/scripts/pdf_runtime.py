@@ -25,7 +25,7 @@ from urllib import request
 
 
 def classify_pdf_layer_content(pdf_path: str | Path) -> dict:
-    """识别 PDF 是否含需保留的文字、矢量或批注层。"""
+    """识别整卷保层条件，附带逐页诊断。诊断不参与路由。"""
     try:
         import fitz
     except ImportError as exc:
@@ -37,33 +37,41 @@ def classify_pdf_layer_content(pdf_path: str | Path) -> dict:
     annotation_pages = 0
     image_pages = 0
     structured_pages = 0
+    pages = []
     with fitz.open(pdf_path) as doc:
         total_pages = len(doc)
-        for page in doc:
+        for number, page in enumerate(doc, start=1):
+            layers = []
+            probe_errors = []
             has_text = bool((page.get_text("text") or "").strip())
             has_vector = False
             has_annotation = False
             if has_text:
                 text_pages += 1
+                layers.append("text")
             try:
                 if page.get_drawings():
                     has_vector = True
                     vector_pages += 1
+                    layers.append("vector")
             except Exception:
-                pass
+                probe_errors.append("vector")
             try:
                 if page.first_annot is not None:
                     has_annotation = True
                     annotation_pages += 1
+                    layers.append("annotation")
             except Exception:
-                pass
+                probe_errors.append("annotation")
             try:
                 if page.get_images(full=True):
                     image_pages += 1
+                    layers.append("image")
             except Exception:
-                pass
+                probe_errors.append("image")
             if has_text or has_vector or has_annotation:
                 structured_pages += 1
+            pages.append({"page": number, "layers": layers, "probe_errors": probe_errors})
 
     if text_pages == 0 and vector_pages == 0 and annotation_pages == 0:
         kind = "scanned"
@@ -71,6 +79,19 @@ def classify_pdf_layer_content(pdf_path: str | Path) -> dict:
         kind = "digital"
     else:
         kind = "hybrid"
+
+    # 仅说明原卷默认策略。空白页也可能落入 scanned，不能据此认定有扫描内容。
+    for info in pages:
+        if kind != "scanned":
+            applicable, reason = False, f"preserve_{kind}_layers"
+        elif info["probe_errors"]:
+            applicable, reason = None, "incomplete_layer_probe"
+        elif info["layers"] == ["image"]:
+            applicable, reason = True, "image_only_candidate"
+        else:
+            applicable, reason = None, "no_layer_detected"
+        info["stream_deskew"] = {"applicable": applicable, "reason": reason}
+
     return {
         "kind": kind,
         "total_pages": total_pages,
@@ -79,6 +100,7 @@ def classify_pdf_layer_content(pdf_path: str | Path) -> dict:
         "annotation_pages": annotation_pages,
         "image_pages": image_pages,
         "structured_pages": structured_pages,
+        "pages": pages,
     }
 
 
@@ -395,3 +417,15 @@ def response_success(resp: dict) -> bool:
     if code is None:
         return True
     return str(code) in {"0", "100", "200"}
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="只读检查 PDF 层结构和默认内容流纠偏适用性")
+    parser.add_argument("pdf", type=Path, help="本地 PDF 路径")
+    args = parser.parse_args()
+    try:
+        print(json.dumps(classify_pdf_layer_content(args.pdf), ensure_ascii=False, indent=2))
+    except (OSError, RuntimeError, ValueError) as exc:
+        parser.error(str(exc))
