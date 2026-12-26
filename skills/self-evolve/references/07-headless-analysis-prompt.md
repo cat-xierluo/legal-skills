@@ -1,8 +1,10 @@
 # Headless 分析 Session Prompt
 
-本文是 `scripts/sediment_guard.py` 启动独立 headless Claude session 时使用的提示词模板。脚本会读取本文，并替换 `{{...}}` 占位符后传给 `claude -p`。
+> **历史模板，已停用。** 当前包不提供 `scripts/sediment_guard.py`。旧 `SessionEnd` 流程仅支持[残留检查和显式清理](19-legacy-workbench.md#旧-sessionend-残留)，请勿按下文重建或启动。
+>
+> 现行流程见[公开版工作流](18-public-workflow.md)。从技能根目录使用 [`scripts/public_workflow.py`](../scripts/public_workflow.py) 的 `scan` 子命令扫描，由当前 Agent 完成分析后用 `import-analysis` 导入。
 
-本 prompt 只服务当前 `SessionEnd` 触发的单 session 沉淀分析。v0.4 的 Timeline Dream Sweep 会由夜间脚本先读取 session summaries 和 topic clusters，再用单独的短 prompt 启动跨 session 总结；不要把历史扫描、Codex archived sessions 扫描或 topic clustering 塞进本文。
+旧版启动脚本曾替换下文的 `{{...}}` 占位符，交给独立的 headless Claude session 分析单次会话。v0.4 的 Timeline Dream Sweep 另用夜间脚本读取会话摘要和主题聚类，跨会话总结不使用本模板。
 
 ## 占位符
 

@@ -2,7 +2,7 @@
 name: legal-client-brief
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: 1.1.0
+version: 1.1.1
 license: CC-BY-NC
 description: 为既有客户画像生成每日、每周或事件触发的行业法律简报草稿，并同时形成完整简报、朋友圈文案和公众号文章三件套；执行增量窗口、白名单信源、案例核验和 DRAFT 人工发布门禁。本技能应在用户需要“客户简报”“每日/每周追踪”“朋友圈或公众号日常触达”时使用。不要用于全面月报/季报、具体客户法律意见或自动发布。
 ---
@@ -168,4 +168,19 @@ Mermaid CLI 为可选依赖：`npm install -g @mermaid-js/mermaid-cli`。缺失�
 - 完整简报与渠道模板：`templates/brief-skeleton.md`、`templates/moments-copy.md`、`templates/wechat-draft.md`
 - 人工复核：`templates/checklist-template.md`
 - 视觉规范：`references/design-spec.md`
-- 故障排查：依次运行 `validate_industry_rules.py`、`industry_rules_selftest.py`、`validate_report_selftest.py`、`validate_channels_selftest.py`
+
+## 故障排查
+
+在本技能根目录依次运行以下四项检查。任一命令退出码非零时停止，记录失败命令、退出码和报错，修复后从第一项重跑。
+
+```bash
+(
+  set -e
+  python3 scripts/validate_industry_rules.py
+  python3 scripts/industry_rules_selftest.py
+  python3 scripts/validate_report_selftest.py
+  python3 scripts/validate_channels_selftest.py
+)
+```
+
+其余检查通过不能抵消失败项。四项全部通过后，仍须对本期草稿运行正文和渠道校验，完成构建与人工复核，保持 `DRAFT`。

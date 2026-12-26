@@ -1,8 +1,10 @@
 # Agent Prompt 模板
 
-本文记录 `scripts/sediment_guard.py` 启动 headless Claude 时应传入的任务约束。当前不再把大段 prompt 直接写进 `~/.claude/settings.json`；settings 只配置 `SessionEnd` command hook。
+> **历史模板，已停用。** 当前包不提供 `scripts/sediment_guard.py`。旧 `SessionEnd` 流程仅支持[残留检查和显式清理](19-legacy-workbench.md#旧-sessionend-残留)，请勿按下文重建或启动。
+>
+> 现行流程见[公开版工作流](18-public-workflow.md)。从技能根目录使用 [`scripts/public_workflow.py`](../scripts/public_workflow.py) 的 `scan` 子命令扫描，由当前 Agent 完成分析后用 `import-analysis` 导入。
 
-实际启动独立分析 session 的完整 prompt 模板见 `references/07-headless-analysis-prompt.md`。修改触发提示词时优先改该文件，不改脚本。
+以下保留旧版触发约束，供排查历史行为时对照。完整提示词见[旧版独立分析模板](07-headless-analysis-prompt.md)。
 
 ## 一、输入
 
@@ -10,7 +12,7 @@ Headless Claude 应读取：
 
 - 当前会话 transcript：由 hook 输入的 `transcript_path` 提供
 - 核心 Skill 清单：`config/core_skills.yaml`（或脚本通过 `SELF_EVOLVE_CORE_SKILLS` 注入的路径；旧 `SKILL_EVOLVE_CORE_SKILLS` 仍兼容）
-- 程序化评估结果：由 `sediment_guard.py` 注入 prompt
+- 程序化评估结果：由旧版启动脚本注入 prompt
 - 本次候选记录：`runtime/learning-candidates/*.md`
 - 已有升级方向清单：`review/output/upgrade-direction/*.md`
 - 已有文章草稿：`review/output/articles/*.md`
@@ -18,7 +20,7 @@ Headless Claude 应读取：
 
 ## 二、轻量过滤关键词
 
-`sediment_guard.py` 优先使用 `config/core_skills.yaml` 中的 `domain_keywords`。常见关键词包括：
+旧版启动脚本优先使用 `config/core_skills.yaml` 中的 `domain_keywords`。常见关键词包括：
 
 - 法律：侵权、TSA、取证、比对、实质性相似、权利基础、权利要求、原告、被告、著作权、商标权、专利权、不正当竞争、装潢、证据、开庭、举证、管辖
 - 工作流：skill、references、模板、命名规范、checklist、DECISIONS、CHANGELOG
@@ -46,7 +48,7 @@ self-evolve/
 └── runtime/logs/<session-id>.log
 ```
 
-模板来自当前 Skill 目录：
+旧版模板来自当时的 Skill 目录：
 
 ```text
 templates/upgrade-direction.md
