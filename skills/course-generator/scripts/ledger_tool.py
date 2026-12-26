@@ -16,6 +16,7 @@ from typing import Any
 
 from finalize_manifest import reconcile_manifest
 from index_sources import build_index_data
+from manifest_versions import GENERATOR_VERSION, MANIFEST_SCHEMA_VERSION
 
 
 MATERIAL_TYPES = {"案例", "操作", "观点", "金句", "踩坑", "取舍", "疑问", "其他"}
@@ -321,8 +322,8 @@ def command_init(args: argparse.Namespace) -> dict[str, Any]:
             }
         )
     manifest = {
-        "schema_version": "1.8",
-        "generator_version": "2.10.1",
+        "schema_version": MANIFEST_SCHEMA_VERSION,
+        "generator_version": GENERATOR_VERSION,
         "course": {"title": args.title},
         "sources": [{"id": source["id"], "path": source["path"]} for source in source_index["sources"]],
         "source_index": {"file": index_relative, "sha256": hashlib.sha256(index_path.read_bytes()).hexdigest()},

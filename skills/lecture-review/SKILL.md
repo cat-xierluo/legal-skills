@@ -1,6 +1,6 @@
 ---
 name: lecture-review
-version: "1.2.3"
+version: "1.2.4"
 license: MIT
 description: Use when 用户拿到讲课/培训/演讲/分享活动的 raw 转录稿（听悟/FunASR），要复盘主讲人的讲授表现——口癖、语言习惯、节奏、时间分配、承诺回收、互动密度；有定稿课件时可做 deck 逐页对照（哪页讲了/跳过/挪位、min/页超载预警）；用户显式要求"课程结构复盘"时进入高级模式——课件自动体检 + 课件×实讲双向比对，产出智合复盘式结构诊断与修改建议；或要跨场次对比讲师表现、复查上次的口癖改掉了没有。触发词：讲课复盘、讲课表现、口癖分析、节奏分析、讲师档案、课件对照、课程结构复盘、复盘课程设计。不要用于：纠正转录错字、改写生成课程内容；常规复盘不评课程内容质量与方法论对错（课程评价只在高级模式经显式触发后进行）。
 ---
@@ -31,7 +31,7 @@ description: Use when 用户拿到讲课/培训/演讲/分享活动的 raw 转�
 
 ### Python 包
 
-无外部依赖（`scripts/analyze_stats.py` 纯标准库实现，词表 YAML 用内置解析器读取，失败时退回内置默认表）。
+无外部依赖（`scripts/analyze_stats.py` 纯标准库实现，词表 YAML 按示例格式读取）。
 
 ## 核心原则（不可妥协）
 
@@ -54,7 +54,7 @@ description: Use when 用户拿到讲课/培训/演讲/分享活动的 raw 转�
 
 ### Phase 1：讲师隔离 + 基线数字
 
-跑脚本（在 skill 目录下；词表首次使用先从 example 复制，真实词表被仓库 gitignore，缺失时脚本退回内置默认表，分析不受阻）：
+在 skill 目录下运行脚本。自定义词表从 [示例](config/marker_words.example.yaml) 复制，本地词表由 Git 忽略。默认 `--markers-mode append` 向内置表追加去重，缺表时仍用默认表。要删掉某个内置口癖词，用 `--markers-mode replace` 并在 `--markers` 指定的文件中只保留需要统计的 `markers` 词条。替换模式缺表或未识别出词表时会报错，明确清空用 `markers: []`。段首词和听众称呼仍按追加处理。
 
 ```bash
 cp -n config/marker_words.example.yaml config/marker_words.yaml

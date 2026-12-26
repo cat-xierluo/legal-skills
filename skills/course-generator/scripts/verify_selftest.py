@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Callable
 
 from index_sources import build_index
+from manifest_versions import GENERATOR_VERSION
 from verify_course import verify_course
 
 
@@ -59,7 +60,7 @@ def write_fixture(root: Path) -> None:
     ]
     manifest = {
         "schema_version": "1.8",
-        "generator_version": "2.10.1",
+        "generator_version": GENERATOR_VERSION,
         "course": {"title": "示例课程"},
         "sources": [{"id": item["id"], "path": item["path"]} for item in source_index["sources"]],
         "source_index": {"file": "source-index.json", "sha256": sha256_file(source_index_path)},

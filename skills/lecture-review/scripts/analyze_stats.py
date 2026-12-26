@@ -4,7 +4,7 @@
 只做机械计算（词频/语速/段长/停顿），不做语义判断（句式/跑题/承诺回收由 agent 通读完成）。
 
 用法：
-  python3 analyze_stats.py <转录稿路径> [--speaker 发言人2|姓名] [--markers marker_words.yaml] [--out stats.json]
+  python3 analyze_stats.py <转录稿路径> [--speaker 发言人2|姓名] [--markers marker_words.yaml] [--markers-mode append|replace] [--out stats.json]
 """
 
 import argparse
@@ -46,43 +46,82 @@ def visible_chars(s):
     return len(re.findall(r"[一-鿿A-Za-z0-9]", s))
 
 
-def load_markers(path):
+def load_markers(path, mode="append"):
     """极简 YAML 读取：只认本 skill 词表的结构，避免 PyYAML 依赖。"""
     markers, starters, audience = list(DEFAULT_MARKERS), list(DEFAULT_STARTERS), list(DEFAULT_AUDIENCE)
     if not path:
+        if mode == "replace":
+            raise ValueError("替换固定词表时请用 --markers 指定词表")
         return markers, starters, audience
     try:
-        section = None
-        for line in open(path, encoding="utf-8"):
-            line = line.strip()
-            m = re.match(r"-\s*\{[^}]*word:\s*([^,}\s]+)", line)
-            if m:
-                markers.append(m.group(1))
-                continue
-            if line.startswith("sentence_starters:"):
-                section, val = "starters", line.split(":", 1)[1]
-            elif line.startswith("audience_address:"):
-                section, val = "audience", line.split(":", 1)[1]
-            elif section and line.startswith("- "):
-                val = line[1:].strip()
-            else:
-                continue
-            if section and val.strip():
-                target = starters if section == "starters" else audience
-                for w in re.findall(r"[一-鿿A-Za-z]+", val):
-                    if w not in target:
-                        target.append(w)
-    except OSError:
+        with open(path, encoding="utf-8") as handle:
+            lines = handle.readlines()
+    except (OSError, UnicodeError) as exc:
+        if mode == "replace":
+            raise ValueError(f"替换词表读取失败，请检查 --markers 路径和编码: {path}") from exc
         sys.stderr.write(f"[warn] 词表读取失败，使用内置默认表: {path}\n")
-    # 去重，保持顺序
-    markers = list(dict.fromkeys(markers))
-    return markers, starters, audience
+        return markers, starters, audience
+
+    section = None
+    if mode == "replace":
+        markers = []
+    empty_list = False
+    for line in lines:
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("markers:"):
+            section = "markers"
+            empty_list = line.split(":", 1)[1].strip() == "[]"
+            continue
+        m = re.match(r"-\s*\{[^}]*\bword:\s*([^,}\s]+)", line)
+        if m and (mode == "append" or section == "markers"):
+            word = m.group(1).strip("'\"")
+            if word:
+                markers.append(word)
+            continue
+        if line.startswith("sentence_starters:"):
+            section, val = "starters", line.split(":", 1)[1]
+        elif line.startswith("audience_address:"):
+            section, val = "audience", line.split(":", 1)[1]
+        elif section in ("starters", "audience") and line.startswith("- "):
+            val = line[1:].strip()
+        else:
+            continue
+        target = starters if section == "starters" else audience
+        for w in re.findall(r"[一-鿿A-Za-z]+", val):
+            if w not in target:
+                target.append(w)
+    if mode == "replace" and not markers and not empty_list:
+        raise ValueError("替换词表须按示例填写 markers: 下的词条，明确清空请写 markers: []")
+    return list(dict.fromkeys(markers)), starters, audience
 
 
 def count_markers(text, markers):
     """最长优先去重叠计数：『也就是说』只计入自身，不再喂给『就是』。"""
+    if not markers:
+        return Counter()
     pattern = "|".join(re.escape(m) for m in sorted(markers, key=len, reverse=True))
     return Counter(re.findall(pattern, text))
+
+
+def marker_counts(blocks, words, t0, duration):
+    """每段只匹配一次，总数和三分场累加同一批命中。"""
+    total = Counter()
+    thirds = [Counter() for _ in range(3)] if duration and duration > 0 else None
+    for block in blocks:
+        counts = count_markers(block["text"], words)
+        total.update(counts)
+        if thirds is not None:
+            idx = min(2, max(0, (block["ts"] - t0) * 3 // duration))
+            thirds[idx].update(counts)
+    return total, thirds
+
+
+def word_stat(word, counts, thirds, chars):
+    n = counts[word]
+    return {"word": word, "count": n, "per_10k": round(n * 10000 / chars, 1) if chars else 0,
+            "thirds": [part[word] for part in thirds] if thirds is not None else None}
 
 
 def parse_blocks(lines):
@@ -196,13 +235,19 @@ def main():
     ap.add_argument("file")
     ap.add_argument("--speaker", help="指定主讲（发言人编号或姓名）；缺省取字数最多者")
     ap.add_argument("--markers", help="marker_words.yaml 路径")
+    ap.add_argument("--markers-mode", choices=("append", "replace"), default="append",
+                    help="固定词频默认追加去重，replace 仅使用指定词表的 markers 列表")
     ap.add_argument("--count", help="临时词按需计数（逗号分隔）——agent 通读发现新模式后拿来量化验证")
     ap.add_argument("--deck", help="定稿课件 HTML 路径——提取 section.slide 页表（页数与标题），供课件对照")
     ap.add_argument("--out", help="JSON 输出路径；缺省打印 stdout")
     args = ap.parse_args()
 
-    markers, starters, audience = load_markers(args.markers)
-    lines = open(args.file, encoding="utf-8").read().splitlines(keepends=True)
+    try:
+        markers, starters, audience = load_markers(args.markers, args.markers_mode)
+    except ValueError as exc:
+        ap.error(str(exc))
+    with open(args.file, encoding="utf-8") as handle:
+        lines = handle.readlines()
     blocks, slides = parse_blocks(lines)
     if not blocks:
         sys.exit("[error] 未识别到任何发言人段落，检查转录格式")
@@ -235,24 +280,13 @@ def main():
 
     # ---- 口癖（整体 + 前/中/后三段）----
     full_text = "\n".join(b["text"] for b in mine)
-    mc = count_markers(full_text, markers)
-    thirds = [[], [], []]
-    if has_ts and total_sec:
-        for b in mine:
-            idx = min(2, int((b["ts"] - t0) / (total_sec / 3))) if total_sec > 0 else 1
-            thirds[idx].append(b)
-    marker_stats = []
-    for word, n in mc.most_common():
-        per_10k = round(n * 10000 / my_chars, 1) if my_chars else 0
-        dist = [sum(count_markers(b["text"], [word])[word] for b in t) for t in thirds] if thirds[0] or thirds[2] else None
-        marker_stats.append({"word": word, "count": n, "per_10k": per_10k, "thirds": dist})
+    mc, thirds = marker_counts(mine, markers, t0, total_sec)
+    marker_stats = [word_stat(word, mc, thirds, my_chars) for word, _ in mc.most_common(20)]
     ad_hoc = []
     if args.count:
         for word in [w.strip() for w in args.count.split(",") if w.strip()]:
-            n = count_markers(full_text, [word])[word]
-            dist = [sum(count_markers(b["text"], [word])[word] for b in t) for t in thirds] if thirds[0] or thirds[2] else None
-            ad_hoc.append({"word": word, "count": n,
-                           "per_10k": round(n * 10000 / my_chars, 1) if my_chars else 0, "thirds": dist})
+            individual, distribution = marker_counts(mine, [word], t0, total_sec)
+            ad_hoc.append(word_stat(word, individual, distribution, my_chars))
 
     # ---- 语速 ----
     rate = None
@@ -323,7 +357,7 @@ def main():
         "file": args.file, "selected_speaker": target, "has_timestamps": has_ts,
         "duration_sec": total_sec, "my_chars": my_chars, "my_blocks": len(mine),
         "excluded_speakers": excluded,
-        "marker_words": marker_stats[:20],
+        "marker_words": marker_stats,
         "ad_hoc_counts": ad_hoc,
         "rate": rate, "long_pauses": pauses,
         "long_sentences": {"count": len(long_sents), "examples": long_sents[:10]},

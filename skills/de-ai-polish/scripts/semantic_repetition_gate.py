@@ -44,6 +44,7 @@ def markdown_paragraphs(text: str) -> list[tuple[int, str, str]]:
     buffer: list[str] = []
     start_line = 0
     heading = "<document>"
+    seen_headings: set[str] = set()
     in_fence = False
     in_frontmatter = text.startswith("---\n")
 
@@ -70,9 +71,11 @@ def markdown_paragraphs(text: str) -> list[tuple[int, str, str]]:
             continue
         if in_fence:
             continue
-        if stripped.startswith("#"):
+        if re.match(r"^[ \t]{0,3}#{1,6}(?:[ \t]+|$)", line):
             flush()
-            heading = stripped
+            # 普通标题沿用原报告键。同名标题从第二次起加行号，避免合并或跨节豁免。
+            heading = f"L{line_number} {stripped}" if stripped in seen_headings else stripped
+            seen_headings.add(stripped)
             continue
         if not stripped or IMAGE_LINE.match(line):
             flush()
@@ -184,8 +187,7 @@ def check(
             }
         )
 
-    headings = list(dict.fromkeys(heading for _, heading, _ in paragraphs))
-    final_heading = headings[-1] if len(headings) >= 2 else None
+    final_heading = paragraphs[-1][1] if paragraphs else None
     final_section_count = section_counts.get(final_heading, 0) if final_heading else 0
 
     failure_reasons = []
