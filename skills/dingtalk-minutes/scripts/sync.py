@@ -15,6 +15,10 @@
           服务端只返回该时间之后的听记；本地已存在的 uuid 跳过，避免重复拉取。
           目录名虽可读化，但去重与增量判定仍以 uuid 为准，通过 uuid_to_dir 回溯目录。
 
+登记规则: 只有逐字稿拉取成功且落盘产物完整（meta.json + transcript.md 校验通过）
+          的听记才会写入 synced_uuids。逐字稿获取失败、为空或写盘残缺时，
+          该条不登记、last_sync 不推进，下次重跑自动重试补齐，避免"假成功"丢条目。
+
 用法:
     python sync.py                  # 增量同步（默认 archive/ 相对 skill 根）
     python sync.py --archive-dir /path/to/archive
@@ -88,34 +92,45 @@ def load_index(archive_dir: Path) -> Dict[str, Any]:
     return {"last_sync": None, "synced_uuids": [], "uuid_to_dir": {}, "updated_at": None}
 
 
-def safe_dirname(title: str, date_yymmdd: str, uuid: str, uuid_to_dir: Dict[str, str], archive_dir: Path) -> str:
-    """生成可读目录名：YYMMDD_标题，冲突时追加短 uuid 后缀。"""
+def base_dirname(title: str, date_yymmdd: str) -> str:
+    """生成可读基础目录名：YYMMDD_标题（文件名安全化）。"""
     # 文件名安全化：去斜杠、控制字符，压缩空白
     clean = "".join(c if c.isalnum() or c in " _-（）()．." else "_" for c in (title or "(无标题)"))
     clean = clean.strip().strip("_")
     if not clean:
         clean = "(无标题)"
-    base = f"{date_yymmdd}_{clean}"
-    # 若 uuid 已有映射目录且仍存在，直接复用（保证增量回溯稳定）
-    if uuid in uuid_to_dir:
-        old = uuid_to_dir[uuid]
-        if (archive_dir / old).exists():
-            return old
-    # 冲突检测：同名不同 uuid 时加短后缀
-    cand = base
-    if (archive_dir / cand).exists():
-        # 检查该目录是否是同一个 uuid（通过 meta.json）
-        meta_path = archive_dir / cand / "meta.json"
-        same = False
-        if meta_path.exists():
-            try:
-                if json.loads(meta_path.read_text(encoding="utf-8")).get("uuid") == uuid:
-                    same = True
-            except Exception:
-                pass
-        if not same:
-            cand = f"{base}_{uuid[:6]}"
-    return cand
+    return f"{date_yymmdd}_{clean}"
+
+
+def safe_suffix(uuid: str) -> str:
+    """生成可安全用作文件名的短 uuid 后缀（不含路径分隔符）。"""
+    cleaned = "".join(c for c in (uuid or "")[:6] if c.isalnum())
+    if cleaned:
+        return cleaned
+    import hashlib
+
+    return hashlib.sha256((uuid or "").encode("utf-8")).hexdigest()[:6]
+
+
+def allocate_dirname(base: str, uuid: str, archive_dir: Path) -> str:
+    """为本次写入排他分配目录名。
+
+    用 mkdir(exist_ok=False) 原子占用目录名（只创建子目录，不建父目录）：
+    同名路径已存在（人工稿 / 前次残稿 / 悬空链接）即 FileExistsError，换下一个名字，
+    绝不覆盖既有内容。只有成功登记的条目才写进 uuid_to_dir 映射，
+    因此失败条目重跑时也不会命中旧目录。
+    """
+    suffix = safe_suffix(uuid)
+    n = 0
+    while n < 100:
+        cand = base if n == 0 else (f"{base}_{suffix}" if n == 1 else f"{base}_{suffix}_{n}")
+        try:
+            (archive_dir / cand).mkdir(exist_ok=False)
+        except FileExistsError:
+            n += 1
+            continue
+        return cand
+    raise OSError(f"无法为该听记分配目录名（已尝试 {n} 个候选）")
 
 
 def save_index(archive_dir: Path, index: Dict[str, Any]) -> None:
@@ -158,8 +173,12 @@ def list_minutes_since(start_iso: Optional[str], dry_run: bool) -> List[Dict[str
         data = run_dws(args, dry_run=dry_run)
         if not data:
             break
-        res = data.get("result", {})
+        res = data.get("result")
+        if not isinstance(res, dict):
+            break  # 响应结构异常 → 不再翻页（本次结果不完整，由 _DWS_FAILED/条目级判定兜底）
         page_items = res.get("itemList", [])
+        if not isinstance(page_items, list):
+            page_items = []
         items.extend(page_items)
         next_token = res.get("nextToken")
         if not next_token or not res.get("hasMore"):
@@ -167,24 +186,60 @@ def list_minutes_since(start_iso: Optional[str], dry_run: bool) -> List[Dict[str
     return items
 
 
-def get_transcription(uuid: str, dry_run: bool) -> List[str]:
-    """翻页拉取完整逐字稿，返回段落文本列表（含发言人前缀）。"""
+def get_transcription(uuid: str, dry_run: bool) -> Optional[List[str]]:
+    """翻页拉取完整逐字稿，返回段落文本列表（含发言人前缀）。
+
+    返回 None 表示本条逐字稿不可用，调用方不得落盘、不得登记为已同步：
+    - 任一页 dws 调用失败（报错/超时/命令缺失）或响应结构异常
+    - hasNext 为真却没有后续游标，或游标重复出现（翻页不完整或会死循环）
+    - 段落只有说话人前缀、正文空白，或页面缺 paragraphList / 出现畸形行
+    - 游标不是非空字符串
+    失败时返回 None 而不是已取到的部分段落，避免把局部结果当成完整逐字稿。
+    """
     paras: List[str] = []
     cursor: Optional[str] = None
+    seen_cursors: set = set()
+    page_no = 0
     while True:
         args = ["minutes", "get", "transcription", "--id", uuid, "--format", "json"]
         if cursor:
             args += ["--next-token", cursor]
         data = run_dws(args, dry_run=dry_run)
         if not data:
+            return None
+        res = data.get("result")
+        if not isinstance(res, dict):
+            return None
+        if "paragraphList" not in res:
+            return None  # 页面缺 paragraphList → 响应畸形，逐字稿不完整
+        page_paras = res.get("paragraphList")
+        if not isinstance(page_paras, list):
+            return None  # 畸形行：paragraphList 不是列表
+        if not page_paras and page_no > 0:
+            return None  # 后续页为空 → 逐字稿不完整
+        for p in page_paras:
+            if not isinstance(p, dict):
+                return None  # 畸形行
+            text = p.get("paragraph")
+            if not isinstance(text, str) or not text.strip():
+                return None  # 只有说话人前缀或正文空白 → 不算完整逐字稿
+            sp = p.get("nickName")
+            if sp is None:
+                display = p.get("speakerDisplay")
+                sp = display.get("nickName") if isinstance(display, dict) else None
+            if sp is not None and not isinstance(sp, str):
+                return None  # 畸形行：发言人字段类型不对
+            paras.append(f"【{sp or '?'}】{text}")
+        if not res.get("hasNext"):
             break
-        res = data.get("result", {})
-        for p in res.get("paragraphList", []):
-            sp = p.get("nickName") or p.get("speakerDisplay", {}).get("nickName", "?")
-            paras.append(f"【{sp}】{p.get('paragraph', '')}")
-        cursor = res.get("nextToken")
-        if not cursor or not res.get("hasNext"):
-            break
+        next_cursor = res.get("nextToken")
+        if not isinstance(next_cursor, str) or not next_cursor:
+            return None  # hasNext 为真但没有后续游标 → 逐字稿不完整
+        if next_cursor in seen_cursors:
+            return None  # 游标重复 → 翻页会死循环
+        seen_cursors.add(next_cursor)
+        cursor = next_cursor
+        page_no += 1
     return paras
 
 
@@ -216,6 +271,41 @@ def get_extra(uuid: str, sub: str, dry_run: bool) -> Optional[Any]:
         ["minutes", "get", sub, "--id", uuid, "--format", "json"], dry_run=dry_run
     )
     return data.get("result") if data else None
+
+
+def transcript_complete(path: Path, paragraphs: List[str]) -> bool:
+    """校验已落盘的逐字稿是否完整。
+
+    以磁盘内容为准（而非内存里的拼接结果），避免残缺文件或部分写入被误判为成功：
+    - 文件存在且含「## 逐字稿」小节
+    - 小节正文非空
+    - 文件结尾确实是本次拉到的最后一段（截断写入会被判定为不完整）
+    """
+    if not paragraphs:
+        return False
+    try:
+        text = path.read_text(encoding="utf-8")
+    except Exception:
+        return False
+    marker = "## 逐字稿"
+    if marker not in text:
+        return False
+    body = text.split(marker, 1)[1].strip()
+    if not body:
+        return False
+    tail = "\n\n".join(paragraphs).rstrip()
+    if not tail:
+        return False
+    return text.rstrip().endswith(tail)
+
+
+def meta_complete(path: Path, uuid: str) -> bool:
+    """校验 meta.json 已落盘且属于本条听记（uuid 一致）。"""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    return isinstance(data, dict) and data.get("uuid") == uuid
 
 
 def _todos_to_lines(todos: Any) -> List[str]:
@@ -278,21 +368,27 @@ def main() -> int:
 
     new_uuids: List[Dict[str, Any]] = []
     max_time = last_sync
+    seen_uuids: set = set()
     for it in items:
+        if not isinstance(it, dict):
+            continue  # 畸形条目，跳过（不阻断整批）
         uuid = it.get("uuid")
-        title = it.get("title", "(无标题)")
         start_iso = it.get("startTimeISO")
-        if not uuid:
-            continue
-        if uuid in synced:
-            continue  # 已同步，跳过
-        new_uuids.append(it)
-        if start_iso:
+        # last_sync 取"本次列表里最新一条"的开始时间（含已同步条目）：
+        # 已同步条目推进是安全的（uuid 去重），可避免失败条目导致窗口反复重扫；
+        # 未完成的条目则完全不推进 last_sync，下次重跑必定重新列到它。
+        if isinstance(start_iso, str) and start_iso:
             try:
                 if max_time is None or parse_iso(start_iso) > parse_iso(max_time):
                     max_time = start_iso
             except Exception:
                 pass
+        if not isinstance(uuid, str) or not uuid.strip():
+            continue
+        if uuid in synced or uuid in seen_uuids:
+            continue  # 已同步 / 本批重复 uuid，跳过（同一条不写两次）
+        seen_uuids.add(uuid)
+        new_uuids.append(it)
 
     if not new_uuids:
         if _DWS_FAILED:
@@ -304,6 +400,7 @@ def main() -> int:
             return 1
         print("✅ 没有新增听记，本地存档已是最新。")
         if not args.dry_run:
+            index["last_sync"] = max_time or last_sync
             index["updated_at"] = datetime.now(timezone.utc).isoformat()
             save_index(archive_dir, index)
         return 0
@@ -320,125 +417,179 @@ def main() -> int:
     if not args.dry_run:
         archive_dir.mkdir(parents=True, exist_ok=True)
 
+    failed_uuids: List[str] = []
     for it in new_uuids:
         uuid = it["uuid"]
+        title = it.get("title")
+        if not isinstance(title, str) or not title.strip():
+            title = "(无标题)"
         if args.dry_run:
             print(f"  [dry-run] 将写入 archive/{uuid}/")
             continue
         # 目录名：YYMMDD_标题（可读化）
-        start_iso = it.get("startTimeISO") or ""
+        start_iso = it.get("startTimeISO")
+        if not isinstance(start_iso, str):
+            start_iso = ""
         try:
             dt = parse_iso(start_iso)
             date_yymmdd = dt.strftime("%y%m%d")
         except Exception:
             date_yymmdd = "000000"
-        dir_name = safe_dirname(it.get("title", "(无标题)"), date_yymmdd, uuid, uuid_to_dir, archive_dir)
-        rec_dir = archive_dir / dir_name
-        rec_dir.mkdir(parents=True, exist_ok=True)
-        uuid_to_dir[uuid] = dir_name
 
-        # 1) 元数据（结构化，不含大段文本）
-        summary = get_extra(uuid, "summary", args.dry_run)
-        todos = get_extra(uuid, "todos", args.dry_run)
-        keywords = get_extra(uuid, "keywords", args.dry_run)
-        audio = get_extra(uuid, "audio", args.dry_run)
-        meta = {
-            "uuid": uuid,
-            "title": it.get("title"),
-            "startTimeISO": it.get("startTimeISO"),
-            "endTimeISO": it.get("endTimeISO"),
-            "durationMicros": it.get("durationMicros"),
-            "shareUrl": it.get("shareUrl"),
-            "creator": (it.get("flashUserInfo") or {}).get("name"),
-            "keywords": (keywords or {}).get("keywords") if isinstance(keywords, dict) else keywords,
-            "audio": {
-                "videoUrl": (audio or {}).get("videoUrl"),
-                "audioUrl": (audio or {}).get("audioUrl"),
-                "size": (audio or {}).get("size"),
-                "duration": (audio or {}).get("duration"),
-                "filtered": (audio or {}).get("filtered"),
-                "note": "URL 带过期鉴权，需重新执行 `dws minutes get audio` 获取有效地址；如需本地留底音频请加 --with-audio 下载",
-            },
-            "synced_at": datetime.now(timezone.utc).isoformat(),
-        }
-        (rec_dir / "meta.json").write_text(
-            json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        dir_name = ""
+        try:
+            # 先取逐字稿：取不到（失败/翻页不完整）或为空，本条一律不落盘、不登记为已同步。
+            # 逐字稿是唯一必需产物——没有它这条听记等于没同步成功，登记后重跑会被 uuid 跳过而丢条目。
+            paras = get_transcription(uuid, dry_run=args.dry_run)
+            if paras is None:
+                failed_uuids.append(uuid)
+                print(
+                    f"   ⚠️ 逐字稿获取失败，未登记为已同步（下次重跑自动重试）: {title}  ({uuid})",
+                    file=sys.stderr,
+                )
+                continue
+            if not paras:
+                failed_uuids.append(uuid)
+                print(
+                    f"   ⚠️ 逐字稿为空，未登记为已同步（下次重跑自动重试）: {title}  ({uuid})",
+                    file=sys.stderr,
+                )
+                continue
 
-        # 2) 逐字稿（含概览头）
-        paras = get_transcription(uuid, dry_run=args.dry_run)
-        md = f"# {it.get('title', '')}\n\n"
-        md += f"> 开始时间: {it.get('startTimeISO')}  \n"
-        md += f"> 分享链接: {it.get('shareUrl')}  \n"
-        if meta.get("creator"):
-            md += f"> 创建人: {meta['creator']}  \n"
-        md += "\n---\n\n"
+            # 1) 元数据（结构化，不含大段文本）
+            summary = get_extra(uuid, "summary", args.dry_run)
+            todos = get_extra(uuid, "todos", args.dry_run)
+            keywords = get_extra(uuid, "keywords", args.dry_run)
+            audio = get_extra(uuid, "audio", args.dry_run)
+            creator_info = it.get("flashUserInfo")
+            creator = creator_info.get("name") if isinstance(creator_info, dict) else None
+            meta = {
+                "uuid": uuid,
+                "title": title,
+                "startTimeISO": it.get("startTimeISO"),
+                "endTimeISO": it.get("endTimeISO"),
+                "durationMicros": it.get("durationMicros"),
+                "shareUrl": it.get("shareUrl"),
+                "creator": creator,
+                "keywords": (keywords or {}).get("keywords") if isinstance(keywords, dict) else keywords,
+                "audio": {
+                    "videoUrl": (audio or {}).get("videoUrl"),
+                    "audioUrl": (audio or {}).get("audioUrl"),
+                    "size": (audio or {}).get("size"),
+                    "duration": (audio or {}).get("duration"),
+                    "filtered": (audio or {}).get("filtered"),
+                    "note": "URL 带过期鉴权，需重新执行 `dws minutes get audio` 获取有效地址；如需本地留底音频请加 --with-audio 下载",
+                },
+                "synced_at": datetime.now(timezone.utc).isoformat(),
+            }
 
-        # 概览：关键词 / AI 摘要 / 待办（来自 get 详细接口，比列表版完整）
-        kw_list = meta.get("keywords") or []
-        if kw_list:
-            md += f"## 关键词\n\n{', '.join(kw_list)}\n\n"
-        if isinstance(summary, dict) and summary.get("fullSummary"):
-            md += f"## AI 摘要\n\n{summary['fullSummary']}\n\n"
-        if todos:
-            md += "## 待办事项\n\n"
-            md += "\n".join(_todos_to_lines(todos)) + "\n\n"
+            # 2) 逐字稿（含概览头）
+            md = f"# {title}\n\n"
+            md += f"> 开始时间: {it.get('startTimeISO')}  \n"
+            md += f"> 分享链接: {it.get('shareUrl')}  \n"
+            if meta.get("creator"):
+                md += f"> 创建人: {meta['creator']}  \n"
+            md += "\n---\n\n"
 
-        md += "---\n\n## 逐字稿\n\n"
-        md += "\n\n".join(paras)
-        (rec_dir / "transcript.md").write_text(md, encoding="utf-8")
+            # 概览：关键词 / AI 摘要 / 待办（来自 get 详细接口，比列表版完整）
+            kw_list = meta.get("keywords") or []
+            kw_text = [str(k) for k in kw_list] if isinstance(kw_list, list) else []
+            if kw_text:
+                md += f"## 关键词\n\n{', '.join(kw_text)}\n\n"
+            if isinstance(summary, dict) and summary.get("fullSummary"):
+                md += f"## AI 摘要\n\n{summary['fullSummary']}\n\n"
+            if todos:
+                md += "## 待办事项\n\n"
+                md += "\n".join(_todos_to_lines(todos)) + "\n\n"
 
-        # 3) 拆分独立文件（信息越全越好，便于单独检索）
-        if isinstance(summary, dict) and summary.get("fullSummary"):
-            (rec_dir / "summary.md").write_text(
-                f"# {it.get('title', '')} — AI 摘要\n\n{summary['fullSummary']}", encoding="utf-8"
+            md += "---\n\n## 逐字稿\n\n"
+            md += "\n\n".join(paras)
+
+            # 排他分配目录（原子占用目录名，不覆盖既有目录/悬空链接）
+            dir_name = allocate_dirname(base_dirname(title, date_yymmdd), uuid, archive_dir)
+            rec_dir = archive_dir / dir_name
+            (rec_dir / "meta.json").write_text(
+                json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
             )
-        if keywords:
-            kw = meta.get("keywords") or []
-            (rec_dir / "keywords.md").write_text(
-                f"# {it.get('title', '')} — 关键词\n\n"
-                + ("\n".join(f"- {k}" for k in kw) if kw else str(keywords)),
-                encoding="utf-8",
-            )
-        if todos:
-            tlines = "\n".join(_todos_to_lines(todos))
-            (rec_dir / "todos.md").write_text(
-                f"# {it.get('title', '')} — 待办事项\n\n{tlines}", encoding="utf-8"
-            )
+            (rec_dir / "transcript.md").write_text(md, encoding="utf-8")
 
-        # 4) 可选：下载原始音频（URL 带过期鉴权，下载后才真正留底）
-        if args.with_audio:
-            url = (audio or {}).get("videoUrl") or (audio or {}).get("audioUrl")
-            if url:
-                import urllib.request
+            # 3) 拆分独立文件（信息越全越好，便于单独检索）
+            if isinstance(summary, dict) and summary.get("fullSummary"):
+                (rec_dir / "summary.md").write_text(
+                    f"# {title} — AI 摘要\n\n{summary['fullSummary']}", encoding="utf-8"
+                )
+            if keywords:
+                kw = kw_text
+                (rec_dir / "keywords.md").write_text(
+                    f"# {title} — 关键词\n\n"
+                    + ("\n".join(f"- {k}" for k in kw) if kw else str(keywords)),
+                    encoding="utf-8",
+                )
+            if todos:
+                tlines = "\n".join(_todos_to_lines(todos))
+                (rec_dir / "todos.md").write_text(
+                    f"# {title} — 待办事项\n\n{tlines}", encoding="utf-8"
+                )
 
-                aud_path = rec_dir / "audio.mp3"
-                try:
-                    urllib.request.urlretrieve(url, aud_path)
-                    print(f"   🎵 已下载音频: {aud_path.name}")
-                except Exception as e:
-                    print(f"   [audio error] {e}", file=sys.stderr)
+            # 4) 可选：下载原始音频（URL 带过期鉴权，下载后才真正留底）
+            if args.with_audio:
+                url = (audio or {}).get("videoUrl") or (audio or {}).get("audioUrl")
+                if url:
+                    import urllib.request
 
-        synced.add(uuid)
-        extra = " + summary/keywords/todos/audio元数据" if not args.dry_run else ""
-        print(f"   ✅ 已存档: {it.get('title')}  ({len(paras)} 段{extra})")
-
-    if not args.dry_run:
-        if _DWS_FAILED:
+                    aud_path = rec_dir / "audio.mp3"
+                    try:
+                        urllib.request.urlretrieve(url, aud_path)
+                        print(f"   🎵 已下载音频: {aud_path.name}")
+                    except Exception as e:
+                        print(f"   [audio error] {e}", file=sys.stderr)
+        except Exception as e:
+            failed_uuids.append(uuid)
             print(
-                "⚠️  本次有 dws 调用失败（见上方 [dws error]）。"
-                "已存档的内容保留，但 last_sync 不推进，下次重跑会重新扫描。",
+                f"   ⚠️ 落盘失败，未登记为已同步（下次重跑自动重试）: {title}  ({uuid}): {e}",
                 file=sys.stderr,
             )
-            index["updated_at"] = datetime.now(timezone.utc).isoformat()
-            index["synced_uuids"] = sorted(synced)
-            index["uuid_to_dir"] = uuid_to_dir
+            continue
+
+        # 登记前按磁盘内容校验产物：残缺文件/部分写入不得判为成功
+        if not (
+            transcript_complete(rec_dir / "transcript.md", paras)
+            and meta_complete(rec_dir / "meta.json", uuid)
+        ):
+            failed_uuids.append(uuid)
+            print(
+                f"   ⚠️ 落盘产物不完整，未登记为已同步（下次重跑自动重试）: {title}  ({uuid})",
+                file=sys.stderr,
+            )
+            continue
+
+        # 只有完整落盘成功的条目才写映射与登记（失败目录不作为成功映射）
+        uuid_to_dir[uuid] = dir_name
+        synced.add(uuid)
+        extra = " + summary/keywords/todos/audio元数据" if not args.dry_run else ""
+        print(f"   ✅ 已存档: {title}  ({len(paras)} 段{extra})")
+
+    if not args.dry_run:
+        index["updated_at"] = datetime.now(timezone.utc).isoformat()
+        index["synced_uuids"] = sorted(synced)
+        index["uuid_to_dir"] = uuid_to_dir
+        if failed_uuids or _DWS_FAILED:
+            if _DWS_FAILED:
+                print(
+                    "⚠️  本次有 dws 调用失败（见上方 [dws error]）。"
+                    "已存档的内容保留，但 last_sync 不推进，下次重跑会重新扫描。",
+                    file=sys.stderr,
+                )
+            if failed_uuids:
+                print(
+                    f"⚠️  本次有 {len(failed_uuids)} 条听记未完成（逐字稿缺失、为空或落盘不完整），"
+                    "未写入 synced_uuids，last_sync 不推进，下次重跑自动补齐："
+                    + ", ".join(sorted(failed_uuids)),
+                    file=sys.stderr,
+                )
             save_index(archive_dir, index)
             return 1
         index["last_sync"] = max_time or last_sync
-        index["synced_uuids"] = sorted(synced)
-        index["uuid_to_dir"] = uuid_to_dir
-        index["updated_at"] = datetime.now(timezone.utc).isoformat()
         save_index(archive_dir, index)
         print(f"\n📌 同步完成。last_sync 更新为: {index['last_sync']}")
         print(f"📁 已存档 {len(synced)} 条听记于: {archive_dir}")

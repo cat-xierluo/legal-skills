@@ -2,14 +2,14 @@
 name: case-progress
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.11.0"
+version: "0.11.1"
 license: CC-BY-NC
 description: 案件进度与状态台账管理。案件 case.yaml 的唯一写入引擎（新增任务、推进任务、登记期限、更新案件阶段、校验、存量迁移），Agent 会话的进度加载与写回契约，以及案件进度监控对账。当用户或 Agent 需要"更新案件进度/推进任务/登记期限/更新案件阶段/同步案件状态/校验或迁移案件数据/查看案件结构化状态"时使用。不要用于：看板展示与周研判（用 case-dashboard）、案件建档初始化（用 new-case）。
 ---
 
 # case-progress - 案件进度与状态管理（办案进度台账）
 
-> **状态：v0.11.0，材料导入与人确认完成任务接口已接入**。设计真值见消费项目 SuitAgent `docs/case-dashboard与数据真值方案.md`（v1.5，决策 #045/#046）。
+> **状态：v0.11.1，材料导入与人确认完成任务接口已接入，通用写入补人工行保护**。设计真值见消费项目 SuitAgent `docs/case-dashboard与数据真值方案.md`（v1.5，决策 #045/#046）。
 
 
 宿主可在用户确认一条材料待办后调用 `case_store.py import-material-task --root <案库>`。接口从标准输入读取 JSON，核对案卷、台账版本和原件摘要后在同一台账写入，并回读任务 ID。重试沿用相同导入键和内容。[材料任务字段](references/schema.md)
@@ -33,7 +33,8 @@ description: 案件进度与状态台账管理。案件 case.yaml 的唯一写�
 | 状态写入 | `scripts/case_store.py` CLI：show / list / add-task / set-status / **complete-task / change-hearing / review-hearing-task / update-task-details / save-excerpt / note-excerpt / save-fact / link-fact / add-excerpt-task / add-deadline / add-mailing / set-mailing** / set-stage / set-fields / validate / migrate / render（audit / report 留 M6） |
 | 视图渲染 | `render <短码>`：生成 `案件视图.md` + `案件视图.html`（00 目录，一页纸派生视图，勿手改）；**每次写入自动刷新已存在的视图文件**——无需 hooks 即保持新鲜 |
 | 会话契约 | `references/contract.md`：Agent 会话开始 `show` 加载状态 + 按 context 指针读叙事文档；结束经 CLI 写回，**禁止手改 yaml** |
-| **列表写入陷阱（set-fields）** | `set-fields` 的**列表是整体替换而非追加**：传 `{"任务": [新增一条]}` 会把该列表原有的全部条目冲掉。schema 校验（每行需 `source`）拦不住"漏传其余条目"——新条目若恰好带合法 `source`，校验直接通过、数据已被清空。**追加一条前必须先 `show`/读出该列表全量，把原条目 + 新条目一起传入**；写入后立刻复核条数与关键 id，异常从备份恢复 |
+| **列表写入（set-fields）** | 列表按整表替换。新增任务优先用 `add-task`，修改状态用 `set-status`。确需替换时先用 `show` 读全表，保留所有应留记录，写后复核条数和关键 ID。遗漏的 AI 记录仍可能丢失。 |
+| **人工记录与锁定状态** | AI 提交的任务、庭期、期限、时间线、证据索引和审级记录列表必须逐条保留原有 `source=user` 行，包括重复行。不得改动锁定阶段、解锁或更改结案标记。任一项不符会整笔拒绝。被拒后核对原始记录与用户授权，不得自行切换到 `--actor user`。 |
 | 项目管理 | `/progress` 命令：自然语言驱动任务/期限/阶段操作，明确操作直路由本 CLI，语义复杂转入下方"工作流收尾状态同步"流程 |
 | 数据契约 | `references/schema.md`：case.yaml v4.0 字段字典——**唯一权威版本**，其他 skill 只引用不复制 |
 | 监控对账 | M6（远期）：audit 子命令 + hooks 挂点（PostToolUse 记账 / Stop·SubagentStop 结账 / SessionStart 预警） |
@@ -41,7 +42,7 @@ description: 案件进度与状态台账管理。案件 case.yaml 的唯一写�
 ## 开发红线
 
 1. **路径解算禁止 `__file__.resolve()`**（符号链接安装会穿透回本仓库）：项目根用 cwd 向上发现（找到含 6 位数字开头案件目录的祖先）或 `--root` / `SUITAGENT_ROOT` 指定。
-2. **单一写入实现**：一切对 case.yaml 的写入必须经本引擎——schema 校验 → 行级 source 保护（永不覆写 `source: user` 行；"已结案"仅手工标记，永不自动推断）→ flock → 临时文件 + `os.replace` 原子替换。
+2. **单一写入实现**。对 case.yaml 的写入统一经本引擎执行。通用更新在锁内核对人工记录、阶段及结案状态，通过校验后使用临时文件和 `os.replace` 写入。
 3. **schema 唯一权威**：字段字典只在本 skill 维护；case-dashboard 等消费方引用版本号，不复制内容。
 4. **运行时数据绝不入 skill 目录**（本仓库公开）：case.yaml、`.audit.jsonl` 等全部落消费项目案件目录。
 5. **被调方式**：其他 skill（如 case-dashboard 的 server）经 **subprocess 调用本 CLI**，禁止跨 skill Python import。
@@ -85,3 +86,7 @@ M2 写入引擎 → M3a v4.0 数据模型 → M3b 轻量写回入口 → M4 存�
 ## 人确认完成回归
 
 使用 `python3 scripts/test_case_store_complete_task.py` 运行合成案件 CLI 回归；需要 PyYAML（`python3 -m pip install PyYAML`）。覆盖旧任务 ID、保留行、版本 CAS、重复与不可操作状态、闭案、并发和失败不写盘。
+
+## 通用写入回归
+
+在技能目录下运行 `python3 scripts/test_case_store_set_fields.py`。测试使用 PyYAML 和合成案件，覆盖整笔拒绝、人工记录保留、锁定阶段、结案状态、普通字段和专用命令。

@@ -2,7 +2,7 @@
 name: agent-email
 homepage: https://claw.163.com
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.4.1"
+version: "0.4.2"
 license: MIT
 description: Agent 专用邮箱统一管理：让 Claude Code、Codex 等平台的 Agent 用一套命令收发邮件、整理收件箱、分发任务。支持网易 ClawEmail（claw.163.com）和腾讯 Agent Mail（QQ 邮箱，agent.qq.com）两家后端，通过 MAIL_PROVIDER 切换。当用户提到收发邮件、看收件箱、搜索邮件、回复转发邮件、下载附件、整理邮件、给其他 Agent 派邮件任务、配置 Agent 邮箱、腾讯 QQ 邮箱 Agent、网易 ClawEmail 时使用此 skill。
 ---
@@ -67,6 +67,10 @@ description: Agent 专用邮箱统一管理：让 Claude Code、Codex 等平台�
 mail_login          # 首次授权：claw → claw_init "t1/URL" "名称"；agently → OAuth 浏览器授权
 mail_me             # 当前账号：claw 打印邮箱；agently 调 +me
 ```
+
+只使用当前邮件服务商的授权入口或已有登录态。缺少授权时，按该服务商的配置指南处理。不得从其他应用查找或复制凭据。离线回归使用模拟命令和虚构配置。
+
+**`claw_init` 只用于首次配置。** 如 `scripts/.env` 已存在或是符号链接，初始化会在请求授权前停止。后续步骤失败时不写入新配置。若服务商已完成授权而本地写入失败，先核对授权状态和本地文件，再决定是否重试。
 
 ### 发送邮件
 

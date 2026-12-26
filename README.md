@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [case-progress](skills/case-progress/) | v0.11.1（源码） | 通用字段更新保护人工庭期、任务列表和已锁定的案件阶段。源码待发布。 |
+| 2026-12-26 | 更新 | [dingtalk-minutes](skills/dingtalk-minutes/) | v1.1.2（源码） | 逐字稿获取失败时保留重试机会，已成功归档的听记无需重复获取。源码待发布。 |
+| 2026-12-26 | 更新 | [agent-email](skills/agent-email/) | v0.4.2（源码） | ClawEmail 首次配置遇到已有文件就停止，保留服务商、联系人和自定义设置。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
 | 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
 | 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
-| 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 
 </details>
 
@@ -352,9 +352,9 @@
 <td>专业·案件管理</td>
 <td style="word-break:break-word">案件进度与状态台账管理：案件 case.yaml 的唯一写入引擎（新增/推进/确认完成任务、登记期限、更新案件阶段、校验、存量迁移）</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.11.0</td>
+<td style="text-align:center">v0.11.1</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-progress-0.9.0.zip">已发布 v0.9.0</a></td>
-<td>源码 v0.11.0 待发布</td>
+<td>源码 v0.11.1 待发布</td>
 </tr>
 <tr>
 <td><a href="skills/elements-complaint-generator/"><strong>elements-complaint-generator</strong></a></td>
@@ -441,9 +441,9 @@
 <td>工具·会议</td>
 <td style="word-break:break-word">基于钉钉官方 dws CLI 封装 AI 听记（妙记）只读能力：列表/摘要/语音转写原文/关键词/待办/音频地址；本地归档与增量同步（archive 按 YYMMDD_标题 命名，index.json 记录同步状态）；镜像 transcript/summary/todos 到外部文件夹</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.1.1</td>
+<td style="text-align:center">v1.1.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/dingtalk-minutes-1.1.1.zip">已发布 v1.1.1</a></td>
-<td>使用需自行安装 dws CLI、开启组织 CLI 访问开关并扫码授权；所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>；SKILL.md 声明 v1.1.0，CHANGELOG 为 v1.1.1；源码版本声明待统一</td></tr>
+<td>源码 v1.1.2 待发布。使用需自行安装 dws CLI、开启组织 CLI 访问开关并扫码授权。所属套件为<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>。</td></tr>
 </tbody>
 </table>
 
@@ -756,11 +756,11 @@
 <tr>
 <td><a href="skills/agent-email/"><strong>agent-email</strong></a></td>
 <td>工具·邮件</td>
-<td style="word-break:break-word">Agent 专用邮箱服务，通过邮件接收指令、发送结果、与其他 Agent 或人类通信。支持邮件收发、搜索、附件处理，目前支持网易 ClawEmail</td>
+<td style="word-break:break-word">Agent 专用邮箱服务，支持网易 ClawEmail 和腾讯 Agent Mail。两种后端的邮件、附件和文件夹操作范围见技能说明。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.4.1</td>
+<td style="text-align:center">v0.4.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/agent-email-0.4.1.zip">已发布 v0.4.1</a></td>
-<td>所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a></td>
+<td>源码 v0.4.2 待发布。所属套件为<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a>。</td>
 </tr>
 <tr>
 <td><a href="skills/project-init/"><strong>project-init</strong></a></td>
