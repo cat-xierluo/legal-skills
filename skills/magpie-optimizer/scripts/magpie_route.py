@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Local Magpie inventory and create-only routing plans; Python stdlib only."""
 import argparse
+from contextlib import contextmanager
 import datetime as dt
 import hashlib
 import json
@@ -8,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -55,6 +57,62 @@ def update_receipt(path, value):
     temp = Path(path).with_name(Path(path).name + "." + uuid.uuid4().hex + ".tmp")
     save_new(temp, value)
     os.replace(temp, path)
+
+
+@contextmanager
+def writer_lock(path):
+    """Keep the same inode across writers. Closing the descriptor releases flock."""
+    try:
+        import fcntl
+    except ImportError:
+        raise Refused("writer_lock_requires_posix") from None
+    lock = path.parent / ".magpie-optimizer-writer.lock"
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, "invalid_writer_lock")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Refused("writer_busy") from None
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def apply_with_receipt(args, plan, path, operation):
+    with writer_lock(path) as fd:
+        # An unlocked file can still identify an interrupted write. A new
+        # receipt name alone must never authorize replay of that plan.
+        require(isinstance(plan, dict), "plan_schema")
+        # Bind the receipt to the original bytes and compare plan contents
+        # separately so reformatting JSON cannot disguise a retry.
+        identity = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
+        record = f"{args.plan_sha256}:{identity}".encode("ascii")
+        pending = os.pread(fd, len(record) + 1, 0)
+        if pending:
+            require(re.fullmatch(b"[a-f0-9]{64}:[a-f0-9]{64}", pending), "invalid_writer_record")
+            prior_sha, prior_identity = pending.decode("ascii").split(":")
+            require(prior_identity != identity, "interrupted_plan_must_not_replay")
+            require(args.reviewed_receipt, "inspect_previous_receipt_and_state")
+            previous = load(args.reviewed_receipt)
+            require(isinstance(previous, dict) and previous.get("plan_sha256") == prior_sha and
+                    previous.get("status") in ("RUNNING_INSPECT_BEFORE_RETRY", "STOPPED_INSPECT_PARTIAL_STATE",
+                                               "CONFIG_READBACK_VERIFIED"), "previous_receipt_mismatch")
+            require(plan.get("config_path") == str(path.resolve()) and plan.get("config_sha256") == sha(path),
+                    "configuration_drift")
+        save_new(args.receipt, {"status": "RUNNING_INSPECT_BEFORE_RETRY", "plan_sha256": args.plan_sha256})
+        require(os.pwrite(fd, record, 0) == len(record), "writer_record_incomplete")
+        try:
+            result = operation(plan, path)
+        except Exception:
+            update_receipt(args.receipt, {"status": "STOPPED_INSPECT_PARTIAL_STATE", "plan_sha256": args.plan_sha256,
+                                          "config_sha256": sha(path) if path.exists() else None, "auto_retry": False})
+            os.ftruncate(fd, 0)
+            raise
+        update_receipt(args.receipt, dict(result, plan_sha256=args.plan_sha256))
+        os.ftruncate(fd, 0)
+        return result
 
 
 def config_path():
@@ -225,6 +283,7 @@ def main():
     ap.add_argument("--plan-sha256", required=True)
     ap.add_argument("--execute", action="store_true")
     ap.add_argument("--receipt", required=True)
+    ap.add_argument("--reviewed-receipt", help="Previous receipt after inspecting interrupted state")
     args = p.parse_args()
     path = config_path()
     if args.command == "inspect":
@@ -243,22 +302,7 @@ def main():
         plan_bytes = Path(args.plan).read_bytes()
         require(hashlib.sha256(plan_bytes).hexdigest() == args.plan_sha256, "plan_sha_mismatch")
         plan = parse_json(plan_bytes)
-        lock = path.parent / ".magpie-optimizer-writer.lock"
-        fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        os.close(fd)
-        try:
-            # Reserve a writable journal before any gateway mutation. A killed
-            # process leaves RUNNING rather than silently losing its receipt.
-            save_new(args.receipt, {"status": "RUNNING_INSPECT_BEFORE_RETRY", "plan_sha256": args.plan_sha256})
-            try:
-                result = apply(plan, path)
-            except Exception:
-                update_receipt(args.receipt, {"status": "STOPPED_INSPECT_PARTIAL_STATE", "plan_sha256": args.plan_sha256,
-                                             "config_sha256": sha(path) if path.exists() else None, "auto_retry": False})
-                raise
-            update_receipt(args.receipt, dict(result, plan_sha256=args.plan_sha256))
-        finally:
-            lock.unlink()
+        result = apply_with_receipt(args, plan, path, apply)
         print(json.dumps(result))
 
 

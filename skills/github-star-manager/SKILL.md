@@ -2,7 +2,7 @@
 name: github-star-manager
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.18.0"
+version: "0.18.1"
 license: MIT
 description: GitHub Star 项目管理、近期关注与更新追踪工具；用于从收藏中发现对本地 Skill 有价值的项目机会、生成证据包与每日候选队列，也支持内容自动 Star、照片库截图批量处理与 Dashboard。不要用于单个未知仓库的一次性深度研究。
 ---
@@ -198,7 +198,7 @@ open skills/github-star-manager/output/dashboard.html
 
 Dashboard 功能：
 - 📊 总览：总项目数、本周活跃数、新版本数
-- 🔍 筛选：按状态（活跃/近期更新/长期未更）、价值（高/中）过滤
+- 🔍 筛选：按状态（活跃/近期更新/长期未更）、价值（高 `high`、中 `medium`、低 `low`）组合过滤。默认全部（`all`），缺失或未知价值仅在全部中显示
 - 🔎 搜索：按项目名、描述、标签搜索
 - 📦 卡片：显示项目名、描述、语言、标签、Stars、更新时间、价值评估
 - 🖱️ 点击卡片：展开详细信息（创建时间、Forks、Issues、收藏理由）

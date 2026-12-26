@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [github-star-manager](skills/github-star-manager/) | v0.18.1（源码） | 支持按价值筛选，保留缺值与未知值的全部视图。源码待发布。 |
+| 2026-12-26 | 更新 | [disk-insight](skills/disk-insight/) | v1.2.2（源码） | 校验汇总报告与快照，缺少可比较历史时标明增长证据不足。源码待发布。 |
+| 2026-12-26 | 更新 | [apple-smart-schedule](skills/apple-smart-schedule/) | v0.2.1（源码） | 更新时要求指定唯一日历和定位方式，查询异常时停止。源码待发布。 |
+| 2026-12-26 | 更新 | [magpie-optimizer](skills/magpie-optimizer/) | v1.8.6（源码） | 两个写入入口共用进程退出可释放的文件锁，异常中断后要求核对原回执。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
 | 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
-| 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
-| 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 
 </details>
 
@@ -694,8 +694,8 @@
 <td>工具·日程</td>
 <td style="word-break:break-word">把自然语言(机票/高铁/开庭/会议/截止/聚会等)或票据截图，自动变成苹果日历事件 + 按事件类型智能提前的提醒事项；仅 macOS，经 iCloud 同步到 iPhone/iPad</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.2.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/apple-smart-schedule-0.2.0.zip">已发布 v0.2.0</a></td>
+<td style="text-align:center">v0.2.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/apple-smart-schedule-0.2.0.zip">已发布 v0.2.0</a><br>源码 v0.2.1 待发布</td>
 <td>仅 macOS</td>
 </tr>
 <tr>
@@ -712,8 +712,8 @@
 <td>工具·AI效能</td>
 <td style="word-break:break-word">基于 Magpie 配置并优化 AI 工作效能：完整命令参考、供应商与订阅接入、额度窗口读数、路由治理、跨设备同步方案、Token 消耗与限流诊断，并关联任务产物和验收比较效果；本机配置与运行证据留在私有层</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.8.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/magpie-optimizer-1.8.3.zip">已发布 v1.8.3</a></td>
+<td style="text-align:center">v1.8.6</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/magpie-optimizer-1.8.3.zip">已发布 v1.8.3</a><br>源码 v1.8.6 待发布</td>
 <td>配置与证据留私有层，巡检只读，生产变更按授权执行</td>
 </tr>
 <tr>
@@ -862,8 +862,8 @@
 <td>工具·Star管理</td>
 <td style="word-break:break-word">GitHub Star 项目管理工具，从内容自动发现并 Star 项目，同步追踪已 Star 项目更新，生成可视化 Dashboard，支持分类管理和标签系统</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.18.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/github-star-manager-0.18.0.zip">已发布 v0.18.0</a></td>
+<td style="text-align:center">v0.18.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/github-star-manager-0.18.0.zip">已发布 v0.18.0</a><br>源码 v0.18.1 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -915,8 +915,8 @@
 <td>工具·空间研判</td>
 <td style="word-break:break-word">默认自动发现 Fathom 历史并输出 APFS 容量变化，无历史才独立定向采集；分析模型、Agent 会话、工作树与可视化产物并给出保留建议</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/disk-insight-1.2.1.zip">已发布 v1.2.1</a></td>
+<td style="text-align:center">v1.2.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/disk-insight-1.2.1.zip">已发布 v1.2.1</a><br>源码 v1.2.2 待发布</td>
 <td></td>
 </tr>
 <tr>

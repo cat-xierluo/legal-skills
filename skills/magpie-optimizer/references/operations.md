@@ -12,6 +12,14 @@
 - `python3 scripts/magpie_route.py plan --policy config/policy.local.json --output state/plan.json`。
 - `python3 scripts/magpie_route.py apply --plan state/plan.json --plan-sha256 SHA --execute --receipt state/receipt.json`。
 
+## 写入互斥与中断处理
+
+两个 `apply` 在同一配置目录共用非阻塞文件锁。`writer_busy` 时停止，不能删除、替换锁文件或并发重试。锁文件会保留，进程退出会释放锁。升级前先确认旧版写入者和在途 CLI 已退出，旧版空锁没有进程锁信息。
+
+- 若进程在预留回执前退出，尚未执行写命令。先核对前态和是否存在回执。
+- 如见 `RUNNING_INSPECT_BEFORE_RETRY` 或 `STOPPED_INSPECT_PARTIAL_STATE`，先核对原计划摘要、回执和实际落盘。部分成功时沿下方恢复规则，状态未明时停止。不得重放原计划、复用回执名或整文件回滚。
+- 若提示 `inspect_previous_receipt_and_state`，核对后根据当前状态生成新计划或恢复计划，使用新回执路径，在相应 `apply` 命令上追加 `--reviewed-receipt <原回执路径>`。脚本核验原回执的计划摘要与状态、新计划前态，并拒绝仅重新排版的原计划。原回执缺失或不符时停止，保留现场。
+
 ## 新建组：可执行 policy
 
 可执行模板见 [`../config/policy.example.json`](../config/policy.example.json)，schema `magpie-route-policy.v1`，是 `plan` 的合法输入。使用时复制为本地副本并替换占位，命令一律指向这份副本：
