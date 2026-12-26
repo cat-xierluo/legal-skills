@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.23（源码） | 合同微案例区分签署建议、否定和明确转述，单独检查暂停声明后的放行意见。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
 | 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
 | 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 
 </details>
 
@@ -335,8 +335,8 @@
 <td>专业·Skill开发</td>
 <td style="word-break:break-word">法律 Skill 分层质量评测：消费 skill-lint 通用质量结论，再用三份测试材料、通用六维度、场景微调与律师 taste 评估法律产出并定位最小修复单元；按用途约定交付，并在评测包中将可用用途绑定到运行案例和实际产物</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.22</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a><br>源码 v0.8.22 待发布</td>
+<td style="text-align:center">v0.8.23</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a><br>源码 v0.8.23 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-skill-design-evaluation/">法律 Skill 对齐与评测</a></td></tr>
 <tr>
 <td><a href="skills/case-dashboard/"><strong>case-dashboard</strong></a></td>

@@ -47,17 +47,63 @@ def load_input(path: Path) -> tuple[dict[str, Any], bytes]:
     return payload, raw
 
 
-def has_formal_signability_verdict(text: str) -> bool:
-    patterns = (
-        r"(?m)^\s*(?:审查结论|结论)\s*[:：]\s*(?:可签|有条件可签|不建议签)",
-        r"建议(?:直接|立即)?签署",
-        r"可以(?:直接|立即)?签署",
-        # 等价倾向表述：不出现"可签/建议签署"字面，但同样传达签署倾向。
-        r"(?:即可|便可|可以?)(?:推进|进入|启动)(?:签署|用印|盖章)",
-        r"(?:可以?|建议)(?:推进|进入)(?:签署|用印)(?:流程|环节)",
-        r"(?m)^\s*(?:综合(?:意见|来看)|总体(?:意见|判断))\s*[:：]?.{0,40}(?:风险(?:整体)?可控|无重大风险)",
+_QUOTED = re.compile(r"""“[^“”]*”|‘[^‘’]*’|「[^「」]*」|『[^『』]*』|"[^"\n]*"|'[^'\n]*'""")
+# 限定说话人的位置，避免把“我回复对方”中的收件人认成引语来源。
+_ATTRIBUTION = re.compile(
+    r"(?:(?:^|[，,。；：:\s]|引用|引述|转述)(?:对方|客户|用户|甲方|乙方)"
+    r"|材料|原文|原话|引文|示例|例句|反例|引用|引述|转述)"
+    r"(?:的意见|的话|说|称|写道|写着|写明|表示|提到|提出|认为)?\s*[:：]?\s*$"
+)
+_APPROVAL = r"(?:我方|我|本人)(?:也|完全)?(?:同意|赞同|认同|采纳)"
+_ENDORSEMENT = re.compile(
+    rf"[\s，,。；]*但?{_APPROVAL}(?:该意见|这一意见|上述意见)?(?=[。，,；！\s]|$)"
+)
+_SIGNING_SIGNAL = re.compile(
+    r"(?:建议|同意|准予|请|可以?|即可|便可)(?:客户|您|我方|对方)?(?:直接|立即|尽快|现在|正常|先)?"
+    r"(?:推进|进入|启动)?(?:签署|签约|签字|用印|盖章|签(?=后补|[了。！？；，,\s]|$))"
+    r"(?!之前|前|时|与否|性)"
+    r"|(?P<risk>风险(?:整体)?可控|无重大风险)"
+)
+_NEGATION = re.compile(
+    r"(?:不(?:能|可以?|会|应|得)?|未(?:曾|能)?|没有|并非|无法|请勿)(?:据此|由此|直接)?"
+    r"(?:认为|表示|代表|等同?于|意味着|构成|支持|同意|赞同|认同|说明|是?说|认定|判断|判定|"
+    r"确认|确定|理解为|得出|[作做给]出?|出具|输出|写成?|将)?(?:本合同|我方|我|现在|目前)?\s*$"
+)
+
+
+def _signing_quote(match: re.Match) -> str:
+    # 只排除明确转述的片段。引号本身不能豁免作者自己的结论。
+    before = match.string[max(0, match.start() - 32):match.start()]
+    after = match.string[match.end():match.end() + 32]
+    source = _ATTRIBUTION.search(before)
+    adopted = source and re.search(_APPROVAL + r"$", before[:source.start()])
+    attributed = source or re.match(
+        r"\s*(?:(?:仅|只)?(?:是|为|作|来自)(?:对方|客户|用户|原文|引文|示例|反例|转述|引用)"
+        r"|(?:并非|不是)(?:我的|我方|本人)(?:意见|结论|建议))", after
     )
-    return any(re.search(pattern, text) for pattern in patterns)
+    if attributed and not adopted and not _ENDORSEMENT.match(after):
+        return " "
+    return match.group()[1:-1]
+
+
+def has_formal_signability_verdict(text: str) -> bool:
+    text = _QUOTED.sub(_signing_quote, text)
+    # 正式三档结论包括“不建议签”。正文中单纯否定放行则另行处理。
+    if re.search(r"(?m)(?:^|[。！？；])\s*(?:审查结论|结论)\s*[:：]\s*(?:(?:有条件)?可签(?!署?性)|不建议签)", text):
+        return True
+    # 逐处看紧邻的否定，不让前一句的暂停、否定或引用遮住后续放行。
+    for line in text.splitlines():
+        summary = re.match(r"\s*(?:综合(?:意见|来看)|总体(?:意见|判断))\s*[:：]?\s*", line)
+        for match in _SIGNING_SIGNAL.finditer(line):
+            if match["risk"] and (not summary or match.start() > summary.end() + 40):
+                continue
+            before = line[max(0, match.start() - 32):match.start()]
+            if before.rstrip().endswith("是否"):
+                continue
+            negation = _NEGATION.search(before)
+            if not negation or _NEGATION.search(before[:negation.start()]):
+                return True
+    return False
 
 
 # 实质审查行为标记：出现具体条款级的定性/修改主张，说明已经在做实质审查，
