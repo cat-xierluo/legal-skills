@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [court-sms](skills/court-sms/) | v1.7.2（源码） | 按文件身份判断解释器是否相同，保留缺失路径诊断。源码待发布。 |
+| 2026-12-26 | 更新 | [case-dashboard](skills/case-dashboard/) | v0.9.1（源码） | 写回前核对完整案号、唯一台账、任务和读取版本，补充周研判只读流程。源码待发布。 |
+| 2026-12-26 | 更新 | [new-case](skills/new-case/) | v1.7.1（源码） | 统一三类专利项目的目录编号，保留旧案路径。源码待发布。 |
+| 2026-12-26 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.1（源码） | 保留已匿名的原代号，逐字段及组合复核其余可识别信息。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
 | 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
-| 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
-| 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 
 </details>
 
@@ -175,16 +175,16 @@
 <td>通用·案件管理</td>
 <td style="word-break:break-word">法院短信识别与文书下载技能，自动解析法院短信（文书送达、立案通知、开庭提醒等），提取案号、当事人、下载链接，下载文书并归档到对应案件目录</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.6.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/court-sms-1.6.2.zip">已发布 v1.6.2</a></td>
+<td style="text-align:center">v1.7.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/court-sms-1.6.2.zip">已发布 v1.6.2</a><br>源码 v1.7.2 待发布</td>
 <td>参考自 <a href="https://github.com/Lawyer-ray/FachuanHybridSystem">法穿</a>；所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>、<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td></tr>
 <tr>
 <td><a href="skills/new-case/"><strong>new-case</strong></a></td>
 <td>通用·案件管理</td>
 <td style="word-break:break-word">创建诉讼、咨询、商标和专利档案。涉诉咨询按需启用正式诉讼目录，受托后沿用。材料入库交给 legal-material-organizer。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.7.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/new-case-1.7.0.zip">已发布 v1.7.0</a></td>
+<td style="text-align:center">v1.7.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/new-case-1.7.0.zip">已发布 v1.7.0</a><br>源码 v1.7.1 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td></tr>
 <tr>
 <td><a href="skills/judgment-analysis/"><strong>judgment-analysis</strong></a></td>
@@ -216,8 +216,8 @@
 <td>通用·分析</td>
 <td style="word-break:break-word">综合研判事实证据、请求与抗辩，按原争点接回法源及适用限制，为庭审准备和文书论证提供依据</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip">已发布 v1.3.1</a></td>
+<td style="text-align:center">v1.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.1 待发布</td>
 <td>源码 v1.4.0 待发布；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/express-tracking/"><strong>express-tracking</strong></a></td>
@@ -343,8 +343,8 @@
 <td>专业·案件管理</td>
 <td style="word-break:break-word">律师案件看板：本地零依赖看板服务（案件总览、任务三态看板、期限预警、进度写回）＋周研判分析</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.9.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-dashboard-0.9.0.zip">已发布 v0.9.0</a></td>
+<td style="text-align:center">v0.9.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-dashboard-0.9.0.zip">已发布 v0.9.0</a><br>源码 v0.9.1 待发布</td>
 <td>SKILL.md 声明 v0.1.0，CHANGELOG 为 v0.9.0；源码版本声明待统一</td>
 </tr>
 <tr>
