@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.1（源码） | 底色统计列出未识别和多候选项，覆盖不全时不再给出整组明度跨度。源码待发布。 |
+| 2026-12-26 | 更新 | [svg-book-illustrator](skills/svg-book-illustrator/) | v1.9.3（源码） | 同时展示序号和索引，豁免须与对应内容版本一致。源码待发布。 |
+| 2026-12-26 | 更新 | [handdrawn-article-illustrator](skills/handdrawn-article-illustrator/) | v1.1.1（源码） | 区分主题选择与逐字段配色优先级，记录每个颜色的实际来源。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
-| 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
 | 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
 | 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
 | 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 
 </details>
 
@@ -549,8 +549,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">按正文阅读任务制作动态 SVG，提供界面审阅与分组节奏的可编辑示例、受控描线、按动作取帧和独立试读。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a></td>
+<td style="text-align:center">v1.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.1 待发布</td>
 <td>同篇统一色彩角色和同类组件，按段落选择构图与动效。</td>
 </tr>
 <tr>
@@ -558,8 +558,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">手绘风格文章配图：先理解文章写 Image Brief 和 prompt，再用内置生图能力出图；配色通过主题文件（themes/）配置，内置蓝灰/墨黑/赭石三套预设，可切换或自定义</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.1.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/handdrawn-article-illustrator-1.1.0.zip">已发布 v1.1.0</a></td>
+<td style="text-align:center">v1.1.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/handdrawn-article-illustrator-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.1 待发布</td>
 <td>配色可定制</td>
 </tr>
 <tr>
@@ -567,8 +567,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">书籍/文章 SVG 配图生成工具，专注于架构图、流程图、层次图等专业技术配图，针对印刷出版场景优化，字号间距按物理尺寸反推</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.9.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-book-illustrator-1.9.2.zip">已发布 v1.9.2</a></td>
+<td style="text-align:center">v1.9.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-book-illustrator-1.9.2.zip">已发布 v1.9.2</a><br>源码 v1.9.3 待发布</td>
 <td></td>
 </tr>
 <tr>

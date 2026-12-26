@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -79,6 +80,18 @@ def local_name(tag: str) -> str:
 # ---------------------------------------------------------------------------
 # Finding / 扫描数据结构
 # ---------------------------------------------------------------------------
+def svg_position(index: int) -> str:
+    return f'第{index + 1}张SVG（svg_index={index}，svg#{index}）'
+
+
+def content_version(text: str, sidecar: str | None = None) -> str:
+    """内联块按读入的文本计算版本。旁件差异同时绑定两个文本版本。"""
+    canonical = hashlib.sha256(text.encode('utf-8')).hexdigest()
+    if sidecar is None:
+        return canonical
+    return hashlib.sha256((canonical + ':' + sidecar).encode('utf-8')).hexdigest()
+
+
 @dataclass
 class Finding:
     rule_id: str
@@ -89,13 +102,16 @@ class Finding:
     caption: str       # 紧随 SVG 的「图 N-X：标题」（可空）
     location: str      # 位置描述（元素/坐标）
     message: str       # 违规说明
+    content_sha256: str = ''
 
     def format(self) -> str:
-        head = f'[{self.rule_id}/{self.severity}] {self.file} 第{self.svg_index + 1}张SVG'
+        head = f'[{self.rule_id}/{self.severity}] {self.file} {svg_position(self.svg_index)}'
         if self.figure_id:
             head += f' ({self.figure_id})'
         if self.caption:
             head += f' 「{self.caption}」'
+        if self.content_sha256:
+            head += f' content_sha256={self.content_sha256}'
         return f'{head}：{self.location} —— {self.message}'
 
 
@@ -106,13 +122,14 @@ class SvgScanResult:
     figure_id: str = ''
     caption: str = ''
     findings: list[Finding] = field(default_factory=list)
+    content_sha256: str = ''
 
     def add(self, rule_id: str, location: str, message: str) -> None:
         name, severity, _ref = RULES[rule_id]
         self.findings.append(Finding(
             rule_id=rule_id, severity=severity, file=self.file,
             svg_index=self.svg_index, figure_id=self.figure_id,
-            caption=self.caption, location=location, message=message,
+            caption=self.caption, location=location, message=message, content_sha256=self.content_sha256,
         ))
 
 
@@ -404,6 +421,7 @@ def gap_to_bbox(point: tuple[float, float], box: BBox) -> float:
 # 单张 SVG 规则
 # ---------------------------------------------------------------------------
 def scan_svg(svg_text: str, ctx: SvgScanResult, padding: float, arrow_gap: float) -> ParsedSvg | None:
+    ctx.content_sha256 = content_version(svg_text)
     parsed = parse_svg(svg_text)
     if not parsed.ok or parsed.root is None:
         ctx.add('XML-01', '<svg> 块', 'XML 解析失败，其余规则跳过（xmllint well-formed 不满足）')
@@ -599,7 +617,7 @@ def scan_file(md_path: Path, book_root: Path, padding: float, arrow_gap: float,
             if fid in id_registry:
                 ctx.add('IDENTITY-02', f'data-figure-id={fid!r}', f'与 {id_registry[fid]} 重复（项目内必须唯一）')
             else:
-                id_registry[fid] = f'{rel}#svg{idx}'
+                id_registry[fid] = f'{rel} {svg_position(idx)}'
 
         if parsed and parsed.has_transform:
             ctx.add('GEOM-01', 'transform 属性', '几何规则按未变换坐标近似，结果保守，需渲染复核')
@@ -624,6 +642,7 @@ def scan_file(md_path: Path, book_root: Path, padding: float, arrow_gap: float,
                 rule_id='SIDECAR-02', severity=RULES['SIDECAR-02'][1], file=rel, svg_index=idx,
                 figure_id=fs.results[idx].figure_id, caption=fs.results[idx].caption,
                 location=f'{sidecar_dir.name}/{sidecar.name}',
+                content_sha256=fs.results[idx].content_sha256,
                 message='_images 目录存在但缺该序号的派生 SVG（T261 派生缓存同步）'))
             continue
         file_text = sidecar.read_text(encoding='utf-8')
@@ -639,6 +658,7 @@ def scan_file(md_path: Path, book_root: Path, padding: float, arrow_gap: float,
             rule_id='SIDECAR-01', severity=RULES['SIDECAR-01'][1], file=rel, svg_index=idx,
             figure_id=fs.results[idx].figure_id, caption=fs.results[idx].caption,
             location=f'{sidecar_dir.name}/{sidecar.name}',
+            content_sha256=content_version(block_text, file_text),
             message=f'canonical 内联 SVG 与 sidecar 派生 SVG 不一致：{detail}（需重新生成派生缓存）'))
     return fs
 
@@ -700,9 +720,9 @@ def build_report(files: list[FileScan], args_ns) -> str:
             fid = f' `{r.figure_id}`' if r.figure_id else ''
             cap = f' 「{r.caption}」' if r.caption else ''
             if not r.findings:
-                lines.append(f'- svg#{r.svg_index}{fid}{cap}：0 finding ✓')
+                lines.append(f'- {svg_position(r.svg_index)}{fid}{cap}：0 finding ✓')
             else:
-                lines.append(f'- svg#{r.svg_index}{fid}{cap}：{len(r.findings)} findings')
+                lines.append(f'- {svg_position(r.svg_index)}{fid}{cap}：{len(r.findings)} findings')
                 for f in r.findings:
                     lines.append(f'  - {f.format()}')
         for f in fs.sidecar_findings:
@@ -721,28 +741,35 @@ def build_report(files: list[FileScan], args_ns) -> str:
 def load_exemptions(path: Path) -> dict[tuple[str, int, str], dict]:
     """加载逐项豁免台账（JSON）。
 
-    schema_version 1：items: [{file, svg_index, rule_id, reason?, adjudicated?}]
+    schema_version 1：items: [{file, svg_index, rule_id, content_sha256, figure_id?, reason?, adjudicated?}]
     键 = (file, svg_index, rule_id)；file 为 md 相对 book-root 路径，svg_index 0 基。
-    逐项豁免而非整规则豁免：新图违规永远照报，豁免只覆盖已裁决的历史项。
+    旧条目缺少 content_sha256 时只保留待核，不自动豁免。
     """
     try:
         data = json.loads(path.read_text(encoding='utf-8'))
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, ValueError) as e:
         print(f'豁免台账不可读（fail-closed）：{path}：{e}', file=sys.stderr)
         raise SystemExit(2)
-    if data.get('schema_version') != 1 or not isinstance(data.get('items'), list):
+    if (not isinstance(data, dict) or type(data.get('schema_version')) is not int
+            or data['schema_version'] != 1 or not isinstance(data.get('items'), list)):
         print(f'豁免台账结构不符 schema_version 1：{path}', file=sys.stderr)
         raise SystemExit(2)
     table: dict[tuple[str, int, str], dict] = {}
     for it in data['items']:
-        try:
-            key = (str(it['file']), int(it['svg_index']), str(it['rule_id']))
-        except (KeyError, TypeError, ValueError):
-            print(f'豁免条目缺字段/类型错误：{it!r}', file=sys.stderr)
+        if (not isinstance(it, dict) or not isinstance(it.get('file'), str) or not it['file'].strip()
+                or type(it.get('svg_index')) is not int or it['svg_index'] < 0
+                or not isinstance(it.get('rule_id'), str) or it['rule_id'] not in RULES
+                or ('figure_id' in it and not isinstance(it['figure_id'], str))
+                or ('content_sha256' in it and (not isinstance(it['content_sha256'], str)
+                                                or not re.fullmatch('[0-9a-f]{64}', it['content_sha256'])))):
+            print('豁免条目缺字段、索引/版本无效或规则未登记', file=sys.stderr)
             raise SystemExit(2)
-        if it['rule_id'] not in RULES:
-            print(f'豁免条目 rule_id 未登记：{it["rule_id"]}', file=sys.stderr)
+        key = (it['file'], it['svg_index'], it['rule_id'])
+        if key in table:
+            print(f'豁免条目重复：{key}', file=sys.stderr)
             raise SystemExit(2)
+        if 'content_sha256' not in it:
+            print(f'旧豁免缺少 content_sha256，待复核，不自动豁免：{key}', file=sys.stderr)
         table[key] = it
     return table
 
@@ -750,24 +777,21 @@ def load_exemptions(path: Path) -> dict[tuple[str, int, str], dict]:
 def apply_exemptions(files: list, table: dict[tuple[str, int, str], dict]) -> set[tuple[str, int, str]]:
     """把命中的豁免项从各文件 findings 中移除，返回实际命中的键集合。"""
     used: set[tuple[str, int, str]] = set()
+
+    def keep(f: Finding) -> bool:
+        key = (f.file, f.svg_index, f.rule_id)
+        item = table.get(key)
+        if not item or not f.content_sha256 or item.get('content_sha256') != f.content_sha256:
+            return True
+        if 'figure_id' in item and item['figure_id'] != f.figure_id:
+            return True
+        used.add(key)
+        return False
+
     for fs in files:
         for r in fs.results:
-            kept = []
-            for f in r.findings:
-                k = (f.file, f.svg_index, f.rule_id)
-                if k in table:
-                    used.add(k)
-                else:
-                    kept.append(f)
-            r.findings = kept
-        kept_side = []
-        for f in fs.sidecar_findings:
-            k = (f.file, f.svg_index, f.rule_id)
-            if k in table:
-                used.add(k)
-            else:
-                kept_side.append(f)
-        fs.sidecar_findings = kept_side
+            r.findings = [f for f in r.findings if keep(f)]
+        fs.sidecar_findings = [f for f in fs.sidecar_findings if keep(f)]
     return used
 
 
@@ -782,7 +806,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--arrow-gap', type=float, default=8.0, help='箭头悬空判定阈值 px（默认 8，style-guide §5.5.3）')
     parser.add_argument('--fail-on', choices=('none', 'hard', 'any'), default='none',
                         help='按 findings 置非零退出码：none=总为0（只报告），hard=存在 hard，any=存在任意')
-    parser.add_argument('--exemptions', help='逐项豁免台账 JSON 路径（schema_version 1；命中项不计 findings，未命中条目报警防台账漂移）')
+    parser.add_argument('--exemptions', help='逐项豁免台账 JSON 路径（schema_version 1，svg_index 从 0 起，需与报告中的 content_sha256 一致）')
     args = parser.parse_args(argv)
 
     if not args.book_root:
@@ -827,11 +851,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f'豁免台账：命中 {len(used_keys)}/{len(exemption_table)} 项'
               f'（已裁决历史项,不计 findings;裁决日分布见台账）')
         if unused:
-            print(f'⚠️ 未命中豁免条目 {len(unused)} 项（对应 finding 已消失或图已改,台账漂移,应清理）：',
+            print(f'⚠️ 未命中豁免条目 {len(unused)} 项（问题已消失或位置、版本不符，须复核）：',
                   file=sys.stderr)
             for k in sorted(unused):
                 it = exemption_table[k]
-                print(f'  - {k[2]} {k[0]} svg#{k[1]}（{it.get("adjudicated", "?")} 裁决）', file=sys.stderr)
+                print(f'  - {k[2]} {k[0]} {svg_position(k[1])}（{it.get("adjudicated", "?")} 裁决）', file=sys.stderr)
 
     if args.report:
         report_path = Path(args.report)

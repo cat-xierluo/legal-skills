@@ -1,7 +1,7 @@
 ---
 name: handdrawn-article-illustrator
 description: 为微信公众号文章、长文、博客或 Newsletter 生成一组统一视觉系统的手绘风格配图（公众号首图、正文横图、方形卡片）。先理解文章结构与段落核心观点，再为每张图写 Image Brief 和英文视觉 prompt，最终由内置图片生成能力出图；同一篇文章只用一种重点色，配色通过主题包（themes/）配置，可切换或自定义。适用于“手绘配图”“文章配图”“公众号配图”“给文章配图”等需求。
-version: "1.1.0"
+version: "1.1.1"
 license: MIT
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -44,11 +44,11 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 先阅读 `references/builtin_image_generation_workflow.md`，理解构图家族的文字描述。执行时抓住这些要点：
 
-- 背景以暖米白为主（具体色值由当前主题包的 `paper_background` 决定，默认蓝灰主题用 `#FAF9F5` / `#F5F4ED` 这类暖白）。
-- 主线条用近黑墨线（具体色值由当前主题包的 `ink_color` 决定，默认 `#141413`），更接近“手工描摹出来的填充墨块路径”。轮廓要先稳定干净，但不能像机械矢量图标；粗细变化来自单遍手绘墨线的起笔、收笔、转角压痕和重叠处笔压，长边有自然收放但不随机抖动。
-- 重点色固定从当前主题包读取（`config/style.json` 的 `active_theme` 决定用哪个主题，默认蓝灰主题是 `#435C68`）；同一篇文章只使用这一种重点色。
+- 背景以暖米白为主（具体色值由合并后的 `paper_background` 决定，默认蓝灰主题用 `#FAF9F5` / `#F5F4ED` 这类暖白）。
+- 主线条用近黑墨线（具体色值由合并后的 `ink_color` 决定，默认 `#141413`），更接近“手工描摹出来的填充墨块路径”。轮廓要先稳定干净，但不能像机械矢量图标；粗细变化来自单遍手绘墨线的起笔、收笔、转角压痕和重叠处笔压，长边有自然收放但不随机抖动。
+- 同一篇文章只使用合并后的 `accent_color` 作为重点色。未覆盖时默认蓝灰主题使用 `#435C68`。
 - 背景支持两种模式：`paper` 是暖米白底 + 重点色局部点缀；`inverted` 是重点色底 + 米白主体 + 近黑墨线。长文成组配图必须混用这两种模式：大多数使用 `paper`，少数关键图使用 `inverted` 做节奏重音。
-- `inverted` 不是新配色，而是同一重点色的颜色反转：背景整面使用当前主题的重点色，主体块面使用暖米白，线条仍使用近黑墨线；不要在反转底图里再加入第二种强调色。
+- `inverted` 不是新配色，而是同一重点色的颜色反转：背景整面使用合并后的重点色，主体块面使用暖米白，线条仍使用近黑墨线；不要在反转底图里再加入第二种强调色。
 - 图片像“对象卡片”，不是复杂场景：一个主物件 + 少量贴近主体的辅助元素；主体必须足够大，不要退化成留白中的小图标。
 - 以本技能沉淀的构图家族作为主要风格基准：链路、书页/容器、重点色轨道、云团漏斗、放射网络、活动链块、档案堆叠、嵌套框、流程到网络、文件夹归档、模块拼接。多样性应在这些家族内展开，而不是发明难懂的新怪异物件。
 - 物件优先选择关系型抽象隐喻：漏斗、棱镜、迷宫、飞轮、脚手架、广播扩散、指南针地图、样品托盘、天平、窗口、放大镜、节点、门、桥、仪表盘、文件夹和流程轨道。每张图都要能一眼看出它在表达压缩、筛选、分发、判断、路径、沉淀或协作中的哪一种关系。
@@ -80,13 +80,13 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 ### 切换主题
 
-三选一，优先级从高到低：
+按以下顺序选择首个非空的主题名，均未指定时使用 `blue-gray`。
 
 1. **命令行参数**（单次出图）：`generate_prompts.py --theme ink-black` 或 `batch_article_images.py --theme ink-black`。
 2. **大纲级覆盖**（整篇文章生效）：在 outline JSON 里写 `"style": { "theme": "terracotta" }`。
 3. **改默认激活主题**（长期生效）：编辑 `config/style.json`，把 `active_theme` 改成主题包名。
 
-切换后，`generate_prompts.py` 会从 `themes/<name>.json` 读取配色注入 prompt，无需改其他文件。
+`--theme` 只选择基础主题。`generate_prompts.py` 从 `themes/<name>.json` 读取基础配色。选中的文件不存在时用内置中性色兜底，不再尝试其他主题。已有文件的 JSON 解析失败会报错。
 
 ### 创建自己的律所主题包
 
@@ -106,7 +106,9 @@ homepage: https://github.com/cat-xierluo/legal-skills
 { "active_theme": "blue-gray", "overrides": { "accent_color": "#3A4F5C" } }
 ```
 
-`overrides` 优先级高于主题包，低于命令行 `--theme` 和 outline `style.accent_color`。
+每个颜色字段取首个非空值，顺序为 `outline.style` → `config.overrides` → 所选主题的 `colors` → 内置兜底。空白字符串和 `null` 不覆盖原值。只改重点色时建议同步提供 `accent_name`，否则色值发生变化时用 `custom` 代替旧色名。
+
+逐条查看提示词 JSON 的 `palette`。`requested_theme` 和 `theme_source` 记录主题选择，`theme_loaded` 标明文件是否载入，`colors` 逐字段列出最终 `value` 与 `source`。出现 `fallback` 时核实兜底值，`derived` 表示自动替换的色名。
 
 ## 抽象强度
 
@@ -181,7 +183,7 @@ python3 scripts/batch_article_images.py \
 
 - **文字转述约束**：`t2i` 只接收 prompt，模型仍可能改布局、加字或换风格。
 - **图像构图约束**：`guided-edit` 先用本地渲染生成 `composition_guides/`，再让编辑模型沿着输入图重绘；这是 API 路线中更接近本地预览的方式。
-- **候选筛选要求**：实测 `guided-edit` 能明显保住布局，但仍可能引入非配置色、旧纸感、红点或浅棕块。API 输出必须先和 `composition_guides/` 对照，并检查是否只使用当前主题包的重点色、近黑和米白（不引入第二种强调色）。
+- **候选筛选要求**：实测 `guided-edit` 能明显保住布局，但仍可能引入非配置色、旧纸感、红点或浅棕块。API 输出必须先和 `composition_guides/` 对照，并检查是否只使用合并后的重点色、近黑和米白（不引入第二种强调色）。
 
 ## 配图计划格式
 
@@ -304,7 +306,7 @@ Prompt 用英文写，配图计划用中文写。这样既方便中文审稿，�
 
 ## Prompt 模板
 
-> **重要**：以下模板里的色值（`#FAF9F5`、`#141413`、`#435C68` 等）只是 blue-gray 默认主题的示例。生成 prompt 时必须先从当前主题文件（`themes/<active_theme>.json`，由 `config/style.json` 的 `active_theme` 决定）读取实际色值，替换进 prompt；不要照抄模板里的示例色。命令行或 outline 指定了 `--theme` 时，以该主题的色值为准。
+> **重要**：以下模板里的色值（`#FAF9F5`、`#141413`、`#435C68` 等）只是 blue-gray 默认主题的示例。生成 prompt 时按上文的主题选择和字段合并顺序替换示例色，以 `palette.colors` 记录的最终值为准。
 
 ### 公众号首图
 
@@ -369,7 +371,7 @@ python3 -m pip install -r scripts/requirements.txt
 - `style.background_mode_sequence`：每张图轮换 `paper` / `inverted` 两种背景模式。
 - `style.abstraction_strength`：全篇抽象强度，支持 `reference_card`、`balanced`、`high_abstract`；默认从 `config/style.json` 读取。
 - `illustrations[].abstraction_strength`：单张图覆盖抽象强度，用于在一篇文章内混排更接近参考图和更高抽象度的画面。
-- `config/style.json`：激活主题指针（`active_theme`）、本地色值覆盖层（`overrides`）和墨线、抽象度等结构性配置；重点色实际值来自主题文件 `themes/<active_theme>.json`。
+- `config/style.json`：激活主题指针（`active_theme`）、本地色值覆盖层（`overrides`）和墨线、抽象度等结构性配置。重点色实际值见 `palette.colors.accent_color`。
 - `illustrations[]`：每张图的位置、用途、隐喻、关键词和强调对象；建议为每项补 `title_en`、`concept_en`，保证最终 prompt 主要为英文
 - 正式高质量生成时，为每项补 `chapter_claim_en`、`visual_thesis_en`、`main_relation_en`、`support_structure_en` 和 `final_prompt_en`；脚本会优先使用 Agent 写好的 `final_prompt_en`。
 
@@ -466,7 +468,7 @@ python3 scripts/batch_article_images.py \
 - [ ] 如果用户明确要求 API 实验，是否优先使用 `guided-edit`，并检查 `composition_guides/` 是否与最终图的主体、布局和背景模式一致。
 - [ ] 主体是否在中心安全区，首图裁切后不丢关键信息。
 - [ ] 主体是否足够大：正文横图不应像小图标，默认主体占画面宽度或视觉重量约 55-68%。
-- [ ] 是否使用配置中的固定重点色（来自当前主题包）；白底图只做局部重点色，反转底图不引入第二种重点色。
+- [ ] 是否统一使用合并后的重点色；白底图只做局部重点色，反转底图不引入第二种重点色。
 - [ ] 墨线是否像单遍手工描摹：有起笔收笔和转角压痕，而不是机械矢量描边、统一圆润描边、整圈随机墨块或抖动草稿线。
 - [ ] 是否避免了可读文字、Logo、水印、真实 UI 截图和照片质感。
 - [ ] prompt 是否已去文字化：不得把文章标题、章节标题、关键词或产品名原样送进图片模型。
