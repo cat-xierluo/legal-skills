@@ -18,6 +18,7 @@ from typing import Any
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REGISTRY = SKILL_ROOT / "config" / "visual-role-registry.json"
 NODE_HOST_FIELDS = ("entities", "events", "amounts", "sections")
+DEFAULT_EPISTEMIC_STATUS = "missing"
 
 
 class VizSpecError(Exception):
@@ -202,10 +203,17 @@ def validate(data: dict[str, Any], registry: dict[str, Any] | None = None) -> li
                     finding("error", "emphasis", f"{path}.emphasis", f"非法强调等级 {emphasis!r}；合法值: {sorted(emphases)}")
                 )
 
-            status = item.get("epistemic_status", "confirmed")
-            if status not in epistemic_statuses:
+            status = item.get("epistemic_status", DEFAULT_EPISTEMIC_STATUS)
+            if not isinstance(status, str) or status not in epistemic_statuses:
                 findings.append(
                     finding("error", "epistemic_status", f"{path}.epistemic_status", f"非法事实状态 {status!r}；合法值: {sorted(epistemic_statuses)}")
+                )
+            elif "epistemic_status" not in item:
+                findings.append(
+                    finding(
+                        "warning", "epistemic_status_missing", f"{path}.epistemic_status",
+                        f"未声明事实状态，按 {status} 处理。交付前请核实状态，仍待核时在节点文字中标明。",
+                    )
                 )
 
             if item.get("icon") not in (None, ""):
@@ -236,7 +244,7 @@ def validate(data: dict[str, Any], registry: dict[str, Any] | None = None) -> li
             else:
                 relation_ids.add(relation_id)
             status = relation.get("status")
-            if status not in relation_statuses:
+            if not isinstance(status, str) or status not in relation_statuses:
                 findings.append(
                     finding("error", "relation_status", f"{path}.status", f"非法或缺失关系状态 {status!r}；合法值: {sorted(relation_statuses)}")
                 )

@@ -40,7 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
+| 2026-12-26 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.9（源码） | draw.io 节点省略事实状态时提示待核，保留原文和布局，关系状态独立校验。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
 | 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
@@ -317,8 +317,8 @@
 <td>专业·可视化</td>
 <td style="word-break:break-word">按案型、阶段和读者组织法律图件。支持证据与合同对照、时间轴、资金核对、静态与动态 SVG、同源阅卷和可编辑 draw.io。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.8</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip">已发布 v0.8.2</a></td>
+<td style="text-align:center">v0.8.9</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip">已发布 v0.8.2</a><br>源码 v0.8.9 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td>
 </tr>
 <tr>
