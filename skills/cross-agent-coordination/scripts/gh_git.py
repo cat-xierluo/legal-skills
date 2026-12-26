@@ -171,10 +171,6 @@ def cmd_merge_pr(args):
 
     if status == 200:
         print(f"✅ 已合并 PR #{pr_number}")
-        # 删除远程分支
-        branch = capture(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], cwd=dest)
-        git_with_token(token, ['push', 'origin', '--delete', branch], cwd=dest)
-        print(f"✅ 已删除远程分支 {branch}")
     else:
         print(f"❌ 合并失败: {body}")
         raise SystemExit(status)
