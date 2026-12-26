@@ -263,6 +263,10 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
         if isinstance(item.get("extra_json"), dict)
         and item["extra_json"].get("writeback_schema_version") == 1
     ]
+    completed_outputs = {
+        (str(item.get("run_id", "")), str(item.get("material_id", "")), str(item.get("output_variant_id", "")))
+        for item in writeback_runs if item.get("status") == "completed"
+    }
     writeback_by_candidate: dict[str, list[dict[str, Any]]] = {}
     processing_closures: list[str] = []
     human_review_route_ids = {
@@ -299,20 +303,38 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
                 closure.append(f"完成运行输出变体属于其他材料: {run_id}")
             if str(output_variant.get("processing_status", "")) != "completed":
                 closure.append(f"完成运行输出变体未标记 completed: {run_id}")
-            if str(output_variant.get("readability_status", "")) not in {"readable", "partial"}:
+            output_readability = str(output_variant.get("readability_status", ""))
+            if output_readability not in {"readable", "partial"}:
                 closure.append(f"完成运行输出变体不可读: {run_id}")
             if _normalized_path(run.get("output_path")) != _normalized_path(output_variant.get("file_path")):
                 closure.append(f"完成运行输出路径与变体不一致: {run_id}")
             if str(material.get("primary_readable_variant_id", "")) != output_variant_id:
                 closure.append(f"材料未指向完成运行的主可读变体: {material_id}")
             candidate_status = str(candidate.get("status", ""))
-            readability = str(output_variant.get("readability_status", ""))
+            # 共享变体只反映当前结果。各候选按本次运行核对，旧清单沿用原变体规则。
+            has_snapshot = "readability_status" in run["extra_json"]
+            readability = str(run["extra_json"].get("readability_status", output_readability))
+            if has_snapshot and readability not in {"readable", "partial"}:
+                closure.append(f"完成运行可读性无效: {run_id}")
             if readability == "readable" and candidate_status != "completed":
                 closure.append(f"可读结果的候选项未闭合为 completed: {candidate_id}")
-            if readability == "readable" and str(material.get("processing_need", "")) != "none":
-                closure.append(f"可读结果仍保留待处理动作: {material_id}")
-            if readability == "partial" and material_id not in human_review_route_ids:
-                closure.append(f"部分可读结果未转人工复核: {material_id}")
+            if readability == "partial":
+                if has_snapshot and candidate_status != "needs_review":
+                    closure.append(f"部分可读结果的候选项未标记 needs_review: {candidate_id}")
+                if material_id not in human_review_route_ids:
+                    closure.append(f"部分可读结果未转人工复核: {material_id}")
+
+            origin = output_variant.get("extra_json")
+            source_id = str(origin.get("source_run_id") or "") if isinstance(origin, dict) else ""
+            if has_snapshot and (source_id, material_id, output_variant_id) not in completed_outputs:
+                closure.append(f"输出变体缺少有效来源运行: {output_variant_id}")
+            if not has_snapshot or source_id == run_id:
+                if has_snapshot and (readability != output_readability or readability != material.get("readability_status")):
+                    closure.append(f"来源运行、输出变体与材料的可读性不一致: {run_id}")
+                if readability == "readable" and material.get("processing_need") != "none":
+                    closure.append(f"可读结果仍保留待处理动作: {material_id}")
+                if has_snapshot and readability == "partial" and material.get("processing_need") != "need_review":
+                    closure.append(f"部分可读结果缺少待处理动作 need_review: {material_id}")
             processing_closures.append(f"{material_id}:{candidate_id}:{status}:{output_variant_id}")
         elif status in {"failed", "needs_review"}:
             if not str(run.get("error_message", "")).strip():

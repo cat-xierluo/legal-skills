@@ -357,10 +357,29 @@ def apply_result(data: dict[str, Any], result: dict[str, Any]) -> tuple[dict[str
         ),
     )
     if run_id in run_by_id:
+        recorded_run = run_by_id[run_id]
+        recorded_variant_id = recorded_run.get("output_variant_id")
+        if status == "completed":
+            recorded = variant_by_id.get(str(recorded_variant_id or ""))
+            if recorded is None or recorded.get("material_id") != material_id:
+                raise HandoffError("无法核对已登记运行的输出变体，请先核查原清单")
+            # 多次运行可能共享变体。旧清单只有在变体仍归属本次运行时才能回退。
+            run_extra = recorded_run.get("extra_json", {})
+            if not isinstance(run_extra, dict):
+                raise HandoffError("无法核对原运行的可读性，请先核查原清单")
+            if "readability_status" in run_extra:
+                original_readability = run_extra["readability_status"]
+            else:
+                origin = recorded.get("extra_json")
+                if not isinstance(origin, dict) or origin.get("source_run_id") != run_id:
+                    raise HandoffError("无法确认输出变体的可读性归属，请先核查原清单")
+                original_readability = recorded.get("readability_status")
+            if original_readability != readability_status:
+                raise HandoffError("可读性与原运行的登记结果不一致，请先建立新的候选项")
         return updated, {
             "changed": False,
             "run_id": run_id,
-            "variant_id": run_by_id[run_id].get("output_variant_id"),
+            "variant_id": recorded_variant_id,
             "status": status,
         }
     if str(candidate.get("status", "candidate")) == "completed":
@@ -391,6 +410,7 @@ def apply_result(data: dict[str, Any], result: dict[str, Any]) -> tuple[dict[str
     runs.append(run)
 
     if status == "completed" and output_path and variant_id and variant_kind and readability_status:
+        run["extra_json"]["readability_status"] = readability_status
         existing_variant = variant_by_id.get(variant_id)
         variant = {
             "variant_id": variant_id,

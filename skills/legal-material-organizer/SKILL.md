@@ -3,7 +3,7 @@ name: legal-material-organizer
 description: 对律师收到的新案件材料执行下载、清点、解包、处理分流、内容注解、归类命名和路径回写；单个可读文件、混合目录、压缩包、聊天导出、图片、PDF、音视频和办公文档均由本技能先入库。不要用于直接形成案情结论、争议焦点、证据证明目的或正式法律意见。
 license: CC-BY-NC
 metadata:
-  version: "0.17.1"
+  version: "0.17.2"
   author: "杨卫薪律师（微信ywxlaw）"
   homepage: "https://github.com/cat-xierluo/legal-skills"
 ---
@@ -198,6 +198,8 @@ python3 scripts/material_processing_handoff.py record \
 
 <!-- skill-lint:constraint PROCESSING-CLOSURE -->
 成功结果必须同时关联材料、预处理候选、处理运行和主可读变体；失败或部分可读结果必须保留原因并进入人工复核。不得仅修改状态字段来冒充处理完成。
+
+多个候选共用同一输出变体时，`record` 仍按每次运行各自登记的可读性核对，原样重放返回 `changed=false`。旧清单若无单独记录，仅在输出变体仍归属该次运行时采用变体上的可读性。归属不明或可读性冲突时，脚本以退出码 2 拒绝回写，原清单和复核项保持不变。归属不明时请先核查清单。若需在 `readable` 与 `partial` 之间更正，请另建预处理候选。
 
 <!-- skill-lint:constraint UNCERTAINTY-ROUTING -->
 可读性未知、部分可读或仍需预处理的材料，必须生成后续处理候选或明确的人工复核标记。
