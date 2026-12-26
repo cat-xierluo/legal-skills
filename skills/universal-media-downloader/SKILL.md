@@ -2,7 +2,7 @@
 name: universal-media-downloader
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.5.2"
+version: "0.5.3"
 description: 输入各类视频网站/播客平台链接后，自动下载对应媒体文件并交付给用户。优先使用 yt-dlp 覆盖抖音(Douyin)、B站(Bilibili)、YouTube 等常见视频网站，也可用于可直接暴露音频地址的播客平台（如小宇宙单集链接）。当遇到 403/登录/年龄或地区限制时，支持使用 cookies.txt 重试；对于可能存在 DRM/加密或条款限制的平台（例如部分 Spotify 内容），应提示用户仅下载其有权保存的内容，并在不可下载时建议改用官方离线/导出渠道或提供原始 RSS/直链。抖音视频在 yt-dlp 撞签名墙（"Fresh cookies needed"）时自动三级 fallback：无登录直连 aweme.snssdk.com/v1/play → 本机浏览器游客 cookie（无需登录抖音）重跑 yt-dlp，全程无感；抖音图文笔记暂不支持自动下载，需手动处理。
 license: MIT
 ---
@@ -74,7 +74,7 @@ license: MIT
 - **YouTube / B站**：
   - 常见失败原因：年龄限制、地区限制、频繁请求触发风控、需要登录
   - 处理方式：cookies、代理、或降低并发/等待后重试
-  - YouTube 额外提示：若出现 *Signature solving failed / JS challenge* 警告，可按 yt-dlp 的 EJS 指引启用挑战求解组件（例如加 `--remote-components ejs:github`），或让用户提供 cookies
+  - YouTube 出现 *Signature solving failed / JS challenge* 时，请核对底层 `yt-dlp` 的 EJS 说明。`--remote-components` 属于 `yt-dlp` 专用选项，不能直接传给 `download_media.py`。如需启用外部组件，应先确认来源和授权，再单独使用底层工具。
 
 - **抖音视频（三级自动 fallback，v0.3.0 起 / v0.5.0 增强）**：
   - 抖音 `www.douyin.com` 业务 API 已全上 `a_bogus`/msToken 签名墙，yt-dlp 直接下会报 `Fresh cookies are needed`。
@@ -94,7 +94,7 @@ license: MIT
 ## Bundled scripts
 
 - `scripts/download_media.py`
-  - 基于 `yt-dlp` 的通用下载器
+  - 基于 `yt-dlp` 的通用下载器。仅接受 `python3 scripts/download_media.py --help` 列出的参数，不透传未知选项。出现 `unrecognized arguments` 时，包装入口以状态 2 退出，尚未启动下载。移除不支持的选项后再试，例如使用 `--subtitles --sub-lang zh` 请求中文字幕。
   - 输出：成功时最后一行 `SAVED_FILEPATH=...`
   - **AI 使用指引**：当用户指定保存路径时，自动使用 `--out-dir` 参数
   - 参数：

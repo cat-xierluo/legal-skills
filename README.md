@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.4（源码） | 对合并后的剪切区间重新检查最短时长，排除过短交集。源码待发布。 |
+| 2026-12-26 | 更新 | [video-screenshot](skills/video-screenshot/) | v1.2.1（源码） | 明确视觉复核依赖，同一环境先检查入口再应用结果。源码待发布。 |
+| 2026-12-26 | 更新 | [wechat-article-fetch](skills/wechat-article-fetch/) | v1.4.1（源码） | 两条获取路线共用正文和异常页检查，避免保存整页提示。源码待发布。 |
+| 2026-12-26 | 更新 | [piclist-upload](skills/piclist-upload/) | v1.5.1（源码） | 探测与提交共用上传路径，核对状态码、响应结构和返回地址。源码待发布。 |
+| 2026-12-26 | 更新 | [universal-media-downloader](skills/universal-media-downloader/) | v0.5.3（源码） | 区分下载包装入口与底层工具参数，给出支持的字幕选项。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
-| 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
-| 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
-| 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 
 </details>
 
@@ -389,8 +389,8 @@
 <td>工具·搜索</td>
 <td style="word-break:break-word">使用 Playwright 无头模式抓取微信公众号文章，支持动态加载内容，保存为 Markdown</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/wechat-article-fetch-1.4.0.zip">已发布 v1.4.0</a></td>
+<td style="text-align:center">v1.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/wechat-article-fetch-1.4.0.zip">已发布 v1.4.0</a><br>源码 v1.4.1 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a></td>
 </tr>
 <tr>
@@ -432,8 +432,8 @@
 <td>工具·下载</td>
 <td style="word-break:break-word">输入视频网站/播客平台链接后自动下载，支持抖音/B站/YouTube/小宇宙等平台，可下载字幕和音频</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.5.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/universal-media-downloader-0.5.2.zip">已发布 v0.5.2</a></td>
+<td style="text-align:center">v0.5.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/universal-media-downloader-0.5.2.zip">已发布 v0.5.2</a><br>源码 v0.5.3 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -531,8 +531,8 @@
 <td>工具·视频处理</td>
 <td style="word-break:break-word">从录屏视频中以有界高召回抽取证据截图并过滤切换中间态；可用本地 OCR 多锚点与无文字图像主体生成不保存原文的证据线索包，再为普通或较弱多模态模型提供封闭分类/概括及只做减法的去重审计</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-screenshot-1.2.0.zip">已发布 v1.2.0</a></td>
+<td style="text-align:center">v1.2.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-screenshot-1.2.0.zip">已发布 v1.2.0</a><br>源码 v1.2.1 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
@@ -576,8 +576,8 @@
 <td>工具·图床</td>
 <td style="word-break:break-word">通过 PicList HTTP Server 将 Markdown 中的本地图片上传到图床，自动替换为云端链接，支持批量处理和跨设备访问</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.5.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/piclist-upload-1.5.0.zip">已发布 v1.5.0</a></td>
+<td style="text-align:center">v1.5.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/piclist-upload-1.5.0.zip">已发布 v1.5.0</a><br>源码 v1.5.1 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -602,8 +602,8 @@
 <td>工具·格式转换</td>
 <td style="word-break:break-word">视频压缩与静默片段剪切工具，使用 FFmpeg CRF 模式压缩视频，自动检测硬件选择最优编码方案（Apple Silicon VideoToolbox 硬件加速），支持检测并去除静默静止片段</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.5.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a></td>
+<td style="text-align:center">v1.5.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a><br>源码 v1.5.4 待发布</td>
 <td></td>
 </tr>
 </tbody>

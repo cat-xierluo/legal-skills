@@ -2,7 +2,7 @@
 name: piclist-upload
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.5.0"
+version: "1.5.1"
 description: 通过 PicList HTTP Server 将 Markdown 文件中的本地图片上传到图床，并替换为云端链接。本技能应在用户需要上传 Markdown 中的图片、处理包含本地图片引用的 Markdown、批量处理多个 Markdown 文件或目录、或替换本地路径为云端链接以实现跨设备访问时使用。
 license: MIT
 ---
@@ -58,7 +58,7 @@ bash scripts/process.sh --dry-run <file.md|directory...>
 
 ## 响应格式
 
-解析上传返回的 JSON：
+上传请求须返回 HTTP 2xx 和单个 JSON 对象，`success` 为 `true`，且 `result` 数组首项为非空 HTTP(S) 地址。以下为成功示例。
 
 ```json
 {"success":true,"result":["https://example.com/image.png"]}
@@ -86,14 +86,14 @@ bash scripts/process.sh --dry-run <file.md|directory...>
 ## 错误处理
 
 - **PicList 进程未运行**: 脚本会先做端口级探测，缺失则自动尝试 `open -a PicList.app`（仅 macOS）并等待最多 15 秒（`PICLIST_START_WAIT`）；仍无响应才退出。
-- **PicList 在监听但业务端点 503/000**: 通常是 PicList 应用卡死或图床后端未配置。脚本会报错并提示用户在 PicList 应用里检查默认图床/token，必要时重启应用。
+- **上传路径探测**：HTTP 404 表示路径不存在，请核对服务地址。连接失败、503 等异常会中止处理。GET 返回 2xx 仅表示路径可达，405 表示该方法不受支持，均以实际 POST 的响应判断上传结果。
 - **文件不存在**: 跳过并显示 ⚠️ 警告，继续处理
 - **单张上传失败**: 自动重试一次（`MAX_RETRIES=1`，间隔 `RETRY_DELAY=2s`），仍失败则保留原始路径，标记 ❌，继续
-- **无效 JSON**: 视为上传失败
+- **上传响应无效**：非 2xx、无效 JSON、业务失败或缺少可用地址均保留原引用和本地文件。
 
 ## 配置
 
-PicList Server 默认地址为 `http://127.0.0.1:36677/upload`。可通过环境变量覆盖：
+`PICLIST_SERVER` 建议填写服务根地址，默认 `http://127.0.0.1:36677`。探测和上传共用 `http://127.0.0.1:36677/upload`。也接受已经带一个 `/upload` 的完整接口和结尾斜杠，重复的 `/upload/upload` 会在请求前被拒绝。
 
 ```bash
 export PICLIST_SERVER=http://127.0.0.1:PORT

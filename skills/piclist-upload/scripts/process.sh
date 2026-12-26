@@ -61,6 +61,21 @@ if [ $# -eq 0 ]; then
     exit 1
 fi
 
+# Both the probe and POST must use exactly one upload suffix.
+upload_endpoint() {
+    local base="$1"
+    while [[ "$base" == */ ]]; do base="${base%/}"; done
+    base="${base%/upload}"
+    while [[ "$base" == */ ]]; do base="${base%/}"; done
+    if [[ "$base" == */upload ]]; then
+        echo "❌ PICLIST_SERVER 包含重复的 /upload，请使用服务根地址。" >&2
+        return 1
+    fi
+    printf '%s/upload\n' "$base"
+}
+
+UPLOAD_URL=$(upload_endpoint "$PICLIST_SERVER") || exit 1
+
 # Function to upload a single image (with retries)
 upload_image() {
     local image_path="$1"
@@ -75,21 +90,21 @@ upload_image() {
         # Bypass system proxy for localhost: PICLIST is local; system proxies
         # (e.g. http://127.0.0.1:1082) often return 503 for unknown ports,
         # which fools naive connectivity checks.
-        local response
-        response=$(curl -s --noproxy '*' -w "\n%{http_code}" -X POST "$PICLIST_SERVER/upload" -F "file=@$image_path" 2>/dev/null)
-
-        # Split response body and HTTP status code
-        local http_code
-        http_code=$(echo "$response" | tail -1)
-        local body
-        body=$(echo "$response" | sed '$d')
-
-        # Check for success
-        if echo "$body" | jq -e '.success == true' >/dev/null 2>&1; then
-            local url
-            url=$(echo "$body" | jq -r '.result[0]')
-            echo "$url"
-            return 0
+        local response http_code body url
+        if response=$(curl -s --noproxy '*' -w "\n%{http_code}" -X POST "$UPLOAD_URL" -F "file=@$image_path" 2>/dev/null); then
+            http_code=${response##*$'\n'}
+            body=${response%$'\n'*}
+            if [[ "$http_code" == 2[0-9][0-9] ]] &&
+                url=$(printf '%s' "$body" | jq -ers '
+                    select(length == 1) | .[0]
+                    | select(.success == true and (.result | type == "array"))
+                    | .result[0] | strings | select(test("^https?://[^[:space:]]+$"))
+                ' 2>/dev/null); then
+                printf '%s\n' "$url"
+                return 0
+            fi
+        else
+            http_code=000
         fi
 
         attempt=$((attempt + 1))
@@ -389,7 +404,7 @@ check_piclist_server() {
         if launch_piclist_app; then
             echo "⏳ 等待 PicList 启动（最多 ${PICLIST_START_WAIT}s）..."
             if wait_for_port "$port"; then
-                echo "✅ PicList 已就绪"
+                echo "PicList 端口已监听，继续检查上传路径"
             else
                 echo "❌ PicList 启动超时"
                 echo
@@ -416,20 +431,15 @@ check_piclist_server() {
         fi
     fi
 
-    # Step 2: probe business endpoint directly (bypass proxy). A system proxy
-    # (e.g. 127.0.0.1:1082) returns 503 for unknown ports, so a bare `curl`
-    # would falsely report "connection successful".
+    # A successful GET only proves reachability. A POST-only route can return 405.
     local code
-    code=$(curl -s --noproxy '*' -o /dev/null -w "%{http_code}" -m 5 "$PICLIST_SERVER/upload" 2>/dev/null || echo "000")
-    if [ "$code" = "000" ] || [ "$code" = "503" ]; then
-        echo "❌ PicList 业务端点不可达 (HTTP $code)"
-        echo "   端口在监听，但上传端点无响应 — 通常是 PicList 应用卡死或图床后端未配置。"
-        echo "   建议：在 PicList 应用里确认默认图床已选中且 token 未失效，必要时重启 PicList。"
-        echo
-        exit 1
-    fi
-
-    echo "✅ PicList Server 连接成功 ($PICLIST_SERVER, HTTP $code)"
+    code=$(curl -s --noproxy '*' -o /dev/null -w "%{http_code}" -m 5 "$UPLOAD_URL" 2>/dev/null) || code=000
+    case "$code" in
+        2[0-9][0-9]) echo "PicList 上传路径可达 (HTTP $code)，上传结果以 POST 响应为准。" ;;
+        405) echo "PicList 不接受 GET 探测 (HTTP 405)，上传能力待 POST 确认。" ;;
+        404) echo "❌ 未找到 PicList 上传路径 (HTTP 404)，请核对 PICLIST_SERVER。" >&2; exit 1 ;;
+        *) echo "❌ PicList 上传路径探测失败 (HTTP $code)，请检查服务状态和地址。" >&2; exit 1 ;;
+    esac
     echo
 }
 
