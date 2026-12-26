@@ -2,7 +2,7 @@
 name: invoice-organizer
 description: 整理一批发票/票据 PDF（增值税普通发票、铁路电子客票、住宿交通餐饮等），按购买方抬头归档到对应项目并出具报销清单。本技能应在用户需要整理发票报销、把发票归档到项目、或出具报销/消费清单时使用。不要用于：合同/法律文书合规审查、证据实体分析、PDF 合并压缩加页码（用 pdf-processor）、扫描件 OCR 转写（用 legal-ocr）。
 license: MIT
-version: 0.1.1
+version: 0.1.2
 ---
 
 # 发票信息整理与清单出具
@@ -35,7 +35,7 @@ python3 scripts/extract_invoice.py 发票1.pdf 发票2.pdf 发票3.pdf
 python3 scripts/extract_invoice.py ~/Downloads/
 ```
 
-若 `pdftotext` 无文本输出（扫描件/图片型发票），降级到 OCR：调用 `legal-ocr` 或 `pdf` skill。
+先核对 `pdftotext` 退出码。返回 0 且有文字时才解析字段，返回 0 但文字为空时转 `legal-ocr` 或 `pdf` 做 OCR。非零退出时丢弃该文件的全部输出，核对来源后重试。批量脚本继续处理其他文件，并在标准错误中汇总失败路径、退出 1。失败项不得计入已完成清单。
 
 ### 2. 识别关键字段
 

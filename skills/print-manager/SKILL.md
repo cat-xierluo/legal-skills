@@ -3,7 +3,7 @@ name: print-manager
 description: 在 macOS 上发现 USB、Bonjour/AirPrint 和 IP 打印机，排查找不到设备、离线、卡队列、驱动或打印选项异常，并按授权添加或修复 CUPS 队列、恢复作业和提交测试页。适用于纸张打印机与多功能一体机的打印功能。
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   homepage: https://github.com/cat-xierluo/legal-skills
   author: 杨卫薪律师（微信ywxlaw）
 ---
@@ -37,4 +37,4 @@ metadata:
 
 ## 权限与数据
 
-诊断调用本机系统命令。发现使用本地 Bonjour，IPP 查询只访问用户指定或已确认的打印机。`logs` 读取本机 CUPS 错误日志尾部，回报前去掉无关的文档名、用户和内部地址。队列变更或打印仅对指定目标执行，使用 macOS 本机授权。驱动软件从官方渠道核验，厂商安装器由用户在 macOS 安装流程中授权。
+诊断调用本机系统命令。发现使用本地 Bonjour，IPP 查询只访问用户指定或已确认的打印机。`logs --lines N` 读取本机 CUPS 错误日志尾部（默认 25 行，允许 1 至 100 行），只返回已知错误类别及各自命中行数。未识别类别不代表设备正常。读取失败或超时不展示日志原文，结合队列状态复核。队列变更或打印仅对指定目标执行，使用 macOS 本机授权。驱动软件从官方渠道核验，厂商安装器由用户在 macOS 安装流程中授权。
