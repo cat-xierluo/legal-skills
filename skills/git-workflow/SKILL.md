@@ -3,7 +3,7 @@ name: git-workflow
 description: Git 工作流安全助手。用于分支与 worktree 管理、主目录 main 防切换保护、Skill 稀疏检出、PR 创建/审查/合并，以及提交身份、隐私检查和隐私待核对项的例外登记与审计；也支持 CI 额度治理、敏感文件历史撤回与仓库瘦身。不要用于批量生成提交信息、项目任务分配或本地 Agent 会话编排。
 license: MIT
 metadata:
-  version: "1.28.0"
+  version: "1.28.1"
   homepage: https://github.com/cat-xierluo/legal-skills
   author: 杨卫薪律师（微信ywxlaw）
 ---
@@ -37,6 +37,8 @@ metadata:
 | 查 gh 参数 | [gh 速查](references/gh-cli-quickref.md)，命令示例仍受对应合同约束 |
 
 本 Skill 内脚本名均相对技能目录。执行时将 `git_workflow_dir` 设置为本技能安装目录的绝对路径，在目标仓库运行；不要为了调用脚本切换到技能源码仓库。本文及参考文档提供方法，不能代替用户对外部写入或破坏性操作的授权。
+
+`privacy_check.py` 和 `safe-pr.py` 省略 `--repo` 时均使用当前目录。先对照任务核实工作树根目录、分支和 HEAD，再在子命令前显式传入 `--repo`。仅在已核实的目标根目录使用 `--repo .`。跨树调用时用 `--repo "$target_repo"` 指定目标工作树绝对路径，配套 Git 命令也用 `git -C "$target_repo"`。目录不符或目标未核实时停止，技能源码仓库的检查结果仅对该仓库有效。
 
 ## 共同约束
 
