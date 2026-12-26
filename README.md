@@ -40,10 +40,10 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.4（源码） | 关联工作树按 Git 跟踪清单准备发布目录，排除本地白名单与同步记录。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
-| 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
 | 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
 | 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
 | 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
@@ -887,10 +887,10 @@
 <tr>
 <td><a href="skills/skill-publish-sync/"><strong>skill-publish-sync</strong></a></td>
 <td>工具·发布</td>
-<td style="word-break:break-word">将本地 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台，支持智能忽略过滤、平台独立白名单、增量同步与发布记录</td>
+<td style="word-break:break-word">将本地 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台，支持按 Git 跟踪清单准备发布目录、平台独立白名单、增量同步与发布记录</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.7.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-publish-sync-1.7.2.zip">已发布 v1.7.2</a></td>
+<td style="text-align:center">v1.7.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-publish-sync-1.7.2.zip">已发布 v1.7.2</a><br>源码 v1.7.4 待发布</td>
 <td><a href="https://github.com/openclaw/clawhub/blob/main/docs/skill-format.md">ClawHub 要求 MIT-0</a>；所属套件：<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td></tr>
 <tr>
 <td><a href="skills/subtree-publish/"><strong>subtree-publish</strong></a></td>

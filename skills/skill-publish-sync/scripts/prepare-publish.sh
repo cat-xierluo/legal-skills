@@ -2,12 +2,7 @@
 # prepare-publish.sh - 准备技能发布目录
 # 用法: prepare-publish.sh [--platform <clawhub|skillhub|lenovo>] <skill-path>
 #
-# 此脚本创建一个临时目录，只包含符合 .gitignore 规则的文件，
-# 用于 ClawHub / 腾讯 SkillHub / 联想开放平台 CLI 发布。
-#
-# 过滤规则（双重过滤）：
-# 1. 项目根目录的 .gitignore（如果存在）
-# 2. 技能内部的 .gitignore（如果存在）
+# 普通仓库和关联工作树按 Git 跟踪清单准备。独立目录使用 rsync 过滤。
 #
 # 参数:
 #   --platform <name> - 目标平台，决定临时目录前缀（默认 clawhub）
@@ -40,11 +35,7 @@ usage() {
     echo "  skill-path        - 技能目录路径（相对或绝对路径）"
     echo ""
     echo "功能:"
-    echo "  创建临时目录用于发布（ClawHub / 腾讯 SkillHub / 联想开放平台），自动应用 .gitignore 过滤规则。"
-    echo ""
-    echo "过滤规则（双重过滤）:"
-    echo "  1. 项目根目录的 .gitignore（自动检测）"
-    echo "  2. 技能内部的 .gitignore（如果存在）"
+    echo "  Git 工作树只复制已跟踪的技能文件；独立目录使用 rsync 和技能内的 .gitignore。"
     echo ""
     echo "示例:"
     echo "  prepare-publish.sh skills/trademark-assistant"
@@ -95,16 +86,12 @@ if [ -z "$SKILL_PATH" ]; then
     usage
 fi
 
-# 转换为绝对路径
-if [ "${SKILL_PATH:0:1}" != "/" ]; then
-    SKILL_PATH="$(cd "$(dirname "$SKILL_PATH")" 2>/dev/null && pwd)/$(basename "$SKILL_PATH")"
-fi
-
 # 检查技能目录是否存在
 if [ ! -d "$SKILL_PATH" ]; then
     echo -e "${RED}错误: 技能目录不存在: $SKILL_PATH${NC}"
     exit 1
 fi
+SKILL_PATH=$(CDPATH= cd -P -- "$SKILL_PATH" && pwd -P)
 
 # 检查 SKILL.md 是否存在
 if [ ! -f "$SKILL_PATH/SKILL.md" ] && [ ! -f "$SKILL_PATH/skill.md" ]; then
@@ -115,20 +102,21 @@ fi
 # 获取技能名称
 SKILL_NAME=$(basename "$SKILL_PATH")
 
-# 确定项目根目录（从技能路径向上查找包含 .git 的目录）
+# 最近的 .git 也可能是文件。损坏的内层仓库不能退回外层仓库或目录复制。
 PROJECT_ROOT=""
 CURRENT_DIR="$SKILL_PATH"
-while [ "$CURRENT_DIR" != "/" ]; do
-    if [ -d "$CURRENT_DIR/.git" ]; then
-        PROJECT_ROOT="$CURRENT_DIR"
+while :; do
+    if [ -e "$CURRENT_DIR/.git" ] || [ -L "$CURRENT_DIR/.git" ]; then
+        if ! PROJECT_ROOT=$(git -C "$SKILL_PATH" rev-parse --show-toplevel) ||
+           [ "$PROJECT_ROOT" != "$CURRENT_DIR" ]; then
+            echo "错误: Git 工作树根目录无法确认，请检查仓库后重试" >&2
+            exit 1
+        fi
         break
     fi
+    [ "$CURRENT_DIR" != "/" ] || break
     CURRENT_DIR=$(dirname "$CURRENT_DIR")
 done
-
-if [ -z "$PROJECT_ROOT" ]; then
-    echo -e "${YELLOW}警告: 未找到 Git 仓库根目录，将只使用技能内部的 .gitignore${NC}"
-fi
 
 # 创建临时目录（前缀随目标平台变化）
 TEMP_DIR="/tmp/${PLATFORM}-publish-$SKILL_NAME"
@@ -141,7 +129,7 @@ rm -rf "$TEMP_DIR"
 RSYNC_ARGS=(
     -av                    # 归档模式，显示详细信息
     --delete               # 删除目标目录中多余的文件
-    --exclude='.git/'      # 排除 Git 目录
+    --exclude='.git'       # 排除 Git 目录
     --exclude='node_modules/'  # 排除 node_modules
     --exclude='__pycache__/'   # 排除 Python 缓存
     --exclude='.DS_Store'      # 排除 macOS 系统文件
@@ -154,53 +142,52 @@ RSYNC_ARGS=(
     --exclude='**/archive/'    # 排除运行时缓存目录
 )
 
-# 检查项目根目录的 .gitignore
-PROJECT_GITIGNORE=""
-if [ -n "$PROJECT_ROOT" ] && [ -f "$PROJECT_ROOT/.gitignore" ]; then
-    PROJECT_GITIGNORE="$PROJECT_ROOT/.gitignore"
-    echo -e "${BLUE}[1] 使用项目根目录 .gitignore: $PROJECT_GITIGNORE${NC}"
-fi
-
-# 检查技能内部的 .gitignore
-SKILL_GITIGNORE=""
-if [ -f "$SKILL_PATH/.gitignore" ]; then
-    SKILL_GITIGNORE="$SKILL_PATH/.gitignore"
-    echo -e "${BLUE}[2] 使用技能内部 .gitignore: $SKILL_GITIGNORE${NC}"
-fi
-
-# 应用过滤规则
-# 优先使用 git ls-files（100% 精确匹配 Git 追踪状态，避免 rsync 解析 gitignore 不完整导致敏感文件泄露）
-# 仅在非 Git 环境下回退到 rsync + 硬编码排除规则
+# 这些文件只供本地同步使用；即使误纳入索引，也不作为发布输入。
+LOCAL_ONLY=(config/allowlist-{clawhub,skillhub,lenovo}.yaml config/sync-records.yaml)
 
 if [ -n "$PROJECT_ROOT" ]; then
-    RELATIVE_PATH="${SKILL_PATH#$PROJECT_ROOT/}"
-    RELATIVE_PATH="${RELATIVE_PATH%/}"
-
     echo -e "${GREEN}复制文件到临时目录（git ls-files 模式）...${NC}"
+    # 在技能目录内取相对路径。先核对命令退出码，避免进程替换吞掉半途失败。
+    FILE_LIST=$(mktemp)
+    trap 'rm -f "$FILE_LIST"' EXIT
+    if ! git -C "$SKILL_PATH" ls-files -z -- . > "$FILE_LIST"; then
+        echo "错误: Git 跟踪清单读取失败，已停止准备" >&2
+        exit 1
+    fi
 
     COPIED=0
     while IFS= read -r -d '' FILE; do
-        DEST="${FILE#$RELATIVE_PATH/}"
-        DEST_DIR="$TEMP_DIR/$(dirname "$DEST")"
-        mkdir -p "$DEST_DIR"
-        cp "$PROJECT_ROOT/$FILE" "$TEMP_DIR/$DEST"
+        for LOCAL_FILE in "${LOCAL_ONLY[@]}"; do
+            [ "$FILE" != "$LOCAL_FILE" ] || continue 2
+        done
+        case "/$FILE" in
+            /archive/*|/output/*|/downloads/*|/logs/*|*/node_modules/*|*/__pycache__/*|*/.DS_Store) continue ;;
+        esac
+        SOURCE="$SKILL_PATH/$FILE"
+        PARENT=$(dirname "$SOURCE")
+        if [ -L "$SOURCE" ] || [ ! -f "$SOURCE" ] ||
+           [ "$(CDPATH= cd -P -- "$PARENT" && pwd -P)" != "$PARENT" ]; then
+            echo "错误: 跟踪项缺失、非普通文件或经由符号链接，请检查 $FILE" >&2
+            exit 1
+        fi
+        mkdir -p "$(dirname "$TEMP_DIR/$FILE")"
+        cp "$SOURCE" "$TEMP_DIR/$FILE"
         COPIED=$((COPIED + 1))
-    done < <(cd "$PROJECT_ROOT" && git ls-files -z -- "$RELATIVE_PATH")
+    done < "$FILE_LIST"
 
-    if [ "$COPIED" -eq 0 ]; then
-        echo -e "${RED}错误: git ls-files 未返回任何文件，确认技能已提交${NC}"
+    if [ ! -f "$TEMP_DIR/SKILL.md" ] && [ ! -f "$TEMP_DIR/skill.md" ]; then
+        echo "错误: Git 跟踪清单缺少技能入口，请确认 SKILL.md 已纳入版本控制" >&2
         exit 1
     fi
     echo -e "${GREEN}已复制 $COPIED 个文件到临时目录${NC}"
 else
-    if [ -n "$PROJECT_GITIGNORE" ] || [ -n "$SKILL_GITIGNORE" ]; then
-        [ -n "$PROJECT_GITIGNORE" ] && RSYNC_ARGS+=(--filter=":- $PROJECT_GITIGNORE")
-        [ -n "$SKILL_GITIGNORE" ] && RSYNC_ARGS+=(--filter=":- $SKILL_GITIGNORE")
-    else
-        echo -e "${YELLOW}警告: 未找到任何 .gitignore 文件，将只排除默认目录${NC}"
+    for LOCAL_FILE in "${LOCAL_ONLY[@]}"; do
+        RSYNC_ARGS+=(--exclude="/$LOCAL_FILE")
+    done
+    if [ -f "$SKILL_PATH/.gitignore" ]; then
+        RSYNC_ARGS+=(--filter=":- .gitignore")
     fi
-
-    echo -e "${GREEN}复制文件到临时目录（rsync 模式）...${NC}"
+    echo -e "${YELLOW}独立目录（rsync 模式），请复核文件清单后再发布${NC}"
     rsync "${RSYNC_ARGS[@]}" "$SKILL_PATH/" "$TEMP_DIR/"
 fi
 

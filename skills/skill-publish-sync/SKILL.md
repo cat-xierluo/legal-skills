@@ -2,9 +2,9 @@
 name: skill-publish-sync
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.3"
+version: "1.7.4"
 license: MIT
-description: 将本地开发的 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台。支持智能 .gitignore 过滤、平台独立白名单、增量与单个 skill 同步。本技能应在用户需要将本地 skills 发布到上述平台、批量同步技能或检查发布状态时使用。
+description: 将本地开发的 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台。支持按 Git 跟踪清单准备发布目录、平台独立白名单、增量与单个 skill 同步。本技能应在用户需要将本地 skills 发布到上述平台、批量同步技能或检查发布状态时使用。
 ---
 
 # Skill 同步工具（ClawHub + 腾讯 SkillHub）
@@ -15,7 +15,7 @@ description: 将本地开发的 Skills 同步到 ClawHub、腾讯 SkillHub 与�
 - **腾讯 SkillHub** — 专为中国用户优化的 Skills 社区，无许可证限制
 - **联想开放平台** — 面向联想 AI 智能体生态，使用 `@lenovo-open/skill-cli` (Node.js)；无强制许可证
 
-支持读取 `.gitignore` 智能忽略敏感文件和临时文件。三个平台各自维护独立的 allowlist 列表文件（`allowlist-clawhub.yaml` / `allowlist-skillhub.yaml` / `allowlist-lenovo.yaml`），同一 skill 可在多份文件中独立维护字段（一对多，不强制不重复分发）。
+普通仓库与关联工作树共用[文件过滤规则](#文件过滤规则)。三个平台各自维护独立的 allowlist 列表文件（`allowlist-clawhub.yaml` / `allowlist-skillhub.yaml` / `allowlist-lenovo.yaml`），同一 skill 可在多份文件中独立维护字段（一对多，不强制不重复分发）。
 
 ## 依赖
 
@@ -23,7 +23,7 @@ description: 将本地开发的 Skills 同步到 ClawHub、腾讯 SkillHub 与�
 
 | 依赖 | 用途 | 安装方式 |
 |------|------|----------|
-| `rsync` | `prepare-publish.sh` 复制过滤文件到临时发布目录 | macOS 自带；Linux: `sudo apt-get install rsync` |
+| `rsync` | 复制独立非 Git 目录中的文件 | macOS 自带；Linux: `sudo apt-get install rsync` |
 | `git` | `prepare-publish.sh` 用 `git ls-files` 精确匹配追踪文件 | macOS 自带；Linux: `sudo apt-get install git` |
 | Python 3 | 运行腾讯 SkillHub CLI（Python 脚本） | macOS 自带；Linux: `sudo apt-get install python3` |
 | Node.js（≥ 18）+ `npm` | 运行联想 `lenovoskill` CLI（`npx @lenovo-open/skill-cli` 走 Node.js 运行时） | macOS 自带或 `brew install node`；Linux: `sudo apt-get install -y nodejs npm` |
@@ -276,7 +276,7 @@ bash skills/skill-publish-sync/scripts/prepare-publish.sh skills/<skill-name>
 bash skills/skill-publish-sync/scripts/prepare-publish.sh --platform skillhub skills/<skill-name>
 ```
 
-脚本会创建临时目录：
+脚本成功时末行给出临时目录。若退出非零，停止该技能的发布，修正后重新准备，不使用上次目录。
 - ClawHub：`/tmp/clawhub-publish-<skill-name>`
 - SkillHub：`/tmp/skillhub-publish-<skill-name>`
 
@@ -456,7 +456,7 @@ skillhub auth whoami     # 确认身份
 
 ```bash
 while IFS='|' read -r s v; do
-  bash prepare-publish.sh --platform skillhub "skills/$s" >/dev/null 2>&1
+  bash prepare-publish.sh --platform skillhub "skills/$s" >/dev/null || break
   echo "$s: $(skillhub publish /tmp/skillhub-publish-$s --version "$v" --changelog '...' 2>&1 | tail -1)"
   sleep 15
 done <<EOF
@@ -538,7 +538,7 @@ lenovoskill package
 lenovoskill push
 ```
 
-> **⚠️ 必须先过 prepare-publish.sh**：联想 CLI 没有内置 .gitignore 过滤,直接打源目录会把本地真实 `config/*.yaml`、`scripts/` 中间产物、`.DS_Store` 等一并打进 zip 上传。先过 prepare-publish.sh,临时目录已是 git ls-files 过滤后的"干净内容",再打 zip 才安全。
+> **⚠️ 必须先过 prepare-publish.sh**：联想 CLI 没有内置 .gitignore 过滤,直接打源目录会把本地真实 `config/*.yaml`、`scripts/` 中间产物、`.DS_Store` 等一并打进 zip 上传。先确认准备成功并复核临时目录清单，再打 zip。
 
 ### `.skill-config.json`
 
@@ -661,32 +661,23 @@ contract-copilot:
 > **首次使用**：复制对应 `.example.yaml` 去掉 `.example` 后缀，填入你的实际数据。三份白名单文件**独立维护**——同一 skill 可在不同白名单中独立登记（一对多）。
 > SkillHub / 联想的白名单文件中 `display_name` 必填（中文展示名，发布前由 `prepare-publish.sh` 注入临时副本 frontmatter；源 SKILL.md 不含此字段）。`sync-records.yaml` 记录 `publish_id` 等发布结果。
 >
-> 根目录 `.gitignore` 的 `**/config/*.yaml` + `!**/config/*.example.yaml` 规则**对所有平台（ClawHub / SkillHub / 联想）均生效**（共用 `prepare-publish.sh` 过滤逻辑）。实测发布 `skill-publish-sync` 自身时，三份真实 `allowlist-*.yaml` 与 `sync-records.yaml` 均不进入临时目录，只有 `.example.yaml` 模板会上传。
->
-> 根目录 `.gitignore` 已通过 `**/config/*.yaml` + `!**/config/*.example.yaml` 规则，自动排除真实配置、保留模板。
+> `prepare-publish.sh` 排除上表四个本地文件，保留公开模板。不要把运行记录写入模板。
 
 ### 文件过滤规则
 
-发布时会自动应用 .gitignore 过滤规则，确保敏感文件和临时文件不会被上传。三个平台共用同一套过滤逻辑。
+三个平台按技能目录所在位置选择复制方式：
 
-**双重过滤机制**：
+- **普通仓库和关联工作树**：核对最近的 Git 工作树根，在技能目录内用 `git ls-files -z` 取跟踪清单。只复制清单内的普通文件，内容取当前工作副本，包括未提交的修改。`.gitignore` 不能排除已跟踪的文件。根目录校验失败、清单读取失败、入口未跟踪、跟踪文件缺失或路径经过符号链接时，停止准备。
+- **独立非 Git 目录**：用 rsync 排除常见缓存和运行产物，并按 rsync 过滤语法读取技能内的 `.gitignore`。它不能完整复现 Git 忽略规则，发布前逐项复核文件清单。
 
-1. **项目根目录 .gitignore** - 自动检测 Git 仓库根目录的 `.gitignore`
-2. **技能内部 .gitignore** - 如果技能目录有自己的 `.gitignore`，会额外应用
-
-**默认排除**（始终生效）：
-
-- `.git/` - Git 目录
-- `node_modules/` - Node.js 依赖
-- `__pycache__/` - Python 缓存
-- `.DS_Store` - macOS 系统文件
+本地回归可在本技能目录运行 `python3 -IB scripts/test_prepare_publish.py`，需要支持 `worktree add --orphan` 的 Git。测试使用合成目录，不调用发布命令。
 
 ### 同步流程
 
 每次同步前，会自动：
 
-1. **创建临时目录** - 前缀随平台变化：`/tmp/clawhub-publish-<skill>` 或 `/tmp/skillhub-publish-<skill>`
-2. **复制过滤后的文件** - 使用 rsync 遵循 .gitignore 规则复制文件
+1. **创建临时目录** - 路径为 `/tmp/<platform>-publish-<skill>`
+2. **复制过滤后的文件** - 按上述规则准备并核对清单
 3. **发布到目标平台** - 从临时目录执行对应平台的发布命令
 4. **清理临时目录** - 发布完成后自动清理
 
