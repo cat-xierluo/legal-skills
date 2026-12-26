@@ -10,6 +10,7 @@ import argparse
 import os
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
 try:
@@ -187,10 +188,67 @@ def _append_plan(text: str, plan_block: str) -> str:
     return prefix + indented + "".join(lines[end:])
 
 
+def _filled(value: object) -> bool:
+    return (
+        isinstance(value, str) and bool(value.strip()) and value == value.strip()
+        and not value.startswith("<") and value not in {"待确认", "待填写", "待补充"}
+    )
+
+
+def _version(value: object) -> str:
+    # YAML 日期可能带引号，也可能解析为 date，统一比较其原有文本形式。
+    if type(value) not in (str, int, float, date) or not _filled(str(value)):
+        raise StateError("position_snapshot.version 和定位版本须为有效版本号。")
+    return str(value)
+
+
+def _check_snapshot(project: Path | str, board: Path, project_id: str, plan: dict) -> None:
+    """只读当前项目的定位文件，绝不按计划中传入的路径打开文件。"""
+    ready = plan.get("status") == "planning_ready"
+    if "position_snapshot" not in plan and not ready:
+        return  # 兼容只占编号、尚未准备交接的计划
+    snapshot = plan.get("position_snapshot")
+    if not isinstance(snapshot, dict):
+        raise StateError("position_snapshot 须为对象，planning_ready 不得缺少快照。")
+    if snapshot.get("project") != project_id or plan.get("project", project_id) != project_id:
+        raise StateError("position_snapshot.project、计划与看板的项目标识须一致。")
+
+    relative = STATE_DIR / "position.yaml"
+    local = board.parent / relative.name
+    source = snapshot.get("source")
+    if not isinstance(source, str) or Path(source) not in (
+        relative, local, Path(project).expanduser().absolute() / relative
+    ):
+        raise StateError("position_snapshot.source 必须指向当前项目的 lawyer-ip/state/position.yaml。")
+    if local.is_symlink() or not local.is_file():
+        raise StateError("当前项目缺少独立的 position.yaml，请退回 Position 核对。")
+    try:
+        position = _load_yaml(local.read_text(encoding="utf-8"), local.name)
+    except (OSError, UnicodeError) as exc:
+        raise StateError("当前项目的 position.yaml 不可读。") from exc
+    if not isinstance(position, dict) or position.get("project") != project_id:
+        raise StateError("position.yaml 的项目标识与看板不一致。")
+
+    if ready or "version" in snapshot:
+        if _version(snapshot.get("version")) != _version(position.get("version")):
+            raise StateError("position_snapshot.version 与当前定位版本不符。")
+    if ready and not _filled(snapshot.get("audience")):
+        raise StateError("planning_ready 需要填写 position_snapshot.audience。")
+    if ready or "stance" in snapshot:
+        stance = snapshot.get("stance")
+        audience = position.get("target_audience")
+        if (stance not in ("劳动者方", "公司方", "中立", "待确认")
+                or not isinstance(audience, dict) or stance != audience.get("stance")
+                or (ready and stance == "待确认")):
+            raise StateError("position_snapshot.stance 须为当前定位的单一立场，待确认时不能交接。")
+
+
 def upsert_plan(project: Path | str, job_id: str, plan_block: str) -> None:
     """在同一把锁内完成读 board、判重、追加和原子写回。"""
     _require_fcntl()
     board = project_state_dir(project) / BOARD_NAME
+    if any(path.is_symlink() for path in (board.parent.parent, board.parent, board, _lock_path(board))):
+        raise StateError("看板、锁与项目状态目录不得通过符号链接指向其他位置。")
     if not board.is_file():
         raise StateError(f"找不到 planning board：{board}；请先初始化项目状态。")
     with open(_lock_path(board), "a", encoding="utf-8") as lock:
@@ -198,7 +256,7 @@ def upsert_plan(project: Path | str, job_id: str, plan_block: str) -> None:
         text = board.read_text(encoding="utf-8")
         current, plans = _load_board(text)
         project_id = current.get("project")
-        if not isinstance(project_id, str) or not project_id.strip() or "待填写" in project_id:
+        if not _filled(project_id) or "待填写" in project_id:
             raise StateError("请先在 planning-board.yaml 填写 project 标识，再写入计划。")
 
         incoming = _load_yaml(plan_block, "计划片段")
@@ -210,6 +268,7 @@ def upsert_plan(project: Path | str, job_id: str, plan_block: str) -> None:
             raise StateError("命令行 --job-id 须与计划片段的 content_job_id 一致。")
         if plan_id in _unique_job_ids(plans):
             raise StateError(f"content_job_id 已存在于当前项目：{plan_id}")
+        _check_snapshot(project, board, project_id, plan)
 
         entry = yaml.safe_dump([plan], allow_unicode=True, sort_keys=False)
         updated = _append_plan(text, entry)

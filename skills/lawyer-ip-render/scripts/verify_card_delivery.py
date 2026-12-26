@@ -13,6 +13,7 @@ import struct
 import subprocess
 import sys
 from datetime import datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -156,6 +157,48 @@ def visible_text(source: str) -> str:
     source = re.sub(r"<(script|style)\b.*?</\1>", " ", source, flags=re.I | re.S)
     source = re.sub(r"<[^>]+>", " ", source)
     return html_lib.unescape(re.sub(r"\s+", " ", source))
+
+
+class _ReferralText(HTMLParser):
+    """仅为固定引流短语合并行内文字，保留段落、卡片和表格单元格边界。"""
+
+    inline = {"span", "strong", "b", "em", "i", "u", "s", "small", "sub", "sup",
+              "mark", "abbr", "q", "a", "code", "br", "wbr"}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+        self.hidden = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in self.inline:
+            self.parts.append("\n")
+        if tag in {"script", "style"}:
+            self.hidden = True
+
+    def handle_endtag(self, tag):
+        if tag not in self.inline:
+            self.parts.append("\n")
+        if tag in {"script", "style"}:
+            self.hidden = False
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(re.sub(r"\s+", "", data))
+
+
+def forbidden_text_labels(source: str) -> list[str]:
+    text = visible_text(source)
+    labels = [label for label, pattern in FORBIDDEN_TEXT_PATTERNS.items()
+              if re.search(pattern, text, flags=re.I)]
+    label = "站外引流提示"
+    if label not in labels:
+        parser = _ReferralText()
+        parser.feed(source)
+        parser.close()
+        if re.search(FORBIDDEN_TEXT_PATTERNS[label], "".join(parser.parts)):
+            labels.append(label)
+    return labels
 
 
 def resolve_canvas(rendering: dict) -> dict[str, object]:
@@ -401,10 +444,8 @@ def main() -> int:
         text = visible_text(source)
         if re.search(LITERAL_NEWLINE_PATTERN, text):
             errors.append("发布画面可见文字包含字面 \\n 转义符；多行标题应使用 <br>。")
-        forbidden = FORBIDDEN_TEXT_PATTERNS
-        for label, pattern in forbidden.items():
-            if re.search(pattern, text, flags=re.I):
-                errors.append(f"发布画面可见文字包含{label}。")
+        for label in forbidden_text_labels(source):
+            errors.append(f"发布画面可见文字包含{label}。")
         if not any("发布画面可见文字" in item for item in errors):
             checks.append("发布画面未显示内部编号、绝对路径、完整 URL 或站外引流要素")
 

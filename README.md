@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | 更新 | [lawyer-ip-planner](skills/lawyer-ip-planner/) | v0.4.1（源码） | 看板写入前核对本项目的定位快照，就绪计划须具备完整来源、版本和已确认立场。源码待发布。 |
+| 2026-12-26 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.3（源码） | 补查被行内标签和空白拆开的引流短语，保留段落与表格单元格边界。源码待发布。 |
+| 2026-12-26 | 更新 | [lawyer-ip-position](skills/lawyer-ip-position/) | v0.4.1（源码） | 定位模板默认保留待确认立场，交接前只接受单个已确认值。源码待发布。 |
+| 2026-12-26 | 更新 | [lawyer-ip-reflux](skills/lawyer-ip-reflux/) | v0.2.2（源码） | 明确反馈清单在本项目内的存放位置和同套件规划入口。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
 | 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
-| 2026-12-14 | 新上传 | [open-source-license-audit](skills/open-source-license-audit/) | v1.0.0（源码） | 按模块核对源码与交付包，生成含文件定位、条款依据、整改建议和复验条件的许可证审计报告。源码待发布。 |
-| 2026-12-13 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.2（源码） | lint 收紧工厂识别、入口解析、机器可读结果与补丁检查；文档补 CDP 目标合同、安装升级验证、传输合同与调度快照更正。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-research](skills/legal-research/) | v2.1.0（源码） | 从材料分歧发现检索命题，按用途复核依据是否充分，支持离线检查漏项。源码待发布。 |
-| 2026-12-12 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.0（源码） | 沿原问题衔接检索和庭审准备，分别回填法源核验状态、适用边界与检索充分性。源码待发布。 |
 
 </details>
 
@@ -630,8 +630,8 @@
 <td>工具·IP定位</td>
 <td style="word-break:break-word">为律师个人 IP 图文内容确定服务对象、核心问题、内容主线、平台角色、表达边界和账号主视角，维护定位快照。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-position-0.3.0.zip">已发布 v0.3.0</a></td>
+<td style="text-align:center">v0.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-position-0.3.0.zip">已发布 v0.3.0</a><br>源码 v0.4.1 待发布</td>
 <td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
@@ -639,8 +639,8 @@
 <td>工具·内容规划</td>
 <td style="word-break:break-word">把主题与素材放在同一轮判断，登记来源、公开性、脱敏状态和时效，生成 v2 内容 brief 与规划看板。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-planner-0.3.1.zip">已发布 v0.3.1</a></td>
+<td style="text-align:center">v0.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-planner-0.3.1.zip">已发布 v0.3.1</a><br>源码 v0.4.1 待发布</td>
 <td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
@@ -657,8 +657,8 @@
 <td>工具·卡片渲染</td>
 <td style="word-break:break-word">把已审定卡片方案渲染为单文件 HTML、3:4 或 9:16 竖屏 PNG、渲染 manifest 与视觉质检报告。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.7.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a></td>
+<td style="text-align:center">v0.7.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a><br>源码 v0.7.3 待发布</td>
 <td>需要本机 Chrome / Chromium / Edge；所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
@@ -666,8 +666,8 @@
 <td>工具·知识回流</td>
 <td style="word-break:break-word">发布后把内容拆回选题、观点、问答、案例、表达五类卡，登记退役状态，生成下一轮选题线索与定位复盘信号。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.2.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-reflux-0.2.0.zip">已发布 v0.2.0</a></td>
+<td style="text-align:center">v0.2.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-reflux-0.2.0.zip">已发布 v0.2.0</a><br>源码 v0.2.2 待发布</td>
 <td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 </tbody>
