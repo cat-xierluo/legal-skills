@@ -63,8 +63,10 @@ PASSTHROUGH_ENV_KEYS = (
     "COMSPEC",
     "PATHEXT",
 )
+# 只排除“对应 / 当前”的跨词命中。不能一概跳过“对”后的“应当”，如“针对应当核对的内容”。
+SHOULD_ZH = r"(?:(?<!对)应当|应当(?!前))"
 REQUIREMENT_WORDS = re.compile(
-    r"(必须|不得|禁止|应当|务必|逐项|完整|验收|验证|完成|Hard\s*Fail|\bmust\b|\bshould\b|\bnever\b)",
+    rf"(必须|不得|禁止|{SHOULD_ZH}|务必|逐项|完整|验收|验证|完成|Hard\s*Fail|\bmust\b|\bshould\b|\bnever\b)",
     re.IGNORECASE,
 )
 VISUAL_WORDS = re.compile(
@@ -80,7 +82,7 @@ COMPLETION_WORDS = re.compile(
     re.IGNORECASE,
 )
 HARD_REQUIREMENT_WORDS = re.compile(
-    r"(必须|不得|禁止|应当|务必|Hard\s*Fail|\bmust\b|\bshall\b|\bnever\b)",
+    rf"(必须|不得|禁止|{SHOULD_ZH}|务必|Hard\s*Fail|\bmust\b|\bshall\b|\bnever\b)",
     re.IGNORECASE,
 )
 

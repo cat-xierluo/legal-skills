@@ -420,8 +420,7 @@ EOF
     record_note="已按实际路径去重并原子写入"
     # === 真实落盘后自动调 record-init-env.sh 记录 init-environment ===
     # 默认 RECORD_INIT_ENV=true；--record-init-env=false 显式关闭（如批量脚本场景）。
-    # 失败不阻断：AGENTS.md 已落盘,init-environment 是 metadata;模型探测失败时
-    # record-init-env.sh 会输出 hint 让 agent 后续手动补,不静默用 unknown。
+    # 正文已落盘。记录失败保留正文，标记未完成并让整体非零退出，允许单独补记。
     if [ "${RECORD_INIT_ENV:-true}" = "true" ]; then
         init_args=(--target "$target" --action "${INIT_ACTION:-init}")
         [ -n "${MODEL:-}" ] && init_args+=(--model "$MODEL")

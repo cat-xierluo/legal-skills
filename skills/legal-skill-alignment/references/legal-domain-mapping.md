@@ -15,7 +15,7 @@ v1 起每个 Skill 用 **四个独立维度** 的标签来描述：
 | **任务动作类型（action）** | Skill 做什么动作 | 起草 / 审查 / 谈判 / 起诉 / 答辩 / 尽调 / 扫描 / 抽取 / 组织 / 监控 / 评估 / 教学 |
 | **法律领域（domain）** | 涉及的法律分支 | 合同 / 诉讼 / 合规 / 尽调 / 知产 / 劳动 / 公司 / 家事 / 税务 / 刑事 / 其他 |
 | **程序阶段（stage）** | 时间或程序位置 | 见下文 stage 枚举（按领域分组） |
-| **文书类型 / 产出形态（doc_type）** | 产出物类别 | `demand-letter` / `complaint` / `answer` / `contract-review` / `compliance-report` / `tool` / `data-pack` / `mixed` |
+| **文书类型（doc_type）** | 产出物类别 | `demand_letter` / `complaint` / `answer` / `contract_review` / `compliance_report` / `tool` / `data_pack` / `mixed` |
 
 ### 为什么叫"正交"
 
@@ -31,12 +31,12 @@ v0.x 强制"单一法律模板骨架"的做法（每个 Skill 只能选一个主
 
 | Skill | action | domain | stage | doc_type |
 |-------|--------|--------|-------|----------|
-| 供应商服务合同审查 | 审查 | 合同 | non_litigation | contract-review |
-| 著作权侵权代理词 | 起草 | 知产 + 诉讼 | first_instance | agent-statement |
-| App 数据合规扫描 | 扫描 | 合规 + 知产 | post_launch | compliance-report |
-| 证据组织器 | 组织 | 诉讼 | first_instance | data-pack（**非文书型**） |
+| 供应商服务合同审查 | 审查 | 合同 | non_litigation | contract_review |
+| 著作权侵权代理词 | 起草 | 知产 + 诉讼 | first_instance | agent_statement |
+| App 数据合规扫描 | 扫描 | 合规 + 知产 | post_launch | compliance_report |
+| 证据组织器 | 组织 | 诉讼 | first_instance | data_pack（**非文书型**） |
 | 合同审查规则抽取器 | 抽取 | 合同 | non_litigation | tool（**非文书型**） |
-| 并购尽调报告 | 尽调 | 公司 + 劳动 + 知产 + 税务 | full_scope | due-diligence-report |
+| 并购尽调报告 | 尽调 | 公司 + 劳动 + 知产 + 税务 | full_scope | due_diligence_report |
 | 庭审应对教学 | 教学 | 诉讼 | first_instance | mixed |
 
 ---
@@ -72,7 +72,7 @@ v0.x 强制"单一法律模板骨架"的做法（每个 Skill 只能选一个主
 | "我做知识产权维权" | action=起诉/起草，domain=知产 |
 | "我代理劳动争议原告" | action=起草/答辩，domain=劳动+诉讼，stage=arbitration |
 | "我审合同审得多了" | action=审查，domain=合同 |
-| "我把历史文书整理成证据目录" | action=组织，domain=诉讼，doc_type=data-pack |
+| "我把历史文书整理成证据目录" | action=组织，domain=诉讼，doc_type=data_pack |
 
 ---
 
@@ -167,29 +167,33 @@ v0.x 强制"单一法律模板骨架"的做法（每个 Skill 只能选一个主
 
 ## 四、doc_type 枚举
 
+`doc_type` 是可选元数据，缺省不阻断交接。填写时优先采用下表枚举和[现行 Brief 模板](standard-prompt-output.md)。
+
+引用 `alignment-strategies.md` 中“非文书型任务（工具 / 数据包）”的旧例时，先提示旧写法，在新 Brief 的 `doc_type` 中按 `data-pack` → `data_pack`、`demand-letter` → `demand_letter` 转换。其他旧值仅在对应下表枚举时转换，例如 `contract-review` → `contract_review`。无法对应时保留原文并标待确认。不要改动历史快照、Outputs 中的 `tool-output` 或 `skill_family` 的连字符标识。
+
 ### 4.1 文书类（text-document / table / mixed）
 
 | doc_type | 说明 |
 |----------|------|
-| `demand-letter` | 律师函 |
+| `demand_letter` | 律师函 |
 | `complaint` | 起诉状 |
 | `answer` | 答辩状 |
-| `agent-statement` | 代理词 |
-| `contract-review` | 合同审查意见 |
-| `contract-draft` | 合同草案 |
-| `due-diligence-report` | 尽调报告 |
-| `compliance-report` | 合规报告 |
-| `legal-opinion` | 法律意见书 |
-| `evidence-list` | 证据目录 |
+| `agent_statement` | 代理词 |
+| `contract_review` | 合同审查意见 |
+| `contract_draft` | 合同草案 |
+| `due_diligence_report` | 尽调报告 |
+| `compliance_report` | 合规报告 |
+| `legal_opinion` | 法律意见书 |
+| `evidence_list` | 证据目录 |
 | `memo` | 备忘录 |
 | `pleading` | 其他诉讼文书 |
 
-### 4.2 工具与数据包类（tool / data-pack）
+### 4.2 工具与数据包类（tool / data_pack）
 
 | doc_type | 说明 |
 |----------|------|
 | `tool` | 可调用的工具（如规则抽取器、扫描器） |
-| `data-pack` | 数据包（如证据组织结果、风险矩阵） |
+| `data_pack` | 数据包（如证据组织结果、风险矩阵） |
 | `dashboard` | 看板 / 报表 |
 | `checklist` | 检查清单 |
 
@@ -223,7 +227,7 @@ v0.x 仅支持文书型 Skill。v1 起，工具型 / 数据型 / 扫描型任务
 - `represented_party` 视工具服务对象而定
 - `output_audience` 视工具输出给谁消费而定（机器 / 律师 / 客户）
 
-### 5.2 数据包型（`doc_type = data-pack`）
+### 5.2 数据包型（`doc_type = data_pack`）
 
 **典型场景**：
 

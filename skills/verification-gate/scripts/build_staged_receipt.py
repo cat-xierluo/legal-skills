@@ -61,6 +61,8 @@ STAGE_KEYS = {
 CONSUMER_KEYS = {"name", "observed", "evidence"}
 SYMPTOM_KEYS = {"status", "evidence"}
 CONTROL_KEYS = {"status", "evidence"}
+SYMPTOM_STATUSES = {"reproduced", "not_verified"}
+CONTROL_STATUSES = {"proved", "not_proved"}
 
 GIT_OBJECT_RE = re.compile(r"^[0-9a-f]{40,64}$")
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
@@ -425,8 +427,13 @@ def _validate_defect_evidence(
     has_control = "negative_control" in report
     defect_claim = claim_type in {"bugfix", "performance"}
     if defect_claim and not (has_symptom and has_control):
+        missing = [key for key in ("original_symptom", "negative_control") if key not in report]
         raise ReceiptError(
-            "bugfix/performance reports require original_symptom and negative_control"
+            f"{claim_type} report missing {', '.join(missing)}. Required objects: "
+            f"original_symptom (status: {' or '.join(sorted(SYMPTOM_STATUSES))}, evidence), "
+            f"negative_control (status: {' or '.join(sorted(CONTROL_STATUSES))}, evidence). "
+            "Each evidence must be a repository-relative POSIX path to an existing file. "
+            "See references/staged-receipt.md#输入契约"
         )
     if not defect_claim and (has_symptom or has_control):
         raise ReceiptError(
@@ -440,7 +447,7 @@ def _validate_defect_evidence(
     symptom_status = _enum_text(
         symptom["status"],
         "original_symptom.status",
-        {"reproduced", "not_verified"},
+        SYMPTOM_STATUSES,
     )
     symptom_result = {
         "status": symptom_status,
@@ -452,7 +459,7 @@ def _validate_defect_evidence(
     control = _expect_object(report["negative_control"], "negative_control")
     _expect_exact_keys(control, CONTROL_KEYS, CONTROL_KEYS, "negative_control")
     control_status = _enum_text(
-        control["status"], "negative_control.status", {"proved", "not_proved"}
+        control["status"], "negative_control.status", CONTROL_STATUSES
     )
     control_result = {
         "status": control_status,
