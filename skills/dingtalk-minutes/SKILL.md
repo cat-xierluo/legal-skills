@@ -3,7 +3,7 @@ name: dingtalk-minutes
 description: 钉钉 AI 听记（妙记）读取封装。当用户要查询/读取 AI 听记的列表、摘要、语音转写原文（逐字稿）、关键词、待办或音频地址时使用。基于 dws CLI（钉钉官方 Workspace CLI）。写文档走 dingtalk-doc，建待办走 dingtalk-todo，日程走 dingtalk-calendar。
 license: MIT
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.1.1"
+version: "1.1.2"
 homepage: https://github.com/cat-xierluo/legal-skills
 metadata:
   cli_version: ">=1.0.15"
@@ -140,10 +140,12 @@ python scripts/sync.py --no-mirror      # 本次只存档，不自动镜像到�
 
 ### 增量原理
 
-1. 读取 `archive/index.json` 的 `last_sync` 作为 `dws minutes list all --start <last_sync>` 的参数，服务端只返回该时间之后的听记。
-2. 本地 `synced_uuids` 中已有的跳过，避免重复拉取。
-3. 对每条新听记：目录名按 `YYMMDD_标题` 生成，拉 `get transcription`（翻页拉全）存 `transcript.md`，拉 `get summary`/`get todos`/`get keywords` 存 `meta.json`；uuid 与目录名映射记入 `uuid_to_dir`。
-4. 更新 `index.json`：把最新听记的 `startTimeISO` 写入 `last_sync`，uuid 并入 `synced_uuids`。
+1. 从 `archive/index.json` 读取 `last_sync`，用 `dws minutes list all --start <last_sync>` 列出新增听记。跳过 `synced_uuids` 中的记录，同批的相同 uuid 只处理一次。
+2. 分页拉取逐字稿，获取成功后新建 `YYMMDD_标题` 目录。遇到同名目录或链接时另选带后缀的目录，保留旧稿。
+3. 写入 `transcript.md` 和 `meta.json`，核对正文和元数据中的 uuid。通过后将该条写入 `synced_uuids` 和 `uuid_to_dir`。
+4. 整批成功后才将最新听记的 `startTimeISO` 写入 `last_sync`。逐字稿为空、分页失败或文件不完整时，该条不登记。命令以退出码 1 结束，保留原同步时间和同批已成功的记录。排除故障后重跑即可重试。
+
+旧索引中已误标为成功的记录仍会被跳过，需要单独核对。运行 `python3 scripts/test_sync.py` 可用模拟 dws 和临时存档进行离线回归。
 
 ### 使用约定
 

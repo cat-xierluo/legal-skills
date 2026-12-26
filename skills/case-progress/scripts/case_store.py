@@ -3453,6 +3453,87 @@ def format_report(cid, r):
     return "\n".join(lines)
 
 
+def _normalize_cell(value):
+    """归一化 YAML 读出值（日期等）以便与 JSON 补丁逐字段比对。"""
+    if isinstance(value, dict):
+        return {k: _normalize_cell(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_normalize_cell(v) for v in value]
+    if isinstance(value, (datetime.date, datetime.datetime)):
+        return value.isoformat()
+    return value
+
+
+def _row_signature(row):
+    """整行签名：键序无关，保留 bool/数值类型差异，仅归一化日期。"""
+    return json.dumps(_normalize_cell(row), ensure_ascii=False, sort_keys=True)
+
+
+def _row_counts(rows):
+    counts = {}
+    for row in rows:
+        signature = _row_signature(row)
+        counts[signature] = counts.get(signature, 0) + 1
+    return counts
+
+
+def _guard_patch_shape(patch):
+    """补丁结构校验：非法结构直接拒绝，避免落到 schema 校验时抛 traceback。"""
+    if "案件基本信息" in patch and not isinstance(patch["案件基本信息"], dict):
+        die("案件基本信息 须为映射（整体替换/清空基本信息的补丁无效）")
+    for section, rows in patch.items():
+        if section not in LIST_SECTIONS_WITH_SOURCE:
+            continue
+        if not isinstance(rows, list):
+            die(f"{section} 须为列表")
+        if any(not isinstance(row, dict) for row in rows):
+            die(f"{section} 行须为映射")
+
+
+def _guard_manual_rows(data, patch, actor):
+    """通用写入的行级人工保护：source=user 行不得被整表替换删除或改写。
+
+    --actor user 视为律师显式代行（与 set-status / set-mailing 的行保护口径一致）。
+    按整行多重集合逐条比对，命中即整笔拒绝，不落盘，原件与更新历史不动。
+    """
+    if actor == "user":
+        return
+    for section, new_rows in patch.items():
+        if section not in LIST_SECTIONS_WITH_SOURCE:
+            continue
+        manual_rows = [r for r in (data.get(section) or [])
+                       if isinstance(r, dict) and r.get("source") == "user"]
+        if not manual_rows:
+            continue
+        kept = _row_counts([r for r in new_rows
+                            if isinstance(r, dict) and r.get("source") == "user"])
+        for signature, count in _row_counts(manual_rows).items():
+            if kept.get(signature, 0) < count:
+                die(f"{section} 的人工登记行（source=user）不得被 set-fields 删除或改写；"
+                    f"请改用专用命令，或由律师以 --actor user 显式代行")
+
+
+def _guard_locked_fields(data, patch, actor):
+    """通用写入的锁定/结案保护：锁定阶段不得改写或解锁，结案标记属律师操作。"""
+    if actor == "user":
+        return
+    info = data.get("案件基本信息")
+    info = info if isinstance(info, dict) else {}
+    new_info = dict(info)
+    if "案件基本信息" in patch:
+        new_info.update(patch["案件基本信息"])
+    if info.get("生命周期状态") == CLOSED:
+        if new_info.get("生命周期状态") != CLOSED:
+            die("生命周期状态=已结案 的变更属律师操作（--actor user）")
+    elif new_info.get("生命周期状态") == CLOSED:
+        die("标记结案属律师操作（--actor user）")
+    if info.get("程序阶段锁定"):
+        if new_info.get("程序阶段") != info.get("程序阶段"):
+            die("程序阶段已锁定，其变更属律师操作（--actor user）")
+        if new_info.get("程序阶段锁定") != info.get("程序阶段锁定"):
+            die("解锁程序阶段属律师操作（--actor user）")
+
+
 def cmd_set_fields(root, case_id, args):
     """通用字段补充：深合并 JSON 进 case.yaml（列表字段整体替换，任务增改请用 add-task/set-status）。"""
     path = case_yaml_path(root, case_id)
@@ -3460,6 +3541,8 @@ def cmd_set_fields(root, case_id, args):
     raw = getattr(args, "json_")
     src = Path(payload).read_text(encoding="utf-8") if payload != raw else raw
     patch = json.loads(src)
+    if not isinstance(patch, dict):
+        die("补充 JSON 须为对象（顶层键对应 case.yaml 节）")
     if "邮寄跟踪" in patch:
         die("邮寄跟踪请用 add-mailing/set-mailing；禁止 set-fields 整表替换")
     if EXCERPT_SECTION in patch:
@@ -3472,12 +3555,9 @@ def cmd_set_fields(root, case_id, args):
             die("已有任务调整历史，禁止 set-fields 整表替换任务")
         if "开庭与听证" in patch and any(row.get(HEARING_HISTORY) for row in data.get("开庭与听证") or []):
             die("已有庭期变更历史，请用 change-hearing，禁止整表替换")
-        if data.get("案件基本信息", {}).get("生命周期状态") == CLOSED and args.actor != "user":
-            if "生命周期状态" in json.dumps(patch, ensure_ascii=False):
-                die("生命周期状态=已结案 的变更属律师操作（--actor user）")
-        if data.get("案件基本信息", {}).get("程序阶段锁定") and args.actor != "user":
-            if "程序阶段锁定" in json.dumps(patch, ensure_ascii=False):
-                die("程序阶段已锁定，其变更属律师操作（--actor user）")
+        _guard_patch_shape(patch)
+        _guard_manual_rows(data, patch, args.actor)
+        _guard_locked_fields(data, patch, args.actor)
         _deep_merge(data, patch)
         commit_write(path, data, args.actor, "字段补充", f"set-fields 合并 {len(patch)} 个顶层键")
     print(f"✅ 已合并 {len(patch)} 个顶层键（source 保护与校验已过）")
