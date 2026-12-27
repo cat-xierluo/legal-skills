@@ -189,7 +189,7 @@ handle_detect() {
     local ext count total=0 summary="" seen=" "
     for ext in "$@"; do
         if ! [[ "$ext" =~ ^\.[[:alnum:]_+-]+$ ]]; then
-            echo "无效扩展名: $ext（应为 .doc 等字面后缀）" >&2
+            echo "无效扩展名: ${ext}（应为 .doc 等字面后缀）" >&2
             return 1
         fi
         ext=$(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]')

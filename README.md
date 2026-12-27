@@ -40,8 +40,8 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
 | 2026-12-26 | 更新 | [multi-agent-orca](skills/multi-agent-orca/) | v3.1.2（源码） | 在派发入口和协议加载时核对 Bash 版本并提示升级。源码待发布。 |
-| 2026-12-26 | 更新 | [project-init](skills/project-init/) | v1.2.7（源码） | 按项目配置统计扩展名，默认计入旧版 Word 文档并去重。源码待发布。 |
 | 2026-12-26 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.3（源码） | 分别报告预期版本来源、匹配情况和无法验证的原因。源码待发布。 |
 | 2026-12-26 | 更新 | [multica-skill-update](skills/multica-skill-update/) | v0.5.4（源码） | 同步计划与试运行按相同规则汇总逐项错误并返回退出码。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
@@ -767,8 +767,8 @@
 <td>工具·项目管理</td>
 <td style="word-break:break-word">项目初始化工具，读取全局协议，分析项目实际情况，按配置检测项目类型并生成项目特定的 AGENTS.md、CLAUDE.md、docs/ 文档体系与 .claude/ 配置</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.7</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/project-init-1.2.6.zip">已发布 v1.2.6</a><br>源码 v1.2.7 待发布</td>
+<td style="text-align:center">v1.2.8</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/project-init-1.2.6.zip">已发布 v1.2.6</a><br>源码 v1.2.8 待发布</td>
 <td>所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a></td>
 </tr>
 <tr>

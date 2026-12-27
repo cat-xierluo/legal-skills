@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.2.8] - 2026-12-27
+
+### 修复
+
+- 修复 Bash 3.2 在 UTF-8 环境下丢失无效扩展名并输出乱码的问题。`detect` 现在会在标准错误中原样指出首个无效参数，仍返回 1。
+
 ## [1.2.7] - 2026-12-26
 
 ### 修复
