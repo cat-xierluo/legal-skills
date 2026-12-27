@@ -3543,6 +3543,8 @@ def cmd_set_fields(root, case_id, args):
     patch = json.loads(src)
     if not isinstance(patch, dict):
         die("补充 JSON 须为对象（顶层键对应 case.yaml 节）")
+    if "更新历史" in patch:
+        die("更新历史由系统自动追加，请从 set-fields 补丁中移除该字段")
     if "邮寄跟踪" in patch:
         die("邮寄跟踪请用 add-mailing/set-mailing；禁止 set-fields 整表替换")
     if EXCERPT_SECTION in patch:

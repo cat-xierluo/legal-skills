@@ -40,7 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-26 | 更新 | [case-progress](skills/case-progress/) | v0.11.1（源码） | 通用字段更新保护人工庭期、任务列表和已锁定的案件阶段。源码待发布。 |
+| 2026-12-27 | 更新 | [case-progress](skills/case-progress/) | v0.11.2（源码） | 通用字段更新拒绝覆盖操作历史。正常保存备注时保留旧记录并追加一条。源码待发布。 |
 | 2026-12-26 | 更新 | [dingtalk-minutes](skills/dingtalk-minutes/) | v1.1.2（源码） | 逐字稿获取失败时保留重试机会，已成功归档的听记无需重复获取。源码待发布。 |
 | 2026-12-26 | 更新 | [agent-email](skills/agent-email/) | v0.4.2（源码） | ClawEmail 首次配置遇到已有文件就停止，保留服务商、联系人和自定义设置。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
@@ -352,9 +352,9 @@
 <td>专业·案件管理</td>
 <td style="word-break:break-word">案件进度与状态台账管理：案件 case.yaml 的唯一写入引擎（新增/推进/确认完成任务、登记期限、更新案件阶段、校验、存量迁移）</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.11.1</td>
+<td style="text-align:center">v0.11.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-progress-0.9.0.zip">已发布 v0.9.0</a></td>
-<td>源码 v0.11.1 待发布</td>
+<td>源码 v0.11.2 待发布</td>
 </tr>
 <tr>
 <td><a href="skills/elements-complaint-generator/"><strong>elements-complaint-generator</strong></a></td>

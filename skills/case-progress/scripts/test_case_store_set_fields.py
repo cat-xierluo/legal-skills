@@ -88,13 +88,57 @@ class SetFieldsTests(unittest.TestCase):
             [sys.executable, "-B", str(SCRIPT), "--root", str(self.root), *args],
             capture_output=True, text=True, timeout=30)
 
-    def assert_refused(self, patch, needle="source=user"):
+    def assert_refused(self, patch, needle="source=user", *, actor="ai"):
         before = self.ledger.read_bytes()
-        result = self.set_fields(patch)
+        result = self.set_fields(patch, actor=actor)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn(needle, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(self.ledger.read_bytes(), before)
         return result
+
+    # ---- 更新历史只能由引擎追加 ----
+    def seed_manual_history(self):
+        self.initial["更新历史"] = [
+            {"日期": "2001-01-01", "操作者": "case_store(user)", "动作": "字段补充", "细节": "旧人工操作"},
+        ]
+        self.reset()
+        return self.data()["更新历史"]
+
+    def test_clear_history_with_note_refused(self):
+        self.seed_manual_history()
+        self.assert_refused({"上下文": {"备注": "已核对更新历史"}, "更新历史": []}, "更新历史")
+
+    def test_history_cannot_be_supplied_by_either_actor(self):
+        original = self.seed_manual_history()
+        forged = {**original[0], "细节": "伪造的人工操作"}
+        for actor in ("ai", "user"):
+            for value in ([], [forged], original + [forged], original, None, {}):
+                with self.subTest(actor=actor, value=value):
+                    self.assert_refused({"更新历史": value}, "更新历史", actor=actor)
+
+    def test_file_patch_cannot_forge_first_history_entry(self):
+        forged = {"日期": "2001-01-01", "操作者": "case_store(user)", "动作": "字段补充", "细节": "伪造首条"}
+        patch = self.root / "patch.json"
+        patch.write_text(json.dumps({"更新历史": [forged]}), encoding="utf-8")
+        before = self.ledger.read_bytes()
+        result = self.run_cli("set-fields", self.case_id, f"@{patch}")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("更新历史", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(self.ledger.read_bytes(), before)
+
+    def test_note_preserves_history_and_appends_once(self):
+        original = self.seed_manual_history()
+        note = {"备注": "已核对更新历史"}
+        result = self.set_fields({"上下文": note})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = self.data()
+        self.assertEqual(data["上下文"], note)
+        history = data["更新历史"]
+        self.assertEqual(history[:-1], original)
+        self.assertEqual(history[-1]["操作者"], "case_store")
+        self.assertEqual(history[-1]["动作"], "字段补充")
 
     # ---- 复现件：通用写入绕过人工保护 ----
     def test_clear_manual_hearings_refused(self):
