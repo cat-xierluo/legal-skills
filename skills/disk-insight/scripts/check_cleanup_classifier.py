@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Independent CLI checks for cleanup_classifier against synthetic scan reports."""
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -61,7 +60,7 @@ class CleanupClassifierChecks(unittest.TestCase):
             "app": self._snapshot_multi("app", [
                 ("/sandbox/app/Library/Caches", "complete", [
                     {"path": "/sandbox/app/Library/Caches", "allocated_bytes": 3 * GIB},
-                    {"path": "/sandbox/app/Library/Caches/sub", "allocated_bytes": 2 * GIB},
+                    {"path": "/sandbox/app/Library/Caches/pip", "allocated_bytes": 2 * GIB},
                 ]),
                 ("/sandbox/app/Library/Application Support/app", "complete", [
                     {"path": "/sandbox/app/Library/Application Support/app", "allocated_bytes": 5 * GIB},
@@ -74,11 +73,12 @@ class CleanupClassifierChecks(unittest.TestCase):
         ]}]
         result = self._run(self._report(snapshots, comparisons))
         classes = {b["class"]: b for b in result["occupancy_ranking"]}
-        self.assertIn("cache-root", classes)
+        self.assertIn("download-cache", classes)
         self.assertIn("unclassified", classes)
         # 父子路径不叠加：缓存根 3GiB 与其子目录 2GiB 只计最深的一层 2GiB。
-        self.assertEqual(classes["cache-root"]["total_bytes"], 2 * GIB)
+        self.assertEqual(classes["download-cache"]["total_bytes"], 2 * GIB)
         self.assertEqual(result["growth_ranking"][0]["delta_bytes"], 2 * GIB)
+        self.assertEqual(result["growth_ranking"][0]["decision"], "review")
         self.assertEqual(result["reclaimable_occupancy_gib"], 2.0)
 
     def test_kept_categories_are_not_reclaimable(self):
@@ -111,6 +111,89 @@ class CleanupClassifierChecks(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         result = self._run(report)
         self.assertEqual(result["reclaimable_occupancy_gib"], 0.0)
+
+        self.assertEqual(result["skipped"][0]["reason"], "incomplete_or_excluded")
+
+    def test_mixed_windows_and_native_builds_are_not_automatic_candidates(self):
+        cases = {
+            "/demo/old/target/project-check/src": "review",
+            "/demo/old/target/project-check/build/debug/incremental": "review",
+            "/demo/active/target/x86_64-pc-windows-gnullvm/debug/deps": "review",
+            "/demo/active/target/release/bundle": "keep",
+            "/demo/.codex/visualizations/old/dist": "review",
+            "/demo/app/target/debug/test.sqlite-wal": "keep",
+            "/demo/交付/build/node_modules": "keep",
+            "/demo/.hermes/memories/__pycache__": "keep",
+            "/demo/.codex/sessions": "keep",
+            "/demo/.dsh-backups/full/.cache/pip": "review",
+            "/demo/.dsh-backups/restore/user.db": "keep",
+            "/demo/Library/pnpm/store/v3": "review",
+            "/demo/Library/pnpm/store/v12": "review",
+            "/demo/Library/Caches/app-updater/pending/update.zip": "review",
+            "/demo/.tool/logs/runs": "review",
+            "/demo/Library/Caches/sub": "review",
+            "/demo/.npm/_cacache": "candidate",
+            "/demo/.platformio/.cache/downloads": "candidate",
+        }
+        rows = [{"path": path, "allocated_bytes": GIB} for path in cases]
+        snapshot = self._snapshot("cases", rows)
+        before = snapshot.read_bytes()
+        report = self._report({"demo": snapshot}, [])
+        result = self._run(report)
+        self.assertEqual(before, snapshot.read_bytes())
+        actual = {p["path"]: b["decision"] for b in result["occupancy_ranking"] for p in b["paths"]}
+        self.assertEqual(actual, cases)
+        self.assertEqual(result["reclaimable_occupancy_gib"], 2)
+        self.assertEqual(result["keep_occupancy_gib"], len(cases) - 2)
+        self.assertEqual(result["review_occupancy_gib"], list(cases.values()).count("review"))
+        self.assertEqual(result["capacity_delta_gib"], -5)
+
+    def test_repeated_overlapping_and_inconsistent_measurements(self):
+        parent = "/demo/.cache/pip"
+        child = {"path": parent + "/http", "allocated_bytes": GIB}
+        a = self._snapshot("a", [{"path": parent, "allocated_bytes": 8 * GIB}])
+        b = self._snapshot("b", [child, {"path": parent + "/wheels", "allocated_bytes": 3 * GIB}])
+        c = self._snapshot("c", [child, {"path": parent + "/wheels", "allocated_bytes": 4 * GIB}])
+        result = self._run(self._report({"a": a, "b": b, "c": c, "d": self.base / "absent"}, []))
+        self.assertEqual(result["reclaimable_occupancy_gib"], 1)
+        self.assertEqual({r["reason"] for r in result["skipped"]},
+                         {"inconsistent_size", "unreadable_snapshot"})
+
+    def test_standalone_scan_coverage_and_no_unmeasured_growth(self):
+        raw = json.loads(self._snapshot("scan", [
+            {"path": f"/demo/.cache/pip/{i}", "allocated_bytes": GIB}
+            for i in range(18)]).read_text())
+        raw.update(schema="disk-insight/1", kind="scan")
+        raw["results"].append({"root": "/else", "status": "complete", "excluded_mounts": 1,
+                               "rows": [{"path": "/else/.cache/pip", "allocated_bytes": GIB}]})
+        result = self._run(raw)
+        self.assertEqual(result["growth_ranking"], [])
+        self.assertIsNone(result["capacity_delta_gib"])
+        self.assertEqual(result["reclaimable_occupancy_gib"], 18)
+        self.assertEqual(result["occupancy_ranking"][0]["path_count"], 18)
+        self.assertEqual(len(result["occupancy_ranking"][0]["paths"]), 15)
+        self.assertEqual(result["skipped"][0]["root"], "/else")
+
+    def test_real_scan_to_private_output_and_overwrite_refusal(self):
+        root = self.base / "fixture"
+        root.mkdir()
+        (root / "target").mkdir()
+        scan = self.base / "scan.json"
+        scan_cmd = [sys.executable, str(SCRIPT.with_name("disk_probe.py")), "scan",
+                    "--root", str(root), "--output", str(scan)]
+        subprocess.run(scan_cmd, check=True, text=True, capture_output=True, timeout=20)
+        before = scan.read_bytes()
+        output = self.base / "classified.json"
+        cmd = [sys.executable, str(SCRIPT), "--report", str(scan), "--output", str(output)]
+        subprocess.run(cmd, check=True, text=True, capture_output=True, timeout=20)
+        self.assertEqual(json.loads(output.read_bytes())["skipped"], [])
+        self.assertEqual(output.stat().st_mode & 0o077, 0)
+        output.write_text("protected")
+        for dest in (output, scan):
+            proc = subprocess.run(cmd[:-1] + [str(dest)], capture_output=True, timeout=20)
+            self.assertEqual(proc.returncode, 2)
+        self.assertEqual(output.read_text(), "protected")
+        self.assertEqual(scan.read_bytes(), before)
 
 
 if __name__ == "__main__":

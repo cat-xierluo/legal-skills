@@ -14,6 +14,7 @@ unclassified，不推断可清理性。
 
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 
@@ -36,20 +37,16 @@ def classify(path, compiled):
             "risk": "unknown", "reason": "未归类路径，需人工判断。", "recovery": "不适用"}
 
 
-def _deepest_only(paths):
-    """同一目标内只保留最深的路径。
+def decision(rule):
+    if rule.get("review"):
+        return "review"
+    return "candidate" if rule.get("reclaimable") else "keep"
 
-    父路径的体积已包含在其子目录里，两者相加会重复计数；保留最深的一层
-    才能得到该目标内不重叠的实际占用。
-    """
-    keep = []
-    # 层级越深路径段越多，先处理最深的，好让父路径被子路径覆盖。
-    for candidate in sorted(set(paths), key=lambda p: (p.count("/"), len(p)), reverse=True):
-        # candidate 若是已保留路径的祖先，其体积已包含在子路径里，丢弃。
-        if any(other.startswith(candidate.rstrip("/") + "/") for other in keep):
-            continue
-        keep.append(candidate)
-    return set(keep)
+
+def _deepest_only(paths):
+    """保留无已测子项的路径。父目录直属文件可能未单列，合计只表示所列范围。"""
+    ancestors = {str(parent) for path in paths for parent in Path(path).parents}
+    return set(paths) - ancestors
 
 
 def _iter_comparable_growth(comparisons):
@@ -72,7 +69,8 @@ def growth_view(report, compiled, min_bytes, max_listed):
             "before_bytes": row.get("before_bytes"),
             "after_bytes": row.get("after_bytes"),
             "class": rule["class"],
-            "reclaimable": bool(rule.get("reclaimable")),
+            "decision": decision(rule),
+            "reclaimable": decision(rule) == "candidate",
             "risk": rule.get("risk"),
             "reason": rule.get("reason"),
             "recovery": rule.get("recovery"),
@@ -81,46 +79,69 @@ def growth_view(report, compiled, min_bytes, max_listed):
     return entries[:max_listed]
 
 
-def occupancy_view(report, compiled, min_bytes, max_listed):
-    """按当前占用统计各类别体积：回答「哪里堆着可清理的东西」。"""
-    buckets = {}
+def snapshot_results(report, skipped):
+    if report.get("kind") == "scan":
+        yield "scan", report
+        return
     for measurement in report.get("measurements", []):
-        snapshot = measurement.get("snapshot")
-        if not snapshot or not Path(snapshot).is_file():
+        target = measurement.get("id")
+        if measurement.get("status") not in (None, "complete", "COMPLETE"):
+            skipped.append({"target": target, "reason": "measurement_incomplete"})
             continue
         try:
-            data = json.loads(Path(snapshot).read_text())
-        except Exception:
+            snapshot = Path(measurement["snapshot"])
+            if not snapshot.is_file():
+                raise ValueError("not a file")
+            data = json.loads(snapshot.read_text(encoding="utf-8"))
+        except (KeyError, OSError, ValueError, TypeError):
+            skipped.append({"target": target, "reason": "unreadable_snapshot"})
             continue
-        for result in data.get("results") or []:
-            if result.get("status") != "complete":
+        yield target, data
+
+
+def occupancy_view(report, compiled, min_bytes, max_listed, skipped):
+    """合并同一时点的完整测量，跨目标消除路径重叠，不推断共享块。"""
+    measured = {}
+    conflicts = set()
+    for target, data in snapshot_results(report, skipped):
+        if not isinstance(data, dict) or not data.get("results"):
+            skipped.append({"target": target, "reason": "missing_results"})
+            continue
+        for result in data["results"]:
+            if (result.get("status") != "complete" or result.get("excluded_mounts")
+                    or result.get("error_count") or result.get("budget_exhausted")):
+                skipped.append({"target": target, "root": result.get("root"),
+                                "reason": "incomplete_or_excluded"})
                 continue
-            rows = [r for r in (result.get("rows") or []) if r.get("path")]
-            if not rows:
-                continue
-            keep = _deepest_only([r["path"] for r in rows])
-            for row in rows:
-                if row["path"] not in keep:
+            for row in result.get("rows") or []:
+                if not row.get("path"):
                     continue
+                path = str(Path(row["path"]))
                 size = row.get("allocated_bytes") or 0
-                if size < min_bytes:
-                    continue
-                rule = classify(row["path"], compiled)
-                bucket = buckets.setdefault(rule["class"], {
-                    "class": rule["class"],
-                    "reclaimable": bool(rule.get("reclaimable")),
-                    "risk": rule.get("risk"),
-                    "reason": rule.get("reason"),
-                    "recovery": rule.get("recovery"),
-                    "total_bytes": 0,
-                    "paths": [],
-                })
-                bucket["total_bytes"] += size
-                bucket["paths"].append({"path": row["path"], "target": measurement.get("id"),
-                                        "allocated_bytes": size})
+                if path in measured and measured[path][0] != size:
+                    conflicts.add(path)
+                measured[path] = (size, target)
+
+    for path in sorted(conflicts):
+        skipped.append({"path": path, "reason": "inconsistent_size"})
+    buckets = {}
+    for path in sorted(_deepest_only(measured) - conflicts):
+        size, target = measured[path]
+        if size < min_bytes:
+            continue
+        rule = classify(path, compiled)
+        action = decision(rule)
+        bucket = buckets.setdefault((rule["class"], action), {
+            "class": rule["class"], "decision": action, "reclaimable": action == "candidate",
+            "risk": rule.get("risk"), "reason": rule.get("reason"),
+            "recovery": rule.get("recovery"), "total_bytes": 0, "paths": [],
+        })
+        bucket["total_bytes"] += size
+        bucket["paths"].append({"path": path, "target": target, "allocated_bytes": size})
     ordered = sorted(buckets.values(), key=lambda b: b["total_bytes"], reverse=True)
     for bucket in ordered:
         bucket["paths"].sort(key=lambda item: item["allocated_bytes"], reverse=True)
+        bucket["path_count"] = len(bucket["paths"])
         bucket["paths"] = bucket["paths"][:max_listed]
     return ordered
 
@@ -131,7 +152,10 @@ def analyze(report, policy_path=DEFAULT_POLICY):
     min_bytes = limits["min_gib"] * GIB
     max_listed = limits["max_listed"]
 
-    occupancy = occupancy_view(report, compiled, min_bytes, max_listed)
+    if report.get("kind") != "scan" and not ("measurements" in report or "comparisons" in report):
+        raise ValueError("expected scan JSON or report with measurements/comparisons")
+    skipped = []
+    occupancy = occupancy_view(report, compiled, min_bytes, max_listed, skipped)
     growth = growth_view(report, compiled, min_bytes, max_listed)
     reclaimable = [b for b in occupancy if b["reclaimable"]]
     keep = [b for b in occupancy if not b["reclaimable"]]
@@ -149,26 +173,37 @@ def analyze(report, policy_path=DEFAULT_POLICY):
         "occupancy_ranking": occupancy,
         "reclaimable_occupancy_gib": round(sum(b["total_bytes"] for b in reclaimable) / GIB, 3),
         "keep_occupancy_gib": round(sum(b["total_bytes"] for b in keep) / GIB, 3),
+        "skipped": skipped,
+        "review_occupancy_gib": round(sum(b["total_bytes"] for b in keep
+                                          if b["decision"] == "review") / GIB, 3),
         "notes": [
             "growth 回答「哪里在膨胀」，occupancy 回答「哪里堆着可清理的东西」，两者不可混用。",
-            "父路径与子路径不叠加；同一目标内只计最深路径。",
-            "APFS clone 与共享 extent 会让目录体积远大于真实物理占用，清除前用 df 前后差值实测。",
-            "reclaimable_occupancy 是理论上限，不是承诺可释放的空间。",
+            "同路径及父子项跨目标去重。只统计达到阈值的完整末级行，未覆盖部分见 skipped。",
+            "candidate 仅供优先核实。review 计入 keep，不能再相加。所有分类均不授权删除。",
+            "按同卷前后可用空间报告同期净变化。共享块、快照及其他进程可影响结果。",
         ],
     }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--report", type=Path, required=True, help="disk_probe 或监控生成的 report.json")
+    parser.add_argument("--report", type=Path, required=True, help="disk_probe scan JSON 或监控 report.json")
     parser.add_argument("--policy", type=Path, default=DEFAULT_POLICY)
     parser.add_argument("--out", "--output", dest="out", type=Path,
                         help="输出 JSON 路径（--out 与 --output 等价）")
     args = parser.parse_args()
-    result = analyze(json.loads(args.report.read_text()), args.policy)
+    try:
+        result = analyze(json.loads(args.report.read_text(encoding="utf-8")), args.policy)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        parser.error(str(exc))
     text = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
     if args.out:
-        args.out.write_text(text, encoding="utf-8")
+        try:
+            fd = os.open(args.out, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(text)
+        except OSError as exc:
+            parser.error(str(exc))
     else:
         print(text, end="")
     return 0
