@@ -21,6 +21,8 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
+from fractions import Fraction
+from math import isfinite
 from pathlib import Path
 
 from hw_detect import (build_encode_args, detect_hardware, find_ffmpeg,
@@ -37,6 +39,13 @@ class Segment:
 
     def duration(self) -> float:
         return self.end - self.start
+
+
+def _meets_min_duration(start: float, end: float, minimum: float) -> bool:
+    """按端点和下限各自的十进制表示精确比较，避免浮点差值在边界两侧舍入。"""
+    if not (isfinite(start) and isfinite(end) and isfinite(minimum)):
+        return end - start >= minimum
+    return Fraction(str(end)) - Fraction(str(start)) >= Fraction(str(minimum))
 
 
 def sec_to_time(sec: float) -> str:
@@ -114,7 +123,7 @@ def detect_silent_segments(
             merged.append(seg)
 
     # 过滤总时长
-    return [s for s in merged if s.duration() >= min_duration]
+    return [s for s in merged if _meets_min_duration(s.start, s.end, min_duration)]
 
 
 def detect_static_segments(
@@ -213,18 +222,25 @@ def detect_static_segments(
             merged.append((start, end))
 
     # 过滤时长太短的
-    result = [Segment(start, end) for start, end in merged if end - start >= min_duration]
-    return result
+    return [Segment(start, end) for start, end in merged
+            if _meets_min_duration(start, end, min_duration)]
+
+
+def _within_merge_gap(previous_end: float, next_start: float, gap: float) -> bool:
+    """与最短时长一样，按十进制秒数比较间距，避免浮点加法改变合并边界。"""
+    if not (isfinite(previous_end) and isfinite(next_start) and isfinite(gap)):
+        return next_start <= previous_end + gap
+    return Fraction(str(next_start)) - Fraction(str(previous_end)) <= Fraction(str(gap))
 
 
 def merge_segments(segments: list[Segment], gap: float = 0.5) -> list[Segment]:
-    """合并有重叠或间距过近的片段。"""
+    """合并重叠或间距不超过 gap 秒的片段。"""
     if not segments:
         return []
     segments = sorted(segments, key=lambda s: s.start)
     merged = [segments[0]]
     for seg in segments[1:]:
-        if seg.start <= merged[-1].end + gap:
+        if _within_merge_gap(merged[-1].end, seg.start, gap):
             merged[-1].end = max(merged[-1].end, seg.end)
         else:
             merged.append(seg)
@@ -256,7 +272,8 @@ def select_segments(
         candidates = static
     else:
         raise ValueError(f"未知检测模式: {mode}")
-    return [s for s in merge_segments(candidates) if s.duration() >= min_duration]
+    return [s for s in merge_segments(candidates)
+            if _meets_min_duration(s.start, s.end, min_duration)]
 
 
 def cut_segments(

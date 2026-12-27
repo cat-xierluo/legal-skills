@@ -40,7 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-26 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.4（源码） | 对合并后的剪切区间重新检查最短时长，排除过短交集。源码待发布。 |
+| 2026-12-27 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.5（源码） | 合并后按最短时长筛选，起止时间带小数时不再漏选恰好达标的区间。源码待发布。 |
 | 2026-12-26 | 更新 | [video-screenshot](skills/video-screenshot/) | v1.2.1（源码） | 明确视觉复核依赖，同一环境先检查入口再应用结果。源码待发布。 |
 | 2026-12-26 | 更新 | [wechat-article-fetch](skills/wechat-article-fetch/) | v1.4.1（源码） | 两条获取路线共用正文和异常页检查，避免保存整页提示。源码待发布。 |
 | 2026-12-26 | 更新 | [piclist-upload](skills/piclist-upload/) | v1.5.1（源码） | 探测与提交共用上传路径，核对状态码、响应结构和返回地址。源码待发布。 |
@@ -602,8 +602,8 @@
 <td>工具·格式转换</td>
 <td style="word-break:break-word">视频压缩与静默片段剪切工具，使用 FFmpeg CRF 模式压缩视频，自动检测硬件选择最优编码方案（Apple Silicon VideoToolbox 硬件加速），支持检测并去除静默静止片段</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.5.4</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a><br>源码 v1.5.4 待发布</td>
+<td style="text-align:center">v1.5.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a><br>源码 v1.5.5 待发布</td>
 <td></td>
 </tr>
 </tbody>
