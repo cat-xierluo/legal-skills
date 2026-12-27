@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -418,11 +419,20 @@ class ReadabilityReplayTest(unittest.TestCase):
             self.assertTrue(material["needs_human_review"])
             self.assertIn(reviews[0]["reason"], material["review_reasons"])
             self.assertEqual(reviews[0]["extra_json"]["source_run_id"], first["run_id"])
-        response = self.record(self.completed(correction), 2)
-        self.assertEqual(response["status"], "blocked")
-        self.assertIn("可读性", response["error"])
-        self.assertIn("新的候选项", response["error"])
-        self.assertEqual(self.path.read_bytes(), before)
+        self.assert_valid_manifest()
+        other = self.output.with_name("other.md")
+        other.write_text("另一份合成结果\n", encoding="utf-8")
+        for change in ({}, {"producer": "second-reader"}, {"output_path": str(other)}):
+            with self.subTest(change=list(change)):
+                self.path.write_bytes(before)
+                inode = self.path.stat().st_ino
+                response = self.record({**self.completed(correction), **change}, 2)
+                self.assertEqual(response["status"], "blocked")
+                if not change:
+                    self.assertIn("可读性", response["error"])
+                self.assertIn("新的候选项", response["error"])
+                self.assertEqual(self.path.read_bytes(), before)
+                self.assertEqual(self.path.stat().st_ino, inode)
 
     def test_readable_to_partial_is_not_a_replay(self) -> None:
         self.assert_conflict("readable", "partial")
@@ -430,22 +440,350 @@ class ReadabilityReplayTest(unittest.TestCase):
     def test_partial_to_readable_keeps_review(self) -> None:
         self.assert_conflict("partial", "readable")
 
-    def record_shared_variant(self, initial: str, latest: str) -> tuple[dict, dict]:
-        first = self.record(self.completed(initial))
-        data = json.loads(self.path.read_bytes())
+    def add_second_candidate(self, data: dict) -> str:
         second_id = "follow_M_000001_second"
         data["follow_up_candidates"].append({
             "candidate_id": second_id, "material_id": self.common["material_id"],
             "candidate_type": "preprocess_material", "status": "candidate",
         })
         self.path.write_text(json.dumps(data), encoding="utf-8")
-        second = self.assert_replay({**self.completed(latest), "candidate_id": second_id})
-        self.assertEqual(first["variant_id"], second["variant_id"])
+        return second_id
+
+    def record_correction(
+        self, initial: str, latest: str, *, separate_output: bool = False, legacy: bool = False
+    ) -> tuple[dict, dict]:
+        first = self.record(self.completed(initial))
+        data = json.loads(self.path.read_bytes())
+        if legacy:
+            del data["processing_runs"][0]["extra_json"]["readability_status"]
+            del data["processing_runs"][0]["candidate_id"]
+        prior_candidates = data["follow_up_candidates"].copy()
+        second_id = self.add_second_candidate(data)
+        correction = self.completed(latest)
+        if separate_output:
+            other = self.output.with_name("second.md")
+            other.write_text("甲，第二份合成文本。\n", encoding="utf-8")
+            correction["output_path"] = str(other)
+        before = self.path.read_bytes()
+        self.assertEqual(self.record(correction, 2)["status"], "blocked")
+        self.assertEqual(self.path.read_bytes(), before)
+        second = self.assert_replay({**correction, "candidate_id": second_id})
         self.assertNotEqual(first["run_id"], second["run_id"])
+        updated = json.loads(self.path.read_bytes())
+        self.assertEqual(updated["processing_runs"][:-1], data["processing_runs"])
+        for candidate in prior_candidates:
+            self.assertIn(candidate, updated["follow_up_candidates"])
+        after = self.path.read_bytes()
+        self.assertEqual(self.record(self.completed(initial)), {**first, "changed": False})
+        self.assertEqual(self.path.read_bytes(), after)
         return first, second
 
+    def test_distinct_outputs_preserve_history_in_either_direction(self) -> None:
+        start = self.path.read_bytes()
+        for old, new in (("partial", "readable"), ("readable", "partial")):
+            with self.subTest(initial=old):
+                self.path.write_bytes(start)
+                first, second = self.record_correction(old, new, separate_output=True)
+                self.assertNotEqual(first["variant_id"], second["variant_id"])
+                data = json.loads(self.path.read_bytes())
+                material = data["materials"][0]
+                self.assertEqual(material["primary_readable_variant_id"], second["variant_id"])
+                self.assertEqual(material["readability_status"], new)
+                self.assertEqual(material["processing_need"], "none" if new == "readable" else "need_review")
+                outputs = {v["variant_id"]: v for v in data["variants"]}
+                for receipt, status in ((first, old), (second, new)):
+                    variant = outputs[receipt["variant_id"]]
+                    self.assertEqual(variant["extra_json"]["source_run_id"], receipt["run_id"])
+                    self.assertEqual(variant["readability_status"], status)
+                    self.assertEqual(variant["is_primary_readable"], status == new)
+                (review,) = [c for c in data["follow_up_candidates"] if c["candidate_type"] == "human_review"]
+                self.assertEqual(review["extra_json"]["source_run_id"], (first if old == "partial" else second)["run_id"])
+                self.assertIn(review["reason"], material["review_reasons"])
+                self.assert_valid_manifest(3)
+                data["processing_runs"].reverse()
+                self.path.write_text(json.dumps(data), encoding="utf-8")
+                self.assert_valid_manifest(3)
+
+    def test_legacy_correction_preserves_the_owned_output(self) -> None:
+        start = self.path.read_bytes()
+        for separate in (True, False):
+            with self.subTest(separate=separate):
+                self.path.write_bytes(start)
+                first, second = self.record_correction("partial", "readable", separate_output=separate, legacy=True)
+                self.assertNotEqual(first["variant_id"], second["variant_id"])
+                self.assert_valid_manifest(3)
+
+    def test_identical_text_at_another_path_keeps_both_files_traceable(self) -> None:
+        first = self.record(self.completed("partial"))
+        data = json.loads(self.path.read_bytes())
+        second_id = self.add_second_candidate(data)
+        other = self.output.with_name("copy.md")
+        other.write_bytes(self.output.read_bytes())
+        second = self.assert_replay({**self.completed("readable"), "candidate_id": second_id, "output_path": str(other)})
+        self.assertNotEqual(first["variant_id"], second["variant_id"])
+        self.assert_valid_manifest(3)
+        self.output.rename(self.output.with_suffix(".held"))
+        self.assert_invalid_manifest(json.loads(self.path.read_bytes()), "不存在")
+
+    def test_correction_cannot_overwrite_damaged_output_history(self) -> None:
+        self.record(self.completed("partial"))
+        data = json.loads(self.path.read_bytes())
+        correction = {**self.completed("readable"), "candidate_id": self.add_second_candidate(data)}
+        for target, field, value in (
+            (data["processing_runs"][0], "producer", "wrong-reader"),
+            (data["variants"][-1]["extra_json"], "source_run_id", "missing"),
+            (data["variants"][-1], "readability_status", "readable"),
+        ):
+            with self.subTest(field=field), patch.dict(target, {field: value}):
+                self.path.write_text(json.dumps(data), encoding="utf-8")
+                before = self.path.read_bytes()
+                self.assertEqual(self.record(correction, 2)["status"], "blocked")
+                self.assertEqual(self.path.read_bytes(), before)
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        before = self.path.read_bytes()
+        self.output.write_text("原文件已被覆盖\n", encoding="utf-8")
+        self.assertIn("指纹", self.record(correction, 2)["error"])
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_distinct_outputs_reject_damaged_history_and_current_state(self) -> None:
+        first, second = self.record_correction("partial", "readable", separate_output=True)
+        data = json.loads(self.path.read_bytes())
+        material = data["materials"][0]
+        old_run, current_run = data["processing_runs"]
+        original, old, current = data["variants"]
+        candidate, review, other = data["follow_up_candidates"]
+        self.assert_valid_manifest(3)
+        for target, key, wrong, expected in (
+            (old_run, "output_path", current["file_path"], "输出路径"),
+            (old_run, "output_variant_id", current["variant_id"], "输出路径"),
+            (old_run, "producer", "wrong-reader", "生成者"),
+            (old_run["extra_json"], "readability_status", "readable", "可读性"),
+            (old_run["extra_json"], "candidate_id", other["candidate_id"], "候选关联"),
+            (candidate, "status", "completed", "needs_review"),
+            (candidate["extra_json"], "last_run_id", second["run_id"], "候选"),
+            (candidate["extra_json"], "output_variant_id", second["variant_id"], "候选"),
+            (old, "processing_status", "failed", "未标记 completed"),
+            (old, "readability_status", "readable", "可读性"),
+            (old, "file_hash", current["file_hash"], "指纹"),
+            (old, "is_primary_readable", True, "主可读"),
+            (old["extra_json"], "source_run_id", second["run_id"], "来源"),
+            (old["extra_json"], "source_run_id", None, "来源"),
+            (original, "is_primary_readable", True, "主可读"),
+            (current, "is_primary_readable", False, "主可读"),
+            (current_run, "output_variant_id", first["variant_id"], "输出路径"),
+            (material, "primary_readable_variant_id", original["variant_id"], "主可读"),
+            (material, "primary_readable_variant_id", first["variant_id"], "主可读"),
+            (material, "readability_status", "partial", "可读性"),
+            (material, "processing_need", "need_review", "待处理动作"),
+            (material, "needs_human_review", False, "人工复核"),
+            (material, "review_reasons", [], "人工复核"),
+            (review, "status", "cancelled", "人工复核"),
+            (review, "reason", "", "人工复核"),
+            (review, "reason", "其他原因", "人工复核"),
+            (review["extra_json"], "source_run_id", second["run_id"], "复核来源"),
+            (data, "follow_up_candidates", [candidate, other], "未转人工复核"),
+        ):
+            with self.subTest(field=key, error=expected), patch.dict(target, {key: wrong}):
+                self.assert_invalid_manifest(data, expected)
+        self.output.write_text("改动历史文件\n", encoding="utf-8")
+        self.assert_invalid_manifest(data, "指纹")
+
+    def test_current_partial_requires_review_after_replacing_readable_output(self) -> None:
+        first, _ = self.record_correction("readable", "partial", separate_output=True)
+        data = json.loads(self.path.read_bytes())
+        material = data["materials"][0]
+        (review,) = [c for c in data["follow_up_candidates"] if c["candidate_type"] == "human_review"]
+        with patch.dict(material, processing_need="none"):
+            self.assert_invalid_manifest(data, "待处理动作")
+        with patch.dict(material, readability_status="readable"):
+            self.assert_invalid_manifest(data, "可读性")
+        with patch.dict(review["extra_json"], source_run_id=first["run_id"]):
+            self.assert_invalid_manifest(data, "复核来源")
+
+    def assert_damaged_history(self, data: dict, expected: str) -> None:
+        """同一份受损记录既不能验收，也不能被新候选的回写掩盖。"""
+        third = self.output.with_name("third.md")
+        third.write_text("另一份独立合成文本\n", encoding="utf-8")
+        pending = {**data["follow_up_candidates"][0], "candidate_id": "third", "status": "pending"}
+        pending.pop("extra_json", None)
+        data = {**data, "follow_up_candidates": [*data["follow_up_candidates"], pending]}
+        self.assert_invalid_manifest(data, expected)
+        before = self.path.read_bytes()
+        inode = self.path.stat().st_ino
+        request = {**self.completed("readable"), "candidate_id": "third", "output_path": str(third)}
+        self.assertEqual(self.record(request, 2)["status"], "blocked")
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(self.path.stat().st_ino, inode)
+
+    def test_legacy_owner_is_checked_before_registering_an_unrelated_output(self) -> None:
+        start = self.path.read_bytes()
+        for old, new in (("partial", "readable"), ("readable", "partial")):
+            with self.subTest(initial=old):
+                self.path.write_bytes(start)
+                first = self.record(self.completed(old))
+                data = json.loads(self.path.read_bytes())
+                del data["processing_runs"][0]["extra_json"]["readability_status"]
+                del data["processing_runs"][0]["candidate_id"]
+                output = next(v for v in data["variants"] if v["variant_id"] == first["variant_id"])
+                output["extra_json"]["source_run_id"] = "missing"
+                second_id = self.add_second_candidate(data)
+                other = self.output.with_name("new.md")
+                other.write_text("独立的新文本\n", encoding="utf-8")
+                before = self.path.read_bytes()
+                inode = self.path.stat().st_ino
+                request = {**self.completed(new), "candidate_id": second_id, "output_path": str(other)}
+                self.assertIn("归属", self.record(request, 2)["error"])
+                self.assertEqual(self.path.read_bytes(), before)
+                self.assertEqual(self.path.stat().st_ino, inode)
+
+    def add_foreign_input(self, data: dict) -> None:
+        data["materials"].append({
+            "material_id": "M-000002", "display_code": "D002", "primary_variant_id": "foreign",
+            "readability_status": "readable", "processing_need": "none",
+        })
+        data["variants"].append({**data["variants"][0], "material_id": "M-000002", "variant_id": "foreign"})
+
+    def test_output_parent_and_input_are_bound_to_the_same_material(self) -> None:
+        first, second = self.record_correction("partial", "readable", separate_output=True)
+        data = json.loads(self.path.read_bytes())
+        run = data["processing_runs"][0]
+        output = data["variants"][1]
+        self.add_foreign_input(data)
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_valid_manifest(4)
+        for field, wrong in (
+            ("parent_variant_id", None),
+            ("parent_variant_id", "missing"),
+            ("parent_variant_id", "foreign"),
+            ("parent_variant_id", first["variant_id"]),
+            ("input_variant_id", "foreign"),
+            ("input_variant_id", first["variant_id"]),
+            ("input_variant_id", second["variant_id"]),
+        ):
+            target = run if field == "input_variant_id" else output
+            with self.subTest(field=field, wrong=wrong), patch.dict(target, {field: wrong}):
+                self.assert_damaged_history(data, "变体")
+        del run["extra_json"]["readability_status"]
+        del output["parent_variant_id"]
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_valid_manifest(4)
+        self.assertEqual(self.record(self.completed("partial")), {**first, "changed": False})
+
+    def test_shared_output_requires_each_producer_but_only_owner_matches_generator(self) -> None:
+        first = self.record(self.completed("readable"))
+        second_id = self.add_second_candidate(json.loads(self.path.read_bytes()))
+        second = self.record({**self.completed("partial"), "candidate_id": second_id, "producer": "reader-B"})
+        self.assertEqual(first["variant_id"], second["variant_id"])
+        self.assert_valid_manifest()
+        data = json.loads(self.path.read_bytes())
+        old = data["processing_runs"][0]
+        del old["producer"]
+        self.assert_damaged_history(data, "处理者")
+        for value in ("   ", 1, None):
+            with self.subTest(producer=value), patch.dict(old, producer=value):
+                self.assert_damaged_history(data, "处理者")
+
+    def test_review_reasons_and_last_run_survive_failed_correction(self) -> None:
+        first = self.record(self.completed("partial"))
+        second_id = self.add_second_candidate(json.loads(self.path.read_bytes()))
+        failure = self.record({"candidate_id": second_id, "status": "failed", "error_message": "第二份待核"})
+        other = self.output.with_name("second.md")
+        other.write_text("新文本\n", encoding="utf-8")
+        self.record({**self.completed("readable"), "candidate_id": second_id, "output_path": str(other)})
+        data = json.loads(self.path.read_bytes())
+        material = data["materials"][0]
+        reasons = material["review_reasons"]
+        self.assertEqual(len(reasons), 2)
+        _, review, second = data["follow_up_candidates"]
+        self.assertEqual(review["extra_json"]["source_run_id"], failure["run_id"])
+        self.assertEqual(review["reason"], reasons[1])
+        self.assert_valid_manifest(3)
+        data["processing_runs"].reverse()
+        with patch.dict(material, review_reasons=reasons[1:]):
+            self.assert_damaged_history(data, "复核原因")
+        with patch.dict(review["extra_json"], source_run_id=first["run_id"]):
+            self.assert_damaged_history(data, "复核来源")
+        with patch.dict(second["extra_json"], last_run_id=failure["run_id"]):
+            self.assert_damaged_history(data, "候选")
+        review["reason"] = "；".join(reasons)
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_valid_manifest(3)
+        del second["extra_json"]["last_run_id"]
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_valid_manifest(3)
+
+    def test_unfinished_run_input_must_belong_to_its_material(self) -> None:
+        first = self.record(self.completed("partial"))
+        data = json.loads(self.path.read_bytes())
+        self.add_foreign_input(data)
+        second_id = self.add_second_candidate(data)
+        initial = self.path.read_bytes()
+        other = self.output.with_name("second.md")
+        other.write_text("第二份合成文本\n", encoding="utf-8")
+        retry = {**self.completed("readable"), "candidate_id": second_id, "output_path": str(other)}
+        for status in ("failed", "needs_review"):
+            self.path.write_bytes(initial)
+            self.record({"candidate_id": second_id, "status": status, "error_message": "待确认"})
+            data = json.loads(self.path.read_bytes())
+            run = data["processing_runs"][-1]
+            self.assertEqual(run["status"], status)
+            for wrong in ("missing", "foreign"):
+                with self.subTest(status=status, wrong=wrong), patch.dict(run, input_variant_id=wrong):
+                    self.assert_invalid_manifest(data, "输入变体")
+                    before = self.path.read_bytes()
+                    stat = self.path.stat()
+                    response = self.record(retry, 2)
+                    self.assertEqual(response["status"], "blocked")
+                    self.assertIn("输入变体", response["error"])
+                    self.assertEqual(self.path.read_bytes(), before)
+                    after = self.path.stat()
+                    self.assertEqual(after.st_ino, stat.st_ino)
+                    self.assertEqual(after.st_mtime_ns, stat.st_mtime_ns)
+                    self.assertEqual(after.st_ctime_ns, stat.st_ctime_ns)
+
+            original = run.pop("input_variant_id")
+            self.assertEqual(original, data["materials"][0]["primary_variant_id"])
+            for fields in (
+                {"input_variant_id": original}, {"input_variant_id": first["variant_id"]},
+                {"input_variant_id": None}, {},
+            ):
+                with self.subTest(status=status, fields=fields), patch.dict(run, fields):
+                    self.path.write_text(json.dumps(data), encoding="utf-8")
+                    self.assert_valid_manifest(3)
+                    self.assert_replay(retry)
+                    updated = json.loads(self.path.read_bytes())
+                    self.assertEqual(updated["processing_runs"][:-1], data["processing_runs"])
+                    self.assertEqual(updated["materials"][1], data["materials"][1])
+                    self.assert_valid_manifest(4)
+
+    def test_unrecorded_retry_can_be_completed_before_final_validation(self) -> None:
+        self.record(self.completed("partial"))
+        data = json.loads(self.path.read_bytes())
+        second_id = self.add_second_candidate(data)
+        for status in ("failed", "needs_review"):
+            with self.subTest(status=status):
+                data["follow_up_candidates"][-1]["status"] = status
+                self.assert_invalid_manifest(data, "缺少回写运行")
+                self.assert_replay({**self.completed("readable"), "candidate_id": second_id})
+                self.assert_valid_manifest()
+
+    def test_other_material_does_not_block_record_or_pass_final_validation(self) -> None:
+        data = json.loads(self.path.read_bytes())
+        data["materials"].append({"material_id": "M-000002", "display_code": "D002"})
+        data["follow_up_candidates"].append({
+            "material_id": "M-000002", "candidate_id": "unrelated",
+            "candidate_type": "preprocess_material", "status": "completed",
+        })
+        self.assert_invalid_manifest(data, "缺少回写运行")
+        self.assert_replay(self.completed("partial"))
+        updated = json.loads(self.path.read_bytes())
+        self.assertEqual(updated["materials"][1], data["materials"][1])
+        self.assertEqual(updated["follow_up_candidates"][1], data["follow_up_candidates"][1])
+        self.assert_invalid_manifest(updated, "缺少回写运行")
+
     def test_shared_variant_keeps_each_runs_readability(self) -> None:
-        first, second = self.record_shared_variant("readable", "partial")
+        first, second = self.record_correction("readable", "partial")
+        self.assertEqual(first["variant_id"], second["variant_id"])
         original = self.completed("readable")
         before = self.path.read_bytes()
         data = json.loads(before)
@@ -464,7 +802,7 @@ class ReadabilityReplayTest(unittest.TestCase):
 
         # 旧清单没有运行快照，变体已归第二次运行，不能替第一次推定任一状态。
         del runs[first["run_id"]]["readability_status"]
-        self.path.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_invalid_manifest(data, "归属")
         before = self.path.read_bytes()
         for status in ("readable", "partial"):
             with self.subTest(legacy=status):
@@ -472,7 +810,8 @@ class ReadabilityReplayTest(unittest.TestCase):
                 self.assertEqual(self.path.read_bytes(), before)
 
     def test_shared_variant_can_resolve_partial_without_losing_review(self) -> None:
-        first, _ = self.record_shared_variant("partial", "readable")
+        first, second = self.record_correction("partial", "readable")
+        self.assertEqual(first["variant_id"], second["variant_id"])
         before = self.path.read_bytes()
         data = json.loads(before)
         self.assertEqual(data["materials"][0]["processing_need"], "none")
@@ -480,6 +819,8 @@ class ReadabilityReplayTest(unittest.TestCase):
         self.assertEqual(review["extra_json"]["source_run_id"], first["run_id"])
         self.assertEqual(self.record(self.completed("partial")), {**first, "changed": False})
         self.assertEqual(self.record(self.completed("readable"), 2)["status"], "blocked")
+        correction = {**self.completed("readable"), "producer": "second-reader"}
+        self.assertIn("可读性", self.record(correction, 2)["error"])
         self.assertEqual(self.path.read_bytes(), before)
         self.assert_valid_manifest()
 
@@ -494,7 +835,7 @@ class ReadabilityReplayTest(unittest.TestCase):
         self.assert_invalid_manifest(data, "未转人工复核")
 
     def test_shared_variant_rejects_inconsistent_status(self) -> None:
-        first, second = self.record_shared_variant("readable", "partial")
+        first, second = self.record_correction("readable", "partial")
         before = self.path.read_bytes()
         for damage, expected in (
             ("old_candidate", "未闭合为 completed"),
@@ -534,10 +875,12 @@ class ReadabilityReplayTest(unittest.TestCase):
         self.assertIn("[PROCESSING-CLOSURE]", checked.stdout)
         self.assertIn(expected, checked.stdout)
 
-    def assert_valid_manifest(self) -> None:
+    def assert_valid_manifest(self, file_count: int = 2) -> None:
         checked = self.check_files()
         self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
-        self.assertIn("files-checked=2", checked.stdout)
+        self.assertIn(f"files-checked={file_count}", checked.stdout)
+        result = json.loads(checked.stdout.splitlines()[-1])
+        self.assertEqual(result["observables"]["files-checked"], file_count)
 
     def test_legacy_replay_requires_variant_ownership(self) -> None:
         result = self.completed("partial")
@@ -551,12 +894,21 @@ class ReadabilityReplayTest(unittest.TestCase):
         self.assertEqual(self.record(result), {**first, "changed": False})
         self.assertIn("可读性", self.record(self.completed("readable"), 2)["error"])
         self.assertEqual(self.path.read_bytes(), before)
+        # 旧运行可只在 extra_json 保留候选编号，换处理者仍须核对原输出归属。
+        del data["processing_runs"][0]["candidate_id"]
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        before = self.path.read_bytes()
+        self.assert_valid_manifest()
+        correction = {**self.completed("readable"), "producer": "second-reader"}
+        self.assertIn("可读性", self.record(correction, 2)["error"])
+        self.assertEqual(self.path.read_bytes(), before)
         for source in ("other-run", None):
             with self.subTest(source=source):
                 variant["extra_json"] = {"source_run_id": source} if source else {}
                 self.path.write_text(json.dumps(data), encoding="utf-8")
                 before = self.path.read_bytes()
                 self.assertEqual(self.record(result, 2)["status"], "blocked")
+                self.assertIn("归属", self.record(correction, 2)["error"])
                 self.assertEqual(self.path.read_bytes(), before)
 
     def test_missing_recorded_variant_blocks_replay(self) -> None:
@@ -584,6 +936,21 @@ class ReadabilityReplayTest(unittest.TestCase):
         for status in ("failed", "needs_review"):
             with self.subTest(status=status):
                 self.assert_replay({"status": status, "error_message": "原文待核"})
+
+    def test_unfinished_candidate_can_retry_without_losing_review(self) -> None:
+        initial = self.path.read_bytes()
+        for status in ("failed", "needs_review"):
+            with self.subTest(status=status):
+                self.path.write_bytes(initial)
+                self.record({"status": status, "error_message": "原文待核"})
+                before = json.loads(self.path.read_bytes())
+                self.assert_replay(self.completed("readable"))
+                after = json.loads(self.path.read_bytes())
+                self.assertEqual(after["processing_runs"][:-1], before["processing_runs"])
+                self.assertEqual(after["materials"][0]["review_reasons"], before["materials"][0]["review_reasons"])
+                (review,) = [c for c in before["follow_up_candidates"] if c["candidate_type"] == "human_review"]
+                self.assertIn(review, after["follow_up_candidates"])
+                self.assert_valid_manifest()
 
 
 if __name__ == "__main__":

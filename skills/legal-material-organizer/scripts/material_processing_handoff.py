@@ -11,7 +11,10 @@ import re
 import tempfile
 from copy import deepcopy
 from datetime import datetime
+from functools import cache
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 
@@ -75,6 +78,18 @@ MAX_RESULT_EXTRA_BYTES = 8 * 1024
 
 class HandoffError(ValueError):
     """表示输入合同或写入边界不满足。"""
+
+
+@cache
+def processing_rules() -> ModuleType:
+    """隔离模式不搜索脚本目录，只加载同目录的独立校验器。"""
+    path = Path(__file__).resolve().with_name("check_material_manifest.py")
+    spec = spec_from_file_location("check_material_manifest", path)
+    if path.is_symlink() or not path.is_file() or spec is None or spec.loader is None:
+        raise HandoffError("无法加载同目录的清单校验器")
+    rules = module_from_spec(spec)
+    spec.loader.exec_module(rules)
+    return rules
 
 
 def iso_now() -> str:
@@ -305,6 +320,50 @@ def validate_result_shape(result: dict[str, Any]) -> tuple[str, str, str, str, s
     return material_id, candidate_id, status, capability, producer
 
 
+def check_recorded_readability(
+    run: dict[str, Any], variant_by_id: dict[str, dict[str, Any]], material_id: str, readability: str
+) -> None:
+    recorded = variant_by_id.get(str(run.get("output_variant_id") or ""))
+    if recorded is None or recorded.get("material_id") != material_id:
+        raise HandoffError("无法核对已登记运行的输出变体，请先核查原清单")
+    # 多次运行可能共享变体。旧清单只有在变体仍归属本次运行时才能回退。
+    run_extra = run.get("extra_json", {})
+    if not isinstance(run_extra, dict):
+        raise HandoffError("无法核对原运行的可读性，请先核查原清单")
+    if "readability_status" in run_extra:
+        original_readability = run_extra["readability_status"]
+    else:
+        origin = recorded.get("extra_json")
+        if not isinstance(origin, dict) or origin.get("source_run_id") != run["run_id"]:
+            raise HandoffError("无法确认输出变体的可读性归属，请先核查原清单")
+        original_readability = recorded.get("readability_status")
+    if original_readability != readability:
+        raise HandoffError("可读性与原运行的登记结果不一致，请先建立新的候选项")
+
+
+def needs_separate_variant(variant: dict[str, Any], run_by_id: dict[str, dict[str, Any]]) -> bool:
+    """旧运行没有判定快照时，保留它用来重放的变体及来源。"""
+    origin = variant.get("extra_json")
+    owner = run_by_id.get(str(origin.get("source_run_id") or "")) if isinstance(origin, dict) else None
+    if (
+        not owner or owner.get("status") != "completed"
+        or variant.get("processing_status") != "completed"
+        or owner.get("material_id") != variant.get("material_id")
+        or owner.get("output_variant_id") != variant.get("variant_id")
+        or owner.get("output_path") != variant.get("file_path")
+        or owner.get("producer") != variant.get("generator")
+    ):
+        raise HandoffError("无法确认输出变体的来源运行，请先核查原清单")
+    extra = owner.get("extra_json", {})
+    readability = variant.get("readability_status")
+    if (
+        not isinstance(extra, dict) or not isinstance(readability, str) or readability not in READABLE_STATUSES
+        or extra.get("readability_status", readability) != readability
+    ):
+        raise HandoffError("无法核对输出变体与来源运行的可读性，请先核查原清单")
+    return "readability_status" not in extra
+
+
 def apply_result(data: dict[str, Any], result: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     material_id, candidate_id, status, capability, producer = validate_result_shape(result)
     updated = deepcopy(data)
@@ -324,6 +383,21 @@ def apply_result(data: dict[str, Any], result: dict[str, Any]) -> tuple[dict[str
     if str(material.get("lifecycle_status", "active")) == "missing":
         raise HandoffError("不能为 missing 材料回写处理结果")
 
+    rules = processing_rules()
+
+    def check_history() -> None:
+        # 只核本材料已有的回写证据，不以整包验收或其他材料的进度阻塞补记。
+        errors, _ = rules.validate_processing_history(
+            [material],
+            {str(v["variant_id"]): v for v in variants if v.get("material_id") == material_id},
+            [r for r in runs if r.get("material_id") == material_id],
+            [c for c in candidates if c.get("material_id") == material_id],
+            allow_unrecorded=True,
+        )
+        if errors:
+            raise HandoffError(f"{errors[0]}，请先核查清单")
+
+    check_history()
     work_raw = updated.get("work_dir")
     if not isinstance(work_raw, str) or not work_raw.strip():
         raise HandoffError("manifest.work_dir 缺失")
@@ -358,32 +432,49 @@ def apply_result(data: dict[str, Any], result: dict[str, Any]) -> tuple[dict[str
     )
     if run_id in run_by_id:
         recorded_run = run_by_id[run_id]
-        recorded_variant_id = recorded_run.get("output_variant_id")
-        if status == "completed":
-            recorded = variant_by_id.get(str(recorded_variant_id or ""))
-            if recorded is None or recorded.get("material_id") != material_id:
-                raise HandoffError("无法核对已登记运行的输出变体，请先核查原清单")
-            # 多次运行可能共享变体。旧清单只有在变体仍归属本次运行时才能回退。
-            run_extra = recorded_run.get("extra_json", {})
-            if not isinstance(run_extra, dict):
-                raise HandoffError("无法核对原运行的可读性，请先核查原清单")
-            if "readability_status" in run_extra:
-                original_readability = run_extra["readability_status"]
-            else:
-                origin = recorded.get("extra_json")
-                if not isinstance(origin, dict) or origin.get("source_run_id") != run_id:
-                    raise HandoffError("无法确认输出变体的可读性归属，请先核查原清单")
-                original_readability = recorded.get("readability_status")
-            if original_readability != readability_status:
-                raise HandoffError("可读性与原运行的登记结果不一致，请先建立新的候选项")
+        if readability_status is not None:
+            check_recorded_readability(recorded_run, variant_by_id, material_id, readability_status)
         return updated, {
             "changed": False,
             "run_id": run_id,
-            "variant_id": recorded_variant_id,
+            "variant_id": recorded_run.get("output_variant_id"),
             "status": status,
         }
     if str(candidate.get("status", "candidate")) == "completed":
         raise HandoffError("候选项已完成；如需重新处理，请先建立新的候选项")
+    # 部分可读的运行已完成，但候选仍为 needs_review。换处理者或输出会产生新的 run_id。
+    if readability_status is not None:
+        for previous in runs:
+            if previous.get("status") != "completed" or previous.get("material_id") != material_id:
+                continue
+            previous_candidate = previous.get("candidate_id")
+            if not previous_candidate and isinstance(previous.get("extra_json"), dict):
+                previous_candidate = previous["extra_json"].get("candidate_id")
+            if previous_candidate == candidate_id:
+                check_recorded_readability(previous, variant_by_id, material_id, readability_status)
+            if previous.get("output_variant_id") and previous.get("output_path") == str(output_path):
+                previous_output = variant_by_id.get(str(previous.get("output_variant_id") or ""))
+                if not previous_output or previous_output.get("file_hash") != output_hash:
+                    raise HandoffError("原输出文件与登记指纹不符，请先核查原文件并另存更正产物")
+
+    if variant_id and variant_id in variant_by_id:
+        # 同内容异路径或旧运行依赖原变体时，另用稳定编号，不能改写原路径或来源。
+        path_variant_id = f"{variant_id}_{stable_digest([str(output_path)])}"
+        for output_id in (variant_id, path_variant_id):
+            existing = variant_by_id.get(output_id)
+            if existing is None:
+                variant_id = output_id
+                break
+            if (
+                existing.get("material_id") != material_id or existing.get("variant_kind") != variant_kind
+                or existing.get("file_hash") != output_hash
+            ):
+                raise HandoffError(f"variant_id 冲突: {output_id}")
+            if not needs_separate_variant(existing, run_by_id) and existing.get("file_path") == str(output_path):
+                variant_id = output_id
+                break
+        else:
+            raise HandoffError(f"variant_id 冲突: {path_variant_id}")
 
     run_status = "completed" if status == "completed" else status
     run = {
@@ -430,10 +521,6 @@ def apply_result(data: dict[str, Any], result: dict[str, Any]) -> tuple[dict[str
             "created_at": completed_at,
             "extra_json": {"source_run_id": run_id},
         }
-        if existing_variant and any(
-            existing_variant.get(key) != variant.get(key) for key in ("material_id", "file_path", "file_hash")
-        ):
-            raise HandoffError(f"variant_id 冲突: {variant_id}")
         for item in variants:
             if item.get("material_id") == material_id:
                 item["is_primary_readable"] = False
@@ -453,14 +540,13 @@ def apply_result(data: dict[str, Any], result: dict[str, Any]) -> tuple[dict[str
             material["processing_need"] = "none"
             candidate["status"] = "completed"
         else:
-            review_reason = "处理结果仅部分可读，需人工复核完整性"
+            review_reason = rules.PARTIAL_REVIEW_REASON
             material["processing_need"] = "need_review"
             add_review_reason(material, review_reason)
             candidate["status"] = "needs_review"
             upsert_human_review_candidate(candidates, material, review_reason, run_id)
     else:
-        prefix = "处理失败" if status == "failed" else "处理结果需人工复核"
-        review_reason = f"{prefix}：{error_message}"
+        review_reason = rules.incomplete_review_reason(status, error_message)
         candidate["status"] = status
         candidate["extra_json"] = {
             **(candidate.get("extra_json") if isinstance(candidate.get("extra_json"), dict) else {}),
@@ -472,6 +558,7 @@ def apply_result(data: dict[str, Any], result: dict[str, Any]) -> tuple[dict[str
         add_review_reason(material, review_reason)
         upsert_human_review_candidate(candidates, material, review_reason, run_id)
 
+    check_history()
     updated["processing_updated_at"] = completed_at
     return updated, {"changed": True, "run_id": run_id, "variant_id": variant_id, "status": status}
 
