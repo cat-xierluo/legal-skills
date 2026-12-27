@@ -151,13 +151,20 @@ class CleanupClassifierChecks(unittest.TestCase):
     def test_repeated_overlapping_and_inconsistent_measurements(self):
         parent = "/demo/.cache/pip"
         child = {"path": parent + "/http", "allocated_bytes": GIB}
-        a = self._snapshot("a", [{"path": parent, "allocated_bytes": 8 * GIB}])
-        b = self._snapshot("b", [child, {"path": parent + "/wheels", "allocated_bytes": 3 * GIB}])
-        c = self._snapshot("c", [child, {"path": parent + "/wheels", "allocated_bytes": 4 * GIB}])
+        other = "/demo/.npm/_cacache"
+        conflict = other + "/index"
+        a = self._snapshot("a", [{"path": parent, "allocated_bytes": 8 * GIB},
+                                  {"path": other, "allocated_bytes": 8 * GIB}])
+        b = self._snapshot("b", [child, {"path": parent + "/wheels", "allocated_bytes": 3 * GIB},
+                                 {"path": conflict, "allocated_bytes": GIB}])
+        c = self._snapshot("c", [child, {"path": parent + "/wheels", "allocated_bytes": 4 * GIB},
+                                 {"path": conflict, "allocated_bytes": 2 * GIB}])
         result = self._run(self._report({"a": a, "b": b, "c": c, "d": self.base / "absent"}, []))
         self.assertEqual(result["reclaimable_occupancy_gib"], 1)
         self.assertEqual({r["reason"] for r in result["skipped"]},
-                         {"inconsistent_size", "unreadable_snapshot"})
+                         {"inconsistent_size", "unreadable_snapshot", "no_consistent_leaf"})
+        missing = [r for r in result["skipped"] if r["reason"] == "no_consistent_leaf"]
+        self.assertEqual([(r["path"], r["allocated_bytes"]) for r in missing], [(other, 8 * GIB)])
 
     def test_standalone_scan_coverage_and_no_unmeasured_growth(self):
         raw = json.loads(self._snapshot("scan", [

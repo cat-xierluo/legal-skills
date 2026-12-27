@@ -124,8 +124,16 @@ def occupancy_view(report, compiled, min_bytes, max_listed, skipped):
 
     for path in sorted(conflicts):
         skipped.append({"path": path, "reason": "inconsistent_size"})
+    leaves = _deepest_only(measured) - conflicts
+    if conflicts:
+        # Never promote an aggregate to candidate when all its measured leaves conflict.
+        covered = {str(parent) for leaf in leaves for parent in Path(leaf).parents}
+        for path in sorted(set(measured) - leaves - conflicts - covered):
+            size, target = measured[path]
+            skipped.append({"path": path, "target": target, "allocated_bytes": size,
+                            "reason": "no_consistent_leaf"})
     buckets = {}
-    for path in sorted(_deepest_only(measured) - conflicts):
+    for path in sorted(leaves):
         size, target = measured[path]
         if size < min_bytes:
             continue
