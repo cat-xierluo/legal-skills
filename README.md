@@ -40,8 +40,8 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.17（源码） | 文字探测失败时保留原页码和逐页结果，标明出错页，整卷默认跳过纠偏。源码待发布。 |
 | 2026-12-26 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.1（源码） | 区分运行说明和维护记录，直接链接文字层判据与排障章节。源码待发布。 |
-| 2026-12-26 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.16（源码） | 补充逐页层类型和纠偏适用条件，保留整卷处理策略。源码待发布。 |
 | 2026-12-26 | 更新 | [article2book](skills/article2book/) | v1.0.1（源码） | 课件和网页存档登记为待转换，另列未纳入的素材类型与数量。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
@@ -477,8 +477,8 @@
 <td>工具·PDF处理</td>
 <td style="word-break:break-word">PDF 处理工具，支持拍照件单张或批量规整合并、扫描件预处理、OCR 双层 PDF 生成、页码添加、PDF 合并、解密、水印去除和压缩</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.18.16</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/pdf-processor-2.18.8.zip">已发布 v2.18.8</a><br>源码 v2.18.16 待发布</td>
+<td style="text-align:center">v2.18.17</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/pdf-processor-2.18.8.zip">已发布 v2.18.8</a><br>源码 v2.18.17 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>

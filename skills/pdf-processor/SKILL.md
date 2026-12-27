@@ -2,7 +2,7 @@
 name: pdf-processor
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.18.16"
+version: "2.18.17"
 description: PDF 处理工具，支持扫描件预处理、拍照件单张或批量规整合并、OCR 双层 PDF、按页段拆分、页码添加、PDF 合并、解密、水印去除和压缩。本技能应在用户需要一键处理、优化或整理 PDF 文档时使用。不要用于：纯文本 PDF 内容编辑、PDF 阅读与批注、电子签名、非压缩目的的格式转换。
 license: MIT
 ---
@@ -57,9 +57,10 @@ license: MIT
 
 运行 `python3 scripts/pdf_runtime.py input.pdf` 可只读输出层分析 JSON，不执行 OCR、纠偏或压缩。统一入口的预处理元数据中也可查看 `layer_profile.pages`。
 
-- 按 `page`（从 1 开始）核对 `layers` 中的文字、矢量、批注和图像层。`[]` 表示未检出层，可能是空白页。`probe_errors` 列出探测失败的层，不能当作已确认缺失。
-- `stream_deskew.applicable` 只说明原卷默认内容流纠偏的适用性。电子卷和混合卷整卷跳过纠偏（`false`），`reason` 分别为 `preserve_digital_layers` 和 `preserve_hybrid_layers`。扫描卷中仅检出图像层的页为候选（`true`），证据不足时为 `null`。不能据此推断某页是否做过 OCR。
-- 确需单独纠偏时，先核实仅含图像层的页确为纯扫描页，再按原页码另存处理。合回副本后核对总页数、页序和原有文字、批注等层。不要为单页纠偏强制栅格化整卷。
+- 按 `page`（从 1 开始）核对 `layers` 中检出的文字、矢量、批注和图像层。`probe_errors` 列出本页探测失败的层。两项都为空时，才可将该页视为可能的空白页。
+- 任一页的 `probe_errors` 含 `text` 时，按原页码复核文字层。整卷沿用混合卷保护（`kind: hybrid`），所有页默认跳过纠偏。此时不能仅凭 `hybrid` 推断已检出文字，`text_pages` 只统计确认有文字的页。
+- `stream_deskew.applicable` 只说明原卷默认内容流纠偏的适用性。电子卷和混合卷整卷跳过纠偏（`false`），`reason` 分别为 `preserve_digital_layers` 和 `preserve_hybrid_layers`。扫描卷中只有 `probe_errors` 为空且 `layers` 为 `["image"]` 的页才是候选（`true`），其余页为 `null`。不能据此推断某页是否做过 OCR。
+- 确需单独纠偏时，先排除探测异常，核实仅含图像层的页确为纯扫描页，再按原页码另存处理。合回副本后核对总页数、页序和原有文字、批注等层。不要为单页纠偏强制栅格化整卷。
 
 ### 1. 一键处理扫描 PDF
 

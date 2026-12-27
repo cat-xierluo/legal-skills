@@ -25,7 +25,7 @@ from urllib import request
 
 
 def classify_pdf_layer_content(pdf_path: str | Path) -> dict:
-    """识别整卷保层条件，附带逐页诊断。诊断不参与路由。"""
+    """按实际检出结果统计各层，文字探测失败时保留逐页诊断并保护整卷。"""
     try:
         import fitz
     except ImportError as exc:
@@ -43,7 +43,11 @@ def classify_pdf_layer_content(pdf_path: str | Path) -> dict:
         for number, page in enumerate(doc, start=1):
             layers = []
             probe_errors = []
-            has_text = bool((page.get_text("text") or "").strip())
+            try:
+                has_text = bool((page.get_text("text") or "").strip())
+            except Exception:
+                has_text = None
+                probe_errors.append("text")
             has_vector = False
             has_annotation = False
             if has_text:
@@ -73,7 +77,10 @@ def classify_pdf_layer_content(pdf_path: str | Path) -> dict:
                 structured_pages += 1
             pages.append({"page": number, "layers": layers, "probe_errors": probe_errors})
 
-    if text_pages == 0 and vector_pages == 0 and annotation_pages == 0:
+    # 统一入口只对 digital 和 hybrid 保层。文字待核时沿用混合卷保护，不计为检出。
+    if any("text" in info["probe_errors"] for info in pages):
+        kind = "hybrid"
+    elif text_pages == 0 and vector_pages == 0 and annotation_pages == 0:
         kind = "scanned"
     elif image_pages == 0 and text_pages == total_pages:
         kind = "digital"
