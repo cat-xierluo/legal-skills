@@ -41,8 +41,8 @@
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-27 | 更新 | [lecture-review](skills/lecture-review/) | v1.2.5（源码） | 指定讲者时优先匹配完整编号，纯数字编号缺失时报错，避免全文和分场词频计错人。源码待发布。 |
+| 2026-12-27 | 更新 | [de-ai-polish](skills/de-ai-polish/) | v3.2.8（源码） | 按标题出现顺序识别末节，覆盖同名标题、单节和无标题正文。修复代码围栏内的短标记导致末节漏检的问题。源码待发布。 |
 | 2026-12-26 | 更新 | [course-generator](skills/course-generator/) | v2.10.3（源码） | 初始化与验收共用版本定义，区分清单结构与生成器版本。源码待发布。 |
-| 2026-12-26 | 更新 | [de-ai-polish](skills/de-ai-polish/) | v3.2.7（源码） | 按标题出现顺序识别末节，覆盖同名标题、单节和无标题正文。源码待发布。 |
 | 2026-12-26 | 更新 | [legal-ai-course-editor](skills/legal-ai-course-editor/) | v1.0.1（源码） | 按同仓许可样本补齐第 1 至 8 节，保留现有声明、归属及附文。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
@@ -593,8 +593,8 @@
 <td>工具·写作</td>
 <td style="word-break:break-word">检测并去除文章正文中的 AI 化表述模式。无样本时执行最小清理；支持作者证据卡、十维 Voice Calibration、本机私有 VoiceAnchor、功能性列举保护、标题结构保护、修复伪影复扫和候选绑定门禁</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v3.2.7</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/de-ai-polish.skill/releases/download/v2.0.1/de-ai-polish-2.0.1.zip">下载 v2.0.1</a><br>源码 v3.2.7 待发布</td>
+<td style="text-align:center">v3.2.8</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/de-ai-polish.skill/releases/download/v2.0.1/de-ai-polish-2.0.1.zip">下载 v2.0.1</a><br>源码 v3.2.8 待发布</td>
 <td><a href="https://github.com/cat-xierluo/de-ai-polish.skill">独立仓库</a></td>
 </tr>
 <tr>

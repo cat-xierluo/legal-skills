@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -99,7 +100,7 @@ class FinalSectionTests(SemanticGateCase):
     def check_body(self, *paragraphs: str, reasons=()):
         with tempfile.TemporaryDirectory(dir=SEMANTIC_GATE.parent) as tmp:
             path = Path(tmp) / "body.md"
-            path.write_text("\n\n".join(paragraphs), encoding="utf-8")
+            path.write_bytes("\n\n".join(paragraphs).encode("utf-8"))
             output = self.run_case(str(path), 6, 3 if reasons else 0)
         self.assertEqual(output["failure_reasons"], list(reasons))
         return output
@@ -134,6 +135,83 @@ class FinalSectionTests(SemanticGateCase):
         output = self.check_body("## 甲", self.hit, self.other, self.hit, "## 甲", self.hit)
         self.assertEqual(sorted(output["section_counts"].values()), [1, 2])
         self.assertEqual(output["final_section_count"], 1)
+
+    def test_short_marker_preserves_final_limit(self):
+        for inner in ("``", "```"):
+            with self.subTest(inner=inner):
+                block = f"````\n{inner}\n````"
+                output = self.check_body("## 复核", self.hit, self.other, block, self.hit,
+                                         reasons=("final_section_repetition",))
+                self.assertEqual(output["final_section"], "## 复核")
+                self.assertEqual(output["final_section_count"], 2)
+                self.assertEqual([item["line"] for item in output["findings"]], [3, 11])
+
+    def test_short_marker_preserves_repeated_final_heading(self):
+        for inner in ("``", "```"):
+            with self.subTest(inner=inner):
+                block = f"````\n{inner}\n````"
+                output = self.check_body("## 复核", self.hit, "## 存放", self.other,
+                                         block, "## 复核", self.hit)
+                self.assertEqual(output["final_section"], "L13 ## 复核")
+                self.assertEqual(output["final_section_count"], 1)
+                self.assertEqual(output["section_counts"], {"## 复核": 1, "L13 ## 复核": 1})
+                self.assertEqual([item["line"] for item in output["findings"]], [3, 15])
+
+    def test_only_valid_closer_ends_fence(self):
+        for opening, invalid, closing in (
+            ("   ```text", "~~~", " ```` \t"),
+            ("~~~ `示例`", "```", "   ~~~"),
+            ("~~~~", "~~~", "~~~~~"),
+            ("```", "```` text", "```"),
+            ("~~~", "~~~text", "~~~\t"),
+            ("```", "    ```", "```"),
+            ("~~~", "\t~~~", "~~~"),
+        ):
+            with self.subTest(opening=opening, invalid=invalid, closing=closing):
+                block = f"{opening}\n{self.hit}\n{invalid}\n## 末节\n{self.hit}\n{closing}"
+                output = self.check_body("## 开头", self.other, block, "## 末节", self.other)
+                self.assertEqual(output["findings"], [])
+                self.assertEqual(output["final_section"], "## 末节")
+
+    def test_form_feed_before_fence_info_preserves_final_section(self):
+        for eol in ("\n", "\r\n", "\r"):
+            for sep in ("\t", "\f"):
+                prefix = ["## 甲", "工具能写，但需人判断。", "", "纸盒。",
+                          "````", "```", f"````{sep}示例", "````"]
+                tail = ["系统能列，但需人复核。", ""]
+                with self.subTest(eol=eol, sep=sep, repeated=False):
+                    output = self.check_body(eol.join(prefix + tail),
+                                             reasons=("final_section_repetition",))
+                    self.assertEqual(output["final_section"], "## 甲")
+                    self.assertEqual(output["final_section_count"], 2)
+                    self.assertEqual([item["line"] for item in output["findings"]], [2, 9])
+                with self.subTest(eol=eol, sep=sep, repeated=True):
+                    output = self.check_body(eol.join(prefix + ["## 甲"] + tail))
+                    self.assertEqual(output["final_section"], "L9 ## 甲")
+                    self.assertEqual(output["final_section_count"], 1)
+                    self.assertEqual([item["line"] for item in output["findings"]], [2, 10])
+
+    def test_only_markdown_line_endings_split_lines(self):
+        # 直接传原始字符串，避免文件读取时自动把 CRLF 和 CR 转成 LF。
+        parse = runpy.run_path(str(SEMANTIC_GATE))["markdown_paragraphs"]
+        for eol in ("\n", "\r\n", "\r"):
+            for sep in ("\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
+                with self.subTest(eol=eol, sep=sep):
+                    body = f"甲{sep}乙"
+                    text = eol.join(["~~~", f"~~~{sep}说明", "~~~~", body, "## 末节", "丙"])
+                    self.assertEqual(parse(text), [(4, "<document>", body), (6, "## 末节", "丙")])
+
+    def test_invalid_opener_does_not_hide_body(self):
+        for line in ("    ```", "\t~~~", "```text`", "``"):
+            with self.subTest(line=line):
+                output = self.check_body(line, "## 末节", self.hit)
+                self.assertEqual(output["final_section"], "## 末节")
+                self.assertEqual(output["final_section_count"], 1)
+
+    def test_unclosed_fence_ignores_headings_to_end(self):
+        output = self.check_body("## 正文", self.other, "````", "```", "## 示例", self.hit)
+        self.assertEqual(output["final_section"], "## 正文")
+        self.assertEqual(output["findings"], [])
 
     def test_navigation_exemption_is_local(self):
         output = self.check_body("## 甲", "第一步", self.hit, "第二步", "## 甲", self.hit)
