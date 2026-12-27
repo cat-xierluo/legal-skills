@@ -3,7 +3,7 @@ name: lawyer-ip-render
 description: 律师 IP 图文分发套件的静态卡片渲染节点。应在 lawyer-ip-draft 已完成平台视觉文案、律师已签核母版及发布姓名/专业标签后，将卡片方案生成带逐页页眉标签和页脚姓名的单文件 HTML、3:4 或 9:16 竖屏 PNG、渲染 manifest 与视觉质检报告。不要用于：起草或改写法律观点（用 lawyer-ip-draft）、代替律师作事实法源、保密或身份展示审核、横屏 16:9、Live Photo、视频或自动发布平台。
 license: CC-BY-NC
 metadata:
-  version: "0.7.3"
+  version: "0.7.4"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -147,7 +147,7 @@ python3 scripts/verify_card_delivery.py /绝对路径/任务目录
 <!-- skill-lint:constraint NO-INTERNAL-MARKERS -->
 发布画面不得显示 `C-001` / `DEC-001` 一类内部编号、绝对路径、完整 URL、微信号、手机号或站外引流提示，也不得出现字面 `\n`；这些信息只保留在审核与生成记录或平台允许的位置。
 
-独立验证还会在同一文本块内连读行内标签、空白和换行拆开的固定引流短语，保留段落、卡片和表格单元格边界。普通平台私信说明可以保留。谐音、暗示和其他变体仍须人工结合上下文复核。
+独立验证会连读同一文本块内被空白、换行或 `strong`、`cite` 等行内标签拆开的固定引流短语，不跨段落、卡片或表格单元格拼词。文字检查也能识别被 `bdi` 拆开的短语，但交付 HTML 仍不允许使用 `bdi`。普通平台私信说明可以保留。谐音、暗示和其他变体仍须人工结合上下文复核。
 
 <!-- skill-lint:constraint IDENTITY-EVERY-PAGE -->
 独立验证必须确认每页可见专业标签和律师姓名分别与 manifest 完全一致；任一页缺失、重复、漂移或被裁切均失败。

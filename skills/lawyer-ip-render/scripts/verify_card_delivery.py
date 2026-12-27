@@ -163,7 +163,7 @@ class _ReferralText(HTMLParser):
     """仅为固定引流短语合并行内文字，保留段落、卡片和表格单元格边界。"""
 
     inline = {"span", "strong", "b", "em", "i", "u", "s", "small", "sub", "sup",
-              "mark", "abbr", "q", "a", "code", "br", "wbr"}
+              "mark", "abbr", "bdi", "cite", "q", "a", "code", "br", "wbr"}
 
     def __init__(self) -> None:
         super().__init__()

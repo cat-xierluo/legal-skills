@@ -40,8 +40,8 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.4（源码） | 文字检查可识别同一段内被 `bdi` 或 `cite` 拆开的固定引流短语。源码待发布。 |
 | 2026-12-26 | 更新 | [lawyer-ip-planner](skills/lawyer-ip-planner/) | v0.4.1（源码） | 看板写入前核对本项目的定位快照，就绪计划须具备完整来源、版本和已确认立场。源码待发布。 |
-| 2026-12-26 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.3（源码） | 补查被行内标签和空白拆开的引流短语，保留段落与表格单元格边界。源码待发布。 |
 | 2026-12-26 | 更新 | [lawyer-ip-position](skills/lawyer-ip-position/) | v0.4.1（源码） | 定位模板默认保留待确认立场，交接前只接受单个已确认值。源码待发布。 |
 | 2026-12-26 | 更新 | [lawyer-ip-reflux](skills/lawyer-ip-reflux/) | v0.2.2（源码） | 明确反馈清单在本项目内的存放位置和同套件规划入口。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
@@ -657,8 +657,8 @@
 <td>工具·卡片渲染</td>
 <td style="word-break:break-word">把已审定卡片方案渲染为单文件 HTML、3:4 或 9:16 竖屏 PNG、渲染 manifest 与视觉质检报告。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.7.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a><br>源码 v0.7.3 待发布</td>
+<td style="text-align:center">v0.7.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a><br>源码 v0.7.4 待发布</td>
 <td>需要本机 Chrome / Chromium / Edge；所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
