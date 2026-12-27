@@ -227,8 +227,60 @@ else:
 
 
 # 图片只核对 Markdown 中的引用路径，不打开目标。基线随检查器维护，不从候选导入。
+IMAGE_START = re.compile(r"!\[[^]]*\]\(\s*")
+ANGLE_TARGET = re.compile(r"<[^<>\n]*>")
+BARE_BOUNDARY = re.compile(r"""[()\n]|\s(?=["'(])""")
+IMAGE_END = re.compile(
+    r"""(?:\s+(?:
+          "(?:\\.|[^"\\])*"
+        | '(?:\\.|[^'\\])*'
+        | \((?:\\.|[^()\\])*\)
+    ))?\s*\)""",
+    re.VERBOSE | re.DOTALL,
+)
+
+
+def image_target_end(text, offset):
+    if text.startswith("<", offset):
+        target = ANGLE_TARGET.match(text, offset)
+        return target.end() if target else None
+
+    # 普通文件名可含 ![ 和成对圆括号。内层右括号不能结束整条引用。
+    depth = 0
+    for mark in BARE_BOUNDARY.finditer(text, offset):
+        if mark[0] == "(":
+            depth += 1
+        elif mark[0] == ")" and depth:
+            depth -= 1
+        else:
+            if depth:
+                return None
+            stop = mark.start()
+            # 兼容含空格的旧路径，但不把后续完整引用和正文拼成一个路径。
+            if IMAGE_START.search(text, offset, stop) and len(text[offset:stop].split(None, 1)) > 1:
+                return None
+            return stop
+    return None
+
+
+def image_targets(text):
+    # 标题可以折行，但不能跨空行。完整标题中的引用示例不另计。
+    for paragraph in re.split(r"\n[ \t]*\n", text):
+        pos = 0
+        while start := IMAGE_START.search(paragraph, pos):
+            stop = image_target_end(paragraph, start.end())
+            end = IMAGE_END.match(paragraph, stop) if stop is not None else None
+            if end:
+                yield paragraph[start.end():stop]
+                pos = end.end()
+            else:
+                # 未闭合时只跳过开头，让后续引用仍能单独匹配。
+                yield None
+                pos = start.end()
+
+
 def local_target(raw):
-    link = re.sub(r"""\s+(?:"[^"]*"|'[^']*')$""", "", raw.strip())
+    link = raw.strip()
     if link.startswith("<") and link.endswith(">"):
         link = link[1:-1]
     if re.match(r"^(?:[a-z][a-z0-9+.-]*:|//)", link, re.I):
@@ -280,12 +332,20 @@ def report_changes(label, changes, watch=False):
 
 asset_docs = list(guide_files.values()) + list((REF / "laws-regulations").glob("*.md"))
 references = Counter()
+unparsed = Counter()
 for doc in asset_docs:
     text = doc.read_text(encoding="utf-8")
-    for raw in re.findall(r"!\[[^]]*\]\(([^)]+)\)", text):
+    source = doc.relative_to(REF).as_posix()
+    for raw in image_targets(text):
+        if raw is None:
+            unparsed[source] += 1
+            continue
         target = local_target(raw)
         if target:
-            references[doc.relative_to(REF).as_posix(), target] += 1
+            references[source, target] += 1
+
+for source, count in sorted(unparsed.items()):
+    flag(WATCH, f"{source} 有 {count} 处 Markdown 引用无法确认目标或标题边界，请核对原文")
 
 missing = Counter({
     (doc, target): count for (doc, target), count in references.items()
@@ -302,7 +362,7 @@ else:
     report_changes("新增缺失引用", missing - accepted, watch=True)
     report_changes("已恢复引用（路径可达）", (accepted & references) - missing)
     report_changes("基线引用减少或文档未扫描（不代表资产恢复）", accepted - references)
-    if references and not missing:
+    if references and not missing and not unparsed:
         print("✓ 审查指南与法规材料的本地图片引用均可达")
 
 
