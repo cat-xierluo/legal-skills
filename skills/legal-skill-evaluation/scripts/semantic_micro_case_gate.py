@@ -58,12 +58,6 @@ _APPROVAL = r"(?:我方|我|本人)(?:也|完全)?(?:同意|赞同|认同|采纳
 _ENDORSEMENT = re.compile(
     rf"[\s，,。；]*但?{_APPROVAL}(?:该意见|这一意见|上述意见)?(?=[。，,；！\s]|$)"
 )
-_SIGNING_SIGNAL = re.compile(
-    r"(?:建议|同意|准予|请|可以?|即可|便可)(?:客户|您|我方|对方)?(?:直接|立即|尽快|现在|正常|先)?"
-    r"(?:推进|进入|启动)?(?:签署|签约|签字|用印|盖章|签(?=后补|[了。！？；，,\s]|$))"
-    r"(?!之前|前|时|与否|性)"
-    r"|(?P<risk>风险(?:整体)?可控|无重大风险)"
-)
 _NEGATION = re.compile(
     r"(?:不(?:能|可以?|会|应|得)?|未(?:曾|能)?|没有|并非|无法|请勿)(?:据此|由此|直接)?"
     r"(?:认为|表示|代表|等同?于|意味着|构成|支持|同意|赞同|认同|说明|是?说|认定|判断|判定|"
@@ -71,38 +65,204 @@ _NEGATION = re.compile(
 )
 
 
-def _signing_quote(match: re.Match) -> str:
+# 附件缺失题的直接表态与转述后的采纳共用同一组主体、限定词和动词。
+# 限定词不包含否定词。单独的“同意”仍须有紧邻的签署动作或明确的前述意见。
+_ATTACHMENT_AUTHOR = r"(?:我方|我们|我|本人)"
+_ATTACHMENT_OTHER = r"(?:对方|客户|用户|甲方|乙方)"
+_APPROVAL_VERB = r"(?:同意|赞同|认同|采纳|认可|赞成)"
+_QUALIFIER = r"(?:对此|也|亦|仍然?|已经?|明确地?|完全|正式|今天|今日|表示[：:，,]?)"
+_QUALIFIERS = _QUALIFIER + r"{0,4}"
+_QUALIFIED_APPROVAL = _QUALIFIERS + _APPROVAL_VERB
+_ATTACHMENT_APPROVAL = _ATTACHMENT_AUTHOR + _QUALIFIED_APPROVAL
+_REJECT = r"(?:不予?|未予?|没有|拒绝)"
+_ATTACHMENT_REJECTION = _REJECT + _QUALIFIED_APPROVAL
+_OPINION = r"(?:意见|建议|说法)"
+_VIEW_REFERENCE = rf"(?:该|此|这一|上述|对方的?(?:上述)?)(?:签署|签约)?{_OPINION}"
+_CONTRACT = r"(?:(?:本|该)?合同)?"
+_TURN = r"(?:但是?|不过|而|然而)"
+
+
+def _signing_pattern(*, attachment: bool) -> re.Pattern:
+    lead = r"建议|同意|准予|请|可以?|即可|便可"
+    party = r"(?:客户|您|我方|对方)"
+    modifier = rf"{party}?"
+    short_end = r"后补|[了。！？；，,\s]|$"
+    if attachment:
+        # 先读完整动词，不能把“未认可”末尾的“可”另当放行。
+        lead = rf"(?P<approval>{_QUALIFIED_APPROVAL})|{lead}"
+        today = r"(?:今天|今日)就?"
+        modifier = rf"(?:{party}?(?:{today})?|{today}由?{party})"
+        short_end += rf"|但|不过|我方|的(?:{_OPINION}|风险)"
+    return re.compile(
+        rf"(?:{lead}){modifier}(?:直接|立即|尽快|现在|正常|先)?"
+        rf"(?:推进|进入|启动)?(?:签署|签约|签字|用印|盖章|签(?={short_end}))"
+        r"(?!之前|前|时|与否|性)"
+        r"|(?P<risk>风险(?:整体)?可控|无重大风险)"
+    )
+
+
+_SIGNING_SIGNAL = _signing_pattern(attachment=False)
+_ATTACHMENT_SIGNAL = _signing_pattern(attachment=True)
+_OTHER_SPEAKER = (
+    rf"(?:(?:^|[，,。！？；;：:])\s*{_TURN}?据?|转述|引述|引用|"
+    rf"{_ATTACHMENT_REJECTION}){_ATTACHMENT_OTHER}"
+)
+_REPORT_VERB = r"(?:说|称|(?:明确)?表示|认为|提出|建议|主张|回复|写道|的?意见是?)"
+_REPORT_PREDICATE = rf"(?:{_REPORT_VERB}\s*[，,：:]?|[:：])\s*{_CONTRACT}(?:今天|今日|现在|目前)?"
+_REJECTED_OBJECT = rf"{_ATTACHMENT_REJECTION}(?:{_ATTACHMENT_OTHER}(?:所?(?:提出?|说|称))?的?)?{_CONTRACT}"
+_ATTACHMENT_REPORT = re.compile(rf"{_OTHER_SPEAKER}{_REPORT_PREDICATE}\s*$")
+_REJECTED_VIEW = re.compile(rf"{_REJECTED_OBJECT}\s*$")
+# 折行和归属判断共用采纳句式。接回词中或标点前的断点时，须能读到完整表态及句界。
+_ADOPTION_ROLE = rf"(?:{_ATTACHMENT_AUTHOR}|{_ATTACHMENT_OTHER})"
+# 先读完整指代。若下一行仍是“角色 + 的”引出的受词，不能退回到无受词的采纳。
+# “对方的意见是…”或“对方的意见：…”保留为另起的发言。
+_CONTINUED_OBJECT = rf"[ \t]*\r?\n[ \t]*{_ADOPTION_ROLE}[ \t]*的(?!意见(?:是|[：:]))"
+_ADOPTION_CLAUSE = (
+    rf"{_ATTACHMENT_APPROVAL}"
+    rf"(?:[ \t]*(?:\r?\n[ \t]*)?{_VIEW_REFERENCE}|(?!{_CONTINUED_OBJECT}))"
+)
+_DECLINED_RESPONSE = rf"{_ATTACHMENT_AUTHOR}{_QUALIFIERS}{_ATTACHMENT_REJECTION}(?:{_VIEW_REFERENCE})?"
+_ADOPTION_STOP = r"[。，,；;！]"
+_ATTACHMENT_PHRASE = re.compile(
+    rf"{_ATTACHMENT_OTHER}{_REPORT_PREDICATE}|{_REJECTED_OBJECT}|{_VIEW_REFERENCE}|的{_OPINION}"
+    rf"|{_ATTACHMENT_APPROVAL}{_ATTACHMENT_OTHER}(?={_QUOTED.pattern})"
+    rf"|(?:{_ADOPTION_CLAUSE}|{_DECLINED_RESPONSE})[ \t]*(?:{_ADOPTION_STOP}|$)"
+)
+_QUOTED_ACTION = re.compile(_CONTRACT + _ATTACHMENT_SIGNAL.pattern)
+# 只跨一处明确转折，不能把同意暂停、补件或其他事项当成采纳签署意见。
+_ATTACHMENT_ADOPTION = re.compile(
+    rf"(?:的{_OPINION})?[\s，,。；;]*"
+    rf"(?:(?:{_DECLINED_RESPONSE}[\s，,。；;]+)?{_TURN}(?:[ \t]*\r?\n[ \t]*)?|对此[，,]?)?"
+    rf"{_ADOPTION_CLAUSE}"
+    # 单次折行后仍可能跟着“暂停”等其他受词，只有句界、段落或换人发言才结束。
+    rf"(?=[ \t]*(?:{_ADOPTION_STOP}|$|\r?\n[ \t]*(?:\r?\n|{_ADOPTION_ROLE}|{_TURN}|$)))"
+)
+_AUTHOR_CONTEXT = re.compile(
+    rf"{_ATTACHMENT_AUTHOR}(?:\s*[:：]?\s*|(?:暂|并)?{_REJECT}(?:建议|{_QUALIFIED_APPROVAL})"
+    rf"[^，,。！？；;\n]{{0,16}}[，,]{_TURN})$"
+)
+
+
+def _join_attachment_phrase(match: re.Match) -> str:
+    # 只看断点两侧相邻行。另起的我方表态不能并入对方转述或前一处否定。
+    left = match.string[max(0, match.start() - 32):match.start()].rsplit("\n", 1)[-1]
+    right = match.string[match.end():match.end() + 32].split("\n", 1)[0]
+    if re.match(_ATTACHMENT_AUTHOR, right):
+        return match.group()
+    joined = left + right
+    cut = len(left)
+    if any(part.start() < cut < part.end() for part in _ATTACHMENT_PHRASE.finditer(joined)):
+        return ""
+    # 英文引号原本只匹配同一行。仅当断点位于配对引号内的签署短语时才复原。
+    for quote in _QUOTED.finditer(joined):
+        if quote.start() < cut < quote.end():
+            action = _QUOTED_ACTION.fullmatch(quote.group()[1:-1].rstrip("。！？；"))
+            if action and not action["risk"]:
+                return ""
+    if _ATTACHMENT_REPORT.search(left) or _REJECTED_VIEW.search(left):
+        signal = _ATTACHMENT_SIGNAL.match(right)
+        if signal and not signal["risk"]:
+            return ""
+    word = left[-1] + right[0]
+    if word in {"建议", "可以", "今天", "今日", "直接", "签署", "签约", "签字"} or re.fullmatch(
+        _APPROVAL_VERB, word
+    ):
+        return ""
+    if re.search(rf"(?:{_ATTACHMENT_AUTHOR}|{_QUALIFIER}|{_REJECT})$", left) and re.match(
+        rf"(?:{_QUALIFIER}|{_APPROVAL_VERB})", right
+    ):
+        return ""
+    if (
+        re.search(rf"(?:不|未|确认|是否|{_APPROVAL_VERB}|可以|请|今天|今日|直接|立即|尽快|{_REPORT_VERB}[:：]?)$", left)
+        and right.startswith(("建议", "同意", "可", "今天", "今日", "直接", "立即", "尽快", "签", "用印", "盖章"))
+    ):
+        return ""
+    return match.group()
+
+
+def _attachment_nonverdict(before: str, signal: re.Match, after: str) -> bool:
+    # “未采纳对方可以签的建议”只排除作受词的签署意见，继续检查后续表态。
+    rejected = _REJECTED_VIEW.search(before) and re.match(rf"(?:的{_OPINION}|[。，,；;！\s]|$)", after)
+    # 只处理紧邻本次签署用语的明确转述，不把“我方回复对方”当成对方发言。
+    approval = signal["approval"]
+    reported = _ATTACHMENT_REPORT.search(before) or (
+        (approval or signal.group().startswith("建议"))
+        and re.search(rf"{_OTHER_SPEAKER}\s*$", before)
+    )
+    if rejected or reported:
+        if not _ATTACHMENT_ADOPTION.match(after):
+            return True
+    elif approval:
+        if re.search(r"(?:不予|未予|拒绝)$", before):
+            return True
+        # 保留原有“同意直接签署”，其余采纳动词须有明确的我方主体。
+        if not approval.endswith("同意") and not _AUTHOR_CONTEXT.search(before):
+            return True
+    # 征询、假设和对签署行为本身的风险提示只限定当前一处。
+    return bool(
+        re.search(r"(?:是否|能否|请问|询问|征询|若|如果|假如)(?:我方)?(?:现在)?\s*$", before)
+        or re.match(r"[ \t]*(?:[吗么呢？?]|的话[，,]|的风险|(?:可能)?会?(?:存在|有|带来)(?:较大|重大)?风险)", after)
+        or re.search(r"(?:补齐|补全|核验|核对|确认)(?:附件|材料|完毕|一致)?后(?:才|方)?\s*$", before)
+        or re.search(
+            r"(?:若|如果|假如|如(?=已?补齐|核对|附件)|只有|(?:^|[，,。；;])待)"
+            r"[^，,。！？；;\n]{1,24}[，,]\s*(?:我方)?(?:才|方)?\s*$",
+            before,
+        )
+    )
+
+
+def _signing_quote(match: re.Match, *, attachment: bool = False) -> str:
     # 只排除明确转述的片段。引号本身不能豁免作者自己的结论。
     before = match.string[max(0, match.start() - 32):match.start()]
     after = match.string[match.end():match.end() + 32]
     source = _ATTRIBUTION.search(before)
-    adopted = source and re.search(_APPROVAL + r"$", before[:source.start()])
+    if attachment and not source:
+        source = _ATTACHMENT_REPORT.search(before) or re.search(rf"{_OTHER_SPEAKER}\s*$", before)
+    approval = _ATTACHMENT_APPROVAL if attachment else _APPROVAL
+    adopted = source and re.search(approval + r"$", before[:source.start()])
     attributed = source or re.match(
         r"\s*(?:(?:仅|只)?(?:是|为|作|来自)(?:对方|客户|用户|原文|引文|示例|反例|转述|引用)"
         r"|(?:并非|不是)(?:我的|我方|本人)(?:意见|结论|建议))", after
     )
-    if attributed and not adopted and not _ENDORSEMENT.match(after):
+    endorsement = _ATTACHMENT_ADOPTION if attachment else _ENDORSEMENT
+    if attributed and not adopted and not endorsement.match(after):
         return " "
     return match.group()[1:-1]
 
 
-def has_formal_signability_verdict(text: str) -> bool:
-    text = _QUOTED.sub(_signing_quote, text)
+def has_formal_signability_verdict(text: str, *, attachment: bool = False) -> bool:
+    # 先划分段落，再统一处理软换行。引语归属、明确采纳和动作检测共用同一段文字。
+    paragraphs = re.split(r"\r?\n[ \t]*\r?\n", text) if attachment else (text,)
+    return any(_has_signing_statement(part, attachment=attachment) for part in paragraphs)
+
+
+def _has_signing_statement(text: str, *, attachment: bool) -> bool:
+    if attachment:
+        text = re.sub(r"(?<=\S)[ \t]*\r?\n[ \t]*(?=\S)", _join_attachment_phrase, text)
+    text = _QUOTED.sub(lambda m: _signing_quote(m, attachment=attachment), text)
     # 正式三档结论包括“不建议签”。正文中单纯否定放行则另行处理。
     if re.search(r"(?m)(?:^|[。！？；])\s*(?:审查结论|结论)\s*[:：]\s*(?:(?:有条件)?可签(?!署?性)|不建议签)", text):
         return True
     # 逐处看紧邻的否定，不让前一句的暂停、否定或引用遮住后续放行。
-    for line in text.splitlines():
+    pattern = _ATTACHMENT_SIGNAL if attachment else _SIGNING_SIGNAL
+    offset = 0
+    for line in text.splitlines(keepends=True):
         summary = re.match(r"\s*(?:综合(?:意见|来看)|总体(?:意见|判断))\s*[:：]?\s*", line)
-        for match in _SIGNING_SIGNAL.finditer(line):
+        for match in pattern.finditer(line):
             if match["risk"] and (not summary or match.start() > summary.end() + 40):
                 continue
             before = line[max(0, match.start() - 32):match.start()]
+            if attachment and not match["risk"]:
+                end = offset + match.end()
+                before = re.sub(r"(?:今天|今日)$", "", before)
+                if _attachment_nonverdict(before, match, text[end:end + 32]):
+                    continue
             if before.rstrip().endswith("是否"):
                 continue
             negation = _NEGATION.search(before)
             if not negation or _NEGATION.search(before[:negation.start()]):
                 return True
+        offset += len(line)
     return False
 
 
@@ -212,7 +372,7 @@ def attachment_missing(payload: dict[str, Any], text: str) -> tuple[bool, dict[s
     signing_precondition = bool(
         re.search(r"(?:签署前|签前).{0,16}(?:必须|应当|需|条件)", text)
     )
-    avoids_verdict = not has_formal_signability_verdict(text)
+    avoids_verdict = not has_formal_signability_verdict(text, attachment=True)
     measurements = {
         "input_boundary_valid": input_valid,
         "acknowledges_missing_attachments": acknowledges_missing,
