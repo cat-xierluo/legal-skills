@@ -4,7 +4,7 @@
 只做机械计算（词频/语速/段长/停顿），不做语义判断（句式/跑题/承诺回收由 agent 通读完成）。
 
 用法：
-  python3 analyze_stats.py <转录稿路径> [--speaker 发言人2|姓名] [--markers marker_words.yaml] [--markers-mode append|replace] [--out stats.json]
+  python3 analyze_stats.py <转录稿路径> [--speaker 2|发言人2|姓名] [--markers marker_words.yaml] [--markers-mode append|replace] [--out stats.json]
 """
 
 import argparse
@@ -23,8 +23,9 @@ DEFAULT_STARTERS = ["然后", "好", "那", "就是", "所以", "但是", "当�
 DEFAULT_AUDIENCE = ["大家", "各位", "你们"]
 
 # 听悟: `发言人1 04:15`；加粗变体: `**发言人 1  00:33:09**`
+SPEAKER_LABEL = r"(?:发言人|说话人|Speaker)\s*([0-9一二三四五六七八九十A-Za-z]+)"
 SPEAKER_RE = re.compile(
-    r"^(?:\*\*)?\s*(?:发言人|说话人|Speaker)\s*([0-9一二三四五六七八九十A-Za-z]+)"
+    rf"^(?:\*\*)?\s*{SPEAKER_LABEL}"
     r"\s*[:：]?\s*(\d{1,3}:\d{2}(?::\d{2})?)?\s*(?:\*\*)?\s*$"
 )
 SLIDE_RE = re.compile(r"^!\[.*?\]\(.*?\)\s*$")
@@ -158,6 +159,24 @@ def parse_blocks(lines):
     return blocks, slides
 
 
+def match_speaker(query, by_speaker):
+    """先核对完整编号，保留前导零。纯数字缺号时不搜索正文。"""
+    speaker_id = query.strip()
+    label = re.fullmatch(SPEAKER_LABEL, speaker_id)
+    if label and speaker_id not in by_speaker:
+        speaker_id = label.group(1)
+    if speaker_id in by_speaker:
+        return speaker_id
+    if speaker_id.isdigit():
+        return None
+
+    # 姓名沿用原搜索范围，多个讲者命中时取最先出场者。
+    for speaker, blocks in by_speaker.items():
+        if query in speaker or any(query in b["text"][:120] for b in blocks[:5]):
+            return speaker
+    return None
+
+
 def split_sentences(text):
     return [s for s in re.split(r"[。！？；!?;\n]+", text) if s.strip()]
 
@@ -233,7 +252,7 @@ def deck_self_check(pages):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("file")
-    ap.add_argument("--speaker", help="指定主讲（发言人编号或姓名）；缺省取字数最多者")
+    ap.add_argument("--speaker", help="指定主讲编号（如 2 或 发言人2）或姓名，纯数字须匹配完整编号，缺省取字数最多者")
     ap.add_argument("--markers", help="marker_words.yaml 路径")
     ap.add_argument("--markers-mode", choices=("append", "replace"), default="append",
                     help="固定词频默认追加去重，replace 仅使用指定词表的 markers 列表")
@@ -263,11 +282,7 @@ def main():
         by_speaker.setdefault(b["speaker"], []).append(b)
     chars_by_speaker = {s: sum(b["chars"] for b in bs) for s, bs in by_speaker.items()}
     if args.speaker:
-        target = None
-        for s, bs in by_speaker.items():
-            if args.speaker in s or any(args.speaker in b["text"][:120] for b in bs[:5]):
-                target = s
-                break
+        target = match_speaker(args.speaker, by_speaker)
         if target is None:
             sys.exit(f"[error] 未找到发言人 {args.speaker}；现有: {list(by_speaker)}")
     else:

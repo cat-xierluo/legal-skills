@@ -40,9 +40,9 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | 更新 | [lecture-review](skills/lecture-review/) | v1.2.5（源码） | 指定讲者时优先匹配完整编号，纯数字编号缺失时报错，避免全文和分场词频计错人。源码待发布。 |
 | 2026-12-26 | 更新 | [course-generator](skills/course-generator/) | v2.10.3（源码） | 初始化与验收共用版本定义，区分清单结构与生成器版本。源码待发布。 |
 | 2026-12-26 | 更新 | [de-ai-polish](skills/de-ai-polish/) | v3.2.7（源码） | 按标题出现顺序识别末节，覆盖同名标题、单节和无标题正文。源码待发布。 |
-| 2026-12-26 | 更新 | [lecture-review](skills/lecture-review/) | v1.2.4（源码） | 支持显式替换固定词表，全文与分场统计复用同一批匹配。源码待发布。 |
 | 2026-12-26 | 更新 | [legal-ai-course-editor](skills/legal-ai-course-editor/) | v1.0.1（源码） | 按同仓许可样本补齐第 1 至 8 节，保留现有声明、归属及附文。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
@@ -721,8 +721,8 @@
 <td>工具·复盘</td>
 <td style="word-break:break-word">讲课/培训表现复盘：口癖、语言习惯、节奏、时间分配、承诺回收、互动密度，支持课件逐页对照与跨场次对比</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.4</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lecture-review-1.2.3.zip">已发布 v1.2.3</a><br>源码 v1.2.4 待发布</td>
+<td style="text-align:center">v1.2.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lecture-review-1.2.3.zip">已发布 v1.2.3</a><br>源码 v1.2.5 待发布</td>
 <td></td>
 </tr>
 <tr>
