@@ -12,8 +12,12 @@ from typing import Any
 MISSING_PLACEHOLDER = "待补充"
 MAX_MISSING_PLACEHOLDERS = 10
 _BASIS_PREFIX = "- 法律依据："
-_BASIS_SEPARATOR = re.compile(r"[；;，,、/／|｜\r\n]+")
-_BASIS_PLACEHOLDERS = {"", "待补", MISSING_PLACEHOLDER, "未提及", "依据待补"}
+_BASIS_PLACEHOLDERS = ("待补", MISSING_PLACEHOLDER, "未提及", "依据待补", f"依据{MISSING_PLACEHOLDER}")
+_BASIS_SEPARATORS = "；;，,、/／|｜"
+_BASIS_BRACKETS = {
+    "【": "】", "[": "]", "［": "］", "(": ")", "（": "）", "〔": "〕",
+    "{": "}", "｛": "｝", "〖": "〗",
+}
 
 
 def _findings(plan: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -23,42 +27,66 @@ def _findings(plan: dict[str, Any] | None) -> list[dict[str, Any]]:
     return [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
 
 
+def _is_placeholder_basis(text: str) -> bool:
+    """检查占位词、分隔符和配对外框能否覆盖整个字段。"""
+    text = "".join(text.split())
+    # 记录所有已完整匹配的前缀终点，避免先匹配“依据待补”后漏掉“充”。
+    ends = {0}
+    closers: list[str] = []
+    for index, char in enumerate(text):
+        if index not in ends:
+            continue
+        ends.remove(index)
+        # 占位词不含括号，所有匹配路径在括号处共享同一层级。
+        if char in _BASIS_BRACKETS:
+            closers.append(_BASIS_BRACKETS[char])
+        elif closers and char == closers[-1]:
+            closers.pop()
+        elif char not in _BASIS_SEPARATORS:
+            for word in _BASIS_PLACEHOLDERS:
+                if text.startswith(word, index):
+                    ends.add(index + len(word))
+            if not ends:
+                return False
+            continue
+        ends.add(index + 1)
+    return len(text) in ends and not closers
+
+
 def _has_meaningful_legal_basis(value: Any) -> bool:
-    """计划列表和渲染后的分号拼接文本都须含至少一段非占位文本。"""
+    """计划列表和渲染后的拼接文本都须含至少一段非占位文本。"""
     entries = value if isinstance(value, (list, tuple, set)) else [value]
-    return any(
-        "".join(part.split()) not in _BASIS_PLACEHOLDERS
-        for entry in entries
-        if isinstance(entry, str)
-        for part in _BASIS_SEPARATOR.split(entry)
-    )
+    return any(isinstance(entry, str) and not _is_placeholder_basis(entry) for entry in entries)
 
 
-def _basis_counts_by_finding(report: str) -> list[int]:
+def _detail_numbers_and_basis_counts(report: str) -> tuple[list[str], list[int]]:
     """按详细意见的标题划分归属。空字段不得跨行借用下一字段或标题。"""
+    numbers: list[str] = []
     counts: list[int] = []
     in_details = False
-    pending_basis = False
-    for raw_line in report.splitlines():
+    pending_basis: list[str] = []
+    # 按完整字段判断跨行外框。末尾补一个空行，以便结算最后一个字段。
+    for raw_line in report.splitlines() + [""]:
         line = raw_line.strip()
+        if pending_basis:
+            if raw_line[:1].isspace() and line and not line.startswith(("#", "-", "*", "+")):
+                pending_basis.append(line)
+                continue
+            if _has_meaningful_legal_basis("\n".join(pending_basis)):
+                counts[-1] += 1
+            pending_basis.clear()
         if line.startswith("## "):
             if in_details:
                 break
             in_details = line == "## 四、详细审查意见"
         elif in_details and line.startswith("### "):
             counts.append(0)
-        if counts and line.startswith(_BASIS_PREFIX):
-            value = line[len(_BASIS_PREFIX):]
-        elif pending_basis and raw_line[:1].isspace() and line and not line.startswith(("#", "-", "*", "+")):
-            # 允许紧随字段的缩进续行，遇到空行、标题或其他列表字段就结束。
-            value = line
-        else:
-            pending_basis = False
-            continue
-        pending_basis = not _has_meaningful_legal_basis(value)
-        if not pending_basis:
-            counts[-1] += 1
-    return counts
+            number = re.match(r"### ([0-9]+)\. ", line)
+            if number:
+                numbers.append(number.group(1))
+        elif counts and line.startswith(_BASIS_PREFIX):
+            pending_basis.append(line[len(_BASIS_PREFIX):])
+    return numbers, counts
 
 
 def check_plan_integrity(plan: dict[str, Any]) -> dict[str, Any]:
@@ -85,7 +113,7 @@ def check_report_integrity(report: str) -> dict[str, Any]:
     # 门禁关注的是报告作者自身的字段塌缩，故先剔除全角括号内的模板标记再计数。
     report_wo_template_markers = re.sub(r"【[^】]*】", "", report)
     missing_count = report_wo_template_markers.count(MISSING_PLACEHOLDER)
-    basis_counts = _basis_counts_by_finding(report)
+    numbers, basis_counts = _detail_numbers_and_basis_counts(report)
     missing_items = [str(index) for index, count in enumerate(basis_counts, start=1) if not count]
 
     problems: list[str] = []
@@ -96,6 +124,11 @@ def check_report_integrity(report: str) -> dict[str, Any]:
         )
     if missing_items:
         problems.append("详细审查意见第 " + "、".join(missing_items) + " 项缺少法律依据")
+    # reporting.py 在排序后从 1 编号。只核对采用该格式的整组标题，序号不对应计划 ID。
+    if len(numbers) == len(basis_counts):
+        for index, number in enumerate(numbers, start=1):
+            if number != str(index):
+                problems.append(f"详细审查意见第 {index} 项编号应为 {index}，实际为 {number}，请核对重号或缺号")
     return {
         "passed": not problems,
         "missing_placeholder_count": missing_count,

@@ -75,6 +75,19 @@ class LegalBasisCoverageTests(unittest.TestCase):
             ("甲两行乙一行", [a, c], b, f"{first}\n- 法律依据：{c}", second, True, True),
             ("仅计划纯占位", a, placeholders, first, second, False, True),
             ("仅报告纯占位", a, b, first, joined, True, False),
+            ("两层带框", a, "【待补充】", first, "- 法律依据：【待补充】", False, False),
+            ("仅计划带框", a, "【待补充】", first, second, False, True),
+            ("仅报告带框", a, b, first, "- 法律依据：【待补充】", True, False),
+            ("仅计划嵌套框", a, "{{待补充}}", first, second, False, True),
+            ("仅报告嵌套框", a, b, first, "- 法律依据：｛〖待补充〗｝", True, False),
+            ("仅计划长占位", a, ["依据待补", "依据待补充"], first, second, False, True),
+            ("仅报告长占位", a, b, first, "- 法律依据：待补充 依据待补充", True, False),
+            ("列表末项带框", a, ["待补充", "【未提及】"], first, "- 法律依据：待补充；【未提及】", False, False),
+            ("空格拼接", a, "待补充 未提及", first, "- 法律依据：待补充 未提及", False, False),
+            ("缩进续行仍为占位", a, placeholders, first, "- 法律依据：待补充\n  未提及", False, False),
+            ("含依据的列表", a, ["未提及", b], first, f"- 法律依据：未提及；{b}", True, True),
+            ("共用依据", a, a, first, first, True, True),
+            ("仅对调两项依据文字", a, b, second, first, True, True),
         ]
         for name, left, right, row_a, row_b, plan_ok, report_ok in cases:
             with self.subTest(name=name):
@@ -91,6 +104,80 @@ class LegalBasisCoverageTests(unittest.TestCase):
                 self.assertEqual(report_ok, result["report"]["passed"])
                 self.assertEqual(0 if report_ok else 1, result["report"]["empty_legal_basis_count"])
                 self.assertEqual(plan_ok and report_ok, result["passed"])
+
+    def test_paired_markers_and_whitespace_only_affect_basis_coverage(self) -> None:
+        for value, valid, placeholders in (
+            ("【待补充】", False, 0),
+            ("{待补充}", False, 1),
+            ("{{待补充}}", False, 1),
+            ("｛待补充｝", False, 1),
+            ("〖待补充〗", False, 1),
+            ("【依据待补】", False, 0),
+            ("【依据待补充】", False, 0),
+            ("待补充 依据待补充", False, 2),
+            ("依据待补依据待补充待补未提及", False, 1),
+            ("〖{{依据待补；\n  ｛依据待补充｝}}〗", False, 1),
+            ("【待补充；未提及】", False, 0),
+            ("（待补充\u3000[未提及]）", False, 1),
+            ("待补充未提及", False, 1),
+            ("待 补\t(依据待补) 未提及", False, 0),
+            ("【模拟依据乙】", True, 0),
+            ("模拟依据乙【附录待补充】", True, 0),
+            ("【待补充】 模拟依据乙", True, 0),
+            ("待补充 未提及该项的模拟依据", True, 1),
+            ("{模拟规范乙}", True, 0),
+            ("依据待补充的清单参见模拟规范乙", True, 1),
+            ("{{待补充}}《模拟规范》", True, 1),
+            ("〖依据待补充 第九条〗", True, 1),
+            ("{待补充｝", True, 1),
+            ("〖{待补充〗}", True, 1),
+            ("{{待补充}", True, 1),
+            ("【待补充）", True, 1),  # 不把不匹配的符号当成外框剥掉。
+        ):
+            with self.subTest(value=value):
+                plan = {"findings": [{"legal_basis": "模拟依据甲"}, {"id": "B", "legal_basis": value}]}
+                report = self._report("- 法律依据：模拟依据甲", f"- 法律依据：{value}")
+                result = check_delivery_integrity(plan, report)
+                self.assertEqual(valid, result["passed"])
+                self.assertEqual([] if valid else ["B"], result["plan"]["missing_legal_basis_ids"])
+                self.assertEqual(2 if valid else 1, result["report"]["legal_basis_count"])
+                self.assertEqual(placeholders, result["report"]["missing_placeholder_count"])
+                if not valid:
+                    self.assertIn("详细审查意见第 2 项缺少法律依据", result["report"]["problems"])
+
+    def test_long_placeholder_sequence_requires_full_coverage(self) -> None:
+        words = "依据待补充待补依据待补待补充" * 1024
+        for suffix in ("", "《模拟规范》第九条"):
+            with self.subTest(suffix=suffix):
+                value = f"【{words}{suffix}】"
+                plan = {"findings": [{"legal_basis": "模拟甲"}, {"legal_basis": value}]}
+                report = self._report("- 法律依据：模拟甲", f"- 法律依据：{value}")
+                result = check_delivery_integrity(plan, report)
+                self.assertEqual(0, result["report"]["missing_placeholder_count"])
+                self.assertEqual(bool(suffix), result["plan"]["passed"])
+                self.assertEqual(bool(suffix), result["report"]["passed"])
+
+    def test_detail_numbers_are_independent_of_titles_and_plan_ids(self) -> None:
+        plan = {"findings": [
+            {"id": "B", "title": "意见乙", "legal_basis": "模拟乙"},
+            {"id": "A", "title": "意见甲", "legal_basis": "模拟甲"},
+        ]}
+        report = self._report("- 法律依据：模拟甲", "- 法律依据：模拟乙")
+        for heading in ("1. 意见甲", "1. 意见乙", "3. 意见乙"):
+            with self.subTest(heading=heading):
+                result = check_delivery_integrity(plan, report.replace("2. 意见乙", heading))
+                self.assertTrue(result["plan"]["passed"])
+                self.assertFalse(result["report"]["passed"])
+                self.assertFalse(result["passed"])
+                self.assertEqual(2, result["report"]["legal_basis_count"])
+                self.assertEqual(0, result["report"]["empty_legal_basis_count"])
+                self.assertIn("第 2 项", result["problems"][0])
+                self.assertIn("编号", result["problems"][0])
+        same_title = report.replace("意见乙", "意见甲")
+        self.assertTrue(check_delivery_integrity(plan, same_title)["passed"])
+        mixed = report.replace("1. ", "").replace("2. ", "1. ")
+        self.assertTrue(check_delivery_integrity(plan, mixed)["passed"])
+        self.assertTrue(check_delivery_integrity(plan, mixed.replace("1. ", ""))["passed"])
 
     def test_placeholder_separators_and_non_text_values(self) -> None:
         for value in ("待补 ; 依据待补； / ", "未提及/待补充；待 补", "未提及、待补充"):
@@ -130,6 +217,18 @@ class LegalBasisCoverageTests(unittest.TestCase):
         result = check_report_integrity(report)
         self.assertTrue(result["passed"])
         self.assertEqual(2, result["legal_basis_count"])
+
+    def test_paired_markers_can_span_an_indented_continuation(self) -> None:
+        for continuation, valid in (("未提及", False), ("模拟依据乙", True)):
+            with self.subTest(continuation=continuation):
+                value = f"【待补充\n  {continuation}】"
+                plan = {"findings": [{"legal_basis": "模拟甲"}, {"legal_basis": value}]}
+                report = self._report("- 法律依据：模拟甲", f"- 法律依据：{value}").rstrip()
+                for text in (report, report.removesuffix("\n\n## 五、声明")):
+                    result = check_delivery_integrity(plan, text)
+                    self.assertEqual(valid, result["plan"]["passed"])
+                    self.assertEqual(valid, result["report"]["passed"])
+                    self.assertEqual(1 + int(valid), result["report"]["legal_basis_count"])
 
     def test_basis_outside_finding_is_ignored(self) -> None:
         report = (
