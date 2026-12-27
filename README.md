@@ -40,10 +40,10 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | 更新 | [legal-industry-report](skills/legal-industry-report/) | v1.1.2（源码） | 强制重建和回滚遇到人工另存时停止覆盖，保留各版并提示核对位置。源码待发布。 |
 | 2026-12-26 | 更新 | [invoice-organizer](skills/invoice-organizer/) | v0.1.2（源码） | 提取失败时丢弃残缺文字，区分空文本与失败。源码待发布。 |
 | 2026-12-26 | 更新 | [express-tracking](skills/express-tracking/) | v0.2.2（源码） | EMS 导出前后复核结果区单号，失败清理本次水印。源码待发布。 |
 | 2026-12-26 | 更新 | [print-manager](skills/print-manager/) | v1.0.1（源码） | 打印日志只汇总固定类别的次数，避免回显原文。源码待发布。 |
-| 2026-12-26 | 更新 | [legal-industry-report](skills/legal-industry-report/) | v1.1.1（源码） | 报告在暂存目录生成，复核输入后交付，失败回滚并保留无法恢复的备份。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
@@ -250,8 +250,8 @@
 <td>专业·行业研究</td>
 <td style="word-break:break-word">面向公开展示与广泛分发的月度/季度行业报告：通过行业规则包组织市场、产业链、政策监管、企业、法律风险与服务机会，并生成可追溯的正式报告包</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.1.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-industry-report-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.1 待发布</td>
+<td style="text-align:center">v1.1.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-industry-report-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.2 待发布</td>
 <td>律师复核前为 PUBLIC_REVIEW；所属套件：<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a></td></tr>
 <tr>
 <td><a href="skills/legal-text-format/"><strong>legal-text-format</strong></a></td>
