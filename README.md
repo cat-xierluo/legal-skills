@@ -41,9 +41,9 @@
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-27 | 更新 | [legal-industry-report](skills/legal-industry-report/) | v1.1.2（源码） | 强制重建和回滚遇到人工另存时停止覆盖，保留各版并提示核对位置。源码待发布。 |
+| 2026-12-27 | 更新 | [print-manager](skills/print-manager/) | v1.0.2（源码） | 打印日志摘要不再显示总行数，保留各类命中行数和无命中时的复核提示。源码待发布。 |
 | 2026-12-26 | 更新 | [invoice-organizer](skills/invoice-organizer/) | v0.1.2（源码） | 提取失败时丢弃残缺文字，区分空文本与失败。源码待发布。 |
 | 2026-12-26 | 更新 | [express-tracking](skills/express-tracking/) | v0.2.2（源码） | EMS 导出前后复核结果区单号，失败清理本次水印。源码待发布。 |
-| 2026-12-26 | 更新 | [print-manager](skills/print-manager/) | v1.0.1（源码） | 打印日志只汇总固定类别的次数，避免回显原文。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
@@ -703,8 +703,8 @@
 <td>工具·打印机管理</td>
 <td style="word-break:break-word">在 macOS 上发现打印机，排查离线、作业卡住、彩色选项缺失及驱动问题，并按授权维护队列和提交测试页。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.0.1</td>
-<td style="text-align:center"><a href="skills/print-manager/">查看源码</a><br>源码 v1.0.1 待发布</td>
+<td style="text-align:center">v1.0.2</td>
+<td style="text-align:center"><a href="skills/print-manager/">查看源码</a><br>源码 v1.0.2 待发布</td>
 <td>仅 macOS，脚本使用 Python 3 和系统打印工具</td>
 </tr>
 <tr>

@@ -34,8 +34,18 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("缺纸", text)
         self.assertIn("过滤器失败", text)
 
+    def test_unclassified_line_does_not_change_summary(self):
+        base = self.invoke({"code": 0, "output": "缺纸 缺纸\n卡纸"})
+        mixed = self.invoke({"code": 0, "output": f"缺纸 缺纸\n{DETAIL}\n卡纸"})
+        self.assertEqual(mixed, base)
+        self.assertEqual(base[0], 0)
+        self.assertIn("缺纸或需要装纸：1", base[1].splitlines())
+        self.assertIn("卡纸：1", base[1].splitlines())
+
     def test_unknown_is_not_all_clear(self):
-        self.assertIn("未识别", self.invoke({"code": 0, "output": DETAIL})[1])
+        unknown = self.invoke({"code": 0, "output": DETAIL})
+        self.assertIn("未识别", unknown[1])
+        self.assertEqual(unknown, self.invoke({"code": 0, "output": ""}))
 
     def test_failure_and_timeout(self):
         for outcome in ({"code": 1, "output": DETAIL},

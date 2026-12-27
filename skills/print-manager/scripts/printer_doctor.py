@@ -356,7 +356,7 @@ def logs(args):
             raise PrinterError("读取 CUPS 错误日志超时，请核对状态后重试。")
         raise PrinterError("读取 CUPS 错误日志失败，请核对日志是否存在及读取权限。")
     lines = result["output"].splitlines()
-    print(f"CUPS 最近日志摘要（{len(lines)} 行，按类别统计命中行数）")
+    print("CUPS 最近日志摘要（按类别统计命中行数）")
     matched = False
     for label, pattern in LOG_CATEGORIES:
         count = sum(bool(re.search(pattern, line, re.I)) for line in lines)
