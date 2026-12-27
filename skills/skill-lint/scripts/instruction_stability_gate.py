@@ -63,11 +63,41 @@ PASSTHROUGH_ENV_KEYS = (
     "COMSPEC",
     "PATHEXT",
 )
-# 只排除“对应 / 当前”的跨词命中。不能一概跳过“对”后的“应当”，如“针对应当核对的内容”。
-SHOULD_ZH = r"(?:(?<!对)应当|应当(?!前))"
-REQUIREMENT_WORDS = re.compile(
-    rf"(必须|不得|禁止|{SHOULD_ZH}|务必|逐项|完整|验收|验证|完成|Hard\s*Fail|\bmust\b|\bshould\b|\bnever\b)",
-    re.IGNORECASE,
+# “对应 / 当前”通常跨词。工序“前置”可接时长或步数，裸数和引号值不能作数量补语。
+_ADVANCE_PROCESS = r"(?:校对|核对|比对)"
+_ADVANCE_NUMBER = r"(?:\d+(?:\.\d+)?|[一二三四五六七八九十两半]+)"
+_ADVANCE_UNIT = r"[^\S\r\n]*(?:[天日周步轮次]|分钟|(?:个[^\S\r\n]*)?(?:小时|工作日))"
+# 空白本身不能断句。跳过同行锚点后仍要有明确句读或行尾，锚点唯一性另行检查。
+_ADVANCE_STOP = (
+    r"[^\S\r\n]*"
+    r"(?:<!--[ \t]*skill-lint:constraint\b[^>\r\n]*-->[^\S\r\n]*)*"
+    r"(?:[，。；！？、,;!?\r\n]|\.(?!\d)|\Z)"
+)
+_ADVANCE_END = rf"(?:[^\S\r\n]*{_ADVANCE_NUMBER}{_ADVANCE_UNIT})?{_ADVANCE_STOP}"
+SHOULD_ZH = (
+    r"(?:(?<!对)应当|应当(?!前)"
+    rf"|(?<={_ADVANCE_PROCESS})应当(?=前置(?:[到至]|{_ADVANCE_END})))"
+)
+
+
+class _RequirementWords:
+    """原文计数与来源检查使用同一份等长正文，词位仍指向原文。"""
+
+    def __init__(self, pattern: str):
+        self._pattern = re.compile(pattern, re.IGNORECASE)
+
+    def finditer(self, text: str):
+        return self._pattern.finditer(requirement_source_text(text))
+
+    def findall(self, text: str) -> list[str]:
+        return self._pattern.findall(requirement_source_text(text))
+
+    def search(self, text: str) -> re.Match[str] | None:
+        return self._pattern.search(requirement_source_text(text))
+
+
+REQUIREMENT_WORDS = _RequirementWords(
+    rf"(必须|不得|禁止|{SHOULD_ZH}|务必|逐项|完整|验收|验证|完成|Hard\s*Fail|\bmust\b|\bshould\b|\bnever\b)"
 )
 VISUAL_WORDS = re.compile(
     r"(SVG|配图|颜色|定位|位置|重叠|遮挡|边界|几何|渲染|render|geometry|overlap)",
@@ -81,9 +111,8 @@ COMPLETION_WORDS = re.compile(
     r"(已完成|完成声明|声明完成|可交付|通过验收|VERIFIED|PASS|done)",
     re.IGNORECASE,
 )
-HARD_REQUIREMENT_WORDS = re.compile(
-    rf"(必须|不得|禁止|{SHOULD_ZH}|务必|Hard\s*Fail|\bmust\b|\bshall\b|\bnever\b)",
-    re.IGNORECASE,
+HARD_REQUIREMENT_WORDS = _RequirementWords(
+    rf"(必须|不得|禁止|{SHOULD_ZH}|务必|Hard\s*Fail|\bmust\b|\bshall\b|\bnever\b)"
 )
 
 
@@ -415,10 +444,31 @@ def resolve_contract(candidate_root: Path, contract_arg: str | None) -> Path:
     return contract
 
 
+_CODE_MASK = "\ufffc"  # 对象替换字符，既不充当空白或句读，也不能拼成要求词或锚点。
+_INLINE_PADDING = r"[\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+"  # 制表符及 Unicode 空格分隔符
+_INLINE_CODE = re.compile(
+    # 只保留工序后单独标注的数值，单位与句末必须在代码外。
+    rf"(?<={_ADVANCE_PROCESS}应当前置)[^\S\r\n]*(?P<number_ticks>`{{1,2}})"
+    rf"(?:{_ADVANCE_NUMBER}|{_INLINE_PADDING}{_ADVANCE_NUMBER}{_INLINE_PADDING})(?P=number_ticks)"
+    rf"(?={_ADVANCE_UNIT}{_ADVANCE_STOP})"
+    r"|(?<!`)(?P<ticks>`{1,2})(?!`)[^\r\n]*?(?<!`)(?P=ticks)(?!`)"
+)
+
+
 def requirement_source_text(text: str) -> str:
-    """移除 Markdown 代码示例，避免把 marker 文档误当成真实硬约束。"""
-    without_fences = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
-    return re.sub(r"`[^`\n]*`", "", without_fences)
+    """遮住代码中的要求和锚点，保留两侧的分隔、正文词位和原始行号。"""
+    if "`" not in text:
+        return text
+
+    def mask(match: re.Match[str]) -> str:
+        return re.sub(r"[^\r\n]", _CODE_MASK, match.group())
+
+    # 完整匹配围栏，内部较短的反引号串不能提前结束代码。
+    without_fences = re.sub(r"(?<!`)(`{3,})(?!`).*?(?<!`)\1`*", mask, text, flags=re.DOTALL)
+    return _INLINE_CODE.sub(
+        lambda m: m[0].replace("`", " ") if m["number_ticks"] else mask(m),
+        without_fences,
+    )
 
 
 def discover_constraint_markers(candidate_root: Path) -> dict[str, list[str]]:
@@ -469,14 +519,14 @@ def unanchored_hard_requirements(path: Path) -> list[int]:
     previous_nonempty = ""
     findings: list[int] = []
     for line_number, line in enumerate(text.splitlines(), 1):
-        stripped = line.strip()
         if HARD_REQUIREMENT_WORDS.search(line):
             current_markers = CONSTRAINT_MARKER.findall(line)
             previous_markers = CONSTRAINT_MARKER.findall(previous_nonempty)
             if len(current_markers) + len(previous_markers) != 1:
                 findings.append(line_number)
-        if stripped:
-            previous_nonempty = stripped
+        # 纯代码行仍按空行跳过。核对锚点时保留占位，不能跨代码拼出标记。
+        if line.replace(_CODE_MASK, "").strip():
+            previous_nonempty = line
     return findings
 
 

@@ -40,8 +40,8 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | 更新 | [skill-lint](skills/skill-lint/) | v2.9.5（源码） | 恢复“校对应当前置”的要求计数和缺锚提示，继续排除“对应当前版本”的跨词误报。源码待发布。 |
 | 2026-12-26 | 更新 | [verification-gate](skills/verification-gate/) | v1.3.1（源码） | 验收回执缺项时列明证据结构、状态取值和示例入口。源码待发布。 |
-| 2026-12-26 | 更新 | [skill-lint](skills/skill-lint/) | v2.9.4（源码） | 避免把“对应当前”误识别成“应当”，保留真正的硬性要求和缺证检查。源码待发布。 |
 | 2026-12-26 | 更新 | [legal-skill-alignment](skills/legal-skill-alignment/) | v1.0.8（源码） | 统一文书类型枚举与示例，明确旧值映射范围。源码待发布。 |
 | 2026-12-26 | 更新 | [legal-harness-init](skills/legal-harness-init/) | v0.5.5（源码） | 对齐模型参数优先级与环境记录失败后的补记说明。源码待发布。 |
 | 2026-12-26 | 更新 | [skill-publicizer](skills/skill-publicizer/) | v1.1.1（源码） | 为发布检查逐项编号并注明适用条件和缺证影响。源码待发布。 |
@@ -802,8 +802,8 @@
 <td>工具·Skill开发</td>
 <td style="word-break:break-word">Skill 创建预检与可靠性验收工具，支持具体 Harness 失效模式批量定位、旧版指令失稳识别、领域 checker 双向充分性边界、硬要求来源定位、逐约束追踪、验证模态/产物阶段匹配、Ed25519 签名证据与多轮漂移门禁、业务流和安全风险审查</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.9.4</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-lint-2.9.3.zip">已发布 v2.9.3</a><br>源码 v2.9.4 待发布</td>
+<td style="text-align:center">v2.9.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-lint-2.9.3.zip">已发布 v2.9.3</a><br>源码 v2.9.5 待发布</td>
 <td>正式验收需区分 Harness 审查、指令稳定性与领域功能验证；所属套件：<a href="expert-suites/legal-skill-design-evaluation/">法律 Skill 对齐与评测</a>、<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a>、<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td></tr>
 <tr>
 <td><a href="skills/verification-gate/"><strong>verification-gate</strong></a></td>
