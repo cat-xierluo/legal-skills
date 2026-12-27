@@ -40,7 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-26 | 更新 | [cross-agent-coordination](skills/cross-agent-coordination/) | v1.0.1（源码） | 移除合并后按当前检出分支名自动删除远端分支的操作。源码待发布。 |
+| 2026-12-27 | 更新 | [cross-agent-coordination](skills/cross-agent-coordination/) | v1.0.2（源码） | 省略编号时，脚本仅自动选择唯一有效的 PR，合并后不自动删除分支。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
@@ -836,8 +836,8 @@
 <td>工具·Agent协作</td>
 <td style="word-break:break-word">跨平台 Agent 任务协调枢纽，围绕项目任务源分配任务、标记归属、能力路由并保留交接上下文</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.0.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/cross-agent-coordination-1.0.0.zip">已发布 v1.0.0</a><br>源码 v1.0.1 待发布</td>
+<td style="text-align:center">v1.0.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/cross-agent-coordination-1.0.0.zip">已发布 v1.0.0</a><br>源码 v1.0.2 待发布</td>
 <td>所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a></td>
 </tr>
 <tr>

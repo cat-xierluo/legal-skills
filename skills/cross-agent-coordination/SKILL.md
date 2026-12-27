@@ -4,7 +4,7 @@ description: 跨平台 Agent 任务协调枢纽。本技能应在多个不同平
 license: MIT
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Cross-Agent Coordination
@@ -143,7 +143,9 @@ python3 -m pip install -r scripts/requirements.txt
 | `scripts/email_trigger.py` | 为外部 Agent 生成标准邮件触发草稿 |
 | `scripts/audit_repo.py` | 审计任务 metadata 与项目类型注册表是否一致 |
 
-`gh_git.py merge` 不会自动删除分支。清理分支须另获明确授权，并按 `git-workflow` 核对分支归属、生命周期和分支指向的提交。
+`gh_git.py merge` 省略 PR 编号时，只有按当前分支查到一条记录且编号为正整数，才会继续合并。若无法确定唯一目标，命令会停止。核对目标后，用 `--pr <编号>` 显式指定。
+
+脚本不会在合并后自动删除分支。清理分支须另获明确授权，并按 `git-workflow` 核对分支归属、生命周期和分支指向的提交。
 
 示例：
 
