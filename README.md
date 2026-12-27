@@ -40,9 +40,9 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.11（源码） | 首行过短或变短只提示回查，保留合法短答，逐块核对原话归属。源码待发布。 |
 | 2026-12-26 | 更新 | [local-asr](skills/local-asr/) | v2.3.6（源码） | 按说话人逐项核查认领条件，区分本稿标注和可重试的识别失败。源码待发布。 |
 | 2026-12-26 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.10（源码） | 区分提交前阻塞、回执不明和提交后恢复，避免重复发起任务。源码待发布。 |
-| 2026-12-26 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.10（源码） | 按实际启用的步骤验收，明确分章、摘要和发言人位置的检查顺序。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
 | 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
 | 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
@@ -522,8 +522,8 @@
 <td>工具·校对</td>
 <td style="word-break:break-word">ASR 转录稿纠错与轻度优化工具：按用户词典统一替换同音字与英文专有名称漂移，可选合并同发言人发言、清理标点和切分段落；与 course-generator 共用词典格式，原始文件保持不动并双写归档</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.0.10</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/transcription-corrector-1.0.9.zip">已发布 v1.0.9</a><br>源码 v1.0.10 待发布</td>
+<td style="text-align:center">v1.0.11</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/transcription-corrector-1.0.9.zip">已发布 v1.0.9</a><br>源码 v1.0.11 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
