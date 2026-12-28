@@ -3,6 +3,8 @@
 """商品清单输入校验的最小回归测试。"""
 
 import importlib.util
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -11,6 +13,17 @@ SCRIPT_PATH = Path(__file__).with_name("script.py")
 SPEC = importlib.util.spec_from_file_location("trademark_goods_script", SCRIPT_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+
+
+class CliHelpTests(unittest.TestCase):
+    def test_help_explains_formatting_limits(self):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), "--help"],
+            text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for phrase in ("格式化商品清单", "不验证分类版本", "商品名称规范性", "官方导入"):
+            self.assertIn(phrase, result.stdout)
 
 
 class NormalizeItemTests(unittest.TestCase):

@@ -19,7 +19,7 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 
 **时点门禁：** 2026 年修订《商标法》自 2027 年 1 月 1 日起施行。在此之前不得把新法作为现行裁判或审查依据；申请、检索或复核跨越生效日时，先核对国家知识产权局最新法源及审查指南，再标明所适用的时间版本。
 
-**分类时点门禁（国内申请）：** 以申请日选用当期尼斯分类及国内区分表，不以制表日或当前运行日期替代。2027 年 1 月 1 日起使用 NCL(13-2027)；本地 2026 分类库只作旧版基线，跨年未提交、日期待定或 2027 新申请须先按 [类别规划指南](references/02-classification-planning-guide.md) 核对官方新表及逐项证据。未核实的行标待核，不作为可申报清单出件；已提交的 2026 申请不因换版自动改写。
+**国内申请的分类版本**以申请日为准。按[商标局通知](https://sbj.cnipa.gov.cn/notice/2026/1222/2000000064.html)，自 2027 年 1 月 1 日起适用 NCL(13-2027)，后续年份另核当期版本。已提交的 2026 年申请保留原清单与回执。跨年计划按预计申请日准备，实际申请日变化时按[类别规划指南](references/02-classification-planning-guide.md)逐项复核。本地 2026 词库仅供候选检索。申请日待定时只提供待核规划，未核实的项目不进入可申报清单。
 
 **国际适用性说明：**
 - 尼斯分类（Nice Classification）为国际通用的商标分类标准，因此类别规划部分可适用于国际商标申请
@@ -81,7 +81,7 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 - 相对理由（在先商标近似冲突）必须以官方检索证据为前提；未检索时标注“未检索/不可评级”。如其他维度已达到高风险，总体仍可评为高风险；否则总体标“待补充”，不得评为中风险或低风险（详见 `references/03-registrability-prescreen-guide.md`）
 - 引用依据时注明来源文件（如 `references/trademark-examination-and-adjudication-guidelines/chapter-03.md`）
 - 缺失信息必须标注“未提及/待补充”
-- 统一仅输出一个版本：Markdown 结构化结论，不附加 JSON 代码块
+- 咨询结论统一使用 Markdown，不附加 JSON 代码块。申请材料阶段可按要求另交已核商品清单 Excel 和交接 JSON 文件。
 - 每次输出必须包含免责声明与升级建议
 - 遇高风险、复杂争议或关键信息缺失时，明确建议咨询专业律师或备案商标代理机构
 - frontmatter 的 `author` 仅作署名元数据（CC BY-NC 署名要求），不得作为咨询入口或联系方式出现在输出中
@@ -94,17 +94,17 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 - 04 交付模板：`references/04-output-contract.md`
 - 05 商标说明撰写指南：`references/05-trademark-description-guide.md`
 - 审查指南索引：`references/trademark-examination-and-adjudication-guidelines/trademark-examination-and-adjudication-guidelines-index.md`
-- 尼斯分类索引：`references/nice-classification-v13-2026/nice-classification-v13-2026-index.md`
+- 2026 历史分类索引（仅供候选检索，须核官方适用依据）：`references/nice-classification-v13-2026/nice-classification-v13-2026-index.md`
 - 侵权判断标准：`references/laws-regulations/trademark-infringement-criteria.md`、`references/laws-regulations/trademark-infringement-criteria-interpretation-and-application.md`
 - **商品清单导入模板**：`templates/导入商品信息.xlsx`
 
-> 检索建议：涉及类别规划时，先按申请日选择适用版本；仅 2026 年申请以 `references/nice-classification-v13-2026/nice-classification-v13-2026-index.md` 为本地索引，其他时点按类别规划指南核对官方依据，涵盖对应 `class-XX.md` 的历史基线与官方变更；涉及审查规则时，先读 `references/trademark-examination-and-adjudication-guidelines/trademark-examination-and-adjudication-guidelines-index.md`，再按需读取对应 `chapter-XX.md`。35-45 类通常为服务类高频区间，优先按业务场景筛查。
+> 检索建议：涉及类别规划时，先按申请日选择适用版本；本地 `references/nice-classification-v13-2026/nice-classification-v13-2026-index.md` 及对应 `class-XX.md` 只供历史基线和候选检索，任何申请日均不得仅凭本地命中出件；按类别规划指南逐项核对适用官方依据及更新；涉及审查规则时，先读 `references/trademark-examination-and-adjudication-guidelines/trademark-examination-and-adjudication-guidelines-index.md`，再按需读取对应 `chapter-XX.md`。35-45 类通常为服务类高频区间，优先按业务场景筛查。
 
 维护指南和法规材料时，运行 `python3 scripts/check_legal_basis_integrity.py`。检查器按文档、相对文档的规范化目标路径和出现次数对照随附的 `references/known-missing-images.json`。既有缺失仅提示，新增缺失列为关注项，路径恢复与引用减少分列。只核对路径，不核验图片内容。
 
 ## 商品清单输出格式
 
-当需要输出可导入商标系统的商品清单时，使用 `templates/导入商品信息.xlsx` 模板生成 Excel 文件。
+当需要按官方模板准备商品清单时，使用 `templates/导入商品信息.xlsx` 模板生成 Excel 文件。
 
 ### 模板结构
 
@@ -235,7 +235,7 @@ echo '[{"类别":9,"类似群":"0901","商品名称":"计算机软件（已录�
 <用户确认的商标项目目录>/
 └── {YYYYMMDD}_{商标名}/
     ├── 申请方案.md          # 完整申请方案（含类别规划、风险分析）
-    ├── 商品清单.xlsx        # 可导入商标系统的商品清单
+    ├── 商品清单.xlsx        # 按模板生成的商品清单，导入结果待核
     ├── 商标说明.txt         # 商标说明文本
     └── notes.md            # 备注信息（可选）
 ```

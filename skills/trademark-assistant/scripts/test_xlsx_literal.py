@@ -56,6 +56,27 @@ class LiteralWorkbookTests(unittest.TestCase):
                 self.assertEqual(c.get('t'), 'inlineStr')
                 self.assertEqual(c.find('s:is/s:t', ns).text, '=1+1')
 
+    def test_success_warns_that_classification_and_import_are_unverified(self):
+        from openpyxl import load_workbook
+        # 有效格式不代表该类似群或名称真实存在。
+        items = [{'类别': 9, '类似群': '0999', '商品名称': '示例待核项目'}]
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'goods.xlsx'
+            result = self.run_cli(items, out)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for phrase in ('仅完成格式校验与写表', '未验证申请日适用的分类版本',
+                           '商品名称规范性', '实际类似群', '官方导入'):
+                self.assertIn(phrase, result.stderr)
+            ws = load_workbook(out).active
+            self.assertEqual(ws.max_column, 4)
+            self.assertEqual([c.value for c in ws[1]], ['序号', '商品类别', '类似群', '商品名称'])
+            self.assertEqual([c.value for c in ws[2]], [1, 9, '0999', '示例待核项目'])
+            before = out.read_bytes()
+            blocked = self.run_cli(items, out)
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertEqual(out.read_bytes(), before)
+            self.assertNotIn('[完成]', blocked.stderr)
+
     def test_overlength_name_fails_without_truncation_or_output(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / 'goods.xlsx'
