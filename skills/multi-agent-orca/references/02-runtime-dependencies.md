@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | 阅读 Skill / 手工规划 | 无 | 只读文档不需要安装工具 |
 | 生成 worker command | `bash` | `render-runtime-profile.sh` 只生成命令，不检查 backend CLI 是否存在 |
-| 创建本地 worker | `git`、`tmux`、`jq`、`bash`、`python3`、常见 Unix 工具 | `spawn-worker.sh` 需要创建 worktree、写 metadata、安装依赖权限 hook、启动 tmux |
+| 创建本地 worker | `git`、`tmux`、`jq`、`bash` 4+、`python3`、常见 Unix 工具 | `spawn-worker.sh` 需要创建 worktree、写 metadata、安装依赖权限 hook、启动 tmux |
 | 单 worker 等待 | `jq`、常见 Unix 工具；tmux 仅在读取 pane tail 时需要 | `wait-worker.sh` 主状态源是 `STATUS.json` |
 | 多 worker 监控 | `bash` 4+、`git`、`jq`、常见 Unix 工具；`tmux`、`gh`、`claude` 可选 | `pm-monitor.sh` 用关联数组，macOS 系统 `/bin/bash` 3.2 不够 |
 | worktree 总览 / 清理 | `git`；`jq` 推荐；`tmux` 可选 | 没有 `jq` 时只能显示有限 metadata |
@@ -41,13 +41,13 @@ codex --version
 opencode --version
 ```
 
-`pm-monitor.sh` 要求 bash 4+。在 macOS 上，如果默认 shell 仍调用系统 `/bin/bash` 3.2，应使用 Homebrew bash 运行：
+`orca-supervised-protocol.sh` 和 `pm-monitor.sh` 均要求 Bash 4+。派发前检查 `bash --version`，低于 4 时停止。macOS 系统 `/bin/bash` 3.2 无法解析协议函数。使用已安装的新版 Bash，例如：
 
 ```bash
 /opt/homebrew/bin/bash scripts/pm-monitor.sh ...
 ```
 
-或确保新版 bash 在 `PATH` 前面。
+派发时还要确保新版 Bash 在 `PATH` 前面，让子脚本通过 `#!/usr/bin/env bash` 选到同一版本。
 
 ## 3. Linux 安装参考（仅用户明确授权后）
 
