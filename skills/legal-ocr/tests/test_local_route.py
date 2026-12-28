@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -41,6 +43,17 @@ class LocalRouteTests(unittest.TestCase):
                 result = convert.main([str(source), "--backend", backend, "--no-archive"])
         route = finalize.call_args.kwargs["route"] if finalize.called else None
         return result, called, stderr.getvalue(), warnings_at_cloud_entry, route
+
+    def test_script_executable_entry_help(self):
+        script = Path(convert.__file__)
+        with tempfile.TemporaryDirectory() as tmp:
+            uv = Path(tmp) / "uv"
+            uv.write_text("#!/bin/sh\n[ \"$1\" = run ] && [ \"$2\" = --script ] || exit 90\nshift 2\nexec \"$PYTHON_FOR_TEST\" -sB \"$@\"\n")
+            uv.chmod(0o755)
+            env = {**os.environ, "PATH": tmp + os.pathsep + os.environ.get("PATH", ""), "PYTHON_FOR_TEST": sys.executable, "PYTHONNOUSERSITE": "1"}
+            result = subprocess.run([str(script), "--help"], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--backend", result.stdout)
 
     def test_auto_local_success_does_not_warn_or_enter_cloud(self):
         result, called, stderr, _, route = self.run_fixture("auto", rapid_fails=False)
