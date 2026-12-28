@@ -335,8 +335,8 @@
 <td>专业·Skill开发</td>
 <td style="word-break:break-word">法律 Skill 分层质量评测：消费 skill-lint 通用质量结论，再用三份测试材料、通用六维度、场景微调与律师 taste 评估法律产出并定位最小修复单元；按用途约定交付，并在评测包中将可用用途绑定到运行案例和实际产物</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.22</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a><br>源码 v0.8.22 待发布</td>
+<td style="text-align:center">v0.8.24</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a><br>源码 v0.8.24 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-skill-design-evaluation/">法律 Skill 对齐与评测</a></td></tr>
 <tr>
 <td><a href="skills/case-dashboard/"><strong>case-dashboard</strong></a></td>
