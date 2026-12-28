@@ -15,7 +15,7 @@ for (const engine of ['http', 'playwright']) {
   });
 
   test(engine + ' 正文可引用异常提示，忽略脚本内提示', () => {
-    const text = '报道引用“该内容已被发布者删除”，并解释页面为何显示“环境异常”。';
+    const text = '报道引用“该内容已被发布者删除”，并解释页面为何显示“环境异常，请稍后重试”。';
     const raw = page('<p>' + text + '</p>', '<script>var notice = "去验证";</script>');
     const article = parse(raw, text);
     assert.equal(article.content, text);
@@ -25,7 +25,8 @@ for (const engine of ['http', 'playwright']) {
   test(engine + ' 标题正常也拒绝纯错误提示', () => {
     for (const text of ['该内容已被发布者删除', '环境异常', '访问异常', '此内容无法查看',
       '当前环境异常，完成验证后即可继续访问。去验证', '环境异常，完成验证后即可继续访问。',
-      '参数错误', '去验证']) {
+      '参数错误', '去验证', '环境异常，请稍后重试', '当前环境异常，请稍后再试。',
+      '访问异常，请稍后重试！', '环境异常，请稍后再试', '访问异常，请刷新后重试']) {
       assert.throws(() => parse(page('<p>' + text + '</p>'), text), /异常页面/);
     }
     assert.throws(() => parse(page('该内容已被<span>发布者</span>删&nbsp;除'), '提示'), /异常页面/);

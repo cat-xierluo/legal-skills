@@ -138,7 +138,7 @@ function detectErrorPage(text, allowQuote = false) {
   if (!warning || !allowQuote) return warning;
   let rest = compact.replace(/^当前(?=环境异常|访问异常)/, '');
   for (const message of PAGE_WARNINGS) rest = rest.replaceAll(message, '');
-  rest = rest.replace(/(?:请)?完成验证后(?:即可|才能)?继续访问|微信公众平台|[，。！：、·…“”‘’,.!:]/g, '');
+  rest = rest.replace(/(?:请)?完成验证后(?:即可|才能)?继续访问|(?:请)?(?:稍后再?试|稍后重试|刷新后重试)|微信公众平台|[，。！：、·…“”‘’,.!:]/g, '');
   return rest ? null : warning;
 }
 
