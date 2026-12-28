@@ -887,10 +887,10 @@
 <tr>
 <td><a href="skills/skill-publish-sync/"><strong>skill-publish-sync</strong></a></td>
 <td>工具·发布</td>
-<td style="word-break:break-word">将本地 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台，支持智能忽略过滤、平台独立白名单、增量同步与发布记录</td>
+<td style="word-break:break-word">将本地 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台，支持按 Git 跟踪清单准备发布目录、平台独立白名单、增量同步与发布记录</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.7.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-publish-sync-1.7.2.zip">已发布 v1.7.2</a></td>
+<td style="text-align:center">v1.7.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-publish-sync-1.7.2.zip">已发布 v1.7.2</a><br>源码 v1.7.4 待发布</td>
 <td><a href="https://github.com/openclaw/clawhub/blob/main/docs/skill-format.md">ClawHub 要求 MIT-0</a>；所属套件：<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td></tr>
 <tr>
 <td><a href="skills/subtree-publish/"><strong>subtree-publish</strong></a></td>
