@@ -143,7 +143,7 @@ python scripts/sync.py --no-mirror      # 本次只存档，不自动镜像到�
 1. 从 `archive/index.json` 读取 `last_sync`，用 `dws minutes list all --start <last_sync>` 列出新增听记。跳过 `synced_uuids` 中的记录，同批的相同 uuid 只处理一次。
 2. 分页拉取逐字稿，获取成功后新建 `YYMMDD_标题` 目录。遇到同名目录或链接时另选带后缀的目录，保留旧稿。
 3. 写入 `transcript.md` 和 `meta.json`，核对正文和元数据中的 uuid。通过后将该条写入 `synced_uuids` 和 `uuid_to_dir`。
-4. 整批成功后才将最新听记的 `startTimeISO` 写入 `last_sync`。逐字稿为空、分页失败或文件不完整时，该条不登记。命令以退出码 1 结束，保留原同步时间和同批已成功的记录。排除故障后重跑即可重试。
+4. 整批成功后才将最新听记的 `startTimeISO` 写入 `last_sync`。列表记录缺少可识别的 uuid、格式异常，或逐字稿为空、分页失败、文件不完整时，该条不登记。命令以退出码 1 结束，保留原同步时间和同批已成功的记录。排除故障后重跑即可重试。
 
 旧索引中已误标为成功的记录仍会被跳过，需要单独核对。运行 `python3 scripts/test_sync.py` 可用模拟 dws 和临时存档进行离线回归。
 

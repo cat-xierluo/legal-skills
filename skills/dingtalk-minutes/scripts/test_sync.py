@@ -239,6 +239,38 @@ class SyncRegressionTest(unittest.TestCase):
 
     # ---- 用例 ----
 
+    def test_unidentifiable_items_preserve_watermark_and_retry(self):
+        old = "2026-12-01T09:00:00+08:00"
+        bad = {"title": "缺少标识", "startTimeISO": "2026-12-01T10:00:00+08:00"}
+        good = minutes_item("uuid-good", "正常听记", "2026-12-01T11:00:00+08:00")
+        responses = {kind: {"uuid-good": response} for kind, response in {
+            "transcription": transcription_ok(["合成正文"]),
+            "summary": simple_ok({}), "todos": simple_ok({}),
+            "keywords": simple_ok({}), "audio": simple_ok({}),
+        }.items()}
+        for mixed in (False, True):
+            with self.subTest(mixed=mixed):
+                archive = self.base / ("mixed" if mixed else "invalid")
+                archive.mkdir()
+                (archive / "index.json").write_text(json.dumps({"last_sync": old, "synced_uuids": [], "uuid_to_dir": {}}))
+                self.write_scenario([bad, good] if mixed else [bad], responses)
+                result = self.run_sync(archive_dir=archive)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("uuid", result.stderr)
+                index = self.read_index(archive)
+                self.assertEqual(index["last_sync"], old)
+                self.assertEqual(index["synced_uuids"], ["uuid-good"] if mixed else [])
+                if mixed:
+                    self.assertIn("合成正文", (archive / index["uuid_to_dir"]["uuid-good"] / "transcript.md").read_text())
+                repaired = dict(bad, uuid="uuid-repaired")
+                responses["transcription"]["uuid-repaired"] = transcription_ok(["修复后正文"])
+                for kind in ("summary", "todos", "keywords", "audio"):
+                    responses[kind]["uuid-repaired"] = simple_ok({})
+                self.write_scenario([repaired, good] if mixed else [repaired], responses)
+                retry = self.run_sync(archive_dir=archive)
+                self.assertEqual(retry.returncode, 0, retry.stdout + retry.stderr)
+                self.assertIn("uuid-repaired", self.read_index(archive)["synced_uuids"])
+
     def test_transcription_failure_is_not_registered_and_sibling_is_kept(self):
         item_a = minutes_item("uuid-aaaa", "合成听记甲", "2026-12-01T09:00:00+08:00")
         item_b = minutes_item("uuid-bbbb", "合成听记乙", "2026-12-01T10:00:00+08:00")

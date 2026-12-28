@@ -369,9 +369,11 @@ def main() -> int:
     new_uuids: List[Dict[str, Any]] = []
     max_time = last_sync
     seen_uuids: set = set()
+    invalid_items = 0
     for it in items:
-        if not isinstance(it, dict):
-            continue  # 畸形条目，跳过（不阻断整批）
+        if not isinstance(it, dict) or not isinstance(it.get("uuid"), str) or not it["uuid"].strip():
+            invalid_items += 1
+            continue
         uuid = it.get("uuid")
         start_iso = it.get("startTimeISO")
         # last_sync 取"本次列表里最新一条"的开始时间（含已同步条目）：
@@ -383,14 +385,17 @@ def main() -> int:
                     max_time = start_iso
             except Exception:
                 pass
-        if not isinstance(uuid, str) or not uuid.strip():
-            continue
         if uuid in synced or uuid in seen_uuids:
             continue  # 已同步 / 本批重复 uuid，跳过（同一条不写两次）
         seen_uuids.add(uuid)
         new_uuids.append(it)
 
+    if invalid_items:
+        print(f"⚠️ 列表中有 {invalid_items} 条记录缺少可识别的 uuid 或格式异常；last_sync 不推进，请检查后重试。", file=sys.stderr)
+
     if not new_uuids:
+        if invalid_items:
+            return 1
         if _DWS_FAILED:
             print(
                 "❌ dws 调用失败（见上方 [dws error]），本次结果不可信，"
@@ -411,7 +416,7 @@ def main() -> int:
 
     if args.list_new:
         print("(--list-new: 仅列出，未拉取逐字稿)")
-        return 0
+        return 1 if invalid_items or _DWS_FAILED else 0
 
     # 落盘
     if not args.dry_run:
@@ -573,7 +578,7 @@ def main() -> int:
         index["updated_at"] = datetime.now(timezone.utc).isoformat()
         index["synced_uuids"] = sorted(synced)
         index["uuid_to_dir"] = uuid_to_dir
-        if failed_uuids or _DWS_FAILED:
+        if failed_uuids or _DWS_FAILED or invalid_items:
             if _DWS_FAILED:
                 print(
                     "⚠️  本次有 dws 调用失败（见上方 [dws error]）。"
@@ -598,7 +603,7 @@ def main() -> int:
         else:
             print("ℹ️ --no-mirror：本次跳过自动镜像。")
 
-    return 0
+    return 1 if invalid_items or _DWS_FAILED else 0
 
 
 if __name__ == "__main__":
