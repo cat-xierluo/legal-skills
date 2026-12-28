@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-28 | 更新 | [git-workflow](skills/git-workflow/) | v1.29.0（源码） | Rust/Tauri 多工作树复用编译依赖，增加跨树程序核对与隔离示例。源码待发布。 |
 | 2026-12-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.13（源码） | 校正固定角色审计的退出码说明，区分首行格式错误、缺定位键和定位失效。源码待发布。 |
 | 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
 | 2026-12-27 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.8（源码） | 修复尖括号内含圆括号的引用路径被截断导致的缺失误报和恢复漏报。源码待发布。 |
@@ -827,9 +828,9 @@
 <td>工具·Git</td>
 <td style="word-break:break-word">Git 工作流安全助手，覆盖分支管理、长期集成分支、Monorepo 安全合并、PR、冲突处理、安全回退、分支清理、身份绑定 safe-push、提交身份自检/污染审计、worktree 前 3 查判读、主目录快照与常见事故恢复</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.27.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-workflow-1.27.3.zip">已发布 v1.27.3</a></td>
-<td>新增主目录仓外快照、摘要账本与采用门禁衔接；所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a>、<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td>
+<td style="text-align:center">v1.29.0（源码）</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-workflow-1.27.3.zip">已发布 v1.27.3</a><br>源码 v1.29.0 待发布</td>
+<td>新增 Rust/Tauri 多工作树编译指南和可选模板；所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a>、<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td>
 </tr>
 <tr>
 <td><a href="skills/cross-agent-coordination/"><strong>cross-agent-coordination</strong></a></td>
