@@ -141,8 +141,8 @@
 gh pr list --state merged --limit 50 --json number,title,author \
   --jq '.[] | "\(.number)\t\(.author.login)\t\(.title)"'
 
-# squash commit 里保留的 Co-Authored-By trailer
-git log <上个tag>..HEAD --format='%(trailers:key=Co-Authored-By)'
+# 沿用 SKILL.md 第 2 步确定的提交范围，首次无标签时为 HEAD
+git log --format='%(trailers:key=Co-Authored-By)' "${RELEASE_RANGE:?请先确定本次发布范围}" --
 ```
 
 ### 标注格式（行内必选，汇总节推荐，可叠加）

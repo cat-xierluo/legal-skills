@@ -77,8 +77,10 @@ relations:
 | 字段 | 作用 | 默认值 |
 |---|---|---|
 | `visual_role` | 决定语义类别与基础形状 | 无，必须声明 |
-| `epistemic_status` | 决定节点事实状态线型 | `confirmed` |
+| `epistemic_status` | 决定节点事实状态线型 | 旧规格省略时告警，按 `missing` 处理 |
 | `emphasis` | 决定描边粗细和字重 | `normal` |
+
+只有显式填写 `epistemic_status: confirmed` 才表示已核。旧规格省略该字段时，校验器提示具体节点，编译器写入 `epistemicStatus="missing"` 并使用灰色虚线。编译器保留原文和几何，交付前须按来源补明状态，仍待核的节点在文字中注明“待核”或“待补”。显式空值及非法值均报错。关系的 `status` 仍须独立填写。
 
 不得把诉讼地位当事实状态：`visual_role: defendant` 不自动产生虚线，`visual_role: plaintiff` 不自动产生粗边。只有显式 `epistemic_status: disputed` 才表示争议，只有显式 `emphasis: high` 才表示本图重点。
 

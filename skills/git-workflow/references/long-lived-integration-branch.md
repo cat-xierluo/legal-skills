@@ -77,7 +77,7 @@ bash "$git_workflow_dir/scripts/safe-push.sh" \
   --base "origin/$integration_branch" --remote origin --branch "$worker_branch" \
   --expected-name "$expected_name" --expected-email "$expected_email"
 verified_head=$(git rev-parse HEAD)
-python3 "$git_workflow_dir/scripts/safe-pr.py" create \
+python3 "$git_workflow_dir/scripts/safe-pr.py" --repo . create \
   --base "$integration_branch" --head "$worker_branch" --expected-head "$verified_head" \
   --title-file "$title_file" --body-file "$body_file"
 ```

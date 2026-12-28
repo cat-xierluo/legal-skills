@@ -9,12 +9,12 @@ MULTICA="/Applications/Multica.app/Contents/Resources/app.asar.unpacked/resource
 # → [{"id": "043a79ce-...", "name": "xierluo", "slug": "xierluo"}]
 
 # 1) 预览（plan）
-python scripts/sync_skills.py --manifest scripts/manifest.example.json \
+python3 scripts/sync_skills.py --manifest scripts/manifest.example.json \
   --mode plan --profile desktop-api.multica.ai \
   --workspace-id 043a79ce-69f5-464e-891b-3a7bbca344a4
 
 # 2) 初始化导入（update 同理）
-python scripts/sync_skills.py --mode init \
+python3 scripts/sync_skills.py --mode init \
   --profile desktop-api.multica.ai \
   --workspace-id 043a79ce-69f5-464e-891b-3a7bbca344a4
 ```
@@ -44,7 +44,7 @@ python scripts/sync_skills.py --mode init \
 2. 在本清单定位该条，取其 `url`（如 `.../skills/contract-copilot`）→ 这就是要改的源文件根目录。
 3. 直接编辑本地源文件（`SKILL.md` / `scripts/` / `references/` 等），走该 skill 正常的
    `DECISIONS.md` / `CHANGELOG.md` / git 提交流程。
-4. 改完重导：`python scripts/sync_skills.py --mode update --category <该skill分类>`（或指定单条）。
+4. 改完重导：`python3 scripts/sync_skills.py --mode update --category <该skill分类>`（或指定单条）。
    `overwrite` 会保留 skill ID 与 agent 绑定，仅刷新内容。
 
 **为什么不在 Multica 内直接改**：`skill get` 能取回文件、但服务端对 SKILL.md 是"保留文件名"
