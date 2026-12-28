@@ -45,9 +45,9 @@
 | 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
 | 2026-12-27 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.8（源码） | 修复尖括号内含圆括号的引用路径被截断导致的缺失误报和恢复漏报。源码待发布。 |
 | 2026-12-27 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.11（源码） | 首行过短或变短只提示回查，保留合法短答，逐块核对原话归属。源码待发布。 |
+| 2026-12-27 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.4（源码） | 文字检查可识别同一段内被 `bdi` 或 `cite` 拆开的固定引流短语。源码待发布。 |
 | 2026-12-26 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.3（源码） | 分别检查控制字符与字面反引用，发现残留时保留原件。源码待发布。 |
 | 2026-12-26 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.1（源码） | 统一四段问答正文，未答不建卡，另订选题单独交付并回指编号。源码待发布。 |
-| 2026-12-26 | 更新 | [judgment-analysis](skills/judgment-analysis/) | v2.0.1（源码） | 按报告版本和完整二级标题定位图示，找不到唯一位置时改由人工核对。源码待发布。 |
 
 </details>
 
@@ -630,8 +630,8 @@
 <td>工具·IP定位</td>
 <td style="word-break:break-word">为律师个人 IP 图文内容确定服务对象、核心问题、内容主线、平台角色、表达边界和账号主视角，维护定位快照。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-position-0.3.0.zip">已发布 v0.3.0</a></td>
+<td style="text-align:center">v0.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-position-0.3.0.zip">已发布 v0.3.0</a><br>源码 v0.4.1 待发布</td>
 <td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
@@ -639,8 +639,8 @@
 <td>工具·内容规划</td>
 <td style="word-break:break-word">把主题与素材放在同一轮判断，登记来源、公开性、脱敏状态和时效，生成 v2 内容 brief 与规划看板。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-planner-0.3.1.zip">已发布 v0.3.1</a></td>
+<td style="text-align:center">v0.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-planner-0.3.1.zip">已发布 v0.3.1</a><br>源码 v0.4.1 待发布</td>
 <td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
@@ -657,8 +657,8 @@
 <td>工具·卡片渲染</td>
 <td style="word-break:break-word">把已审定卡片方案渲染为单文件 HTML、3:4 或 9:16 竖屏 PNG、渲染 manifest 与视觉质检报告。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.7.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a></td>
+<td style="text-align:center">v0.7.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a><br>源码 v0.7.4 待发布</td>
 <td>需要本机 Chrome / Chromium / Edge；所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
@@ -666,8 +666,8 @@
 <td>工具·知识回流</td>
 <td style="word-break:break-word">发布后把内容拆回选题、观点、问答、案例、表达五类卡，登记退役状态，生成下一轮选题线索与定位复盘信号。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.2.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-reflux-0.2.0.zip">已发布 v0.2.0</a></td>
+<td style="text-align:center">v0.2.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-reflux-0.2.0.zip">已发布 v0.2.0</a><br>源码 v0.2.2 待发布</td>
 <td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 </tbody>
