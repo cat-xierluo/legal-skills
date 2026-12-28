@@ -2,9 +2,10 @@
 """
 Format legal case compilation files according to legal-text-format skill rules.
 """
+import os
 import re
 import sys
-import os
+import tempfile
 
 
 # Conservative suffix grammar: unknown lines remain part of the case. In
@@ -256,6 +257,31 @@ def format_text(text, court_name, source_url, title, keep_from_marker=None):
     return output
 
 
+def _write_new_output(output_file, formatted):
+    """Publish a complete file only if the output name is still free."""
+    directory = os.path.dirname(output_file) or '.'
+    os.makedirs(directory, exist_ok=True)
+    temp = tempfile.NamedTemporaryFile(
+        mode='w', encoding='utf-8', dir=directory, prefix='.format-', delete=False,
+    )
+    try:
+        with temp:
+            temp.write(formatted)
+            temp.flush()
+            os.fsync(temp.fileno())
+        # link creates a new directory entry or fails, even for dangling
+        # symlinks and names claimed by another writer during formatting.
+        os.link(temp.name, output_file)
+    finally:
+        # Cleanup cannot undo publication or change the original write error.
+        try:
+            os.unlink(temp.name)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            print(f"警告：临时稿清理失败，请核对 {temp.name}：{exc}", file=sys.stderr)
+
+
 if __name__ == '__main__':
     if len(sys.argv) < 6:
         print("Usage: format_legal_cases.py <input_file> <output_file> <court_name> <source_url> <title>")
@@ -276,10 +302,11 @@ if __name__ == '__main__':
 
     formatted = format_text(body, court_name, source_url, title)
     
-    output_dir = os.path.dirname(output_file)
-    if output_dir:
-        os.makedirs(output_dir, exist_ok=True)
-    with open(output_file, 'w', encoding='utf-8') as f:
-        f.write(formatted)
+    try:
+        _write_new_output(output_file, formatted)
+    except FileExistsError:
+        sys.exit("输出路径已存在，请保留原件并指定新的输出文件名。")
+    except OSError as exc:
+        sys.exit(f"保存失败，请检查目录权限和硬链接支持情况：{exc}")
     
     print(f"Formatted: {output_file}")

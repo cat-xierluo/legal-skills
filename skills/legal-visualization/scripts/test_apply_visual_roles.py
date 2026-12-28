@@ -88,6 +88,49 @@ class ApplyVisualRolesTest(unittest.TestCase):
         self.assertEqual(cell(tree, "a").get("visualRole"), "plaintiff")
         self.assertEqual(cell(tree, "b").get("epistemicStatus"), "disputed")
 
+    def test_omitted_node_status_is_pending_and_independent_of_edge(self) -> None:
+        tree = make_tree()
+        spec = make_spec()
+        spec["relations"][0]["status"] = "confirmed"
+        compile_tree(tree, spec)
+        node = cell(tree, "a")
+        label = node.get("value")
+        before = geometry_snapshot(tree.getroot())
+        del spec["entities"][0]["epistemic_status"]
+        report = compile_tree(tree, spec)
+        self.assertEqual(node.get("epistemicStatus"), "missing")
+        self.assertEqual(parse_style(node.get("style"))["dashed"], "1")
+        self.assertEqual(node.get("value"), label)
+        self.assertEqual(geometry_snapshot(tree.getroot()), before)
+        self.assertEqual(report["changes"][0]["status"], "missing")
+        self.assertIn("epistemic_status_missing", {f["code"] for f in report["vizspec_findings"]})
+        edge = cell(tree, "e1")
+        self.assertEqual(edge.get("relationStatus"), "confirmed")
+        self.assertEqual(parse_style(edge.get("style"))["dashed"], "0")
+
+    def test_explicit_node_statuses_compile_without_default_warning(self) -> None:
+        tree = make_tree()
+        spec = make_spec()
+        for status in ("missing", "asserted", "inferred", "disputed", "confirmed"):
+            with self.subTest(status=status):
+                spec["entities"][0]["epistemic_status"] = status
+                report = compile_tree(tree, spec)
+                node = cell(tree, "a")
+                self.assertEqual(node.get("epistemicStatus"), status)
+                self.assertEqual(parse_style(node.get("style")).get("dashed") == "1", status != "confirmed")
+                self.assertFalse([f for f in report["vizspec_findings"] if f["severity"] == "warning"])
+
+    def test_invalid_status_blocks_before_modifying_xml(self) -> None:
+        for host, key in (("entities", "epistemic_status"), ("relations", "status")):
+            with self.subTest(host=host):
+                spec = make_spec()
+                spec[host][0][key] = []
+                tree = make_tree()
+                before = ET.tostring(tree.getroot())
+                with self.assertRaises(CompileError):
+                    compile_tree(tree, spec)
+                self.assertEqual(ET.tostring(tree.getroot()), before)
+
     def test_defendant_role_does_not_implicitly_mean_disputed(self) -> None:
         tree = make_tree()
         spec = make_spec()

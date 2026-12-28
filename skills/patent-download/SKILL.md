@@ -1,7 +1,7 @@
 ---
 name: patent-download
 description: 专利 PDF 批量下载工具。当用户需要下载专利全文 PDF、查询专利信息、批量导出专利文件时使用。支持多平台（Google Patents 优先），自动处理申请号和公告号格式。
-version: "2.7.1"
+version: "2.7.2"
 license: MIT
 author: 杨卫薪律师（微信 ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -40,7 +40,7 @@ python cli.py --list
 python cli.py google CN223081266U
 python cli.py google 202421964517.8      # 申请号自动匹配
 
-# 仅查询专利信息，不下载
+# 仅查询专利信息，不下载 PDF。查询和下载均需 patent-downloader
 python cli.py google CN223081266U --info
 
 # 度衍浏览器自动化（账号自动从环境变量读取）
@@ -87,37 +87,34 @@ python platforms/uyanip.py 2024214535561
 
 ### 开箱即用（无需安装）
 
-- **Google Patents 信息查询**：`python cli.py google <号> --info` 仅用标准库，零依赖
-- **凭证自检**：`python cli.py --list`、`python platforms/_creds.py` 零依赖
+- 查看支持的平台：`python cli.py --list` 仅用标准库。
+- **凭证自检**：`python platforms/_creds.py` 零依赖
 - 缺少下述可选依赖时，脚本会打印清晰提示并退出，不会抛晦涩的 `ImportError`
 
 ### 需安装依赖
 
-首次下载前按所用通道安装（统一命令：`pip install -r scripts/requirements.txt`）：
+首次查询或下载前，在运行脚本的 Python 环境中按所用通道手动安装依赖。
 
 | 通道 | 依赖 | 安装命令 |
 |------|------|----------|
-| Google Patents 下载（推荐） | `patent-downloader` | `pip install patent-downloader` |
+| Google Patents 信息查询（`--info`）和下载 | `patent-downloader` | `python3 -m pip install patent-downloader` |
 | 度衍/粤港澳/PSS 浏览器自动化 | `playwright` + 浏览器 | `pip install playwright && playwright install chromium` |
 | PatentStar/epub API 等 | `requests` | `pip install requests` |
 
-一条命令装全部：`pip install -r scripts/requirements.txt`。
+也可以在 Skill 根目录执行 `python3 -m pip install -r scripts/requirements.txt` 安装全部 Python 包。需要浏览器时另行执行 `python3 -m playwright install chromium`。
 
 ## 所需权限与安全说明
 
 本技能会执行本地脚本完成专利下载，涉及以下能力边界，请在使用前知悉：
 
-### 运行时自动安装依赖（请留意）
+### 手动安装与退出状态
 
-- `scripts/patent-download.sh` 包装脚本在缺少依赖时会**自动执行 `pip install` 与 `playwright install chromium`**：
-  - 首个参数为 `google` 时，若未装 `patent-downloader` 会自动 `pip install patent-downloader`；
-  - 其他参数走老版路径时，若未装 `playwright` 会自动 `pip install -r requirements.txt` 并下载 Chromium 浏览器二进制。
-- 该自动安装**没有固定版本（unpinned）**，会从网络拉取最新包，存在供应链风险。请知悉：自动安装前建议人工审查 `scripts/requirements.txt`，或改为手动安装（`pip install -r scripts/requirements.txt`）。
-- 直接调用 `python cli.py <平台> <专利号>` 不会触发自动安装，缺依赖时只会打印清晰提示并退出。
+- `scripts/patent-download.sh` 只转发调用和退出状态，不会自动安装 Python 包或浏览器。依赖未固定版本，安装前请核对所需通道及 `scripts/requirements.txt`。
+- Google Patents 查询缺少依赖、未查到结果或查询异常时返回非零状态。统一入口和包装脚本会继续处理同批其余号码，全部成功才返回 0。直接调用 `python platforms/google_patents.py <号> --info` 遵循相同的单项规则。
 
 ### 网络访问
 
-- 按用户指定的专利号向外部平台发起网络请求下载专利全文/PDF：Google Patents（API）、度衍、粤港澳、PSS、PatentStar、CNIPA epub 等。请求对象由用户输入的专利号决定，不会上传本地文档内容。
+- `--info` 查询需要联网访问 Google Patents，不下载 PDF。下载时按指定专利号向 Google Patents、度衍、粤港澳、PSS、PatentStar、CNIPA epub 等平台发起请求，不会上传本地文档内容。
 - 使用 `requests` / `patent-downloader` / `playwright`（浏览器自动化）等依赖完成下载。
 
 ### 凭证访问

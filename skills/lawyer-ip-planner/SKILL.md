@@ -3,7 +3,7 @@ name: lawyer-ip-planner
 description: 律师IP图文 Skill 套件的 Planner 节点。应在当前项目的 lawyer-ip-position 已提供定位快照后，把主题与素材放在同一轮判断中，生成 content_brief.md、素材边界和内容计划，并维护项目级 lawyer-ip/state/planning-board.yaml。不要用于读取其他套件状态、定位诊断、直接成稿、人工复核、渲染、发布或自动回流。
 license: CC-BY-NC
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -27,6 +27,8 @@ metadata:
 
 可用 `python3 scripts/lawyer_ip_state.py --project <项目> init-board` 初始化 board；先在 board 中填写 `project` 标识，再用 `python3 scripts/lawyer_ip_state.py --project <项目> upsert-plan --job-id <id> --plan-file <计划片段.yaml>` 追加计划。计划文件使用仅含一条计划的 YAML 列表，条目的 `content_job_id` 须与 `--job-id` 一致。
 
+未就绪计划可只登记编号。只要携带 `position_snapshot`，就须填写本项目的 `source` 和 `project`。路径可用项目根相对路径 `lawyer-ip/state/position.yaml` 或对应绝对路径。脚本只读取当前项目的定位文件，核对项目归属和已填的版本、立场。写入时不接受通过符号链接转接的状态目录、看板、锁或定位文件。
+
 ## 输入
 
 - 必需：当前项目的 Position 状态路径（`<项目>/lawyer-ip/state/position.yaml`）与 `position_snapshot`；以及主题、问题、材料或它们的组合。对外内容还须有律师已确认的项目级 `publisher_profile`。
@@ -40,7 +42,7 @@ metadata:
 2. **建立内容计划**：生成 `content_job_id`，先检查当前项目 board 中是否重复；识别输入是主题驱动、材料驱动或混合输入，并判断单条、组稿或系列。
 3. **同时筛选主题与素材**：每项素材登记来源、跟包强度、公开性、脱敏状态和时效；同时确定 `main_task`、`suggested_angle`、`platform` 和 `must_avoid`。
 4. **处理缺口**：素材不足、来源不明或公开性不清时写入 `material_gaps`；下游 Draft 不得自行补写。
-5. **落盘并交接**：更新 `<项目>/lawyer-ip/state/planning-board.yaml`，使用原子写入；将已确认 `publisher_profile` 原样写入 v2 `content_brief.md`，`position_snapshot.source` 指向当前项目状态文件并记录 `project` 标识，再交给 `lawyer-ip-draft`；并不替律师完成复核或发布确认。
+5. **落盘并交接**。追加就绪计划时，用 `status: planning_ready` 和简报的完整快照执行 `upsert-plan`。按[快照核对规则](references/content-brief-contract.md#七项目状态路径)核对来源、项目、版本、受众和立场。缺项或编号冲突时停止交接，核对原记录，不覆盖。交接前复核简报与看板快照一致，将已确认的 `publisher_profile` 原样带入 v2 `content_brief.md`。看板写入成功不代表律师复核或发布批准。
 
 ## 硬约束
 
