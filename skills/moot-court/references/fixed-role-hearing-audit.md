@@ -10,7 +10,11 @@ python3 -B scripts/audit_fixed_role_hearing.py \
   --output /absolute/new-report.json
 ```
 
-`--trace` 按实际发生顺序重复提供，`trace_index` 从 1 开始，`trace_line` 是该文件中 Agent function span **起始**行的 1 基行号。同一文件内容不得重复输入，同一原生 traceId 的重叠归档也不得混入。每个文件须有完整成功边界及已完成 span；中断、错误边界、截断或无法归属时结果为 `NOT_VERIFIED`。`--expected-root-session` 须由归档之外独立取得并与每个 Agent descriptor 逐项比对；缺失或不一致只记`NOT_VERIFIED`。中断运行不能通过拼接或补写旧日志伪装为完整证据。
+`--trace` 按实际发生顺序重复提供，`trace_index` 从 1 开始，`trace_line` 是该文件中 Agent function span **起始**行的 1 基行号。同一文件内容不得重复输入，同一原生 traceId 的重叠归档也不得混入。每个文件须有完整成功边界及已完成的 span。`--expected-root-session` 须由归档之外独立取得并与每个 Agent descriptor 逐项比对，缺失或不一致记 `NOT_VERIFIED`。中断运行不能通过拼接或补写旧日志伪装为完整证据。
+
+先检查每份 trace 的首行。首行经 `load` 解析后须为对象，`type` 须为 `trace_start`，`trace` 须为对象。任一条件不符（如首行的 `type` 为 `trace_end`）即以 2 `INPUT_ERROR`（`invalid_trace_boundary`）停止，尚未解析整份 trace。
+
+后续解析整份 trace 时，若 `parse_trace` 抛出 `AuditError`，代码 1 仍记为 1 `VIOLATION`，其他代码转为 3 `NOT_VERIFIED`（`trace_incomplete_or_invalid`）。
 
 ## 输入约定
 
@@ -36,4 +40,11 @@ python3 -B scripts/audit_fixed_role_hearing.py \
 
 每个正式 speech 在 `drafts` 中恰有一项，位置指向生成该稿的角色 Agent 调用；原生返回允许整体包在唯一 JSON 代码围栏中，审计仅去除该外围栏，其余不得规范化。原生完整 JSON、draft JSON 和 speech payload 必须作为 JSON 对象完全相等，字符串及 citations 保持原样。每个双方稿的每次审查均登记到 `reviews`，包括 RETURN；draft 路径指向送审时的原始 JSON 文件，SHA-256 为该文件原始字节的完整小写摘要。审核调用必须发生在角色产出同一 JSON 之后；法官的原生最终返回可为裸 JSON 或唯一 JSON 围栏，解析后须为含 `"verdict":"ACCEPT"` 或 `"RETURN"` 的对象，与索引一致，其完整原生文本须逐字包含于回执文件。法官 prompt 必须逐字包含紧凑 JSON 对象 `{"review_request":{"turn_id":"…","role":"…","draft_sha256":"…"},"body":"…","citations":["…"]}`；该对象由送审 draft 原字段序列化而来，因此同时绑定完整正文、citations 顺序与内容。原生 trace 中带该标记的调用必须与索引一一对应，漏登记即拒绝。归档中每一条观察到的 Agent 调用都必须归入正式稿、审查或 `auxiliary_calls` 三者之一，未归类调用一律拒绝；`auxiliary_calls` 记录庭前准备、续接验证与支持任务等非发言调用，其 purpose 为自述标签，审计只证明覆盖完整，不证明标签诚实。每个双方正式发言必须恰有一个 ACCEPT，且其原稿、文件摘要与正式 draft 一致；法官发言无需递归审查。索引不得包含示例结构以外的未知字段。回执属于调用证据，不是正式事件。
 
-退出码：0 `OBSERVED_PASS`；1 `VIOLATION`（如摘要送审、字符差异、错绑、缺少接受记录）；2 `INPUT_ERROR`（输入格式、路径或输出不可用）；3 `NOT_VERIFIED`（如边界错误、截断、缺失 trace 定位或历史索引）。证据来自归档文件本身，摘要不是签名，不证明其来源可信。旧运行缺少新索引时保留原件，不补造索引来改写历史结论。
+## 退出码
+
+- 0 `OBSERVED_PASS`　可观察项全部通过。
+- 1 `VIOLATION`　可核对的记录违反约定，如摘要送审、字符差异、错绑或缺少接受记录。
+- 2 `INPUT_ERROR`　输入格式有误（如首行类型不符）、路径无效或输出不可用。回执索引中，`drafts`、`reviews` 或 `auxiliary_calls` 的条目缺少 `trace_index` 或 `trace_line` 键时，字段检查即失败，尚未查找该次调用。
+- 3 `NOT_VERIFIED`　如整份回执索引缺失、Agent 载荷标记为截断。两个定位键齐全且已进入 `locate` 时，任一值不是正整数（如 `null`），或两值未指向可回查的调用起始行，均记 3（`trace_location_unverified`）。
+
+证据来自归档文件本身，摘要不是签名，不证明其来源可信。复核时保留原件和旧报退出码，另记缺项及无法核实的内容。仅缺回执摘要时，不能推定回执文件或整份索引缺失。不得回写旧报或补造索引、回执等证据。
