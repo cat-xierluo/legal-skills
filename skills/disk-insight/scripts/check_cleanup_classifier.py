@@ -46,15 +46,52 @@ class CleanupClassifierChecks(unittest.TestCase):
             "comparisons": comparisons,
         }
 
-    def _run(self, report):
+    def _run(self, report, error=None):
         report_path = self.base / "report.json"
         report_path.write_text(json.dumps(report), encoding="utf-8")
         out = self.base / "out.json"
         proc = subprocess.run(
-            [sys.executable, str(SCRIPT), "--report", str(report_path), "--out", str(out)],
+            [sys.executable, "-IBS", str(SCRIPT), "--report", str(report_path), "--out", str(out)],
             capture_output=True, text=True, timeout=20)
+        if error:
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn("证据不足", proc.stderr)
+            self.assertIn(error, proc.stderr)
+            self.assertFalse(out.exists())
+            return
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return json.loads(out.read_text())
+
+    def test_rejects_diff_and_missing_report_fields(self):
+        self._run({"kind": "scan-diff", "rows": [{"path": "/app", "delta_bytes": 2 * GIB}]}, "scan-diff")
+        self._run({"comparisons": []}, "measurements")
+        self._run({"measurements": [], "comparisons": []}, "measurements")
+        self._run({"measurements": [{}]}, "comparisons")
+
+    def test_rejects_missing_and_invalid_snapshots(self):
+        path = self.base / "missing.json"
+        self._run({"measurements": [{}], "comparisons": []}, "snapshot")
+        report = self._report({"app": path}, [])
+        self._run(report, "snapshot")
+        for content in ("{", "{}", '{"results":[{"status":"complete"}]}'):
+            path.write_text(content, encoding="utf-8")
+            self._run(report, "snapshot")
+
+    def test_rejects_incomplete_comparisons(self):
+        snapshot = self._snapshot("app", [{"path": "/app", "allocated_bytes": GIB}])
+        for diff in ({}, {"status": "COMPARABLE"}, {"status": "COMPARABLE", "top_growth": [{}]}):
+            self._run(self._report({"app": snapshot}, [diff]), "top_growth" if diff else "status")
+
+    def test_empty_comparable_window_is_distinct_from_no_history(self):
+        snapshot = self._snapshot("app", [{"path": "/app", "allocated_bytes": GIB}])
+        for comparisons in ([], [{"status": "INCOMPARABLE"}]):
+            result = self._run(self._report({"app": snapshot}, comparisons))
+            self.assertEqual(result["growth_status"], "INSUFFICIENT_EVIDENCE")
+            self.assertTrue(any("证据不足" in note for note in result["notes"]))
+            self.assertTrue(result["occupancy_ranking"])
+        result = self._run(self._report({"app": snapshot}, [{"status": "COMPARABLE", "top_growth": []}]))
+        self.assertEqual(result["growth_status"], "COMPARABLE")
+        self.assertEqual(result["growth_ranking"], [])
 
     def test_occupancy_and_growth_are_reported_separately(self):
         snapshots = {
@@ -78,6 +115,7 @@ class CleanupClassifierChecks(unittest.TestCase):
         self.assertIn("unclassified", classes)
         # 父子路径不叠加：缓存根 3GiB 与其子目录 2GiB 只计最深的一层 2GiB。
         self.assertEqual(classes["cache-root"]["total_bytes"], 2 * GIB)
+        self.assertEqual(result["growth_status"], "COMPARABLE")
         self.assertEqual(result["growth_ranking"][0]["delta_bytes"], 2 * GIB)
         self.assertEqual(result["reclaimable_occupancy_gib"], 2.0)
 

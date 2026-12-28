@@ -8,7 +8,7 @@
 #   日期接受 "YYYY-MM-DD" 或含时分的 ISO;结束缺省 = 起始次日 00:00(单日窗口)。
 #   日历名传 ALL 时遍历所有日历(含共享/订阅日历),每行输出带日历名。
 #   输出每行: uid<TAB>日历<TAB>开始<TAB>结束<TAB>标题<TAB>地点<TAB>备注(截断120字,换行换空格)
-#   无匹配 → 空输出;日历不存在 → 空输出+stderr 警告,退出码 0(查重语义下"没有"不算错)。
+#   查询成功但无匹配 → 空输出。指定日历缺失、重名或查询失败 → 非零退出，停止查重。
 set -euo pipefail
 
 CAL="${1:?用法: find_event.sh <日历名|ALL> <起始日期> [结束日期] [标题关键词]}"
@@ -36,13 +36,9 @@ print(*(parts(sd) + parts(ed)))
 PY
 )
 
-esc() { printf '%s' "$1" | sed 's/"/\\"/g'; }
-C_E=$(esc "$CAL"); K_E=$(esc "$KW")
-
-/usr/bin/osascript <<APPLESCRIPT 2>&1
-on run
-  set calName to "$C_E"
-  set kw to "$K_E"
+/usr/bin/osascript - "$CAL" "$KW" <<APPLESCRIPT
+on run argv
+  set {calName, kw} to argv
 
   -- AppleScript 设日期组件要按顺序:先 day=1 再 year/month/day，避免月份溢出
   set winStart to current date
@@ -68,12 +64,11 @@ on run
     if calName is "ALL" then
       set calList to every calendar
     else
-      try
-        set calList to {(first calendar whose name is calName)}
-      on error
-        log "警告: 找不到日历「" & calName & "」"
-        return ""
-      end try
+      set calList to (every calendar whose name is calName)
+      if (count of calList) is not 1 then error "CALENDAR_NOT_UNIQUE_OR_MISSING"
+      considering case
+        if (name of item 1 of calList) is not calName then error "CALENDAR_NAME_MISMATCH"
+      end considering
     end if
 
     set outLines to {}

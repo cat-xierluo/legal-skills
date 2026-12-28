@@ -694,8 +694,8 @@
 <td>工具·日程</td>
 <td style="word-break:break-word">把自然语言(机票/高铁/开庭/会议/截止/聚会等)或票据截图，自动变成苹果日历事件 + 按事件类型智能提前的提醒事项；仅 macOS，经 iCloud 同步到 iPhone/iPad</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.2.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/apple-smart-schedule-0.2.0.zip">已发布 v0.2.0</a></td>
+<td style="text-align:center">v0.2.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/apple-smart-schedule-0.2.0.zip">已发布 v0.2.0</a><br>源码 v0.2.1 待发布</td>
 <td>仅 macOS</td>
 </tr>
 <tr>
@@ -712,8 +712,8 @@
 <td>工具·AI效能</td>
 <td style="word-break:break-word">基于 Magpie 配置并优化 AI 工作效能：完整命令参考、供应商与订阅接入、额度窗口读数、路由治理、跨设备同步方案、Token 消耗与限流诊断，并关联任务产物和验收比较效果；本机配置与运行证据留在私有层</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.8.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/magpie-optimizer-1.8.3.zip">已发布 v1.8.3</a></td>
+<td style="text-align:center">v1.8.6</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/magpie-optimizer-1.8.3.zip">已发布 v1.8.3</a><br>源码 v1.8.6 待发布</td>
 <td>配置与证据留私有层，巡检只读，生产变更按授权执行</td>
 </tr>
 <tr>
@@ -862,8 +862,8 @@
 <td>工具·Star管理</td>
 <td style="word-break:break-word">GitHub Star 项目管理工具，从内容自动发现并 Star 项目，同步追踪已 Star 项目更新，生成可视化 Dashboard，支持分类管理和标签系统</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.18.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/github-star-manager-0.18.0.zip">已发布 v0.18.0</a></td>
+<td style="text-align:center">v0.18.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/github-star-manager-0.18.0.zip">已发布 v0.18.0</a><br>源码 v0.18.1 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -915,8 +915,8 @@
 <td>工具·空间研判</td>
 <td style="word-break:break-word">默认自动发现 Fathom 历史并输出 APFS 容量变化，无历史才独立定向采集；分析模型、Agent 会话、工作树与可视化产物并给出保留建议</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/disk-insight-1.2.1.zip">已发布 v1.2.1</a></td>
+<td style="text-align:center">v1.2.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/disk-insight-1.2.1.zip">已发布 v1.2.1</a><br>源码 v1.2.2 待发布</td>
 <td></td>
 </tr>
 <tr>

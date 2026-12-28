@@ -3,7 +3,7 @@ name: disk-insight
 description: 分析 macOS 磁盘占用和近期增长，重点识别大模型、Agent 会话、工作树、依赖缓存及可视化产物；默认自动发现并只读复用本地 Fathom 历史，同时输出 APFS 容量变化，无历史时独立定向采集。用于“空间不够”“最近什么膨胀了”“哪些 AI 产物该保留或调整”。不执行自动清理。
 license: MIT
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
   homepage: https://github.com/cat-xierluo/legal-skills
   author: 杨卫薪律师（微信ywxlaw）
 ---
@@ -53,7 +53,7 @@ metadata:
    python3 "SKILL_DIR/scripts/cleanup_classifier.py" --report "/私有输出目录/report.json" --output "/私有输出目录/cleanup.json"
    ```
 
-   输入需是含 `measurements`（每项带 `snapshot` 路径）与 `comparisons` 的报告 JSON。输出同时给 `growth_ranking`（本轮可比增量）与 `occupancy_ranking`（当前存量分类），并汇总 `reclaimable_occupancy_gib` 与 `keep_occupancy_gib`。
+   输入需是汇总报告 JSON，含非空 `measurements`（每项带可读的 `snapshot` 快照路径）与 `comparisons` 数组。仅 `status=COMPARABLE` 项的 `top_growth`（每行含 `path` 和整数 `delta_bytes`）参与增长排行。直接传 `compare` 的 `scan-diff`、缺字段或缺快照时停止。无可比历史时传 `comparisons: []`，仍可看存量，`growth_status=INSUFFICIENT_EVIDENCE` 表示无法判断增长。输出同时给 `growth_ranking`（本轮可比增量）与 `occupancy_ranking`（当前存量分类），并汇总 `reclaimable_occupancy_gib` 与 `keep_occupancy_gib`。
 
    关键口径：增量只说明“哪里在膨胀”，存量才说明“哪里堆着可清理的东西”；只看增量会漏掉早就堆积、本轮没有变化的可清理内容。APFS clone 与共享 extent 会让目录体积远大于真实物理占用，判断真实占用以 `df` 前后差值为准。
 
