@@ -258,8 +258,8 @@
 <td>通用·文书</td>
 <td style="word-break:break-word">将法律文本（法律条文或法律案例）转换为规范的 Markdown 格式，采用 archive 归档结构存储。推荐与 <a href="skills/wechat-article-fetch/"><strong>wechat-article-fetch</strong></a> 配合使用实现完整工作流</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.2.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-text-format-1.2.3.zip">已发布 v1.2.3</a></td>
+<td style="text-align:center">v1.2.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-text-format-1.2.3.zip">已发布 v1.2.3</a><br>源码 v1.2.5 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a></td>
 </tr>
 <tr>
