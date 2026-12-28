@@ -2,7 +2,7 @@
 name: judgment-analysis
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.0.0"
+version: "2.0.1"
 license: CC-BY-NC
 description: 判决书深度分析。本技能应在用户需要读懂一份判决书、拆解法院事实认定与裁判理由、解释判决主文或提炼文内疑点时使用。不要用于起诉状与证据初评、庭审笔录复盘、多材料综合研判或完整上诉再审决策；这些任务使用 legal-case-analysis。
 ---
@@ -61,7 +61,7 @@ description: 判决书深度分析。本技能应在用户需要读懂一份判�
 
 - [客户解读](templates/template-client.md)：通俗解释判决结果和理由，保留不确定性。
 - [待核研究问题](templates/template-research.md)：列出文内疑点及检索命题，不冒充已经完成检索。
-- [可视化](references/visualization.md)：仅在有助理解时使用，不为凑图补信息。
+- [可视化](references/visualization.md)仅在有助理解时使用。按报告版本和完整二级标题定位，找不到唯一位置时保留文字并提示人工核对，不为凑图补信息。
 
 对外内容隐去无关的身份证号、银行账号与私密联系方式；公开教学/演示按用户用途去标识化。涉及真实个案救济或对外交付的内容保留律师复核提示。
 
