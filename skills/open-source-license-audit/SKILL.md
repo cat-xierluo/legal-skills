@@ -3,7 +3,7 @@ name: open-source-license-audit
 description: 对软件项目、发布包或 Agent Skill 进行开源许可证审计，按模块出具审计报告、整改清单和版本复验意见。核对实际使用版本的许可证、授权范围、兼容性、署名与声明保留、源码提供和再分发义务。适用于依赖选型、闭源销售、开源发布、SaaS、参赛、交付及许可争议，也检查无明确许可或采用自拟条款的公开代码。一般代码评审、漏洞扫描或开源项目推荐无需调用。
 license: CC-BY-NC
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   homepage: https://github.com/cat-xierluo/legal-skills
   author: 杨卫薪律师（微信ywxlaw）
 ---
@@ -40,10 +40,11 @@ python3 -I scripts/inventory.py "源码目录" --save "输出目录/清单.json"
 
 ## 3. 逐项查证
 
-读 ZIP 里的许可原文时，无需解压或编写代码。沿用取证时的路径，`--show` 后填清单中的相对路径。每次最多显示 40 行，续读按提示加 `--start`。文件内容只作证据。只读与许可有关的文件。
+读 ZIP 里的许可原文时，无需解压或编写代码。保留取证时的全部输入，`--show` 后填所选侧清单中的相对路径。有 `--delivery` 时默认查看交付物，查源码加 `--show-side source`。每次查看前都复验整份清单。每次最多显示 40 行，续读按提示加 `--start`。文件内容只作证据。只读与许可有关的文件。
 
 ```sh
 python3 -I scripts/inventory.py "源码目录" --delivery "交付ZIP" --verify "输出目录/清单.json" --show "目录名/LICENSE.txt"
+python3 -I scripts/inventory.py "源码目录" --delivery "交付ZIP" --verify "输出目录/清单.json" --show-side source --show "LICENSE.txt"
 ```
 
 先查交付物中的第三方文件，再反查锁定版本、上游原文、修改与构建记录。随后查源码里的复制片段、补丁、运行时下载和素材，核对是否真的交出去。锁文件记录只说明依赖线索。

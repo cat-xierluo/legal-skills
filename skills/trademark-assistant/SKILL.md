@@ -2,7 +2,7 @@
 name: trademark-assistant
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.6"
+version: "1.7.8"
 license: CC-BY-NC
 description: 面向中国商标申请的类别规划、可注册性初筛及申请材料准备技能。基于尼斯分类（国际商标分类），引用中国法律法规。本技能应在接到商标咨询、需要结构化输出建议与风险分级、或需要准备申请材料时使用。不要用于：替代正式法律意见、承诺注册成功率、处理复杂商标争议案件。
 ---
@@ -97,6 +97,8 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 - **商品清单导入模板**：`templates/导入商品信息.xlsx`
 
 > 检索建议：涉及类别规划时，默认先读 `references/nice-classification-v13-2026/nice-classification-v13-2026-index.md`，再按需读取对应 `class-XX.md`；涉及审查规则时，先读 `references/trademark-examination-and-adjudication-guidelines/trademark-examination-and-adjudication-guidelines-index.md`，再按需读取对应 `chapter-XX.md`。35-45 类通常为服务类高频区间，优先按业务场景筛查。
+
+维护指南和法规材料时，运行 `python3 scripts/check_legal_basis_integrity.py`。检查器按文档、相对文档的规范化目标路径和出现次数对照随附的 `references/known-missing-images.json`。既有缺失仅提示，新增缺失列为关注项，路径恢复与引用减少分列。只核对路径，不核验图片内容。
 
 ## 商品清单输出格式
 
