@@ -47,7 +47,7 @@
 | 2026-12-27 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.11（源码） | 首行过短或变短只提示回查，保留合法短答，逐块核对原话归属。源码待发布。 |
 | 2026-12-27 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.4（源码） | 文字检查可识别同一段内被 `bdi` 或 `cite` 拆开的固定引流短语。源码待发布。 |
 | 2026-12-27 | 更新 | [legal-client-brief](skills/legal-client-brief/) | v1.1.2（源码） | 正文校验示例补齐窗口起止日，增加边界自检，明确三稿业务截止日须人工核对。源码待发布。 |
-| 2026-12-26 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.3（源码） | 分别检查控制字符与字面反引用，发现残留时保留原件。源码待发布。 |
+| 2026-12-27 | 更新 | [cross-agent-coordination](skills/cross-agent-coordination/) | v1.0.2（源码） | 省略编号时，脚本仅自动选择唯一有效的 PR，合并后不自动删除分支。源码待发布。 |
 
 </details>
 
@@ -836,8 +836,8 @@
 <td>工具·Agent协作</td>
 <td style="word-break:break-word">跨平台 Agent 任务协调枢纽，围绕项目任务源分配任务、标记归属、能力路由并保留交接上下文</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.0.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/cross-agent-coordination-1.0.0.zip">已发布 v1.0.0</a></td>
+<td style="text-align:center">v1.0.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/cross-agent-coordination-1.0.0.zip">已发布 v1.0.0</a><br>源码 v1.0.2 待发布</td>
 <td>所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a></td>
 </tr>
 <tr>
