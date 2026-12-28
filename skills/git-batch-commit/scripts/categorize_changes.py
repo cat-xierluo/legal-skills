@@ -183,34 +183,25 @@ def detect_code_change_type(filepath: str) -> str:
             text=True,
             check=True
         )
-        diff_content = result.stdout
-
-        # Simple heuristic based on diff patterns
-        added_lines = len([l for l in diff_content.split('\n') if l.startswith('+')])
-        removed_lines = len([l for l in diff_content.split('\n') if l.startswith('-')])
-
-        # IMPORTANT: Check for fix-related keywords FIRST
-        # Even if adding new functions, fix keywords indicate a bug fix
-        # English + Chinese fix keywords
-        fix_keywords = ['fix', 'bug', 'issue', 'error', 'patch', 'hotfix',
-                        '修复', '错误', '问题', '补丁']
-        if any(keyword in diff_content.lower() for keyword in fix_keywords):
+        changes = [
+            line for line in result.stdout.splitlines()
+            if line.startswith(('+', '-')) and not line.startswith(('+++ ', '--- '))
+        ]
+        content = '\n'.join(changes).lower()
+        fix_pattern = r'\b(?:fix|fixed|fixes|fixing|bugfix|hotfix|bugs?|issues?|errors?|patch)\b|修复|错误|问题|补丁'
+        if re.search(fix_pattern, content):
             return 'fix'
 
-        # Check for new function definitions (strong indicator of new feature)
-        # Match patterns like: +def function_name(
-        new_func_pattern = r'^\+def\s+\w+'
-        new_funcs = re.findall(new_func_pattern, diff_content, re.MULTILINE)
-        if new_funcs:
+        if re.search(r'^\+[ \t]*(?:async +)?def +\w+', content, re.MULTILINE):
             return 'feat'
 
-        # Check for feature-related keywords (English + Chinese)
-        feat_keywords = ['add', 'new', 'implement', 'feature', 'support',
-                         '添加', '新增', '实现', '功能', '支持', '增加']
-        if any(keyword in diff_content.lower() for keyword in feat_keywords):
+        feat_pattern = r'\b(?:add|added|new|implement|feature|support)\b|添加|新增|实现|功能|支持|增加'
+        if re.search(feat_pattern, content):
             return 'feat'
 
         # Based on line changes
+        added_lines = sum(line.startswith('+') for line in changes)
+        removed_lines = len(changes) - added_lines
         if added_lines > removed_lines * 1.5:
             return 'feat'
         elif removed_lines > added_lines * 1.5:

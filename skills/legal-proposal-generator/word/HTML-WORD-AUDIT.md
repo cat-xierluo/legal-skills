@@ -2,6 +2,10 @@
 
 日期：2026-09-27 · 版本：1.0.0
 
+> **历史比对范围**　本页结论仅适用于上方标注为 1.0.0 的那次比对。下文的 `scripts/render.py`、`references/proposal-template.html` 和 `references/cover-variants/` 是当时的基准，三栏对照预览未随当前包提供。
+>
+> **当前复核**　从技能根目录按[设计版 HTML 使用说明](../references/editorial-html.md)运行 [`html/render.py`](../html/render.py)。脚本读取同目录的 `html/proposal.html`，`--output` 须指定尚不存在的 `.html` 文件，已有同名文件时拒绝覆盖。用同一份审定源稿重新生成 HTML 与 Word 并比对实际产物，不能用本记录代替新版验收。
+
 ## 结论与直接入口
 
 旧版没有充分落地 HTML 设计。此次已重新生成四款 Word 模板、四份完整匿名成品和资质页示例，并提供 [三栏视觉对照](previews/index.html)。正文、表格、封面文字和附页文字仍可编辑；几何装饰采用不含文字的底图。

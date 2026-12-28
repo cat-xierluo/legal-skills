@@ -4,7 +4,14 @@
 from __future__ import annotations
 
 import copy
+import io
+import json
+import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 
 import check_evals
 import check_legal_sources
@@ -150,6 +157,112 @@ class GateTests(unittest.TestCase):
         self.assertEqual([], validate_skill.check_root_readme_release(pending))
         self.assertEqual([], validate_skill.check_root_readme_release(matching))
         self.assertTrue(validate_skill.check_root_readme_release(mismatched))
+
+    def test_published_archive_and_pending_source_have_separate_versions(self) -> None:
+        current = validate_skill.RELEASE_VERSION
+        old = "2.2.0"
+        row = (
+            '<tr><td><a href="skills/patent-analysis/">patent-analysis</a></td>'
+            f'<td style="text-align:center">v{current}</td>'
+            f'<td style="text-align:center"><a href="releases/patent-analysis-{old}.zip">'
+            f'已发布 v{old}</a><br>源码 v{current} 待发布</td></tr>'
+        )
+        self.assertEqual([], validate_skill.check_root_readme_release(row))
+        for invalid in (
+            row.replace(f">v{current}</td>", f">v{old}</td>"),
+            row.replace(f"已发布 v{old}", f"已发布 v{current}"),
+            row.replace(f"源码 v{current}", f"源码 v{old}"),
+            row.replace(f"<br>源码 v{current} 待发布", ""),
+            row.replace(f"源码 v{current} 待发布", "待发布"),
+            row.replace(old, "99.0.0"),
+            row.replace(f"{old}.zip", f"{current}.zip").replace(f"<br>源码 v{current} 待发布", ""),
+        ):
+            with self.subTest(row=invalid):
+                self.assertTrue(validate_skill.check_root_readme_release(invalid))
+
+
+class ValidationReportTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name)
+        (self.repo / "README.md").write_text(
+            '<tr><td><a href="skills/patent-analysis/">patent-analysis</a></td>'
+            f'<td>v{validate_skill.RELEASE_VERSION}</td><td>待发布</td></tr>',
+            encoding="utf-8",
+        )
+        self.required = (
+            "patent-download", "legal-research", "legal-proposal-generator", "legal-visualization", "md2word",
+        )
+        for name in self.required + ("legal-ocr", "mineru-ocr"):
+            directory = self.repo / "skills" / name
+            directory.mkdir(parents=True)
+            (directory / "SKILL.md").write_text(f"# {name}", encoding="utf-8")
+
+    def report(
+        self, package: str, repo: str, checks: int = 14, ocr: tuple[str, ...] = ("legal-ocr", "mineru-ocr")
+    ) -> list[str]:
+        argv = ["validate_skill.py"]
+        if repo != "NOT_RUN":
+            argv.extend(["--repo-root", str(self.repo)])
+        with patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()) as output:
+            code = validate_skill.main()
+        result = json.loads(output.getvalue())
+        failed = "FAIL" in (package, repo)
+        self.assertEqual(1 if failed else 0, code)
+        self.assertEqual("FAIL" if failed else "PASS", result["status"])
+        self.assertEqual(package, result["package_status"])
+        self.assertEqual(repo, result["repo_sync_status"])
+        self.assertEqual(checks, result["checks"])
+        self.assertEqual("existing_public_markdown_files", result["checks_unit"])
+        expected_ocr = {"check": "file_presence_only", "found": [f"skills/{name}/SKILL.md" for name in ocr]}
+        self.assertEqual(None if repo == "NOT_RUN" else expected_ocr, result["ocr"])
+        return result["errors"]
+
+    def test_package_alone_and_complete_repo(self) -> None:
+        self.assertEqual([], self.report("PASS", "NOT_RUN"))
+        self.assertEqual([], self.report("PASS", "PASS"))
+
+    def test_each_non_ocr_collaborator_is_required(self) -> None:
+        for name in self.required:
+            with self.subTest(missing=name):
+                path = self.repo / "skills" / name / "SKILL.md"
+                path.unlink()
+                self.assertEqual([f"collaborator not found: skills/{name}/SKILL.md"], self.report("PASS", "FAIL"))
+                path.touch()
+
+    def test_repo_requires_at_least_one_ocr_entry(self) -> None:
+        legal = self.repo / "skills/legal-ocr/SKILL.md"
+        mineru = self.repo / "skills/mineru-ocr/SKILL.md"
+        mineru.unlink()
+        self.assertEqual([], self.report("PASS", "PASS", ocr=("legal-ocr",)))
+        legal.unlink()
+        errors = self.report("PASS", "FAIL", ocr=())
+        self.assertEqual(1, len(errors))
+        self.assertIn("skills/legal-ocr/SKILL.md", errors[0])
+        self.assertIn("skills/mineru-ocr/SKILL.md", errors[0])
+        self.assertEqual(errors, validate_skill.check_repo_sync(self.repo))
+        mineru.touch()
+        self.assertEqual([], self.report("PASS", "PASS", ocr=("mineru-ocr",)))
+
+    def test_missing_root_readme_does_not_hide_missing_collaborator(self) -> None:
+        (self.repo / "README.md").unlink()
+        (self.repo / "skills/md2word/SKILL.md").unlink()
+        errors = self.report("PASS", "FAIL")
+        self.assertTrue(errors[0].startswith("root README read failed:"))
+        self.assertIn("collaborator not found: skills/md2word/SKILL.md", errors)
+
+    def test_missing_package_file_does_not_hide_repo_result(self) -> None:
+        package = self.repo / "package"
+        package.mkdir()
+        (package / "README.md").write_text("# package", encoding="utf-8")
+        with patch.object(validate_skill, "SKILL_DIR", package):
+            self.assertEqual(["missing file: SKILL.md"], self.report("FAIL", "PASS", checks=1))
+            (self.repo / "README.md").write_text("# repository", encoding="utf-8")
+            self.assertEqual(
+                ["missing file: SKILL.md", "root README: patent-analysis release row not found"],
+                self.report("FAIL", "FAIL", checks=1),
+            )
 
 
 class LegalSourceRegisterTests(unittest.TestCase):

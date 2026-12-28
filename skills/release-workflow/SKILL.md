@@ -1,7 +1,7 @@
 ---
 name: release-workflow
 description: 本技能应在 GitHub 项目发布新版本时使用，覆盖版本号管理、CHANGELOG 同步、Release Notes 撰写、tag 创建、CI 构建监控、发布验证和历史清理全流程。适用于桌面应用、CLI 工具、Web 应用、库/SDK 等任何基于 GitHub 的软件项目。当用户提到"发布"、"release"、"打 tag"、"新版本"、"更新版本号"、"写 release notes"、"发布失败了"、"CI 挂了"、"Actions 配额告急"、"短时间内多次发版"、"monorepo"、"批量打包"、"多 skill 发布"、"skill zip"、"专家套件 zip"时触发。也用于拒绝把 release 当作 CI 验证机制（"打 tag 看一下"）的反模式场景。不要用于非 GitHub 项目（如纯 GitLab / Gitea 项目）或无需 CI 的手动发布场景。
-version: "1.6.8"
+version: "1.6.9"
 license: MIT
 ---
 
@@ -241,17 +241,20 @@ publish job 失败：
 
 **来源 1 — `CHANGELOG.md`**：结构化的变更分类（Added / Changed / Fixed 等）
 
-**来源 2 — `git log`**：两个 tag 之间的 commit 历史，补充上下文和细节
+**来源 2 — `git log`**：用上一版本之后到 HEAD 的提交补充细节。先确认本地历史和标签完整。首次发布且没有标签时列出 HEAD 可达的全部提交，包含根提交。标签查询失败或已有标签却找不到前序版本时，停止并核对范围。
 
 ```bash
-# 获取上一个 tag
-PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+TAGS=$(git tag --list) || exit 1
+if [ -z "$TAGS" ]; then
+  RELEASE_RANGE=HEAD
+else
+  PREV_TAG=$(git describe --tags --abbrev=0 HEAD^) || exit 1
+  [ -n "$PREV_TAG" ] || exit 1
+  RELEASE_RANGE="refs/tags/${PREV_TAG}..HEAD"
+fi
 
-# 查看 commit 历史
-git log ${PREV_TAG}..HEAD --oneline
-
-# 查看详细变更（含 PR 链接）
-git log ${PREV_TAG}..HEAD --format="- %s (%h)"
+git log --oneline "$RELEASE_RANGE" -- || exit 1
+git log --format="- %s (%h)" "$RELEASE_RANGE" -- || exit 1
 ```
 
 **来源 3 — PR 作者信息（外部贡献者识别）**：
