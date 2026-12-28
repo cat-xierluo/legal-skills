@@ -9,7 +9,7 @@ argument-hint: 附上转写稿文件路径，可选说明课程主题与讲者
 argument-hint-en: Attach the transcript file path, optionally note the course topic and speaker
 argument-hint-zh: 附上转写稿文件路径，可选说明课程主题与讲者
 user-invocable: true
-version: "1.0.0"
+version: "1.0.1"
 license: CC-BY-NC
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills

@@ -504,8 +504,8 @@
 <td>工具·课程</td>
 <td style="word-break:break-word">将长转录稿或文献整理为可独立阅读、可溯源验收的课程：以确定性来源块、细粒度素材去向、预承诺覆盖词和真实正文证据守住长材料精华，并用脚本自动收口可推导的 source refs、证据与图片映射；支持用户词典、专名保真、图片克制插入和确定性验收，归档/定制方案提取仅在明确要求时执行</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.10.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/course-generator-2.10.2.zip">已发布 v2.10.2</a></td>
+<td style="text-align:center">v2.10.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/course-generator-2.10.2.zip">已发布 v2.10.2</a><br>源码 v2.10.3 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -513,8 +513,8 @@
 <td>工具·讲义整理</td>
 <td style="word-break:break-word">整理法律 AI 课程录音转写文字稿，将口语稿转为结构化书面讲义 Markdown；支持听悟/FunASR 等转写逐字稿输入</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.0.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-ai-course-editor-1.0.0.zip">已发布 v1.0.0</a></td>
+<td style="text-align:center">v1.0.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-ai-course-editor-1.0.0.zip">已发布 v1.0.0</a><br>源码 v1.0.1 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -593,8 +593,8 @@
 <td>工具·写作</td>
 <td style="word-break:break-word">检测并去除文章正文中的 AI 化表述模式。无样本时执行最小清理；支持作者证据卡、十维 Voice Calibration、本机私有 VoiceAnchor、功能性列举保护、标题结构保护、修复伪影复扫和候选绑定门禁</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v3.2.6</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/de-ai-polish.skill/releases/download/v2.0.1/de-ai-polish-2.0.1.zip">下载 v2.0.1</a></td>
+<td style="text-align:center">v3.2.8</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/de-ai-polish.skill/releases/download/v2.0.1/de-ai-polish-2.0.1.zip">下载 v2.0.1</a><br>源码 v3.2.8 待发布</td>
 <td><a href="https://github.com/cat-xierluo/de-ai-polish.skill">独立仓库</a></td>
 </tr>
 <tr>
@@ -721,8 +721,8 @@
 <td>工具·复盘</td>
 <td style="word-break:break-word">讲课/培训表现复盘：口癖、语言习惯、节奏、时间分配、承诺回收、互动密度，支持课件逐页对照与跨场次对比</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lecture-review-1.2.3.zip">已发布 v1.2.3</a></td>
+<td style="text-align:center">v1.2.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lecture-review-1.2.3.zip">已发布 v1.2.3</a><br>源码 v1.2.5 待发布</td>
 <td></td>
 </tr>
 <tr>
