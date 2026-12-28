@@ -107,8 +107,8 @@ def _get_downloader():
         from patent_downloader import PatentDownloader
         return PatentDownloader()
     except ImportError:
-        print("❌ 请先安装依赖: pip install patent-downloader")
-        print("   或: pip install -r requirements.txt")
+        print("❌ Google Patents 查询和下载需要 patent-downloader。", file=sys.stderr)
+        print("   请在当前 Python 环境执行: python3 -m pip install patent-downloader", file=sys.stderr)
         return None
 
 
@@ -131,7 +131,6 @@ def _try_fetch(patent_number: str, downloader) -> Tuple[bool, Optional[str]]:
         parsed = parse_application_number(patent_number)
         print(f"ℹ️  输入的是申请号（{parsed['year']}年{parsed['type_name']}），")
         print(f"   Google Patents 需要用公告号检索，申请号无法直接查询。")
-        print(APP_LOOKUP_TIPS.format(num=patent_number))
 
     return False, None
 
@@ -178,6 +177,7 @@ def _print_not_found_hint(patent_number: str) -> None:
 
     # 情况 A：用户给的是申请号，告知先查公告号
     if parsed_app is not None:
+        print(APP_LOOKUP_TIPS.format(num=patent_number))
         print(f"❌ 未找到该专利（输入是申请号，未自动转换为公告号）")
         print(f"   解析：{parsed_app['year']}年 {parsed_app['type_name']} 专利")
         print(f"   💡 下一步：")
@@ -257,34 +257,27 @@ def download_patent(
         return None
 
 
-def get_info(patent_number: str):
-    """获取专利基本信息"""
-    downloader = _get_downloader()
-    if not downloader:
-        return
+def get_info(patent_number: str) -> bool:
+    """查询并打印基本信息。缺少依赖、没有结果或查询异常均返回 False。"""
+    try:
+        downloader = _get_downloader()
+        if downloader is None:
+            return False
+        info = downloader.get_patent_info(to_publication_format(patent_number))
+        if not info:
+            _print_not_found_hint(patent_number)
+            return False
 
-    formatted = to_publication_format(patent_number)
-
-    success, actual_pub = _try_fetch(formatted, downloader)
-
-    if success:
-        try:
-            info = downloader.get_patent_info(actual_pub)
-            if info:
-                print(f"专利号: {patent_number}")
-                if actual_pub != formatted:
-                    print(f"公告号: {actual_pub}")
-                print(f"标题: {info.title or 'N/A'}")
-                print(f"申请人: {info.assignee or 'N/A'}")
-                print(f"公开日: {info.publication_date or 'N/A'}")
-                abstract = (info.abstract or 'N/A')[:300]
-                print(f"摘要: {abstract}...")
-                return
-        except Exception:
-            pass
-
-    # 查不到信息时的提示
-    _print_not_found_hint(patent_number)
+        print(f"专利号: {patent_number}")
+        print(f"标题: {info.title or 'N/A'}")
+        print(f"申请人: {info.assignee or 'N/A'}")
+        print(f"公开日: {info.publication_date or 'N/A'}")
+        abstract = (info.abstract or 'N/A')[:300]
+        print(f"摘要: {abstract}...")
+        return True
+    except Exception as exc:
+        print(f"❌ 查询失败: {patent_number}（{type(exc).__name__}），请稍后重试。", file=sys.stderr)
+        return False
 
 
 # ── 命令行入口 ──────────────────────────────────────────────────
@@ -320,11 +313,9 @@ def main():
     print("=" * 60)
     print()
 
-    if args.info:
-        get_info(args.patent)
-    else:
-        download_patent(args.patent, args.output)
+    result = get_info(args.patent) if args.info else download_patent(args.patent, args.output)
+    return 0 if result else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

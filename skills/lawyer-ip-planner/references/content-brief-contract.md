@@ -106,4 +106,5 @@ status: planning_ready
 
 - `position_snapshot.source` 必须指向当前项目的 `lawyer-ip/state/position.yaml`；不得指向 Skill 安装目录、其他项目或示例文件。
 - `position_snapshot.project` 由 Position 状态的 `project` 字段原样带入，用于确认本次 brief 属于哪个项目。
+- `planning_ready` 还须填写 `version`、`audience`、`stance`。版本与当前定位一致，立场与 `target_audience.stance` 一致且为劳动者方、公司方或中立。待确认时保留未就绪计划。脚本核对受众摘要已填，交接前另核其含义与定位相符。
 - 安装目录只保留示例与空白模板；没有项目状态目录时，Planner 退回 Position 初始化，不回退安装目录。

@@ -38,7 +38,7 @@
 将最终单行标题与完整正文写入仓外或 Git 管理目录的文件，再运行：
 
 ```bash
-python3 "$git_workflow_dir/scripts/safe-pr.py" create \
+python3 "$git_workflow_dir/scripts/safe-pr.py" --repo . create \
   --base '<已核真实目标分支>' --head '<branch-name>' --expected-head '<完整已核 head OID>' \
   --title-file '<最终标题文件>' --body-file '<最终正文文件>'
 ```
@@ -89,7 +89,7 @@ GitHub 不允许作者自 approve。仓库无需 GitHub approval 时可使用真
 授权、review、CI 和范围门均满足后使用：
 
 ```bash
-python3 "$git_workflow_dir/scripts/safe-pr.py" squash --number '<N>' \
+python3 "$git_workflow_dir/scripts/safe-pr.py" --repo . squash --number '<N>' \
   --expected-head '<完整已审核 head OID>' \
   --title-file '<最终 squash 标题文件>' --body-file '<最终 squash 正文文件>'
 ```
