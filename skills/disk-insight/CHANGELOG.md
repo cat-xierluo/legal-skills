@@ -51,4 +51,3 @@
 - 新增 `scripts/cleanup_classifier.py`：把扫描报告转成「哪里膨胀」（growth_ranking）与「哪里堆着可清理的东西」（occupancy_ranking）两张清单，并汇总 `reclaimable_occupancy_gib` 与 `keep_occupancy_gib`。
 - 新增 `references/cleanup_policy.json`：可扩展的路径分类规则，按顺序命中，区分可再生缓存、可重装依赖、编译产物等可清类别与聊天数据、会话历史、系统交换空间等保留类别。
 - 新增 `references/cleanup-reporting.md`：固定增量与存量两套口径、父路径去重、APFS clone 判定与输出要求。
-

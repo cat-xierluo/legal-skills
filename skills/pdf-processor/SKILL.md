@@ -2,7 +2,7 @@
 name: pdf-processor
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.18.15"
+version: "2.18.17"
 description: PDF 处理工具，支持扫描件预处理、拍照件单张或批量规整合并、OCR 双层 PDF、按页段拆分、页码添加、PDF 合并、解密、水印去除和压缩。本技能应在用户需要一键处理、优化或整理 PDF 文档时使用。不要用于：纯文本 PDF 内容编辑、PDF 阅读与批注、电子签名、非压缩目的的格式转换。
 license: MIT
 ---
@@ -27,7 +27,7 @@ license: MIT
 ## 默认策略
 
 - 不修改原始文件；输出到新文件，重名时加 `_1`、`_2` 等序号。
-- 扫描件、拍照件、证据材料默认继续生成可搜索双层 PDF；统一入口和单独运行 `pdf-ocr.py` 的本地 RapidOCR 路径都会在 OCR 前做内容流无损倾斜检测与旋正；本地 `ocrmypdf` 默认先做同一套无损纠偏再交给 OCR，只有 `--deskew-engine ocrmypdf` 才使用其原生纠偏。
+- 扫描件、拍照件、证据材料默认继续生成可搜索双层 PDF。整卷判为扫描件时，统一入口和单独运行 `pdf-ocr.py` 的本地 RapidOCR 路径默认在 OCR 前做内容流无损倾斜检测与旋正。本地 `ocrmypdf` 默认先做同一套无损纠偏，只有 `--deskew-engine ocrmypdf` 才使用其原生纠偏。
 - 纠偏采用“只接受变直”的校验：候选旋转必须让同页投影对齐分数不下降，或模拟残余倾角小于检出倾角；否则该页保持原样并在报告中标记，避免签章页、稀疏表单被越纠越歪。
 - `auto` 默认全程本地：优先 RapidOCR，未安装或失败时回退 `ocrmypdf`；PaddleOCR/MinerU 仅在显式选择对应 backend 时使用。
 - 显式选择外部 API 且输入含姓名、案号、医疗、账号等敏感信息时，先说明将上传完整 PDF 并取得一次当前文件授权；授权不扩展到同目录或其他材料。
@@ -52,6 +52,15 @@ license: MIT
 | 合并、页码、解密、水印、压缩 | 对应的 `pdf-*.py` 单项工具 |
 
 `pdf-ocr.py` 处理扫描 PDF 时默认也会先纠偏；`pdf-preprocess-ocr.py` 是完整流程入口。
+
+### 混合卷逐页检查
+
+运行 `python3 scripts/pdf_runtime.py input.pdf` 可只读输出层分析 JSON，不执行 OCR、纠偏或压缩。统一入口的预处理元数据中也可查看 `layer_profile.pages`。
+
+- 按 `page`（从 1 开始）核对 `layers` 中检出的文字、矢量、批注和图像层。`probe_errors` 列出本页探测失败的层。两项都为空时，才可将该页视为可能的空白页。
+- 任一页的 `probe_errors` 含 `text` 时，按原页码复核文字层。整卷沿用混合卷保护（`kind: hybrid`），所有页默认跳过纠偏。此时不能仅凭 `hybrid` 推断已检出文字，`text_pages` 只统计确认有文字的页。
+- `stream_deskew.applicable` 只说明原卷默认内容流纠偏的适用性。电子卷和混合卷整卷跳过纠偏（`false`），`reason` 分别为 `preserve_digital_layers` 和 `preserve_hybrid_layers`。扫描卷中只有 `probe_errors` 为空且 `layers` 为 `["image"]` 的页才是候选（`true`），其余页为 `null`。不能据此推断某页是否做过 OCR。
+- 确需单独纠偏时，先排除探测异常，核实仅含图像层的页确为纯扫描页，再按原页码另存处理。合回副本后核对总页数、页序和原有文字、批注等层。不要为单页纠偏强制栅格化整卷。
 
 ### 1. 一键处理扫描 PDF
 

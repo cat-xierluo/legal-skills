@@ -2,7 +2,7 @@
 name: article2book
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.0.0"
+version: "1.0.1"
 description: 基于现有文章、专栏、课程讲稿、逐字稿、访谈、课件、会议纪要、案例材料、PDF 文本、Word 文档和笔记等内容资产，判断它们最适合转化为书、小册子、课程、系列文章、实务手册或知识库，并输出精简策划意见；用户提到“把现有内容整理成书”“判断素材适合做书还是课程”“把文章/直播稿/课程稿/笔记重组成知识产品”等场景时，应使用本技能。
 license: MIT
 ---
@@ -130,6 +130,7 @@ license: MIT
 | `processed/agent_reading_notes.md` | Agent 分批通读后的内部阅读笔记 |
 | `processed/article_inventory.csv` | 脚本建立的基础清单索引 |
 | `processed/article_inventory.jsonl` | 结构化索引 |
+| `processed/article_inventory.md` | 素材清单和未纳入索引的文件类型、数量 |
 | `附录-排除与降权清单.md` | 仅在需要解释筛选依据时输出 |
 
 ### 第二阶段：确认后生成对应形态初稿
@@ -162,7 +163,7 @@ license: MIT
 
 - 确认用户给的是单一主题目录，还是多个主题混放目录
 - 默认优先处理已文本化的素材，如 `.md`、`.markdown`、`.mdx`、`.txt`、`.srt`、`.vtt`
-- 对 `.docx`、`.pdf`，先作为“需预处理素材”纳入清单；能直接提取文本时再进入通读
+- 对 `.docx`、`.pdf`、演示课件和网页存档，先作为“需预处理素材”纳入清单，取得可读正文后再进入通读
 - 对课程视频、录音、播客等非文本素材，先转写为逐字稿再纳入判断
 - 对图片、附件、配图目录先排除，避免把配图误识别成正文内容
 - 明确采用快速盘点、标准策划还是深度重构
@@ -222,7 +223,8 @@ python3 scripts/build_article_inventory.py "<源目录>" --output-dir "<输出�
 
 - 该脚本只用于补路径、查漏、做基础索引和标记需预处理素材
 - 不得仅凭脚本输出就直接做主题判断
-- `.docx`、`.pdf` 在脚本中只标记为需预处理，不直接解析正文
+- `.docx`、`.pdf`、演示课件（PPT/PPTX、PPS/PPSX 及其宏版本、ODP、Keynote）和网页存档（HTML/HTM、XHTML、MHT/MHTML、WebArchive）只按扩展名登记，不解析正文。转换前先核实文件类型
+- 查看终端 JSON 和 `article_inventory.md` 中未纳入索引的扩展名及数量，已排除的目录不计。`source_count` 包含待预处理的 `preprocess_count`。索引为零或全是待转换记录时，先核对源目录和未纳入类型，不得据此断言没有素材
 - 如果 Agent 通读记录与脚本字段冲突，以通读理解为准，再人工校正
 
 ### Step 5：抽取主题和内容形态，而不是只看标题
