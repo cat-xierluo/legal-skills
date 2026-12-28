@@ -14,9 +14,11 @@
 import argparse
 import colorsys
 import json
+import math
 import pathlib
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 from inline_svg import figures_of
 
@@ -54,10 +56,70 @@ def background_bucket(color):
     return f"{int(hue // 30) * 30}/{round(lightness * 4) / 4}"
 
 
+def _length(value, extent=None):
+    value = value.strip()
+    if value.endswith("%") and extent is not None:
+        return float(value[:-1]) * extent / 100
+    return float(value.removesuffix("px"))
+
+
+def _canvas_bounds(root):
+    if "viewBox" in root.attrib:
+        x, y, w, h = map(float, root.get("viewBox").replace(",", " ").split())
+    else:
+        x, y = 0, 0
+        w, h = _length(root.get("width", "")), _length(root.get("height", ""))
+    if w <= 0 or h <= 0 or not all(map(math.isfinite, (x, y, w, h))):
+        raise ValueError("invalid canvas bounds")
+    return x, y, w, h
+
+
+def canvas_background(svg):
+    """只认与画布对齐的独立实色矩形。多个候选不按顺序猜测。"""
+    try:
+        root = ET.fromstring(svg)
+        bounds = _canvas_bounds(root)
+    except (ET.ParseError, ValueError):
+        return None, "unknown"
+
+    # 不实现 CSS 层叠；任意样式表、外链或处理指令都可能覆盖属性。
+    if (re.search(r"<\?xml-stylesheet\b", svg, re.I)
+            or any(node.tag.rsplit("}", 1)[-1].lower() in ("style", "link")
+                   for node in root.iter() if isinstance(node.tag, str))):
+        return None, "unknown"
+    candidates = []
+    for rect in root:
+        if rect.tag.rsplit("}", 1)[-1] != "rect":
+            continue
+        try:
+            box = (
+                _length(rect.get("x", "0"), bounds[2]),
+                _length(rect.get("y", "0"), bounds[3]),
+                _length(rect.get("width", ""), bounds[2]),
+                _length(rect.get("height", ""), bounds[3]),
+            )
+        except ValueError:
+            continue
+        if all(math.isclose(a, b, abs_tol=1e-9) for a, b in zip(bounds, box)):
+            candidates.append(rect)
+    if len(candidates) != 1:
+        return None, "ambiguous" if candidates else "unknown"
+    rect = candidates[0]
+    if any(key in rect.attrib for key in ("transform", "style", "class", "clip-path", "mask")):
+        return None, "unknown"
+    if (rect.get("display") == "none" or rect.get("visibility") in ("hidden", "collapse")
+            or any(rect.get(key, "1") not in ("1", "1.0", "100%") for key in ("opacity", "fill-opacity"))):
+        return None, "unknown"
+    fill = rect.get("fill", "").strip().upper()
+    if re.fullmatch(r"#[0-9A-F]{3}", fill):
+        fill = "#" + "".join(c * 2 for c in fill[1:])
+    if not HEX.fullmatch(fill):
+        return None, "unknown"
+    return fill, "identified"
+
+
 def canvas_fill(svg):
-    match = re.search(
-        r'<rect[^>]*x="0"[^>]*y="0"[^>]*width="800"[^>]*height="\d+"[^>]*fill="(#[0-9A-Fa-f]{6})"', svg)
-    return match.group(1).upper() if match else None
+    return canvas_background(svg)[0]
 
 
 def dominant_family(svg):
@@ -90,9 +152,10 @@ def collect(paths):
     for path in paths:
         for index, svg in enumerate(figures_of(path), 1):
             label = f"{path.name}#{index}"
-            canvas = canvas_fill(svg)
+            canvas, background_status = canvas_background(svg)
             figures.append({
                 "label": label,
+                "background_status": background_status,
                 "radii": {radius_band(int(v)) for v in re.findall(r'\brx="(\d+)"', svg)},
                 "strokes": {stroke_band(float(v)) for v in re.findall(r'stroke-width="([\d.]+)"', svg)},
                 "fonts": {font_tier(int(v)) for v in re.findall(r'font-size="(\d+)"', svg)},
@@ -111,13 +174,18 @@ def summarize(figures, backgrounds, dominants):
     for item in dominants:
         histogram[item["family"]] = histogram.get(item["family"], 0) + 1
     top_share = (max(histogram.values()) / len(dominants)) if dominants else 1.0
+    lights = [hsl(b["fill"])[2] for b in backgrounds]
+    complete = len(backgrounds) == len(figures)
+    spread = round(max(lights) - min(lights), 3) if lights and (complete or len(lights) > 1) else None
     return {
         "figures": len(figures),
+        "background_coverage": len(backgrounds),
+        "background_unknown": [f["label"] for f in figures if f["background_status"] == "unknown"],
+        "background_ambiguous": [f["label"] for f in figures if f["background_status"] == "ambiguous"],
         "background_buckets": buckets,
         "background_families": len(buckets),
-        "background_lightness_spread": round(
-            (max(hsl(b["fill"])[2] for b in backgrounds) - min(hsl(b["fill"])[2] for b in backgrounds))
-            if backgrounds else 0.0, 3),
+        "background_lightness_spread": spread if complete else None,
+        "background_observed_spread": spread,
         "dominant_histogram": histogram,
         "dominant_families": len(histogram),
         "dominant_top_share": round(top_share, 2),
@@ -129,12 +197,19 @@ def summarize(figures, backgrounds, dominants):
 
 def check(summary, limits):
     problems = []
+    for key, code, reason in (
+        ("background_unknown", "BACKGROUND_UNKNOWN", "未识别"),
+        ("background_ambiguous", "BACKGROUND_AMBIGUOUS", "多候选"),
+    ):
+        if summary[key]:
+            problems.append({"code": code, "detail": f'底色{reason}，待核：{", ".join(summary[key])}'})
     if summary["background_families"] > limits["max_background_families"]:
         problems.append({"code": "BACKGROUND_FAMILIES",
                          "detail": f'底色分 {summary["background_families"]} 族 {summary["background_buckets"]}，上限 {limits["max_background_families"]}'})
-    if summary["background_lightness_spread"] > limits["max_lightness_spread"]:
+    spread = summary["background_observed_spread"]
+    if spread is not None and spread > limits["max_lightness_spread"]:
         problems.append({"code": "BACKGROUND_LIGHTNESS",
-                         "detail": f'底色明度跨度 {summary["background_lightness_spread"]}，上限 {limits["max_lightness_spread"]}（深浅底混排）'})
+                         "detail": f'已识别底色明度跨度 {spread}，上限 {limits["max_lightness_spread"]}（深浅底混排）'})
     if summary["dominant_families"] > limits["max_dominant_families"]:
         problems.append({"code": "PALETTE_DRIFT",
                          "detail": f'逐图主色跨 {summary["dominant_families"]} 个家族 {summary["dominant_histogram"]}，上限 {limits["max_dominant_families"]}'})
@@ -188,7 +263,9 @@ def main():
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        print(f'图 {summary["figures"]} 张  底色 {summary["background_families"]} 族  明度跨度 {summary["background_lightness_spread"]}')
+        spread = summary["background_lightness_spread"]
+        print(f'图 {summary["figures"]} 张  底色覆盖 {summary["background_coverage"]}/{summary["figures"]}'
+              f'  已识别 {summary["background_families"]} 族  明度跨度 {spread if spread is not None else "待核"}')
         print(f'逐图主色 {summary["dominant_histogram"]}  一致率 {summary["dominant_top_share"]:.0%}')
         print(f'圆角带 {summary["radius_bands"]}  线宽带 {summary["stroke_bands"]}  字号层级 {summary["font_tiers"]}')
         status = "VI_OK"

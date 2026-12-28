@@ -12,7 +12,7 @@ SKILL_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG_PATH = SKILL_ROOT / "config" / "style.json"
 THEMES_DIR = SKILL_ROOT / "themes"
 DEFAULT_THEME = "blue-gray"
-# 主题包缺失或解析失败时回退用的中性色，仅作兜底，不应当作正式主题使用。
+# 主题包或色值缺失时回退用的中性色，仅作兜底，不应当作正式主题使用。
 FALLBACK_THEME_COLORS = {
     "accent_name": "ink-black",
     "accent_color": "#2A2A28",
@@ -166,10 +166,14 @@ TARGETS = {
 }
 
 
+def has_value(value) -> bool:
+    return value is not None and (not isinstance(value, str) or bool(value.strip()))
+
+
 def load_theme(theme_name: str) -> dict:
     """读取主题文件 themes/<theme_name>.json，返回 colors 等元信息。
 
-    主题文件不存在或解析失败时回退到 FALLBACK_THEME_COLORS，保证脚本不会因缺主题而崩溃。
+    主题文件或色值缺失时用 FALLBACK_THEME_COLORS。已存在的文件解析失败时仍报错。
     返回示例：{"colors": {...}, "theme_name": "blue-gray"}
     """
     theme_name = (theme_name or "").strip() or DEFAULT_THEME
@@ -179,17 +183,20 @@ def load_theme(theme_name: str) -> dict:
             "colors": dict(FALLBACK_THEME_COLORS),
             "theme_name": theme_name,
             "_fallback": True,
+            "_provided": [],
         }
     data = json.loads(theme_path.read_text(encoding="utf-8"))
     colors = data.get("colors") or {}
     # 合法性兜底：缺哪个色值就用 FALLBACK 补哪个，避免 KeyError。
     merged_colors = dict(FALLBACK_THEME_COLORS)
-    merged_colors.update({k: v for k, v in colors.items() if v not in ("", None)})
+    provided = {k: v for k, v in colors.items() if has_value(v)}
+    merged_colors.update(provided)
     return {
         "colors": merged_colors,
         "theme_name": data.get("name", theme_name),
         "display_name": data.get("display_name", theme_name),
         "_fallback": False,
+        "_provided": list(provided),
     }
 
 
@@ -198,7 +205,7 @@ def load_style_config(config_path: Path) -> dict:
 
     config/style.json 现在是「激活主题指针 + 本地覆盖层」结构：
     - active_theme：默认激活的主题包名
-    - overrides：对主题色值的本地微调（优先级高于主题包，低于 outline 与命令行）
+    - overrides：对主题色值的本地微调（高于所选主题色，低于 outline 同名色值）
     其余结构性字段（accent_ratio、subject_scale 等）保持原样。
     """
     config = DEFAULT_STYLE.copy()
@@ -211,32 +218,26 @@ def load_style_config(config_path: Path) -> dict:
 def style_config_for(outline_style: dict, config_path: Path, theme_override: str = "") -> dict:
     """按优先级合并配置：DEFAULT_STYLE ← 主题包 colors ← config overrides ← outline style。
 
-    优先级（高 → 低）：outline.style.<key> > config.overrides > theme.json.colors > DEFAULT_STYLE。
+    优先级（高 → 低）：outline.style.<key> > config.overrides > theme.json.colors > FALLBACK_THEME_COLORS。
     theme_override 来自命令行 --theme；为空时读 outline.style.theme，再为空读 config.active_theme。
     """
     config = load_style_config(config_path)
 
     # 1. 解析要激活的主题包：命令行 > outline.style.theme > config.active_theme > DEFAULT_THEME
-    theme_name = theme_override or str(outline_style.get("theme") or "").strip() or config.get("active_theme", "") or DEFAULT_THEME
+    choices = (
+        ("--theme", theme_override),
+        ("outline.style.theme", outline_style.get("theme")),
+        ("config.active_theme", config.get("active_theme")),
+        ("default", DEFAULT_THEME),
+    )
+    theme_source, theme_name = next((key, str(value).strip()) for key, value in choices if has_value(value))
     theme = load_theme(theme_name)
-    config["active_theme"] = theme["theme_name"]
+    config.update(FALLBACK_THEME_COLORS)
+    sources = dict.fromkeys(FALLBACK_THEME_COLORS, "fallback")
 
-    # 2. 注入主题包颜色（作为基础色值层）
-    config.update(theme["colors"])
-
-    # 3. 应用 config 的 overrides（本地微调，优先级高于主题包）
-    overrides = config.get("overrides") or {}
-    for key, value in overrides.items():
-        if value not in ("", None):
-            config[key] = value
-
-    # 4. 应用 outline.style 覆盖（最高优先级，兼容老的 style.accent_color 等字段）
-    for key in (
-        "accent_name",
-        "accent_color",
-        "paper_background",
-        "paper_surface",
-        "ink_color",
+    # 2. --theme 只选主题，色值再按字段合并。空字段不清除低层值。
+    outline_fields = (
+        *FALLBACK_THEME_COLORS,
         "accent_ratio",
         "cover_subject_scale",
         "inline_subject_scale",
@@ -245,9 +246,30 @@ def style_config_for(outline_style: dict, config_path: Path, theme_override: str
         "abstraction_strength",
         "ink_variation",
         "line_style",
+    )
+    for source, layer in (
+        ("theme.colors", {key: theme["colors"][key] for key in theme["_provided"]}),
+        ("config.overrides", config.get("overrides") or {}),
+        ("outline.style", {key: outline_style.get(key) for key in outline_fields}),
     ):
-        if outline_style.get(key) not in ("", None):
-            config[key] = outline_style[key]
+        # 单独改重点色时，旧色名可能误导提示词。
+        if (has_value(layer.get("accent_color")) and layer["accent_color"] != config["accent_color"]
+                and not has_value(layer.get("accent_name"))):
+            config["accent_name"] = "custom"
+            sources["accent_name"] = "derived"
+        for key, value in layer.items():
+            if has_value(value):
+                config[key] = value
+                if key in sources:
+                    sources[key] = source
+
+    config["active_theme"] = theme["theme_name"]
+    config["palette"] = {
+        "requested_theme": theme_name,
+        "theme_source": theme_source,
+        "theme_loaded": not theme["_fallback"],
+        "colors": {key: {"value": config[key], "source": source} for key, source in sources.items()},
+    }
     return config
 
 
@@ -456,7 +478,7 @@ def main() -> None:
     parser.add_argument(
         "--theme",
         default="",
-        help="主题包名（themes/ 下的目录名），优先级高于 config.active_theme 和 outline.style.theme；留空则按配置解析",
+        help="选择基础主题，优先于提纲主题名和默认主题名。提纲及 overrides 的非空色值仍逐字段生效",
     )
     parser.add_argument("--negative", default=NEGATIVE_DEFAULT, help="Negative prompt")
     args = parser.parse_args()
@@ -493,6 +515,7 @@ def main() -> None:
                 "background_mode": background_mode,
                 "accent_name": config["accent_name"],
                 "accent_color": config["accent_color"],
+                "palette": config["palette"],
                 "aspect": target["aspect"],
                 "image_size": target["size"],
                 "final_size": target["final_size"],

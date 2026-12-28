@@ -14,7 +14,7 @@
 
 ## 如何切换主题
 
-三选一，优先级从高到低：
+按以下顺序选择基础主题名，均未指定时使用 `blue-gray`。
 
 1. **命令行参数**（单次出图）：
 
@@ -98,7 +98,7 @@ grep "accent_color\|#1F3A5F" /tmp/test-prompts.json
 }
 ```
 
-`overrides` 的优先级高于主题，低于命令行 `--theme` 和 outline `style.accent_color`。
+`--theme` 只选择主题名。颜色字段按 `outline.style` → `config.overrides` → 主题 `colors` → 内置兜底的顺序取首个非空值。主题文件缺失时直接使用兜底层，非空覆盖仍生效。逐条核对提示词 JSON 的 `palette.colors` 和 `theme_loaded`。
 
 ## 主题规范要点
 

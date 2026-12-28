@@ -549,8 +549,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">按正文阅读任务制作动态 SVG，提供界面审阅与分组节奏的可编辑示例、受控描线、按动作取帧和独立试读。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a></td>
+<td style="text-align:center">v1.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.1 待发布</td>
 <td>同篇统一色彩角色和同类组件，按段落选择构图与动效。</td>
 </tr>
 <tr>
@@ -558,8 +558,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">手绘风格文章配图：先理解文章写 Image Brief 和 prompt，再用内置生图能力出图；配色通过主题文件（themes/）配置，内置蓝灰/墨黑/赭石三套预设，可切换或自定义</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.1.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/handdrawn-article-illustrator-1.1.0.zip">已发布 v1.1.0</a></td>
+<td style="text-align:center">v1.1.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/handdrawn-article-illustrator-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.1 待发布</td>
 <td>配色可定制</td>
 </tr>
 <tr>
@@ -567,8 +567,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">书籍/文章 SVG 配图生成工具，专注于架构图、流程图、层次图等专业技术配图，针对印刷出版场景优化，字号间距按物理尺寸反推</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.9.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-book-illustrator-1.9.2.zip">已发布 v1.9.2</a></td>
+<td style="text-align:center">v1.9.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-book-illustrator-1.9.2.zip">已发布 v1.9.2</a><br>源码 v1.9.3 待发布</td>
 <td></td>
 </tr>
 <tr>
