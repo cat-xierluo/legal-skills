@@ -4,7 +4,7 @@ description: Multica 工作区 Skill 批量同步工具。按来源清单（GitH
 license: MIT
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
-version: "0.5.3"
+version: "0.5.4"
 ---
 
 # Multica Skill 同步工具
@@ -54,6 +54,7 @@ multica-skill-update/
 
 | 依赖 | 安装方式 |
 |------|----------|
+| Python 3.7+ | 仅使用标准库。用 `python3 --version` 核对解释器。 |
 | `multica` CLI | 独立安装：macOS/Linux: `curl -fsSL https://raw.githubusercontent.com/multica-ai/multica/main/scripts/install.sh \| bash` 或 `brew install multica-ai/tap/multica`<br>Windows: `irm https://raw.githubusercontent.com/multica-ai/multica/main/scripts/install.ps1 \| iex`<br>验证：`multica version` |
 
 **CLI 实际可用路径（本机实测）**：Multica 桌面 App 已内置独立 CLI 二进制，无需单独安装：
@@ -67,10 +68,10 @@ MULTICA_BIN="/Applications/Multica.app/Contents/Resources/app.asar.unpacked/reso
 "$MULTICA_BIN" --profile desktop-api.multica.ai workspace list --output json
 ```
 
-- 前置要求：Multica 桌面 App / daemon 已在运行（CLI 与 server/daemon 通信）。
+- 实际同步前确认 CLI 能连接 server 或 daemon。`plan` 和 `--dry-run` 仍会定位 CLI，但不会执行连接检查或导入。
 - **profile**：App 自动运行时用的 profile 名通常是 `desktop-api.multica.ai`（对应 `~/.multica/profiles/<name>/config.json`）；CLI 默认用 `default` profile 会报 `No server configured. Run 'multica setup' first.`，此时需显式加 `--profile`。
 - **workspace**：`skill list` 等命令要求 `--workspace-id` 或 `--workspace-slug`；`multica --profile <p> workspace list --output json` 可查。
-- 脚本已做预检：`multica` 不在 PATH 时输出安装提示并退出码 2；真实调用可用 `--multica-bin` 指向 App 内置路径。
+- 找不到 CLI 或 `--multica-bin` 指定的路径不存在时退出 2。
 
 ## 使用步骤
 
@@ -89,21 +90,21 @@ cp scripts/manifest.example.json scripts/manifest.local.json
 
 ```bash
 # 初始化导入（同名已存在视为正常，不报错）
-python scripts/sync_skills.py --mode init
+python3 scripts/sync_skills.py --mode init
 
 # 更新刷新（on_conflict 按清单策略：overwrite 刷新 / skip 跳过非本人）
-python scripts/sync_skills.py --mode update
+python3 scripts/sync_skills.py --mode update
 
 # 预览将执行的操作，不实际调用 import
-python scripts/sync_skills.py --mode plan
+python3 scripts/sync_skills.py --mode plan
 
 # 按分类筛选：只导入某类 skill（便于针对某个 agent 配置）
-python scripts/sync_skills.py --mode init  --category legal-document
-python scripts/sync_skills.py --mode update --category development
+python3 scripts/sync_skills.py --mode init  --category legal-document
+python3 scripts/sync_skills.py --mode update --category development
 
 # 指定清单路径 / dry-run 只打印命令
-python scripts/sync_skills.py --manifest scripts/manifest.local.json --mode init
-python scripts/sync_skills.py --dry-run
+python3 scripts/sync_skills.py --manifest scripts/manifest.local.json --mode init
+python3 scripts/sync_skills.py --dry-run
 ```
 
 **连接参数（本机实测必需）**：使用 Multica 桌面 App 内置 CLI 时，通常需要显式指定 profile 与 workspace：
@@ -115,7 +116,7 @@ MULTICA="/Applications/Multica.app/Contents/Resources/app.asar.unpacked/resource
 # → [{"id": "...", "name": "xierluo", "slug": "xierluo"}]
 
 # 同步时带上 profile + workspace-id
-python scripts/sync_skills.py --mode update \
+python3 scripts/sync_skills.py --mode update \
   --profile desktop-api.multica.ai \
   --workspace-id <workspace-id>
 ```
@@ -126,7 +127,7 @@ python scripts/sync_skills.py --mode update \
 
 ### 3. 查看报告
 
-每次运行输出结构化小结：
+完成逐项检查后输出汇总。`plan` 和 `update --dry-run` 采用相同的检查和退出码。预览期间 `imported` 始终为 0，未验证远程来源是否可用。
 
 ```
 === 同步报告 ===
@@ -139,7 +140,7 @@ failed: 0
 - `imported`：成功导入（created=新建，updated=覆盖刷新）
 - `conflict(existed)`：同名已存在，按策略跳过
 - `skipped`：`not creator`（非本人创建的 overwrite/skip 跳过）+ `disabled`（enabled=false）
-- `failed`：真实失败（URL 无效、非法策略等）——**有失败时退出码非零**，便于 Autopilot/CI 感知
+- `failed` 统计启用项失败数。缺少 URL、冲突策略非法、本地路径不存在或归档后缀不符均计入。停用项仅计入 `skipped`。逐项检查结束后，无失败退出 0，有失败退出 1。清单结构错误、CLI 缺失等前置失败退出 2，不生成汇总。
 
 ## 与平台内置 skill 的分工（要点）
 
