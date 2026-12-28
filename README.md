@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-26 | 更新 | [git-batch-commit](skills/git-batch-commit/) | v1.5.1（源码） | 只从变更行匹配完整英文关键词，减少将新增函数错分为修复的情况。源码待发布。 |
-| 2026-12-26 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.9（源码） | 无标签的首次发布从根提交列出历史，已有标签时核实前序范围。源码待发布。 |
-| 2026-12-26 | 更新 | [subtree-publish](skills/subtree-publish/) | v1.7.2（源码） | 推送和发版使用同一目标清单，配置异常或推送地址不符时停止。源码待发布。 |
-| 2026-12-26 | 更新 | [git-workflow](skills/git-workflow/) | v1.28.1（源码） | 为隐私检查和 PR 示例显式指定目标仓库，说明跨工作树的核对方式。源码待发布。 |
-| 2026-12-21 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.8（源码） | 期间图保留日期和待核依据，新增证据覆盖、合同条款和入账核对样例。源码待发布。 |
-| 2026-12-21 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.0（源码） | 按动作取帧，提供可编辑的仓库审阅样例，支持直线和矩形描线。源码待发布。 |
-| 2026-12-21 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.2（源码） | 法律图件交接与方案同稿插图，Word 核对主题记录。源码待发布。 |
-| 2026-12-16 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.3（源码） | SkillHub CLI 安装提供独立的下载审阅和执行步骤，保留一键安装选项。源码待发布。 |
+| 2026-12-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.13（源码） | 校正固定角色审计的退出码说明，区分首行格式错误、缺定位键和定位失效。源码待发布。 |
+| 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
+| 2026-12-26 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.3（源码） | 分别检查控制字符与字面反引用，发现残留时保留原件。源码待发布。 |
+| 2026-12-26 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.1（源码） | 统一四段问答正文，未答不建卡，另订选题单独交付并回指编号。源码待发布。 |
+| 2026-12-26 | 更新 | [judgment-analysis](skills/judgment-analysis/) | v2.0.1（源码） | 按报告版本和完整二级标题定位图示，找不到唯一位置时改由人工核对。源码待发布。 |
+| 2026-12-26 | 更新 | [code2patent](skills/code2patent/) | v1.6.1（源码） | 统一项目画像编号，保留名称澄清与人工确认步骤。源码待发布。 |
+| 2026-12-26 | 更新 | [multi-agent-orca](skills/multi-agent-orca/) | v3.1.2（源码） | 在派发入口和协议加载时核对 Bash 版本并提示升级。源码待发布。 |
+| 2026-12-26 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.3（源码） | 分别报告预期版本来源、匹配情况和无法验证的原因。源码待发布。 |
 
 </details>
 
@@ -191,16 +191,16 @@
 <td>通用·诉讼</td>
 <td style="word-break:break-word">判决书深度分析：围绕单份判决拆解事实、证据、裁判理由与主文，提出文内疑点和待核问题；综合研判、庭审复盘和完整上诉再审决策由 legal-case-analysis 承接</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v2.0.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/judgment-analysis-2.0.0.zip">已发布 v2.0.0</a></td>
+<td style="text-align:center">v2.0.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/judgment-analysis-2.0.0.zip">已发布 v2.0.0</a><br>源码 v2.0.1 待发布</td>
 <td>由 litigation-analysis 更名，调用名与“单份判决深析”职责对齐；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td></tr>
 <tr>
 <td><a href="skills/moot-court/"><strong>moot-court</strong></a></td>
 <td>通用·诉讼</td>
 <td style="word-break:break-word">基于案卷自动组织多角色模拟庭审：法官与民事原被告／刑事控辩通过书记员记录交换发言；支持版本化材料、取消重派与进度恢复，交付庭审笔录、争点复盘和庭前补强清单</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.2.11</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/moot-court-1.2.11.zip">已发布 v1.2.11</a></td>
+<td style="text-align:center">v1.2.13</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/moot-court-1.2.11.zip">已发布 v1.2.11</a><br>源码 v1.2.13 待发布</td>
 <td>新增私有材料预检、跨 Runtime 候选准备与固定角色庭审审计；源码版本与已发布包分别标注</td>
 </tr>
 <tr>
@@ -267,8 +267,8 @@
 <td>通用·文书</td>
 <td style="word-break:break-word">从律师与客户沟通记录中提取有价值的法律问答对，生成结构化知识库内容。支持严格客户信息脱敏处理，适用于整理咨询记录、创建问答知识库、准备内容营销素材</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.1.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-qa-extractor-1.1.0.zip">已发布 v1.1.0</a></td>
+<td style="text-align:center">v1.1.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-qa-extractor-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.1 待发布</td>
 <td>SKILL.md 声明 v1.0.0，CHANGELOG 为 v1.1.0；源码版本声明待统一</td>
 </tr>
 <tr>
@@ -300,8 +300,8 @@
 <td>专业·知产</td>
 <td style="word-break:break-word">从已开发代码项目中提取技术实现证据，围绕候选专利方案生成算法/软件类说明书式技术交底书，并以"权利要求布局卡 → 发明专利初稿"两步法生成接近可申报版的中国发明专利起草材料；内置《专利审查指南》撰写规则、计算机程序发明保护主题提示和 agent 速查卡</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.6.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/code2patent-1.6.0.zip">已发布 v1.6.0</a></td>
+<td style="text-align:center">v1.6.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/code2patent-1.6.0.zip">已发布 v1.6.0</a><br>源码 v1.6.1 待发布</td>
 <td><a href="https://github.com/cat-xierluo/code2patent.skill">独立仓库</a></td>
 </tr>
 <tr>
@@ -361,8 +361,8 @@
 <td>专业·文书生成</td>
 <td style="word-break:break-word">把律师已写好的常规起诉状（md/docx）或对话描述转换为最高法 67 类官方要素式示范文本形态的 Word 文书</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.16.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a></td>
+<td style="text-align:center">v0.16.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a><br>源码 v0.16.3 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td>
 </tr>
 </tbody>
@@ -767,8 +767,8 @@
 <td>工具·项目管理</td>
 <td style="word-break:break-word">项目初始化工具，读取全局协议，分析项目实际情况，按配置检测项目类型并生成项目特定的 AGENTS.md、CLAUDE.md、docs/ 文档体系与 .claude/ 配置</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.6</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/project-init-1.2.6.zip">已发布 v1.2.6</a></td>
+<td style="text-align:center">v1.2.8</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/project-init-1.2.6.zip">已发布 v1.2.6</a><br>源码 v1.2.8 待发布</td>
 <td>所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a></td>
 </tr>
 <tr>
@@ -784,8 +784,8 @@
 <td>工具·Skill同步</td>
 <td style="word-break:break-word">Multica 工作区 Skill 同步工具：维护来源清单（manifest.json），批量导入/更新 Multica skill 数据库；支持 init（初始化导入）/ update（更新刷新）/ plan（预览）三模式，结果结构化报告；可接 Autopilot 每周定时同步</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.5.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/multica-skill-update-0.5.3.zip">已发布 v0.5.3</a></td>
+<td style="text-align:center">v0.5.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/multica-skill-update-0.5.3.zip">已发布 v0.5.3</a><br>源码 v0.5.4 待发布</td>
 <td>需安装 multica CLI</td>
 </tr>
 <tr>
@@ -845,8 +845,8 @@
 <td>工具·Agent协作</td>
 <td style="word-break:break-word">Orca-first 多 Agent 本地编排，支持 Wave receipt、worktree/terminal、Run/Task/Dispatch、额度与生命周期门禁；按需接入独立 ZCode CLI、MiniMax Code、CodeBuddy、Qoder CN 与千问办公，日常池保持 Claude Code/Codex</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v3.1.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/multi-agent-orca-3.1.1.zip">已发布 v3.1.1</a></td>
+<td style="text-align:center">v3.1.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/multi-agent-orca-3.1.1.zip">已发布 v3.1.1</a><br>源码 v3.1.2 待发布</td>
 <td>旧包保留历史名称。所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a></td>
 </tr>
 <tr>
@@ -906,8 +906,8 @@
 <td>工具·插件开发</td>
 <td style="word-break:break-word">DeepSeek Harness（DSH）插件的设计、开发、装载验证、版本迁移与发布审查指引（版本感知）；支持 Pi/Hermes 插件迁移到 DSH、隔离装载实验与版本升级适配</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.7.2（源码）</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/dsh-plugin-dev-0.6.6.zip">已发布 v0.6.6</a></td>
+<td style="text-align:center">v0.7.3（源码）</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/dsh-plugin-dev-0.6.6.zip">已发布 v0.6.6</a><br>源码 v0.7.3 待发布</td>
 <td></td>
 </tr>
 <tr>
