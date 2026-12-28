@@ -3,7 +3,7 @@ name: lawyer-ip-position
 description: 律师IP图文 Skill 套件的 Position 节点。用于为随书图文分发明确服务对象、核心问题、内容主线、平台角色、表达边界和账号主视角，并维护当前项目的 lawyer-ip/state/position.yaml。不要用于视频 IP 套件的定位状态、选题与素材规划、成稿、人工复核、渲染或发布。
 license: CC-BY-NC
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -51,7 +51,7 @@ metadata:
 ## 硬约束
 
 - `content_mainline` 必须是一条可连续表达的专业主线；多条候选须标明尚待律师确认。
-- `target_audience.stance` 只能为 `劳动者方`、`公司方`、`中立` 或待确认；未知时不用语义推断。
+- `target_audience.stance` 只填一个值。初始为 `待确认`，律师确认后填 `劳动者方`、`公司方` 或 `中立`。未知时保留 `待确认`，不得推断为中立。
 - `public_boundaries` 至少包含不承诺、保密/脱敏和个案表达边界；缺项时显式标为待补充。
 - 运行状态只能写入当前项目的 `lawyer-ip/state/`；Skill 安装目录只读。没有项目目录时询问律师，不回退安装目录，不读取其他项目状态。
 - `project` 必须填写为律师确认的项目名称或标识；不得使用示例值。
@@ -62,7 +62,7 @@ metadata:
 ## 输出验收
 
 - `<项目>/lawyer-ip/state/position.yaml` 为合法 YAML，含 `version`、`project`、`target_audience`、`content_mainline`、`platform_roles`、`public_boundaries`；
-- 交给 Planner 的 `position_snapshot` 能定位到当前项目状态文件、项目标识和版本；
+- 交给 Planner 前逐项核对 `position_snapshot` 的来源、项目标识、版本和立场与本项目定位一致。项目标识未填或不符、立场为多选或整串枚举提示时，退回填写。立场为 `待确认` 时明确列为待办，只供未就绪计划使用。
 - 安装目录未被修改；没有项目状态目录时已明确询问，未静默回退；
 - 对外内容的首次交接同时给出项目级发布身份源，且三个字段均有律师明确确认；
 - 未确认内容均保留为待确认，不伪造成既定定位。

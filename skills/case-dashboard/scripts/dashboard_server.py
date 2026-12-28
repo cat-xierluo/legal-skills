@@ -24,6 +24,7 @@
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -167,6 +168,7 @@ def base_case(case_id, case_dir, display_name=None):
         "id": case_id,
         "dir_name": Path(case_dir).name,
         "display_name": display_name or Path(case_dir).name,
+        "display_short": short_name(display_name or Path(case_dir).name),
         "case_number": "",
         "cause": "",
         "status": "",
@@ -191,7 +193,7 @@ def base_case(case_id, case_dir, display_name=None):
     }
 
 
-def adapt_yaml_v4(data, case):
+def adapt_yaml_v4(data, case, revision):
     """来源 V：case.yaml v4.0（canonical，case-progress 契约）。写回经 case_store CLI。"""
     case["source_type"] = "V"
     meta = data.get("meta") or {}
@@ -219,8 +221,12 @@ def adapt_yaml_v4(data, case):
         case["instants"].append(r)
     for ev in data.get("证据索引") or []:
         case["evidence"].append(ev)
+    valid_case = meta.get("模板版本") == "4.0" and meta.get("案件短码") == case["id"]
     for t in data.get("任务") or []:
+        task_id = t.get("id", "")
+        task_revision = hashlib.sha256(f"{revision}:{task_id}".encode()).hexdigest()
         case["tasks"].append({
+            "case_id": case["id"],
             "id": f"{case['id']}-{t.get('id', '')}",
             "title": t.get("名称", ""),
             "status": norm_status(t.get("状态")),
@@ -228,8 +234,8 @@ def adapt_yaml_v4(data, case):
             "deadline": t.get("截止日期") or "",
             "file": t.get("关联文件") or "",
             "source_type": "V",
-            "source_ref": {"kind": "case_store", "task_id": t.get("id", "")},
-            "writable": True,
+            "source_ref": {"kind": "case_store", "task_id": task_id, "revision": task_revision},
+            "writable": valid_case and isinstance(task_id, str) and bool(task_id.strip()),
         })
     for d in data.get("法定期限") or []:
         dl = days_left(d.get("截止日期"))
@@ -288,15 +294,20 @@ def load_case(case_dir):
     yaml_path = find_yaml(case_dir)
     if not yaml_path:
         return case
-    text, err = safe_read_text(yaml_path)
-    if not text:
-        return case
     try:
+        # 版本绑定本次读取的目录、文件身份和内容。换卷后即使文本相同也须刷新。
+        directory = case_dir.stat()
+        with yaml_path.open(encoding="utf-8", newline="") as stream:
+            ledger = os.fstat(stream.fileno())
+            text = stream.read()
         data = yaml.safe_load(text)
-    except yaml.YAMLError:
+    except (OSError, UnicodeError, yaml.YAMLError):
         return case
     if detect_yaml_schema(data) == "V":
-        adapt_yaml_v4(data, case)
+        identity = (str(yaml_path.absolute()), directory.st_dev, directory.st_ino,
+                    ledger.st_dev, ledger.st_ino, ledger.st_ctime_ns)
+        revision = hashlib.sha256((repr(identity) + text).encode()).hexdigest()
+        adapt_yaml_v4(data, case, revision)
         case["yaml_path"] = str(yaml_path)
     if case["display_name"] == case["dir_name"]:
         case["display_name"] = re.sub(r"^\d{6}(?:-[A-Za-z0-9]+)?\s*", "", case["dir_name"])
@@ -329,10 +340,8 @@ def get_all_cases(force=False):
 
 
 def find_case_by_id(case_id):
-    for c in get_all_cases():
-        if c["id"] == case_id:
-            return c
-    return None
+    matches = [c for c in get_all_cases() if c["id"] == case_id]
+    return matches[0] if len(matches) == 1 else None
 
 
 # ---------------------------------------------------------------------------
@@ -346,17 +355,52 @@ def toggle_via_case_store(case, source_ref, target_status):
     target = "done" if target_status == "done" else "todo"
     cmd = [sys.executable, str(CASE_STORE), "--root", str(ROOT),
            "set-status", case["id"], str(source_ref.get("task_id", "")), target, "--actor", "user"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    return r.returncode == 0, (r.stdout.strip() or r.stderr.strip() or "ok")
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True)
+    except OSError:
+        return False, "无法调用写入引擎，请核对 case-progress"
+    if r.returncode != 0:
+        return False, r.stderr.strip() or r.stdout.strip() or "写回失败"
+    return True, r.stdout.strip() or "ok"
+
+
+# 串行化本进程的复核和调用。外部写者不受此锁约束。
+_TOGGLE_LOCK = threading.Lock()
+
 
 def toggle_task(case_id, source_ref, target_status):
-    """写回唯一路径：case_store CLI（--actor user）。path 由服务端权威推导，不信前端。"""
-    case = find_case_by_id(case_id)
-    if not case:
-        return False, "案件不存在"
-    if source_ref.get("kind") != "case_store":
+    """绕过展示缓存，按写端的完整短码和台账匹配范围重新核对。"""
+    if not isinstance(source_ref, dict) or source_ref.get("kind") != "case_store":
         return False, "仅支持 v4.0 案件（case_store）写回"
-    return toggle_via_case_store(case, source_ref, target_status)
+    if target_status not in ("done", "todo"):
+        return False, "不支持的任务状态"
+    with _TOGGLE_LOCK:
+        try:
+            # 不从缓存或已解析的案件列表计数，避免损坏的同码卷被静默跳过。
+            dirs = []
+            for entry in ROOT.iterdir():
+                match = CASE_DIR_RE.match(entry.name)
+                if match and match.group(1) == case_id and entry.is_dir():
+                    dirs.append(entry)
+            if not dirs:
+                return False, "案件不存在"
+            if len(dirs) != 1 or dirs[0].is_symlink():
+                return False, "案件编号重复或目录为链接，请核对案卷"
+            folder = dirs[0]
+            ledgers = list(folder.glob("0* - 📅 日程管理/case.yaml"))
+            if (len(ledgers) != 1 or ledgers[0] != find_yaml(folder)
+                    or ledgers[0].parent.is_symlink() or ledgers[0].is_symlink()):
+                return False, "无法唯一定位案件台账，请核对案卷"
+            case = load_case(folder)
+        except (OSError, ValueError, TypeError, AttributeError):
+            return False, "无法读取当前案卷，请核对后刷新"
+        tasks = [t for t in case["tasks"] if t["source_ref"]["task_id"] == source_ref.get("task_id")]
+        if len(tasks) != 1 or not tasks[0]["writable"]:
+            return False, "任务缺失、重复或台账不支持写回"
+        current = tasks[0]["source_ref"]
+        if source_ref.get("revision") != current["revision"]:
+            return False, "读取版本缺失或案卷已变化，请刷新后重新核对"
+        return toggle_via_case_store(case, current, target_status)
 
 
 # ---------------------------------------------------------------------------
@@ -751,7 +795,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/v1/project":
             self._send(200, build_project())
             return
-        m = re.match(r"^/api/v1/case/(\w+)$", path)
+        m = re.fullmatch(r"/api/v1/case/(\d{6}(?:-[A-Za-z0-9]+)?)", path)
         if m:
             c = build_case(m.group(1))
             self._send(200 if c else 404, c or {"error": "案件不存在"})
@@ -833,13 +877,15 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         body = self._read_body()
         if path == "/api/v1/task/toggle":
+            if not isinstance(body, dict):
+                self._send(400, {"ok": False, "message": "请求须为对象"})
+                return
             case_id = body.get("case_id")
             source_ref = body.get("source_ref", {})
             target = body.get("target_status")
-            # 只允许在 todo/done 间切换
-            target = "done" if target == "done" else "todo"
-            if not case_id or not source_ref.get("kind"):
-                self._send(400, {"ok": False, "message": "参数缺失"})
+            if (not case_id or not isinstance(source_ref, dict) or not source_ref.get("kind")
+                    or target not in ("todo", "done")):
+                self._send(400, {"ok": False, "message": "参数缺失或状态无效"})
                 return
             ok, msg = toggle_task(case_id, source_ref, target)
             get_all_cases(force=True)  # 失效缓存

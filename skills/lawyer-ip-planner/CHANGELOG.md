@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.1] - 2026-12-26
+
+### 修复
+- 看板追加时在原写入锁内核对定位快照的来源和项目归属，拒绝跨项目引用。就绪计划还须提供当前版本、受众摘要和已确认立场。保留未就绪计划只登记编号的用法。
+
 ## 0.4.0 - 2026-12-04
 
 - 运行状态从 Skill 安装目录迁到当前项目的 `lawyer-ip/state/planning-board.yaml`；安装目录只保留 `planning-board.example.yaml`（参考）和 `planning-board.template.yaml`（空白初始化模板）。
