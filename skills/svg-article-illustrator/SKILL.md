@@ -53,7 +53,7 @@ python3 scripts/check_figure.py 01.skeleton.svg 01.timeline.json -o trial-01
 
 - **逐张**。按[布局验收](references/layout-verification.md)检查桌面和 375 CSS px，实播两个周期。定格后[遮住结论再看动作](references/reading-sequence.md#定格和播放对读)，核对数量、时间、边缘和移动对象。若只看到标签或底框入场，找回该变的对象，返修重测。截图只供审图。
 - **整组**。全文先看实图和已有图，按尚未讲清的关系补图。不给篇幅硬配张数。作者指定优先。运行 `scripts/vi_audit.py` 和 `scripts/motion_audit.py` 的 `--report-only`，把[相似图并排](references/reading-sequence.md#按正文顺序复核整组)。对提示指出定格会漏掉的那一步和时点，仍靠文字宣布结论时重画。
-  - 核对 `vi_audit.py` 的底色覆盖数和待核位置。`--report-only` 遇到问题仍返回 0，须读 `VI_WARN` 或 JSON 的 `ok`。仅统计与 `viewBox` 或显式画布尺寸对齐的根级实色矩形。样式继承、渐变和多候选须人工核实。
+  - 核对 `vi_audit.py` 的底色覆盖数和待核位置。`--report-only` 遇到问题仍返回 0，须读 `VI_WARN` 或 JSON 的 `ok`。仅统计与 `viewBox` 或显式画布尺寸对齐的根级实色矩形。存在样式表或外链样式时不推断底色，样式继承、渐变和多候选须人工核实。
   - `background_coverage` 是已识别张数。`background_unknown`、`background_ambiguous` 分列未识别和多候选位置。覆盖不全时 `background_lightness_spread` 为 `null`，已识别部分仍按 `background_observed_spread` 检查超限。
 - **回读**。交付经 `publish` 或 `validate` 核验的图，公众号 Markdown 副本默认内联完整 SVG。核正文、ID、动画和实际呈现。保留源骨架、时轴及验证结果。平台与真机按实际验证范围说明。静态仅用于明确要求、目标平台拒绝动画或动态确无增益的总结图，逐图说明后用[静态路径](references/static-svg.md)。
 

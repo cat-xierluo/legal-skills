@@ -52,6 +52,18 @@ class BackgroundTests(unittest.TestCase):
         self.assertEqual(len(summary['background_unknown']), len(blocks))
         self.assertIsNone(summary['background_lightness_spread'])
 
+    def test_stylesheets_cannot_be_mistaken_for_presentation_fill(self):
+        rect = '<rect width="640" height="360" fill="#fff"/>'
+        plain = '<svg viewBox="0 0 640 360">' + rect + '</svg>'
+        styled = '<svg viewBox="0 0 640 360"><style>rect { fill: #000 }</style>' + rect + '</svg>'
+        linked = '<svg viewBox="0 0 640 360"><link href="theme.css"/>' + rect + '</svg>'
+        self.assertEqual(vi.canvas_background(plain), ('#FFFFFF', 'identified'))
+        for svg in (styled, linked, '<?xml-stylesheet href="theme.css"?>' + plain):
+            self.assertEqual(vi.canvas_background(svg), (None, 'unknown'))
+        code, output = self.report([styled], '--json')
+        self.assertEqual(code, 1)
+        self.assertIn('BACKGROUND_UNKNOWN', {p['code'] for p in json.loads(output)['problems']})
+
     def test_ambiguous_and_missing_do_not_hide_observed_drift(self):
         dark = 'width="640" height="360" fill="#000"'
         light = 'width="640" height="360" fill="#fff"'

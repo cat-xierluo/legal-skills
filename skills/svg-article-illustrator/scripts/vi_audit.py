@@ -82,6 +82,11 @@ def canvas_background(svg):
     except (ET.ParseError, ValueError):
         return None, "unknown"
 
+    # 不实现 CSS 层叠；任意样式表、外链或处理指令都可能覆盖属性。
+    if (re.search(r"<\?xml-stylesheet\b", svg, re.I)
+            or any(node.tag.rsplit("}", 1)[-1].lower() in ("style", "link")
+                   for node in root.iter() if isinstance(node.tag, str))):
+        return None, "unknown"
     candidates = []
     for rect in root:
         if rect.tag.rsplit("}", 1)[-1] != "rect":
