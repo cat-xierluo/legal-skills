@@ -1478,11 +1478,12 @@ def import_save_fact(root, request):
                     "viewsSynced": _resync_existing_views(ledger, data, case_id, current_revision)}
         import_require((data.get("案件基本信息") or {}).get("生命周期状态") != CLOSED, "CASE_CLOSED")
         import_require(current_revision == request["expectedRevision"], "REVISION_CONFLICT")
-        import_require(not any(isinstance(row.get("导入来源"), dict)
-                               and row["导入来源"].get("fingerprint") == fingerprint for row in facts),
-                       "DUPLICATE_CANDIDATE")
         errors, _ = validate_data(data, case_id)
         import_require(not errors, "LEDGER_INVALID")
+        # The import fingerprint identifies the original confirmed save request.
+        # Duplicate detection concerns the current claim/link set, not that original request.
+        import_require(not any(_fact_fingerprint(row["主张"], row["关联摘录"]) == fingerprint
+                               for row in facts), "DUPLICATE_CANDIDATE")
         rows = excerpt_rows(data)
         for excerpt_id in excerpts:
             _unique_excerpt(rows, excerpt_id)
@@ -1565,10 +1566,8 @@ def import_link_fact(root, request):
         fact["关联摘录"].append(request["excerptId"])
         fact.setdefault("关联历史", []).append({"key": request["linkKey"], "excerptId": request["excerptId"],
                                                 "日期": TODAY.isoformat()})
-        # The row fingerprint follows the linked set, so a later save of the same claim with the
-        # same complete set is still recognised as a duplicate candidate.
-        if isinstance(fact.get("导入来源"), dict):
-            fact["导入来源"]["fingerprint"] = _fact_fingerprint(fact.get("主张"), fact["关联摘录"])
+        # Keep the original save request fingerprint immutable. A later save of the same
+        # claim with the current complete set is detected separately by import_save_fact.
         with import_safe_targets(ledger) as targets:
             import_validate_targets(targets)
             with os.fdopen(os.dup(targets[ledger]), "rb") as stream:
