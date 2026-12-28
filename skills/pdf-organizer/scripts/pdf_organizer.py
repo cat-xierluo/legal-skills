@@ -8,6 +8,7 @@ import json
 import math
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -1256,6 +1257,9 @@ def normalize_a4_pdf(input_file: Path, output_file: Path | None = None) -> dict[
             writer.write(staged)
             staged.seek(0)
             _verify_a4_pages(PdfReader(staged).pages, expected)
+        # 替换已有文件保留其权限位；新文件沿用临时文件的私有权限。
+        if target.exists():
+            temp_path.chmod(stat.S_IMODE(target.stat().st_mode))
         temp_path.replace(target)
     finally:
         temp_path.unlink(missing_ok=True)

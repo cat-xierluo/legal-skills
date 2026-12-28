@@ -1,6 +1,7 @@
 """A4 归一化的合成页面、内容坐标和注释回归，无需渲染。"""
 
 import io
+import stat
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -88,6 +89,19 @@ class NormalizeA4Test(unittest.TestCase):
         page, = PdfReader(self.source).pages
         self.assertEqual(tuple(page.mediabox), (0, 0, 595, 842))
         self.assertEqual(page.rotation, 0)
+
+    def test_output_modes_existing_and_new(self):
+        self.write_pages([0])
+        self.source.chmod(0o644)
+        normalize_a4_pdf(self.source)
+        self.assertEqual(stat.S_IMODE(self.source.stat().st_mode), 0o644)
+        self.output.write_bytes(b"old")
+        self.output.chmod(0o640)
+        normalize_a4_pdf(self.source, self.output)
+        self.assertEqual(stat.S_IMODE(self.output.stat().st_mode), 0o640)
+        self.output.unlink()
+        normalize_a4_pdf(self.source, self.output)
+        self.assertEqual(stat.S_IMODE(self.output.stat().st_mode), 0o600)
 
     def test_shifted_annotation_refuses_replacement_even_if_count_matches(self):
         self.write_pages([90])
