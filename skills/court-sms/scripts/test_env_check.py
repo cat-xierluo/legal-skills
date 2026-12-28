@@ -14,6 +14,35 @@ SCRIPT = Path(__file__).with_name("env_check.py")
 
 
 class EnvCheckTests(unittest.TestCase):
+    def assertSameInterpreter(self, parent, child):
+        paths = f"父解释器={parent!r}，子解释器={child!r}"
+        try:
+            same = Path(parent).samefile(child)
+        except (OSError, TypeError, ValueError) as exc:
+            self.fail(f"无法核对解释器文件身份，{paths}，{exc}")
+        self.assertTrue(same, f"解释器文件不同，{paths}")
+
+    def test_interpreter_alias_matches(self):
+        with tempfile.TemporaryDirectory() as temp:
+            alias = Path(temp) / "别名"
+            alias.symlink_to(sys.executable)
+            self.assertSameInterpreter(sys.executable, str(alias))
+
+    def test_same_version_different_files_do_not_match(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent, child = Path(temp) / "parent", Path(temp) / "child"
+            for path in (parent, child):
+                path.write_text("Python 3.10", encoding="utf-8")
+            with self.assertRaisesRegex(AssertionError, "解释器文件不同") as error:
+                self.assertSameInterpreter(str(parent), str(child))
+            for path in (parent, child):
+                self.assertIn(str(path), str(error.exception))
+
+    def test_missing_interpreter_is_inconclusive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(AssertionError, "无法核对解释器文件身份"):
+                self.assertSameInterpreter(sys.executable, str(Path(temp) / "missing"))
+
     def test_ignores_private_config_and_does_not_create_archive(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -58,7 +87,7 @@ class EnvCheckTests(unittest.TestCase):
             )
         data = json.loads(result.stdout)
         self.assertTrue(data["ready"])
-        self.assertEqual(data["python_executable"], sys.executable)
+        self.assertSameInterpreter(sys.executable, data.get("python_executable"))
         self.assertEqual({check["name"] for check in data["checks"]},
                          {"python", "pdftotext", "archive", "skill_dir"})
         self.assertIn("warn", {check["status"] for check in data["checks"]})

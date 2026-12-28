@@ -15,10 +15,10 @@
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# shellcheck source=orca-runtime.sh
-source "$SCRIPT_DIR/orca-runtime.sh"
 # shellcheck source=orca-supervised-protocol.sh
 source "$SCRIPT_DIR/orca-supervised-protocol.sh"
+# shellcheck source=orca-runtime.sh
+source "$SCRIPT_DIR/orca-runtime.sh"
 
 WORKTREE_ID=""
 TERMINAL_HANDLE=""
