@@ -920,15 +920,6 @@
 <td></td>
 </tr>
 <tr>
-<td><a href="skills/mac-startup-insight/"><strong>mac-startup-insight</strong></a></td>
-<td>工具·自启研判</td>
-<td style="word-break:break-word">只读核对 Mac 登录项、后台登记与服务运行状态，跟踪持续占用的子进程，给出按需启动和保留建议</td>
-<td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.0.0</td>
-<td style="text-align:center">暂无 ZIP</td>
-<td>源码 v1.0.0 待发布</td>
-</tr>
-<tr>
 <td><a href="skills/env-doctor/"><strong>env-doctor</strong></a></td>
 <td>工具·环境体检</td>
 <td style="word-break:break-word">本机开发环境与全局包的体检、账本与安装纪律：覆盖 npm/npx、nvm、pip/pipx、uv、brew、bun 等包管理器与 PATH、Python 解释器版图、LaunchAgents、cron、shell rc 漂移对照，支持 snapshot 漂移基线</td>
