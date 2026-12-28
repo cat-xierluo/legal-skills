@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.1] - 2026-12-26
+
+### 修复
+- 空白模板默认立场改为单值“待确认”，选项移入注释。交接前核对项目标识与立场，避免把整串选项当作已选立场。
+
 ## 0.4.0 - 2026-12-04
 
 - 运行状态从 Skill 安装目录迁到当前项目的 `lawyer-ip/state/position.yaml`；安装目录只保留 `position.example.yaml`（参考）和 `position.template.yaml`（空白初始化模板）。
