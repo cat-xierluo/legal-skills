@@ -2,7 +2,7 @@
 name: dsh-plugin-dev
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.7.2"
+version: "0.7.3"
 license: MIT
 description: 开发、迁移和审查 DeepSeek Harness（DSH）插件。用于核对目标宿主的 API、bundle 与客户端工件，排查真实装载，或用隔离 Desktop 和 CDP 回归插件页面。
 ---
@@ -20,7 +20,7 @@ description: 开发、迁移和审查 DeepSeek Harness（DSH）插件。用于�
 ## 机械审查（`scripts/lint.mjs`）
 
 ```bash
-node skills/dsh-plugin-dev/scripts/lint.mjs <插件目录> --harness-root <匹配的可信 DSH 源码检出>
+node skills/dsh-plugin-dev/scripts/lint.mjs <插件目录> --harness-root <匹配的可信 DSH 源码检出> --harness-baseline <预期版本>
 node skills/dsh-plugin-dev/scripts/lint.mjs <插件目录> --client-source lib/client.mjs --client-source lib/client
 node skills/dsh-plugin-dev/scripts/test-lint.mjs
 ```
@@ -29,7 +29,9 @@ Node ≥ 18.6。完整构建结束后再跑。`--client-source` 可重复，显�
 
 源码根优先级为 `--harness-root` → `DSH_HARNESS_ROOT` → `config/harness-path.local.yaml`（参考[示例](config/harness-path.example.yaml)）。lint 可能运行该检出的已构建 CLI 探测版本，使用可信来源。`app.asar` 用于实物核对，`--harness-root` 需要的是源码树。缺失匹配事实源时把受影响项留为 `NOT_VERIFIED`。
 
-`--json` 追加机器可读结果。退出码 0 表示未发现机械 FAIL，仍需检查 WARN 与 NOT_VERIFIED。受控失败（参数错误、清单损坏）也输出一条 JSON：`error` 记原因，`harness` 可能为 `null`，`NA` 单列在 `notApplicable`。patch 和工件包装是有限静态检查，locale 只比较可解析的词典叶路径。复杂 YAML、间接构建声明、运行时加载、主题效果和权限语义由相应的源码或运行证据核实。
+用 `--harness-baseline <预期版本>` 显式指定对照版本。省略时，只有从本地声明选根才使用同一声明的 `harness_baseline`。实际版本优先取 CLI，回退到根清单，两者不一致会单独告警。
+
+`--json` 追加机器可读结果。`harness` 中的 `baseline`、`baselineSource` 和 `baselineComparison` 分别记录预期值、来源和对照结果。缺基线记 `NOT_COMPARED`，有基线但缺实际版本记 `NOT_VERIFIED`，匹配记 `MATCH`，不符记 `MISMATCH` 并告警。退出码 0 表示未发现机械 FAIL，仍需检查 WARN 与 NOT_VERIFIED。受控失败（参数错误、清单损坏）也输出一条 JSON：`error` 记原因，`harness` 可能为 `null`，`NA` 单列在 `notApplicable`。patch 和工件包装是有限静态检查，locale 只比较可解析的词典叶路径。复杂 YAML、间接构建声明、运行时加载、主题效果和权限语义由相应的源码或运行证据核实。
 
 ## 审查与交付
 

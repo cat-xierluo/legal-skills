@@ -3,7 +3,7 @@ name: lawyer-ip-draft
 description: 律师 IP 图文分发套件的成稿节点。应在本目录的 lawyer-ip-planner 已交付 v2 content_brief 后使用：先起草可审阅母版和主张台账，等待律师人工复核，再派生小红书/朋友圈卡片、公众号长文或海报文案。不要用于定位、主题或素材规划（用本套件的 lawyer-ip-position / lawyer-ip-planner）、律师专业复核与发布决定（由律师完成）、图片渲染（用 lawyer-ip-render）或回流拆卡（用 lawyer-ip-reflux）。
 license: CC-BY-NC
 metadata:
-  version: "0.3.2"
+  version: "0.3.3"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -54,7 +54,7 @@ metadata:
 
 - `xhs-card`：产 `卡片文案与排版.md`。每页须有页面角色、标题/短文案、对应 C-xxx、版式层级、来源公开性和不可改写限定词；默认 `3:4 / 1080×1440`。
 - `moments`：一项判断加一个下一步动作。
-- `wechat-long`：完整背景、规则、案例、例外与行动建议；无图时到此结束。
+- `wechat-long`：完整背景、规则、案例、例外与行动建议。纯文字稿通过 Step 5 后结束，不交 Render。
 - `poster`：活动信息、主题文案与排版说明；对外发布画面不预留二维码或联系方式，确需引流时另放平台允许的位置。
 
 视觉稿的 `publisher_profile` 缺失、为占位符或未由律师明确确认时，停止在平台文案阶段，不生成 manifest。
@@ -71,20 +71,46 @@ metadata:
 
 ### Step 6 · 按需交 Render
 
-仅需要视觉产物时，生成 `卡片_manifest.json`，其中明确：
+仅视觉稿按 [Render 输入门槛](../lawyer-ip-render/SKILL.md#二输入门槛) 核对 `卡片_manifest.json`。先核来源，最后判断 `render_handoff.ready`。所有开关用 JSON 布尔值，字符串 `"true"` 无效。
 
-```yaml
-status: master_approved
-approvals:
-  master_approved: true
-  publisher_identity_approved: false
-  publish_approved: false
-  review_record: 律师复核记录.md
-render_handoff:
-  ready: true
+| 字段 | 来源与交接条件 |
+|---|---|
+| `status`、`approvals` | 按当前母版的律师签核填写，`review_record` 指向随附的复核记录。须有 `master_approved: true`，状态为 `master_approved` 或律师另行确认的 `publish_approved`。未获发布批准时 `approvals.publish_approved` 保持 `false`。 |
+| `publisher_profile` | 从本项目 brief 原样带入已确认的 `display_name`、`professional_tag`、`share_scope`。对外稿（`external`）须有律师对本次展示的 `approvals.publisher_identity_approved: true`。内部稿（`internal`）免此对外批准，转对外须重新确认。 |
+| `render_handoff.card_count`、`roles` | 从 `卡片文案与排版.md` 取页数与角色序列。当前卡组入口接受 4–10 页，首尾为 `cover`、`closing`。 |
+| `render_handoff.layout_plan` | 按排版稿从 1 连续编号，长度与页数一致，角色与 `roles` 逐页对应。按[布局规则](../lawyer-ip-render/references/layout-fill-system.md)选骨架、密度和下半屏承载物。至少三种骨架，不连用，同一骨架最多两次。 |
+| `render_handoff.canvas`、`html_required`、`png_required` | 按排版稿填写逻辑画布对象（3:4 为 1080×1440，9:16 为 1080×1920）。Render 要求两种格式，两个开关均为 `true`。 |
+
+**未就绪示例**　下例为虚构字段对照。母版已签核，项目档案已确认，但律师尚未批准本次对外展示。停在文案阶段，不把示例作为正式清单交出。
+
+```json
+{
+  "status": "master_approved",
+  "approvals": {
+    "master_approved": true,
+    "publisher_identity_approved": false,
+    "publish_approved": false,
+    "review_record": "律师复核记录.md"
+  },
+  "publisher_profile": {"display_name": "演练甲组", "professional_tag": "文本核对", "share_scope": "external"},
+  "render_handoff": {
+    "ready": false,
+    "card_count": 4,
+    "roles": ["cover", "context", "ledger", "closing"],
+    "html_required": true,
+    "png_required": true,
+    "canvas": {"ratio": "3:4", "width": 1080, "height": 1440},
+    "layout_plan": [
+      {"index": 1, "role": "cover", "skeleton": "accent-cover", "density": "big-character", "lower_fill": "bottom-judgment"},
+      {"index": 2, "role": "context", "skeleton": "editorial-hybrid", "density": "layered", "lower_fill": "feature-stack"},
+      {"index": 3, "role": "ledger", "skeleton": "tall-ledger", "density": "balanced", "lower_fill": "tall-ledger"},
+      {"index": 4, "role": "closing", "skeleton": "takeaway-ledger", "density": "balanced", "lower_fill": "takeaway-stack"}
+    ]
+  }
+}
 ```
 
-`publisher_identity_approved` 与 `publish_approved` 仍须由律师确认。Render 只能执行版式和机械 QA，不能改变上述审批含义。
+仅当 Step 5 全部通过、所需签核有效、字段与随附文件齐全一致时，才设 `render_handoff.ready=true`，连同 `卡片文案与排版.md`、`主张台账.json`、`律师复核记录.md` 一并交 Render。缺项、审批撤回或母版、身份、排版变更时停止交接，不沿用旧清单的就绪标志，列明缺口并在补齐后重核。Render 再对照实际 HTML 核页序、布局和署名。交接就绪和机械验证均不授予发布许可。
 
 ## 五、完成标准
 
