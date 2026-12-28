@@ -16,8 +16,11 @@
 
 ## 输入契约
 
-从 [`assets/staged-receipt-input.example.json`](../assets/staged-receipt-input.example.json) 复制后替换
-占位内容。顶层字段如下：
+按声明类型选择 [feature 示例](../assets/staged-receipt-input.example.json)、[bugfix 示例](../assets/staged-receipt-bugfix.example.json) 或 [performance 示例](../assets/staged-receipt-performance.example.json)。替换示例提交、时间和阶段记录，按实际结果填写状态并指向仓内证据文件。performance 示例保留未复现和反例未证实的状态，两种声明都可以如实记录未闭环结果。
+
+缺少下表中任一必填证据对象时，按错误提示补齐相应对象的 `status` 和 `evidence` 再转换。没有证据文件时先补记录，不要用空路径或虚构结果占位。
+
+顶层字段如下：
 
 | 字段 | 约束 |
 | --- | --- |

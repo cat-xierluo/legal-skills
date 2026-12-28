@@ -2,7 +2,7 @@
 name: legal-skill-alignment
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.0.7"
+version: "1.0.8"
 license: CC-BY-NC
 description: 写法律 Skill 前的前置对齐步骤——通过苏格拉底式提问把零散的法律经验/素材/直觉厘清为结构化 Brief（legal-skill-brief/v1），交给 skill-creator 编译。适用于律师想把文书经验、办案 SOP、咨询记录做成 Skill 的场景。不适用于非法律类 Skill 创建，也不适用于用户已提供完整可执行 Brief 且明确要求直接编译的情况。
 ---
@@ -200,9 +200,11 @@ v0.x 强制单一"法律模板骨架"。v1 起改为**正交标签**——四个
 | **任务动作类型（action）** | Skill 做什么动作 | 起草 / 审查 / 谈判 / 起诉 / 答辩 / 尽调 / 扫描 / 抽取 / 组织 / 监控 |
 | **法律领域（domain）** | 涉及的法律分支 | 合同 / 诉讼 / 合规 / 尽调 / 知产 / 劳动 / 公司 / 家事 / 税务 / 刑事 / 其他 |
 | **程序阶段（stage）** | 时间或程序位置 | 见 [legal-domain-mapping.md](references/legal-domain-mapping.md) 的 stage 枚举 |
-| **文书类型（doc_type）** | 产出形态 | demand-letter / complaint / answer / contract-review / compliance-report / **tool** / **data-pack** |
+| **文书类型（doc_type）** | 产出物类别 | demand_letter / complaint / answer / contract_review / compliance_report / **tool** / **data_pack** |
 
-> v1 起不再强制所有 Skill 选单一法律模板骨架。一个跨领域任务可同时挂多个 `domain` 标签；非文书 / 工具型任务用 `doc_type: tool` 或 `data-pack` 标识。
+> v1 起不再强制所有 Skill 选单一法律模板骨架。一个跨领域任务可同时挂多个 `domain` 标签；非文书 / 工具型任务用 `doc_type: tool` 或 `data_pack` 标识。
+
+填写 `doc_type` 时，以[现行领域枚举](references/legal-domain-mapping.md#四doc_type-枚举)和 [Brief 模板](references/standard-prompt-output.md)为准。`alignment-strategies.md` 中“非文书型任务（工具 / 数据包）”的旧例按枚举中的迁移规则转换，仅改 `doc_type`，保留 `tool-output` 和 `skill_family` 原值。
 
 #### 1A.3 引导补全五问
 
@@ -251,14 +253,14 @@ v0.x 强制单一"法律模板骨架"。v1 起改为**正交标签**——四个
 - **任务动作类型**：审查 / 起草 / 扫描 / 抽取 / ...（详见 [legal-domain-mapping.md](references/legal-domain-mapping.md)）
 - **法律领域**：合同 / 诉讼 / 合规 / ...
 - **程序阶段**：见 stage 枚举
-- **产出形态**：text-document / table / tool / data-pack
+- **文书类型**：按[领域枚举](references/legal-domain-mapping.md#四doc_type-枚举)标识产物类别，另在 Outputs 说明呈现形态。
 
 **标签组合示例**：
 
-- 劳动合同审查 = 审查 + 劳动 + non_litigation + text-document
-- App 数据合规扫描 = 扫描 + 合规 + post_launch + table
-- 证据组织器 = 组织 + 诉讼 + first_instance + data-pack（**非文书型**）
-- 知识产权维权策略 = 策略 + 知产 + enforcement + text-document
+- 劳动合同审查 = 审查 + 劳动 + non_litigation + contract_review
+- App 数据合规扫描 = 扫描 + 合规 + post_launch + compliance_report
+- 证据组织器 = 组织 + 诉讼 + first_instance + data_pack（**非文书型**）
+- 知识产权维权策略备忘录 = 策略 + 知产 + enforcement + memo
 
 不再强制"单一法律模板骨架"，让跨领域 / 工具型任务能正确路由。
 

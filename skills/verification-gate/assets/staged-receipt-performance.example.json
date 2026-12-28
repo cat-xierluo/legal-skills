@@ -1,0 +1,44 @@
+{
+  "contract": "verification-gate-stage-report/v1",
+  "claim": {
+    "id": "performance-example",
+    "type": "performance",
+    "statement": "合成样例仅完成耗时测试，尚未证明性能改善",
+    "claimed_level": "tested",
+    "observed_at": "2026-09-05T10:30:00+08:00"
+  },
+  "candidate": {
+    "git_commit": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "target": {
+    "type": "service",
+    "name": "example-service"
+  },
+  "stages": [
+    {
+      "id": "unit",
+      "kind": "unit",
+      "status": "passed",
+      "required": true,
+      "command": "python3 -m unittest",
+      "exit_code": 0,
+      "failure_count": 0,
+      "evidence": "artifacts/unit.log"
+    }
+  ],
+  "consumer": {
+    "name": "example-consumer",
+    "observed": false
+  },
+  "unsupported_claims": [
+    "示例日期、提交与证据仅作占位，未观察实际消费者"
+  ],
+  "original_symptom": {
+    "status": "not_verified",
+    "evidence": "artifacts/before.log"
+  },
+  "negative_control": {
+    "status": "not_proved",
+    "evidence": "artifacts/control.log"
+  }
+}

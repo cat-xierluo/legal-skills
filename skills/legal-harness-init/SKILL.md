@@ -3,7 +3,7 @@ name: legal-harness-init
 description: 法律 AI 上下文初始化。为律师、法务等法律工作者按业务梳理个人、团队与事项三层的协作规则，列出各层的规则来源、维护人和保存位置，将已确认的个人或事项规则安全合并到 AGENTS.md/CLAUDE.md。用于首次配置或更新 AI 工作上下文、建立法律安全基线或设置相关指令文件时。不要用于直接审合同、研判案件、起草文书、创建项目脚手架或开发 Skill。
 license: MIT
 metadata:
-  version: "0.5.4"
+  version: "0.5.5"
   author: 杨卫薪律师（微信ywxlaw）
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
@@ -50,7 +50,7 @@ metadata:
 | `--mode` | `create` | `create` / `update` / `append`；三者均只 upsert 受管区块 |
 | `--block-id` | 按模块指定 | 稳定 marker id，见“受管区块” |
 | `--dry-run` | 否 | 只展示候选 diff，不写入 |
-| `--model` | env 白名单探测 | init-environment 受管区块需要时兜底；`ANTHROPIC_MODEL` / `OPENAI_MODEL` / `CLAUDE_MODEL` / `GLM_MODEL` / `MY_MODEL` 命中即用 |
+| `--model` | 未指定时按顺序探测 | 非空显式值优先。省略或传入空串时，按[第六步半](#第六步半记录初始化环境)的九项顺序取首个非空值。 |
 | `--action` | `init` | record-init-env.sh 的操作类型：`init` / `update` / `append` |
 | `--record-init-env` | `true` | write.sh 真实落盘后是否自动调 record-init-env.sh；`true` / `false`；批量场景可关 |
 | `--init-action` | `init` | write.sh 自动调 record-init-env.sh 时传的操作类型 |
@@ -225,7 +225,7 @@ bash scripts/record-init-env.sh \
   [--dry-run]
 ```
 
-脚本半自动采集，env 全部命中即可直接调用：
+脚本半自动采集。模型名优先使用非空的 `--model`，未提供时才按下列顺序逐项查找，跳过未设置和空串，取首个非空值即停止。无需同时设置九项。
 
 - harness(name)：默认 source `detect.sh` 取 `current_runtime`（schema v3）；可用 `--harness` 显式覆盖
 - harness version：探测 `claude --version` / `codex --version`（2s 超时，失败 `unknown`）；非 claude/codex 写 `n/a`
@@ -242,6 +242,8 @@ bash scripts/record-init-env.sh \
 
 <!-- skill-lint:constraint INIT-ENVIRONMENT-RECORD-ON-WRITE -->
 每次 `write.sh` 真实落盘（不是 dry-run、不是 needs_confirmation）后都已由 `write.sh` 自动调一次 `record-init-env.sh`（v0.4.2+，受 `--record-init-env` 开关控制）。缺这条记录等同于"配置改了但没记工具环境"；输出 `init_env_status=failed` 且 `status=*_record_incomplete`，整体退出非零。无法获得 model 时不臆造，必须显式传 `--model` 或回退到 NOT_VERIFIED。
+
+若正文已写入但记录失败，保留正文，先核对目标和现有记录。确认缺记后，用上面的补记命令传原目标、原操作和已核实的 `--model`，核对新增记录即可。也可保留自动记录并重试原写入。正文未变时，最近一条记录的配置摘要匹配才返回 `init_env_status=present`，补记成功返回 `status=metadata_recorded`，补记失败返回 `status=unchanged_record_incomplete` 且退出非零。两种补记途径选一种，避免重复追加。
 
 ## 第七步：在新会话验证生效
 

@@ -26,7 +26,7 @@
 | 时间 | 何时执行 | `unknown-time`（`date` 命令不可用时） |
 | Harness | 平台 key（claude-code / codex / openclaw / myagents / qoderwork / qwenwork / workbuddy / orca） | `unknown` |
 | Harness Version | 该 harness 的版本 | 探测失败写 `unknown`；非 claude/codex 写 `n/a` |
-| Model | 当前会话用的 model 名 | env 全空时**强制要求** `--model` 兜底，不臆造 |
+| Model | 当前会话用的 model 名 | 非空 `--model` 优先，未取得可靠值时拒绝追加 |
 | Init Skill | 固定 `legal-harness-init` | — |
 | Init Skill Version | 本 skill 的 `metadata.version` | `unknown` |
 | 操作 | `init` / `update` / `append` | 默认 `init` |
@@ -46,7 +46,7 @@
 
 1. **harness name**：优先 `--harness` 显式覆盖；否则 source `detect.sh`，取 `current_runtime` 字段（schema v3 已有）
 2. **harness version**：探测 `claude --version` / `codex --version` 等命令，2s 超时，失败 `unknown`；非 claude/codex 直接 `n/a`
-3. **model**：env 白名单探测（命中即用，未命中则**强制要求** `--model`）：
+3. **model**：先用非空的 `--model`。省略或传入空串时，按以下顺序取首个非空值，同一行从左到右。全部为空时，仅在显式启用下节的可选探测后再尝试获取。仍无结果就拒绝追加，补齐 `--model` 后重试。
    - `ANTHROPIC_MODEL`（Claude 系）
    - `OPENAI_MODEL`（OpenAI 系）
    - `CLAUDE_MODEL`（部分 CC fork）
@@ -151,7 +151,7 @@ bash scripts/record-init-env.sh --target /path/to/AGENTS.md --action init \
 
 - **v0.4.0+ 起强制**：每次 init / update / append 都应自动调用 record-init-env.sh
 - **v0.1.0~v0.3.0 不回填**：当天迭代环境都不可追溯，手动补意义不大；标 `unknown / NOT_VERIFIED` 即可
-- **手动补记**：用户可手跑 `bash scripts/record-init-env.sh --model <name> --note "事后追溯"` 单独记一条
+- **手动补记**：先确认目标缺记，再执行 `bash scripts/record-init-env.sh --target <原目标文件> --action <原操作> --model <已核实的模型名>`。如选择重试原写入，按[补记结果](../SKILL.md#第六步半记录初始化环境)核对，避免重复追加。
 
 ## append-only 增长与归档
 
@@ -180,7 +180,7 @@ bash scripts/record-init-env.sh --target /path/to/AGENTS.md --action init \
 - target 是符号链接，或 basename 不是 `AGENTS.md` / `CLAUDE.md`
 - `--action` 不是 `init` / `update` / `append` 之一
 - `--note` 不是单行，或未通过 strict 隐私校验
-- env 白名单全空且未传 `--model`，或会话身份不明且未传 `--session-file`
+- 未给非空 `--model` 且白名单无非空值，可选探测也未开启或未取得可靠结果
 - target 文件的 init-environment 区块残缺（只 start 或只 end）
 - candidate marker 校验失败或整体结构异常
 - 原始备份、备份元数据或本次快照创建/校验失败

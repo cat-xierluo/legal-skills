@@ -40,7 +40,7 @@
 | 文书类型使用 snake_case | 与 stage 同命名空间 | ✅ `demand_letter`、`agent_statement` |
 | 元数据键使用 snake_case | 与下游消费者约定一致 | ✅ `skill_family`、`represented_party` |
 
-> **迁移提示**：v0.x 历史上使用 `labor_contract_review` 等 snake_case 标识符，v1 起重命名为 `labor-contract-review`。既有评测案例保留原值作 v0 快照，重对齐案例全部使用 kebab-case。
+> **迁移提示**：v0.x 历史上使用 `labor_contract_review` 等 snake_case 标识符，v1 起重命名为 `labor-contract-review`。既有评测案例保留原值作 v0 快照，重对齐时仅标识符使用 kebab-case。`doc_type` 的旧值按[领域枚举与迁移规则](legal-domain-mapping.md#四doc_type-枚举)处理。
 
 ---
 
@@ -57,7 +57,7 @@
 - **operator**：{谁直接使用本 Skill，如 `lawyer`、`paralegal`、`compliance-officer`、`ai-operator`}
 - **represented_party**：{所代表的当事人，如 `plaintiff`、`defendant`、`employer`、`target-company`}
 - **output_audience**：{最终文书读者，如 `judge`、`opposing-counsel`、`client`、`internal-team`}
-- **doc_type**：{文书/产物类型，如 `demand-letter`、`complaint`、`compliance-report`；非文书型可填 `tool` / `data-pack`}
+- **doc_type**：{文书/产物类型，如 `demand_letter`、`complaint`、`compliance_report`；非文书型可填 `tool` / `data_pack`}
 - **tags**：{自由标签列表，便于下游检索}
 ````
 
@@ -279,7 +279,7 @@
 - operator：{角色}
 - represented_party：{当事人}
 - output_audience：{读者}
-- doc_type：{文书类型}
+- doc_type：{可选，按领域枚举填写 snake_case}
 - tags：{[tag1, tag2]}
 
 ## 二、五问要素（question-set/v1）
@@ -370,7 +370,7 @@
 - operator：buyer-counsel（买方律师 / 企业法务）
 - represented_party：buyer（采购方/委托方）
 - output_audience：buyer-internal-team（企业内部法务+采购）
-- doc_type：contract-review
+- doc_type：contract_review
 - tags：[supplier, service-contract, pre-signing]
 
 ## 二、五问要素（question-set/v1）
@@ -507,7 +507,7 @@ Brief v1 主结构是 markdown 纯文本，但不同法律场景的输出格式�
 | 表格化 | 合规扫描报告、尽调清单、风险矩阵 | 在"格式要求"中注明"表格化输出"，列出列名和行逻辑 |
 | 多级编号 | 合同条款逐条审查、证据目录 | 注明编号层级和格式约定 |
 | 混合格式 | 审查意见书（文本 + 表格 + 列表） | 分别描述各部分的格式要求 |
-| 工具/数据型 | 规则抽取器、证据组织器、合规扫描工具 | `doc_type: tool` / `data-pack`；在"产出形态"标注 `tool-output` |
+| 工具/数据型 | 规则抽取器、证据组织器、合规扫描工具 | `doc_type: tool` / `data_pack`；在"产出形态"标注 `tool-output` |
 
 **格式描述要点**：
 - 不要假设下游消费者能自动理解"表格化"——明确说明列名、排序规则、填充逻辑
