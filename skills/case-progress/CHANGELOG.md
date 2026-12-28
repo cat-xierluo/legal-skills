@@ -4,7 +4,7 @@
 
 ### 新增
 
-- 新增 `事实主张` 节与 `save-fact` / `link-fact` / `add-excerpt-task`：用户确认后从摘录归纳事实主张、保存或追加与摘录的关联，或从摘录登记待办（关联文件与导入来源指向摘录原件）；均带修订与幂等键，只动各自小节，`set-fields` 拒绝本节。指纹对摘录顺序不敏感，扩链后行指纹随之重算；`link-fact` 在摘录已关联时回 `existing` 并回显台账键（`alreadyLinked: true`）；`add-excerpt-task` 在原件缺失时回 `SOURCE_CHANGED`；事实引用不存在的摘录只告警不阻断。
+- 新增 `事实主张` 节与 `save-fact` / `link-fact` / `add-excerpt-task`：用户确认后从摘录归纳事实主张、保存或追加与摘录的关联，或从摘录登记待办（关联文件与导入来源指向摘录原件）；均带修订与幂等键，只动各自小节，`set-fields` 拒绝本节。指纹对摘录顺序不敏感，扩链保持原保存请求指纹，按当前关联集合独立查重；`link-fact` 在摘录已关联时回 `existing` 并回显台账键（`alreadyLinked: true`）；`add-excerpt-task` 在原件缺失时回 `SOURCE_CHANGED`；事实引用不存在的摘录只告警不阻断。
 
 - 新增 `摘录笔记` 节与 `save-excerpt` / `note-excerpt`：用户确认后把阅卷框选或手工录入的引句连同原件摘要、页码和可核位置随卷保存，没有来源的手工主张以空来源保存并由消费方标明来源待补；笔记只追加。同一来源位置的同一引句只保留一条，`set-fields` 不再接受本节。
 

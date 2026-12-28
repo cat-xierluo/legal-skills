@@ -15,6 +15,6 @@ schema_version: 1
 # 平台模块表、纯度正则、主题变量、包 manifest 等全部对账以此仓库当前源码为准。
 harness_root: "/path/to/deepseek-harness"
 
-# 可选：记录审查时参考的基线版本。与当前 harness 版本不一致时 lint 会出
-# WARN 提醒先复核规范再审查；不写此字段则不做该提醒。
+# 可选，仅在使用本文件的 harness_root 时生效。其他来源的根不会继承此值。
+# --harness-baseline <预期版本> 对本次选中的根优先，版本不符时提示 WARN。
 harness_baseline: "0.1.2-rc.1"
