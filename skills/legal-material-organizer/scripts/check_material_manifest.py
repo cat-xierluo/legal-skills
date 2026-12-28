@@ -252,7 +252,39 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
             route = "follow-up" if material_id in routed_ids else "human-review" if routed else "missing"
             uncertainty_routes.append(f"{material_id}:{processing_need}:{route}")
 
-    closure = violations["PROCESSING-CLOSURE"]
+    closure, processing_closures = validate_processing_history(materials, variant_by_id, processing_runs, follow_ups)
+    violations["PROCESSING-CLOSURE"] = closure
+    observables = {
+        "material_ids": sorted(material_id_set),
+        "uncertainty_routes": sorted(uncertainty_routes),
+        "processing_closures": sorted(processing_closures),
+    }
+    return violations, observables
+
+
+PARTIAL_REVIEW_REASON = "处理结果仅部分可读，需人工复核完整性"
+
+
+def incomplete_review_reason(status: str, error_message: str) -> str:
+    prefix = "处理失败" if status == "failed" else "处理结果需人工复核"
+    return f"{prefix}：{error_message}"
+
+
+def validate_processing_history(
+    materials: list[dict[str, Any]],
+    variant_by_id: dict[str, dict[str, Any]],
+    processing_runs: list[dict[str, Any]],
+    follow_ups: list[dict[str, Any]],
+    *,
+    allow_unrecorded: bool = False,
+) -> tuple[list[str], list[str]]:
+    """只核传入的处理记录，不读取材料文件。回写时允许尚待补记的失败或待复核候选。"""
+
+    def owns_variant(material_id: str, variant_id: object) -> bool:
+        variant = variant_by_id.get(variant_id) if isinstance(variant_id, str) else None
+        return variant is not None and variant.get("material_id") == material_id
+
+    closure: list[str] = []
     material_by_id = {str(item.get("material_id", "")): item for item in materials if item.get("material_id")}
     candidate_by_id = {
         str(item.get("candidate_id", "")): item for item in follow_ups if item.get("candidate_id")
@@ -263,13 +295,14 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
         if isinstance(item.get("extra_json"), dict)
         and item["extra_json"].get("writeback_schema_version") == 1
     ]
+    completed_outputs = {
+        (str(item.get("run_id", "")), str(item.get("material_id", "")), str(item.get("output_variant_id", "")))
+        for item in writeback_runs if item.get("status") == "completed"
+    }
+    confirmed_primary: set[str] = set()
+    review_reasons_by_run: dict[str, dict[str, str]] = {}
     writeback_by_candidate: dict[str, list[dict[str, Any]]] = {}
     processing_closures: list[str] = []
-    human_review_route_ids = {
-        str(item.get("material_id", ""))
-        for item in follow_ups
-        if item.get("candidate_type") == "human_review"
-    }
     for run in writeback_runs:
         run_id = str(run.get("run_id", ""))
         material_id = str(run.get("material_id", ""))
@@ -279,6 +312,8 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
             writeback_by_candidate.setdefault(candidate_id, []).append(run)
         material = material_by_id.get(material_id)
         candidate = candidate_by_id.get(candidate_id)
+        if not isinstance(run.get("producer"), str) or not run["producer"].strip():
+            closure.append(f"回写运行缺少有效处理者 producer: {run_id}")
         result_extra = run.get("extra_json", {}).get("result_extra", {})
         if not isinstance(result_extra, dict):
             closure.append(f"回写运行 result_extra 不是对象: {run_id}")
@@ -286,9 +321,17 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
             extra_size = len(json.dumps(result_extra, ensure_ascii=False, sort_keys=True).encode("utf-8"))
             if extra_size > MAX_RESULT_EXTRA_BYTES or _has_material_payload_key(result_extra):
                 closure.append(f"回写运行把材料正文或超大载荷写入元数据: {run_id}")
-        if material is None or candidate is None or str(candidate.get("material_id", "")) != material_id:
+        if (
+            material is None or candidate is None or candidate.get("candidate_type") != "preprocess_material"
+            or str(candidate.get("material_id", "")) != material_id
+            or run["extra_json"].get("candidate_id", candidate_id) != candidate_id
+        ):
             closure.append(f"回写运行缺少有效材料或候选关联: {run_id}")
             continue
+        # 旧运行可省略输入。已填的编号在失败或待复核时也必须归属本材料。
+        input_id = run.get("input_variant_id")
+        if input_id is not None and not owns_variant(material_id, input_id):
+            closure.append(f"回写运行的输入变体不存在或属于其他材料: {run_id}")
         if status == "completed":
             output_variant_id = str(run.get("output_variant_id", ""))
             output_variant = variant_by_id.get(output_variant_id)
@@ -297,33 +340,118 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
                 continue
             if str(output_variant.get("material_id", "")) != material_id:
                 closure.append(f"完成运行输出变体属于其他材料: {run_id}")
+            if input_id == output_variant_id:
+                closure.append(f"完成运行的输入变体自指: {run_id}")
+            parent_id = output_variant.get("parent_variant_id")
+            if parent_id is not None and (
+                parent_id == output_variant_id or not owns_variant(material_id, parent_id)
+            ):
+                closure.append(f"完成运行的父变体自指、不存在或属于其他材料: {run_id}")
             if str(output_variant.get("processing_status", "")) != "completed":
                 closure.append(f"完成运行输出变体未标记 completed: {run_id}")
-            if str(output_variant.get("readability_status", "")) not in {"readable", "partial"}:
+            output_readability = str(output_variant.get("readability_status", ""))
+            if output_readability not in {"readable", "partial"}:
                 closure.append(f"完成运行输出变体不可读: {run_id}")
             if _normalized_path(run.get("output_path")) != _normalized_path(output_variant.get("file_path")):
                 closure.append(f"完成运行输出路径与变体不一致: {run_id}")
-            if str(material.get("primary_readable_variant_id", "")) != output_variant_id:
-                closure.append(f"材料未指向完成运行的主可读变体: {material_id}")
+            is_current = bool(output_variant_id) and material.get("primary_readable_variant_id") == output_variant_id
             candidate_status = str(candidate.get("status", ""))
-            readability = str(output_variant.get("readability_status", ""))
-            if readability == "readable" and candidate_status != "completed":
+            candidate_extra = candidate.get("extra_json")
+            last_run_id = candidate_extra.get("last_run_id") if isinstance(candidate_extra, dict) else None
+            is_latest = not last_run_id or last_run_id == run_id
+            # 每个输出都要能回溯到自己的来源运行。共享输出不能替无快照的其他运行作证。
+            origin = output_variant.get("extra_json")
+            source_id = str(origin.get("source_run_id") or "") if isinstance(origin, dict) else ""
+            if (source_id, material_id, output_variant_id) not in completed_outputs:
+                closure.append(f"输出变体缺少有效来源运行，无法确认归属: {output_variant_id}")
+            has_snapshot = "readability_status" in run["extra_json"]
+            if not has_snapshot and source_id != run_id:
+                closure.append(f"旧运行无法确认输出变体的可读性归属: {run_id}")
+                continue
+            readability = str(run["extra_json"].get("readability_status", output_readability))
+            if has_snapshot and readability not in {"readable", "partial"}:
+                closure.append(f"完成运行可读性无效: {run_id}")
+            if is_latest and readability == "readable" and candidate_status != "completed":
                 closure.append(f"可读结果的候选项未闭合为 completed: {candidate_id}")
-            if readability == "readable" and str(material.get("processing_need", "")) != "none":
-                closure.append(f"可读结果仍保留待处理动作: {material_id}")
-            if readability == "partial" and material_id not in human_review_route_ids:
-                closure.append(f"部分可读结果未转人工复核: {material_id}")
+            if readability == "partial":
+                review_reasons_by_run.setdefault(material_id, {})[run_id] = PARTIAL_REVIEW_REASON
+                if is_latest and candidate_status != "needs_review":
+                    closure.append(f"部分可读结果的候选项未标记 needs_review: {candidate_id}")
+
+            if source_id == run_id:
+                # 无快照的旧变体可由来源运行的有效输入追溯。新回写保留明确的父变体。
+                parent = parent_id if has_snapshot else parent_id or input_id
+                if not parent and material.get("primary_variant_id"):
+                    closure.append(f"来源运行缺少可核对的父变体: {run_id}")
+                if input_id is not None and parent_id is not None and input_id != parent_id:
+                    closure.append(f"来源运行的输入变体与输出的父变体不一致: {run_id}")
+                if readability != output_readability:
+                    closure.append(f"来源运行与输出变体的可读性不一致: {run_id}")
+                if run.get("producer") != output_variant.get("generator"):
+                    closure.append(f"来源运行与输出变体的生成者不一致: {run_id}")
+            # 历史输出仍核对上述归属和判定，只有当前主变体的来源运行决定材料现态。
+            if is_current and source_id == run_id:
+                confirmed_primary.add(material_id)
+                if readability != material.get("readability_status"):
+                    closure.append(f"主可读变体与材料的可读性不一致: {run_id}")
+                if readability == "readable" and material.get("processing_need") != "none":
+                    closure.append(f"可读结果仍保留待处理动作: {material_id}")
+                if readability == "partial" and material.get("processing_need") != "need_review":
+                    closure.append(f"部分可读结果缺少待处理动作 need_review: {material_id}")
             processing_closures.append(f"{material_id}:{candidate_id}:{status}:{output_variant_id}")
         elif status in {"failed", "needs_review"}:
-            if not str(run.get("error_message", "")).strip():
+            error = run.get("error_message")
+            if not isinstance(error, str) or not error.strip():
                 closure.append(f"失败或待复核运行缺少原因: {run_id}")
+            else:
+                review_reasons_by_run.setdefault(material_id, {})[run_id] = incomplete_review_reason(status, error)
             if run.get("output_variant_id") or run.get("output_path"):
                 closure.append(f"失败或待复核运行错误登记输出: {run_id}")
-            if material_id not in human_review_route_ids:
-                closure.append(f"失败或待复核运行未转人工复核: {run_id}")
             processing_closures.append(f"{material_id}:{candidate_id}:{status}:human-review")
         else:
             closure.append(f"回写运行状态不受支持: {run_id}")
+
+    for material_id in sorted({mid for _, mid, _ in completed_outputs} - confirmed_primary):
+        closure.append(f"材料未指向完成运行的主可读变体: {material_id}")
+    for variant in variant_by_id.values():
+        material_id = str(variant.get("material_id", ""))
+        if material_id not in confirmed_primary:
+            continue
+        material = material_by_id[material_id]
+        is_current = variant.get("variant_id") == material.get("primary_readable_variant_id")
+        if material.get("lifecycle_status") != "missing" and variant.get("is_primary_readable", False) is not is_current:
+            closure.append(f"变体的主可读标记与材料指向不一致: {variant.get('variant_id', '')}")
+
+    # 一项复核可复用。每次原因都须留存，单项展示须与其来源运行对应。
+    linked_reviews: set[str] = set()
+    for review in follow_ups:
+        material_id = str(review.get("material_id", ""))
+        if material_id not in review_reasons_by_run or review.get("candidate_type") != "human_review":
+            continue
+        extra = review.get("extra_json")
+        if not isinstance(extra, dict) or "source_run_id" not in extra:
+            continue
+        expected_reason = review_reasons_by_run[material_id].get(str(extra["source_run_id"]))
+        reason = review.get("reason")
+        reasons = material_by_id[material_id].get("review_reasons")
+        if str(review.get("status", "candidate")) in {"dismissed", "cancelled"}:
+            continue
+        merged = isinstance(reasons, list) and all(isinstance(r, str) for r in reasons) and reason == "；".join(reasons)
+        if expected_reason and (reason == expected_reason or merged):
+            linked_reviews.add(material_id)
+        else:
+            closure.append(f"人工复核来源与展示原因不匹配: {material_id}")
+    for material_id, expected in review_reasons_by_run.items():
+        reasons = material_by_id[material_id].get("review_reasons")
+        if (
+            not isinstance(reasons, list) or not all(isinstance(r, str) for r in reasons)
+            or not set(expected.values()).issubset(reasons)
+        ):
+            closure.append(f"人工复核原因未完整保留: {material_id}")
+        if material_id not in linked_reviews:
+            closure.append(f"处理结果未转人工复核或复核来源无效: {material_id}")
+        if material_by_id[material_id].get("needs_human_review") is not True:
+            closure.append(f"处理结果缺少人工复核标记: {material_id}")
 
     for candidate in follow_ups:
         if candidate.get("candidate_type") != "preprocess_material":
@@ -333,21 +461,27 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
             continue
         candidate_id = str(candidate.get("candidate_id", ""))
         matching_runs = writeback_by_candidate.get(candidate_id, [])
+        extra = candidate.get("extra_json")
+        extra = extra if isinstance(extra, dict) else {}
         if not matching_runs:
+            has_reference = extra.get("last_run_id") or extra.get("output_variant_id")
+            if allow_unrecorded and status in {"failed", "needs_review"} and not has_reference:
+                continue
             closure.append(f"已闭合候选项缺少回写运行: {candidate_id}")
             continue
         expected_statuses = {"completed"} if status in {"completed", "needs_review"} else {"failed"}
         if status == "needs_review":
             expected_statuses.add("needs_review")
-        if not any(str(run.get("status", "")) in expected_statuses for run in matching_runs):
-            closure.append(f"候选状态与回写运行不一致: {candidate_id}")
+        # 末次编号、状态和输出必须同时命中一条运行。旧清单缺少末次编号时不推断数组顺序。
+        if not any(
+            str(run.get("status", "")) in expected_statuses
+            and ("last_run_id" not in extra or run.get("run_id") == extra["last_run_id"])
+            and ("output_variant_id" not in extra or run.get("output_variant_id") == extra["output_variant_id"])
+            for run in matching_runs
+        ):
+            closure.append(f"候选状态、末次运行与输出不一致: {candidate_id}")
 
-    observables = {
-        "material_ids": sorted(material_id_set),
-        "uncertainty_routes": sorted(uncertainty_routes),
-        "processing_closures": sorted(processing_closures),
-    }
-    return violations, observables
+    return closure, processing_closures
 
 
 def main() -> int:

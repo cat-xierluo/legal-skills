@@ -48,6 +48,8 @@
 
 ## 3. PDF 导出（ego-browser 经 CDP）
 
+EMS 使用 [专用导出入口](../scripts/cdp_ems.js) 的 `pdf` 命令，核对规则见 [轨迹检查与水印清理](../scripts/export_ems.mjs)。检查失败时停止，不通过通用打印或截图绕开核对。以下示例仅说明其他承运商在独立确认单号及轨迹后如何调用打印接口。
+
 ego-browser Page API 无 pdf()，用 `page.cdp("Page.printToPDF", params)`：
 
 ```js

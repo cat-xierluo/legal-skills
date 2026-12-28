@@ -15,6 +15,11 @@ bash scripts/verify.sh <课程目录> --source-root <单个来源文件或来源
 
 验证器读取真实来源、来源索引、manifest 和最终 Markdown，不采信大纲中的“已完成”文字。
 
+## 版本与兼容
+
+- `generator_version` 记录初始化时的 Skill 发布版本，采用三段十进制数，各段不带多余前导零。验收标题显示正在运行的验收器版本。格式无效时验收失败，格式正确但版本不同（含旧版）时保留原值并提示复核，继续执行全部检查。通过验收不能证明生成来源或版本一致。
+- `schema_version` 独立标记清单结构，当前必须为 `1.8`。旧结构需重建逐块证据审查契约，不能只改版本号。来源索引另用 `1.4`。
+
 ## 使用方式
 
 完整的命令顺序、批次策略和失败处理见 [generation-workflow.md](generation-workflow.md)。本文件只维护 manifest 字段、机器约束和可复制的 JSON 示例，避免工作流在多处重复后发生漂移。
@@ -120,7 +125,7 @@ bash scripts/verify.sh <课程目录> --source-root <单个来源文件或来源
 ```json
 {
   "schema_version": "1.8",
-  "generator_version": "2.10.1",
+  "generator_version": "2.10.3",
   "course": {"title": "示例课程"},
   "sources": [
     {"id": "SRC-001", "path": "转录稿-01.md"},

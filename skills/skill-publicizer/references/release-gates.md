@@ -4,19 +4,31 @@
 
 ## 门禁矩阵
 
-| 检查 | 工具/方式 | 必须覆盖 |
-|---|---|---|
-| 结构与 frontmatter | skill-creator `quick_validate.py` | 命名、frontmatter、无脚手架占位 |
-| 静态安全 | skill-lint `security_scan.py audit` | 危险执行、外传、凭证、提示注入；有 critical/high 即 fail |
-| Harness 失效 | skill-lint `harness_failure_audit.py audit` | 约束/验证/证据绑定缺失 |
-| 示例与 schema | 专用验证器或 JSON Schema 子集校验 | 成对解析、字段封闭；坏文件非零退出 |
-| 链接与引用 | 脚本检查 Markdown 相对链接 | 被引用文件存在；无悬空引用 |
-| 版本一致 | 脚本或人工 | SKILL.md 版本 = CHANGELOG 最新 = 其他声明版本 |
-| ignore 覆盖 | 复现目标仓库各级规则的 Git 正反例 | 新增 `*.local.*` 不被跟踪；example/schema 可跟踪 |
-| 打包排除 | 发布检查脚本 | 私有层/内部文档/运行产物不在发布集合 |
-| 隐私模式 | 优先复用目标仓等价门禁；否则在目标 Skill 内自建 | 见下节；skill-lint/Git 通用扫描不覆盖中文专名，slides 的公开 check-privacy.js 是已知实现 |
-| 离线测试 | `python3 -m unittest` / 项目测试 | 脚本行为回归，含错误路径 |
-| 候选绑定证据 | skill-lint `harness_evidence_gate.py` | 有可执行 checker 时取得 `HARNESS_REVIEW_VERIFIED`；纯文档 Skill 标 NOT_VERIFIED，不凭空造 checker |
+按编号记录适用依据、候选 OID 或哈希、证据位置与结果。编号固定，新增项另编号。下表按缺少验证时受阻的阶段分级。
+
+- **关键**项适用而未执行或未通过时，整理保持未完成。不能用 `NOT_VERIFIED` 豁免。
+- **其他**适用项未执行时逐项记 `NOT_VERIFIED`，说明受阻与不受阻范围、责任方和恢复条件。只阻塞依赖该项的发布或稳定性结论。已发现的阻断问题仍须关闭，尤其不得将打包泄漏降为未测。
+- 能力不存在时记“不适用”并附依据。无执行检查器的纯文档候选在 PG-11 明记缺少绑定证据，不虚构通过，也不因此省去适用的行为复核。
+
+| 编号 | 检查 | 适用条件 | 工具/方式 | 必须覆盖 | 分级与阻塞范围 |
+|---|---|---|---|---|---|
+| PG-01 | 结构与 frontmatter | 所有候选 | skill-creator `quick_validate.py` | 命名、frontmatter、无脚手架占位 | 其他 · 结构合规声明，工具不兼容按下节处理 |
+| PG-02 | 静态安全 | 所有候选 | skill-lint `security_scan.py audit` | 危险执行、外传、凭证、提示注入；有 critical/high 即 fail | 关键 · 整理 |
+| PG-03 | Harness 失效 | 所有候选 | skill-lint `harness_failure_audit.py audit` | 约束/验证/证据绑定缺失 | 其他 · Harness 验收 |
+| PG-04 | 示例与 schema | 有示例或 schema | 专用验证器或 JSON Schema 子集校验 | 成对解析、字段封闭；坏文件非零退出 | 其他 · 示例和配置可用性 |
+| PG-05 | 链接与引用 | 存在链接或文件引用 | 脚本检查 Markdown 相对链接 | 被引用文件存在；无悬空引用 | 其他 · 相关文档或包的可用性 |
+| PG-06 | 版本与索引一致 | 所有候选，含目标仓要求的索引 | 脚本或人工 | SKILL.md 版本 = CHANGELOG 最新 = 其他声明版本，逐项核对 README 索引与最近更新区 | 关键 · 整理 |
+| PG-07 | ignore 覆盖 | 涉及入库与分层规则 | 复现目标仓库各级规则的 Git 正反例 | 新增 `*.local.*` 不被跟踪；example/schema 可跟踪 | 其他 · 入库排除保证 |
+| PG-08 | 打包排除 | 有发布文件集或分发包 | 发布检查脚本 | 私有层/内部文档/运行产物不在发布集合，用正反例复核允许清单 | 其他 · 对应包的交付与发布 |
+| PG-09 | 隐私模式 | 所有候选，含文档和历史变更说明 | 优先复用目标仓等价门禁；否则在目标 Skill 内自建 | 见下节；skill-lint/Git 通用扫描不覆盖中文专名，slides 的公开 check-privacy.js 是已知实现 | 关键 · 整理 |
+| PG-10 | 离线测试 | 有可执行脚本 | `python3 -m unittest` / 项目测试 | 脚本行为回归，含错误路径 | 关键 · 整理中的行为验证 |
+| PG-11 | 候选绑定证据 | 正式发布前核对证据能力 | skill-lint `harness_evidence_gate.py` | 有可执行 checker 时取得 `HARNESS_REVIEW_VERIFIED`；纯文档 Skill 标 NOT_VERIFIED，不凭空造 checker | 其他 · 正式发布及依赖该证据的声明 |
+| PG-12 | 前向行为 | 按公开说明安装、首次配置和声明的能力 | [能力适用表](publish-execution.md#按实际能力做前向检查) | 隔离验证实际入口、正常与异常结果 | 关键 · 整理 |
+| PG-13 | 真实产物 | 声明产出文件或报告等成果 | 从安装入口生成并核对 | 实际产物可用，代表性操作符合声明 | 关键 · 整理 |
+| PG-14 | 扩展覆盖 | 附加平台、Runtime 或调度宿主 | 按授权逐项核实 | 分开记录各环境实际验证范围 | 其他 · 相应平台发布或稳定性声明 |
+| PG-15 | 独立复审 | 所有候选 | [独立复审](#独立复审) | 核候选、重跑关键门禁、关闭阻断项 | 关键 · 整理 |
+
+例如，纯文字指南未提供可执行 checker，PG-10 可说明无脚本而不适用，PG-11 的执行证据仍记 `NOT_VERIFIED`。若指南还承诺生成报告，PG-13 仍须实测。指定平台的基本行为归 PG-12，不能挪到 PG-14 规避。扩展平台未测时，不能宣称可在该平台发布。
 
 ### 数据去向须逐入口核对
 

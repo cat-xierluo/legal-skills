@@ -200,13 +200,14 @@ class ExemptionLedgerTest(unittest.TestCase):
 
     def test_exempted_finding_removed_and_used_key_reported(self) -> None:
         from scan_consistency import apply_exemptions, load_exemptions
+        fs = [scan_file(self.md, self.root, padding=40, arrow_gap=8, id_registry={})]
+        self.assertEqual([f.rule_id for f in fs[0].sidecar_findings], ['SIDECAR-01'])
         ledger = self._ledger(self.root, [
             {'file': 'manuscript/ch99-测试图.md', 'svg_index': 0, 'rule_id': 'SIDECAR-01',
+             'content_sha256': fs[0].sidecar_findings[0].content_sha256,
              'reason': '作者裁决接受(2026-08-29)', 'adjudicated': '2026-08-29'}])
         table = load_exemptions(ledger)
         self.assertEqual(len(table), 1)
-        fs = [scan_file(self.md, self.root, padding=40, arrow_gap=8, id_registry={})]
-        self.assertEqual([f.rule_id for f in fs[0].sidecar_findings], ['SIDECAR-01'])
         used = apply_exemptions(fs, table)
         self.assertEqual(used, {('manuscript/ch99-测试图.md', 0, 'SIDECAR-01')})
         self.assertEqual(fs[0].sidecar_findings, [])

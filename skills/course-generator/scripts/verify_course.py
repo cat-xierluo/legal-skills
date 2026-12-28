@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a Course Generator v2.10.1 course directory against its source index and manifest."""
+"""Verify a course directory against its source index and manifest."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from index_sources import build_index_data
+from manifest_versions import GENERATOR_VERSION, MANIFEST_SCHEMA_VERSION
 
 
 ALL_CONSTRAINTS = (
@@ -674,10 +675,15 @@ def verify_course(
         "manifest",
         audit,
     )
-    if top.get("schema_version") != "1.8":
-        audit.fail("CG-CONTRACT-MANIFEST", "schema_version 必须为 1.8；旧版课程需重建逐块证据审查契约后升级")
-    if not is_nonempty_string(top.get("generator_version")):
-        audit.fail("CG-CONTRACT-MANIFEST", "generator_version 必须是非空字符串")
+    if top.get("schema_version") != MANIFEST_SCHEMA_VERSION:
+        audit.fail("CG-CONTRACT-MANIFEST", f"schema_version 必须为 {MANIFEST_SCHEMA_VERSION}；旧版课程需重建逐块证据审查契约后升级")
+    generator = top.get("generator_version")
+    if not isinstance(generator, str) or not re.fullmatch(
+        r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", generator
+    ):
+        audit.fail("CG-CONTRACT-MANIFEST", "generator_version 必须是三段十进制版本号，各段不得有多余前导零")
+    elif generator != GENERATOR_VERSION:
+        audit.warn(f"清单声明的 generator_version 为 {generator}，与当前验收器 {GENERATOR_VERSION} 不同，请复核生成来源和版本差异")
     course = check_allowed_keys(top.get("course"), {"title"}, {"training_date", "organizer"}, "course", audit)
     if not is_nonempty_string(course.get("title")):
         audit.fail("CG-CONTRACT-MANIFEST", "course.title 必须是非空字符串")
@@ -1585,7 +1591,10 @@ def verify_course(
                 audit.artifact_sha256[f"audit:{key}"] = sha256_file(path)
 
     audit.measurements = {
-        "CG-CONTRACT-MANIFEST": {"schema-version": top.get("schema_version")},
+        "CG-CONTRACT-MANIFEST": {
+            "schema-version": top.get("schema_version"),
+            "generator-version": generator,
+        },
         "CG-OUTPUT-COMPLETE": {
             "reader-file-count": len(reader_records),
             "chapter-count": len(chapter_records),
@@ -1656,7 +1665,7 @@ def verify_course(
 
 
 def emit_result(audit: Audit, root: Path) -> int:
-    print("========== course-generator v2.10.1 验收 ==========")
+    print(f"========== course-generator v{GENERATOR_VERSION} 验收 ==========")
     print(f"目录: {root}")
     for constraint_id in ALL_CONSTRAINTS:
         messages = audit.failures.get(constraint_id)
@@ -1683,7 +1692,7 @@ def emit_result(audit: Audit, root: Path) -> int:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="按 source-index.json 与 course-manifest.json 验收 Course Generator v2.10.1 课程目录")
+    parser = argparse.ArgumentParser(description=f"Course Generator v{GENERATOR_VERSION} 按 source-index.json 与 course-manifest.json 验收课程目录")
     parser.add_argument("course_dir", help="课程输出目录")
     parser.add_argument("--manifest", default="course-manifest.json", help="相对课程目录的 manifest 路径（默认: course-manifest.json）")
     parser.add_argument("--source-root", help="可选：索引时使用的单个来源文件或来源根目录；提供时重新枚举并校验完整输入范围")

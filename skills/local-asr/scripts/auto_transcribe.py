@@ -35,6 +35,7 @@ FunASR 自动转录 + 总结脚本
 import argparse
 import json
 import os
+import shlex
 import sys
 import tempfile
 import requests
@@ -78,20 +79,24 @@ def save_result_file(result: dict, path: str) -> str:
 def claim_hint(result: dict, api_url: str) -> list[str]:
     """根据响应生成说话人认领提示行（默认人类模式输出；不影响 stdout JSON）。"""
     states = result.get("speaker_states") or {}
+    embeddings = result.get("speaker_embeddings") or {}
     lines = []
-    claimable = [label for label, state in states.items()
-                 if state.get("status") in {"unknown", "insufficient_audio", "extraction_failed"}]
-    if claimable:
-        lines.append("👥 存在未识别说话人: " + "、".join(claimable))
-        lines.append("   请先根据 segments 内容向用户逐人确认身份，再认领：")
-        if result.get("speaker_embeddings"):
+    for label, state in states.items():
+        status = state.get("status")
+        if status == "insufficient_audio":
+            lines.append(f"👥 {label} 发言过短，仅可按用户说明在本稿标注。")
+        elif status == "extraction_failed":
+            lines.append(f"👥 {label} 声纹提取或识别失败，本次保持匿名，可重试。")
+        elif status == "unknown":
+            vector = embeddings.get(label)
+            if not isinstance(vector, list) or not vector:
+                lines.append(f"👥 {label} 缺少声纹向量，仅可按用户说明在本稿标注。")
+                continue
+            lines.append(f"👥 {label} 请根据 segments 向用户确认身份，用户明确同意长期注册后才可认领。")
             lines.append(
                 "   python3 scripts/speaker_registry.py claim <用户确认的名字> "
-                f"--result <结果JSON> --label <标签> --server {api_url}"
+                f"--result <结果JSON> --label {shlex.quote(label)} --server {shlex.quote(api_url)}"
             )
-        else:
-            lines.append("   本次响应无声纹向量（短发言/提取失败/已关闭），无法持久注册；")
-            lines.append("   只能根据用户说明在 Markdown 中为本稿标注。")
     return lines
 
 

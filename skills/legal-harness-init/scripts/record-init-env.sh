@@ -21,8 +21,7 @@
 # 行为：
 #   - 自动采集 harness(name)：优先 --harness，否则 source detect.sh 取 current_runtime。
 #   - 自动采集 harness version：探测 harness 自带 --version 命令，超时 2s 失败兜底 unknown。
-#   - 自动采集 model：env 白名单 (ANTHROPIC_MODEL/OPENAI_MODEL/CLAUDE_MODEL/GLM_MODEL/MY_MODEL)；
-#     命中即填，都未命中 → 强制 --model 必填（不臆造）。
+#   - 非空 --model 优先，否则按下方循环取首个非空值。可选探测见 SKILL.md 第六步半。
 #   - 自动采集 init skill version：从本 skill 根的 SKILL.md frontmatter 读 version。
 #   - 写：在 --target 的 init-environment 受管区块 append 一行表格行；
 #     受管区块不存在则创建（带表头）。

@@ -4,7 +4,7 @@ legal-ocr 进入 OCR 后端（PaddleOCR / MinerU）之前，先用本模块判�
 可用的原生文本层。文本层质量达标时直接抽取文字、复用既有 post-process 转 Markdown，
 跳过 OCR；质量差或无文本层才走 OCR。
 
-设计动机见 `references/text-layer-detection.md` 与 DECISIONS.md「文本层质量阈值」段。
+设计动机和判据见 `references/text-layer-detection.md`。
 """
 
 from __future__ import annotations
@@ -135,7 +135,7 @@ class TextLayerProbe:
 def load_thresholds(env: dict[str, str]) -> TextLayerThresholds:
     """从 env 读阈值；缺失走保守默认。
 
-    默认值依据见 DECISIONS.md「文本层质量阈值（v1.5.0）」。简要：
+    默认值依据见 references/text-layer-detection.md「阈值默认值与理由」。
     - 覆盖率 0.8：允许 20% 页面是封面 / 空白页 / 印章页，剩余 80% 必须有文本。
     - 每文本页平均 CJK ≥ 50：低于此多为零星标题或图注，不算可用的正文文本层。
     - 乱码比例 ≤ 0.05：CID/PUA 字体抽出来字符超过 5% 就不可信。
@@ -326,8 +326,7 @@ def probe_and_extract(
     elif stats.total_non_space < thresholds.min_total_chars:
         reason = "too_few_chars"
     elif avg_cjk < thresholds.min_chars_per_text_page and stats.cjk < stats.total_non_space:
-        # 当 CJK 占比本身就低（纯英文 PDF），用 avg_cjk 卡会误判；
-        # 加 `and stats.cjk < stats.total_non_space` 让纯 ASCII 文档走 good_chars 路径
+        # 非空白字符全为 CJK 时豁免密度限制，纯英文正文仍可能在此回退。
         reason = "low_cjk_density"
     elif garbled > thresholds.max_garbled_ratio:
         reason = "high_garbled_ratio"

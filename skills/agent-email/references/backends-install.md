@@ -110,6 +110,6 @@ mail_me                   # claw 打印 .env 邮箱地址；agently 调 +me 返�
 
 ### 换电脑了怎么迁移？
 
-- claw：重新走 `claw_init`（认证 URL 是一次性的，API Key 存在新机器钥匙串）
+- ClawEmail 在新机器上首次配置时使用新的认证 URL。若已有 `scripts/.env`，先核对现有配置，`claw_init` 会拒绝覆盖。
 - agently：重新走 `mail_login`（OAuth 重新授权）
 - `.env` 可直接复制（只含邮箱地址、显示名、联系人，无敏感凭据）

@@ -2,7 +2,7 @@
 name: wechat-article-fetch
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.4.0"
+version: "1.4.1"
 description: 抓取微信公众号文章（mp.weixin.qq.com）到本地。当用户发来公众号链接要求"抓取""保存""存下来""归档""留痕""转成 Markdown"时使用。默认双产出：Markdown 整理版（供检索引用）+ HTML 原件保真归档（离线双击可读，供回溯核对）。默认 HTTP 直抓零依赖，失败自动切浏览器兜底。
 license: MIT
 ---
@@ -23,6 +23,8 @@ license: MIT
 
 - **HTTP 直抓**（默认主路线）：微信文章是服务端渲染，正文与图片地址都在初始 HTML 里，直接请求即可。零依赖、速度快。
 - **Playwright 浏览器兜底**（`--engine auto` 自动切换）：HTTP 路线失败或页面需要 JS 渲染时启用。
+
+两条路线保存前都要求找到独立的 `#js_content` 或 `.rich_media_content` 正文区域。没有正文区域、正文为空、只有异常提示或页面另有访问限制提示时，停止本次保存。带独立标题且有实际正文的文章可以引用提示语。
 
 ## 使用方法
 
@@ -78,7 +80,7 @@ const report = await fetchWechatArticle("https://mp.weixin.qq.com/s/xxxxx", {
 - HTML 原件行首为 `[OK ]` 即归档完整；`[警告]` 时查看"缺失本地图"与"残留外链"两项
 - 残留外链只剩微信官方空白占位 `pic_blank.gif` 属正常，可忽略
 - Markdown 的图片统计里"失败"应为 0，过滤数是装饰图属正常
-- 页面报"该内容已被发布者删除""环境异常"等 → 链接失效，脚本会自动切换引擎重试；两条引擎都失败时不要再盲试链接
+- 出现删除或访问限制提示时，自动模式会切换引擎。两条路线都失败时说明未完成归档，核对原链接或访问条件；不能仅据此认定链接已失效。
 
 ## 陷阱与要点
 
@@ -90,7 +92,7 @@ const report = await fetchWechatArticle("https://mp.weixin.qq.com/s/xxxxx", {
 | 图片域名不止 `mmbiz.qpic.cn` | 还有 `mmecoa.qpic.cn` 等，按 `qpic.cn` 后缀识别，别写死子域 |
 | `wx_fmt` 参数定扩展名 | 微信图 URL 无 `.jpg` 后缀，靠 `?wx_fmt=jpeg` 推断，PNG 不会存成 jpg 名 |
 | svg 小图标看着像 0KB | 原件目录里的几百字节装饰图标不是下载失败，别删（原件全量保真） |
-| "环境异常"页 | 引擎自动切换重试；仍失败说明链接失效或需验证 |
+| "环境异常"页 | 自动模式下允许回退。若仍被拦截，不将提示页保存为文章 |
 
 ## 下游加工建议
 

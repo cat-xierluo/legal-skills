@@ -4,22 +4,29 @@
 # 经 iCloud 自动同步到 iPhone/iPad。【仅 macOS】
 #
 # 用法:
-#   update_event.sh "<UID 或 标题关键词>" ["<新标题>"] ["<开始>"] ["<结束>"] ["<地点>"] ["<备注>"]
+#   update_event.sh --calendar "<日历名>" --uid|--title "<定位值>" ["<新标题>"] ["<开始>"] ["<结束>"] ["<地点>"] ["<备注>"]
 #
-#   · 第 2–6 个参数传 "-" 表示「不改这一项」
+#   · 定位值后的五个字段传 "-" 表示「不改这一项」
 #   · 开始/结束可只改其一，另一个填 "-"
-#   · 第 1 个参数形如 UUID 时按 UID 精确匹配，否则按标题包含匹配
-#   · 标题匹配到多个事件时**拒绝修改**并返回候选清单（防止误改同名事件）
+#   · 须指定唯一日历。--uid 精确匹配，--title 按标题包含匹配，不自动切换
+#   · 匹配到多个事件时**拒绝修改**并返回候选清单（防止误改同名事件）
 #   · 时间接受 ISO 8601 或 "YYYY-MM-DD HH:mm[:ss]"
 #
 # 搜索窗口（性能关键：不加窗口会全量遍历日历，事件多时极慢）：
 #   默认只在 [今天-7天, 今天+400天] 内查找，可用环境变量覆盖：
-#     BACK_DAYS=30 AHEAD_DAYS=800 update_event.sh "关键词" ...
+#     BACK_DAYS=30 AHEAD_DAYS=800 update_event.sh --calendar "工作" --title "关键词" ...
 #
 # 返回: OK_UPDATED <标题> <开始> → <结束> | NOT_FOUND | MULTI_MATCH:<数量> + 候选清单
 set -euo pipefail
 
-KEY="${1:?用法: update_event.sh <UID或标题关键词> [新标题] [开始] [结束] [地点] [备注]}"
+if [[ $# -lt 4 || $# -gt 9 || $1 != --calendar || ! $2 =~ [^[:space:]] ||
+      $2 == [Aa][Ll][Ll] || ( $3 != --uid && $3 != --title ) || ! $4 =~ [^[:space:]] ]]; then
+  echo '用法: update_event.sh --calendar <具体日历名> --uid|--title <定位值> [新标题] [开始] [结束] [地点] [备注]' >&2
+  exit 2
+fi
+CAL="$2"; MODE="${3#--}"
+shift 3
+KEY="$1"
 TITLE="${2:-}"; START="${3:-}"; END="${4:-}"; LOC="${5:-}"; NOTES="${6:-}"
 BACK_DAYS="${BACK_DAYS:-7}"; AHEAD_DAYS="${AHEAD_DAYS:-400}"
 
@@ -30,13 +37,6 @@ START_SET=1; END_SET=1; TITLE_SET=1; LOC_SET=1; NOTES_SET=1
 [ -z "$TITLE" ] || [ "$TITLE" = "-" ] && TITLE_SET=0 || true
 [ -z "$LOC" ]   || [ "$LOC"   = "-" ] && LOC_SET=0   || true
 [ -z "$NOTES" ] || [ "$NOTES" = "-" ] && NOTES_SET=0 || true
-
-# 定位模式：UUID 格式 → uid；否则 → title
-if printf '%s' "$KEY" | grep -Eq '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$'; then
-  MODE="uid"
-else
-  MODE="title"
-fi
 
 read -r SY SM SD SH SMI SS EY EM ED EH EMI ES D1Y D1M D1D D2Y D2M D2D < <(python3 - "$START" "$END" "$BACK_DAYS" "$AHEAD_DAYS" <<'PYEOF'
 import sys, re
@@ -57,24 +57,10 @@ print(*(parts(sd) + parts(ed) + [d1.year, d1.month, d1.day, d2.year, d2.month, d
 PYEOF
 )
 
-# 转义双引号;换行只在行间转成 " & linefeed & " 拼接(字面量不能含裸换行;单行/末行不加,否则等值匹配会带上换行符)
-esc() {
-  local s="${1//\"/\\\"}" out="" line
-  while IFS= read -r line; do
-    [ -n "$out" ] && out+='" & linefeed & "'
-    out+="$line"
-  done <<< "$s"
-  printf '%s' "$out"
-}
-K_E=$(esc "$KEY"); T_E=$(esc "$TITLE"); L_E=$(esc "$LOC"); N_E=$(esc "$NOTES")
-
-/usr/bin/osascript <<APPLESCRIPT 2>&1
-on run
-  set keyStr to "$K_E"
-  set titleStr to "$T_E"
-  set locStr to "$L_E"
-  set notesStr to "$N_E"
-  set modeStr to "$MODE"
+# 文本只作为参数传入，避免日历名、定位值和备注改变脚本语义。
+/usr/bin/osascript - "$CAL" "$MODE" "$KEY" "$TITLE" "$LOC" "$NOTES" <<APPLESCRIPT
+on run argv
+  set {calName, modeStr, keyStr, titleStr, locStr, notesStr} to argv
   set titleSet to $TITLE_SET
   set startSet to $START_SET
   set endSet to $END_SET
@@ -100,21 +86,22 @@ on run
   set minutes of d2 to 59
   set seconds of d2 to 59
 
-  set matchEvents to {}
-
   tell application "Calendar"
-    repeat with c in calendars
-      try
-        if modeStr is "uid" then
-          set evs to (every event of c whose uid is keyStr and start date is greater than or equal to d1 and start date is less than or equal to d2)
-        else
-          set evs to (every event of c whose summary contains keyStr and start date is greater than or equal to d1 and start date is less than or equal to d2)
-        end if
-        repeat with e in evs
-          set end of matchEvents to e
-        end repeat
-      end try
-    end repeat
+    -- 先确认唯一的具名日历。任何查询异常都向调用者传播，不能使用部分结果。
+    set calList to (every calendar whose name is calName)
+    if (count of calList) is not 1 then error "CALENDAR_NOT_UNIQUE_OR_MISSING"
+    set c to item 1 of calList
+    considering case
+      if (name of c) is not calName then error "CALENDAR_NAME_MISMATCH"
+    end considering
+    if (writable of c) is not true then error "CALENDAR_READ_ONLY"
+    if modeStr is "uid" then
+      set matchEvents to (every event of c whose uid is keyStr and start date is greater than or equal to d1 and start date is less than or equal to d2)
+    else if modeStr is "title" then
+      set matchEvents to (every event of c whose summary contains keyStr and start date is greater than or equal to d1 and start date is less than or equal to d2)
+    else
+      error "INVALID_MATCH_MODE"
+    end if
 
     if (count of matchEvents) is 0 then return "NOT_FOUND"
 
@@ -127,6 +114,11 @@ on run
     end if
 
     set e to item 1 of matchEvents
+    if modeStr is "uid" then
+      considering case
+        if (uid of e) is not keyStr then error "UID_MISMATCH"
+      end considering
+    end if
 
     -- ⚠️ 组件顺序：先 day=1，再 year/month/day，最后 hours/minutes/seconds（避免月份溢出）
     -- ⚠️ 禁止用减法跨天：要「9 日 17:00」就直接设 day=9, hours=17；

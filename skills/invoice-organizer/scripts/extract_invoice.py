@@ -19,6 +19,7 @@ def extract_one(pdf_path: Path) -> str:
         capture_output=True,
         text=True,
     )
+    result.check_returncode()
     return result.stdout
 
 
@@ -56,15 +57,28 @@ def main():
         print("未找到 PDF 文件。")
         raise SystemExit(1)
 
+    failed = []
     for i, pdf in enumerate(pdfs, 1):
-        text = extract_one(pdf)
         print(f"========== [{i}/{len(pdfs)}] {pdf.name} ==========")
+        try:
+            text = extract_one(pdf)
+        except (subprocess.CalledProcessError, OSError, UnicodeError) as exc:
+            reason = f"退出码 {exc.returncode}" if isinstance(exc, subprocess.CalledProcessError) else type(exc).__name__
+            print(f"[提取失败：{reason}，请核对文件后重试]\n")
+            failed.append(pdf)
+            continue
         if text.strip():
             print(text)
         else:
             print("[无文本层，疑似扫描件，请改用 legal-ocr / pdf skill 做 OCR]")
         print()
+    if failed:
+        print(f"提取失败 {len(failed)}/{len(pdfs)}：", file=sys.stderr)
+        for pdf in failed:
+            print(f"- {pdf}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

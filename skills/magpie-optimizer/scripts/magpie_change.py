@@ -183,6 +183,7 @@ def main():
     rec = sub.add_parser('recovery-plan'); rec.add_argument('--source-plan', required=True); rec.add_argument('--output', required=True)
     ap = sub.add_parser('apply'); ap.add_argument('--plan', required=True); ap.add_argument('--plan-sha256', required=True)
     ap.add_argument('--execute', action='store_true'); ap.add_argument('--receipt', required=True)
+    ap.add_argument('--reviewed-receipt', help='Previous receipt after inspecting interrupted state')
     args = p.parse_args(); path = m.config_path()
     if args.command == 'plan':
         result = make_plan(m.load(args.spec), path); m.save_new(args.output, result)
@@ -195,18 +196,7 @@ def main():
         content = Path(args.plan).read_bytes()
         m.require(hashlib.sha256(content).hexdigest() == args.plan_sha256, 'plan_sha_mismatch')
         m.require(not Path(args.receipt).exists(), 'receipt_exists')
-        lock = path.parent / '.magpie-optimizer-writer.lock'
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600); os.close(fd)
-        try:
-            m.save_new(args.receipt, {'status': 'RUNNING_INSPECT_BEFORE_RETRY', 'plan_sha256': args.plan_sha256})
-            try:
-                result = apply(m.parse_json(content), path)
-            except Exception:
-                m.update_receipt(args.receipt, {'status': 'STOPPED_INSPECT_PARTIAL_STATE', 'auto_retry': False})
-                raise
-            m.update_receipt(args.receipt, dict(result, plan_sha256=args.plan_sha256))
-        finally:
-            lock.unlink()
+        result = m.apply_with_receipt(args, m.parse_json(content), path, apply)
         print(json.dumps(result))
 
 

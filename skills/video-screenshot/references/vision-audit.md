@@ -102,8 +102,11 @@ weak 档位不直接编写下述 1.0 合同；填写自动生成的 `review_temp
 
 ## 应用审计结果
 
+先通过同一环境的入口检查，再执行应用命令。若本地缓存不全或 Pillow 不可用，保留基础结果，按 `SKILL.md` 第 7 步切换到已有 Pillow 的解释器后重试。
+
 ```bash
-python3 scripts/apply_vision_review.py \
+uv run --offline --with 'Pillow>=10.0.0' scripts/apply_vision_review.py --help
+uv run --offline --with 'Pillow>=10.0.0' scripts/apply_vision_review.py \
   -i <基础输出目录> \
   -r <基础输出目录>/_vision_review.json
 ```

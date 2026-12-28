@@ -212,7 +212,11 @@ def choose_backend(
         return RouteDecision(
             preferred="rapid",
             candidates=["rapid", "mineru"] if _mineru_supports(source) else ["rapid"],
-            reason="未检测到可用 OCR API 配置，本地 RapidOCR 可用，优先本地识别（材料不出本机）",
+            reason=(
+                "未检测到 OCR API 配置；优先本地 RapidOCR，失败时可能回退至 MinerU 云端轻量接口"
+                if _mineru_supports(source)
+                else "未检测到 OCR API 配置；仅尝试本地 RapidOCR"
+            ),
             fallback_allowed=_mineru_supports(source),
             notes=notes,
         )

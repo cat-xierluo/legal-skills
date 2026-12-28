@@ -127,17 +127,23 @@ function httpGetText(url, depth = 0) {
   });
 }
 
-/**
- * 检测异常页面（链接失效 / 需验证 / 被删除）
- * @returns {string|null} 异常原因，null 表示正常
- */
-function detectErrorPage(raw) {
-  if (raw.includes('该内容已被发布者删除')) return '文章已被发布者删除';
-  if (raw.includes('环境异常')) return '环境异常（访问被限制）';
-  if (raw.includes('参数错误')) return '参数错误';
-  if (raw.includes('此内容无法查看')) return '此内容无法查看';
-  if (raw.includes('去验证')) return '操作频繁，需要验证';
-  return null;
+// 只对可见文字判断提示。带独立标题的报道可以在正文中引用提示语。
+const PAGE_WARNINGS = [
+  '该内容已被发布者删除', '环境异常', '访问异常', '参数错误', '此内容无法查看', '去验证',
+];
+
+function detectErrorPage(text, allowQuote = false) {
+  const compact = text.replace(/[\s\u200b\ufeff]/g, '');
+  const warning = PAGE_WARNINGS.find(message => compact.includes(message));
+  if (!warning || !allowQuote) return warning;
+  let rest = compact.replace(/^当前(?=环境异常|访问异常)/, '');
+  for (const message of PAGE_WARNINGS) rest = rest.replaceAll(message, '');
+  rest = rest.replace(/(?:请)?完成验证后(?:即可|才能)?继续访问|(?:请)?(?:稍后再?试|稍后重试|刷新后重试)|微信公众平台|[，。！：、·…“”‘’,.!:]/g, '');
+  return rest ? null : warning;
+}
+
+function visibleText(html) {
+  return decodeEntities(html.replace(/<[^>]*>/g, '')).replace(/[\s\u200b\ufeff]/g, '');
 }
 
 /**
@@ -153,17 +159,18 @@ function extractTitleFromRaw(raw) {
 }
 
 /**
- * 按 id 提取完整元素 HTML（标签栈扫描，比正则配对可靠；
+ * 按 id 或独立 class 提取完整元素 HTML（标签栈扫描，比正则配对可靠；
  * 页面 HTML 不规范时宁可多吞尾部，由后续 script/style 清理兜底）
  */
-function extractElementById(html, id) {
+function extractElement(html, selector, byClass = false) {
+  const attribute = byClass ? /(?:^|\s)class\s*=\s*["']([^"']+)["']/i : /(?:^|\s)id\s*=\s*["']([^"']+)["']/i;
   const tagRe = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/g;
   let start = -1, startTagLen = 0, tagName = '';
   let m;
   while ((m = tagRe.exec(html)) !== null) {
     if (m[1]) continue; // 跳过闭标签
-    const idMatch = (m[3] || '').match(/\bid\s*=\s*["']([^"']+)["']/);
-    if (idMatch && idMatch[1] === id) {
+    const value = (m[3] || '').match(attribute)?.[1];
+    if (value && (byClass ? value.split(/\s+/).includes(selector) : value === selector)) {
       start = m.index;
       startTagLen = m[0].length;
       tagName = m[2].toLowerCase();
@@ -192,17 +199,29 @@ function extractElementById(html, id) {
 }
 
 /**
- * 解析微信文章页面：提取标题与正文区域 HTML
+ * 两条路线共用保存前检查，浏览器提取的正文与页面快照均须通过。
  */
-function parseWechatArticle(raw) {
-  const title = extractTitleFromRaw(raw);
-  const contentHtml = extractElementById(raw, 'js_content') ||
-                      raw.match(/<div[^>]*class="[^"]*rich_media_content[^"]*"[^>]*>[\s\S]*/i)?.[0] ||
-                      null;
-  if (!contentHtml) {
-    throw new Error('未找到正文区域（js_content），页面结构异常');
-  }
-  return { title: title || 'untitled', contentHtml };
+function prepareArticle(raw, url, rendered = null) {
+  const page = raw.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  const contentHtml = extractElement(page, 'js_content') || extractElement(page, 'rich_media_content', true);
+  const heading = extractElement(page, 'activity-name');
+  const pageTitle = rendered?.title || extractTitleFromRaw(raw) || visibleText(heading || '');
+  const title = rendered ? pageTitle.replace('微信公众平台', '').trim() : pageTitle;
+  // 独立提示区也可能出现在文章外。标题与正文中的引用单独判断。
+  const outside = page.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, '')
+    .replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, '')
+    .replace(contentHtml || '', '').replace(heading || '', '');
+  const warning = detectErrorPage(visibleText(outside)) || detectErrorPage(pageTitle, true);
+  if (warning || pageTitle.trim() === '微信公众平台') throw new Error('异常页面: ' + (warning || pageTitle));
+  if (!contentHtml) throw new Error('未找到正文区域（js_content），页面结构异常');
+
+  const parsed = rendered || extractMarkdownAndImages(contentHtml);
+  const text = rendered ? rendered.content : parsed.text;
+  const body = visibleText(contentHtml);
+  const error = detectErrorPage(body, Boolean(title)) || detectErrorPage(text, Boolean(title));
+  if (error) throw new Error('异常页面: ' + error);
+  if ((!body || !text.trim()) && !parsed.images.length) throw new Error('文章正文为空，停止保存');
+  return { title: title || 'untitled', url, text, content: text, images: parsed.images, rawHtml: raw };
 }
 
 /**
@@ -213,7 +232,7 @@ function extractMarkdownAndImages(contentHtml) {
   const images = [];
   let out = contentHtml;
 
-  // 去 script/style（extractElementById 容错多吞尾部时靠这里兜底）
+  // 去 script/style（元素提取容错多吞尾部时靠这里兜底）
   out = out.replace(/<script[\s\S]*?<\/script>/gi, '');
   out = out.replace(/<style[\s\S]*?<\/style>/gi, '');
 
@@ -336,20 +355,9 @@ async function attemptFetch(chromium, url, options = {}) {
 
     // 提取文章内容和图片信息
     const content = await page.evaluate(() => {
-      const article = document.querySelector('#js_content') ||
-                     document.querySelector('.rich_media_content') ||
-                     document.body;
-
+      const article = document.querySelector('#js_content') || document.querySelector('.rich_media_content');
+      if (!article) throw new Error('未找到正文区域（js_content），停止保存');
       const rawHtml = article.innerHTML;
-
-      const isErrorPage = rawHtml.includes('参数错误') ||
-                         rawHtml.includes('访问异常') ||
-                         rawHtml.includes('此内容无法查看') ||
-                         document.title === '微信公众平台';
-
-      if (isErrorPage) {
-        throw new Error('检测到错误页面,可能URL无效或需要登录');
-      }
 
       const images = [];
       const imgElements = article.querySelectorAll('img');
@@ -393,7 +401,7 @@ async function attemptFetch(chromium, url, options = {}) {
         .trim();
 
       return {
-        title: document.title.replace('微信公众平台', '').trim(),
+        title: document.title,
         content: cleanText,
         url: window.location.href,
         images
@@ -401,9 +409,7 @@ async function attemptFetch(chromium, url, options = {}) {
     });
 
     // 渲染后的完整页面 HTML（用于 HTML 原件保真归档）
-    content.rawHtml = await page.content();
-
-    return content;
+    return prepareArticle(await page.content(), content.url, content);
 
   } finally {
     await browser.close();
@@ -746,18 +752,15 @@ async function httpRoute(url, opts) {
   console.log('🚀 引擎: HTTP 直抓（零依赖）');
   const raw = await httpGetText(url);
 
-  const err = detectErrorPage(raw);
-  if (err) throw new Error(`HTTP 直抓遇到异常页面: ${err}`);
-
-  const { title, contentHtml } = parseWechatArticle(raw);
-  const { text, images } = extractMarkdownAndImages(contentHtml);
+  const article = prepareArticle(raw, url);
+  const { title, text } = article;
 
   console.log('✅ 抓取成功！');
   console.log('标题:', title);
   console.log('内容长度:', text.length, '字符');
 
   const out = resolveOutput(opts.outputPath, title);
-  return saveOutputs({ title, text, content: text, url, images, rawHtml: raw }, out, opts);
+  return saveOutputs(article, out, opts);
 }
 
 /**
@@ -879,4 +882,4 @@ if (isMainModule) {
 }
 
 // 导出供其他模块使用
-export { fetchWechatArticle };
+export { fetchWechatArticle, prepareArticle };

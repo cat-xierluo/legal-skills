@@ -335,9 +335,36 @@ def drivers(args):
     return 0
 
 
+LOG_CATEGORIES = (
+    ("缺纸或需要装纸", r"media-(?:empty|needed)|out of paper|paper out|缺纸"),
+    ("卡纸", r"media-jam|paper jam|卡纸"),
+    ("过滤器失败", r"filter failed|过滤器失败"),
+    ("队列暂停", r"printer-paused|paused|暂停"),
+    ("连接异常", r"unable to connect|connection (?:refused|failed)|timed out|offline|离线"),
+    ("权限不足", r"permission denied|not authorized|forbidden|权限不足"),
+)
+
+
 def logs(args):
-    result = run("tail", "-n", str(args.lines), "/var/log/cups/error_log", timeout=5)
-    print(redact_uri(require_success(result, "读取 CUPS 错误日志")))
+    # 只输出固定类别和计数。tail 的标准错误也可能携带完整的作业信息。
+    try:
+        result = run("tail", "-n", str(args.lines), "/var/log/cups/error_log", timeout=5)
+    except (PrinterError, OSError, ValueError, KeyError):
+        raise PrinterError("读取 CUPS 错误日志失败，请核对本机权限。") from None
+    if result["code"] != 0:
+        if result.get("timed_out"):
+            raise PrinterError("读取 CUPS 错误日志超时，请核对状态后重试。")
+        raise PrinterError("读取 CUPS 错误日志失败，请核对日志是否存在及读取权限。")
+    lines = result["output"].splitlines()
+    print("CUPS 最近日志摘要（按类别统计命中行数）")
+    matched = False
+    for label, pattern in LOG_CATEGORIES:
+        count = sum(bool(re.search(pattern, line, re.I)) for line in lines)
+        if count:
+            print(f"{label}：{count}")
+            matched = True
+    if not matched:
+        print("未识别已知错误类别，请结合队列状态核实。")
     return 0
 
 
@@ -508,7 +535,7 @@ def main():
     commands.add_parser("options", help="查看队列 PPD 的彩色、双面和纸张选项").add_argument(
         "queue", type=queue_name)
     commands.add_parser("drivers", help="查看 CUPS 已安装驱动").add_argument("--match")
-    commands.add_parser("logs", help="读取 CUPS 错误日志尾部").add_argument(
+    commands.add_parser("logs", help="按类别汇总 CUPS 近期错误，不输出日志原文").add_argument(
         "--lines", type=bounded(1, 100), default=25)
     readers = {"status": status, "discover": discover, "resolve": resolve,
                "probe": probe, "options": queue_options, "drivers": drivers, "logs": logs}

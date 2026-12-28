@@ -1,7 +1,7 @@
 ---
 name: video-screenshot
 description: 视频截图提取、滚动文字提取与证据线索精筛工具。从微信、小红书、网页、会议等录屏中以有界高召回抽取关键帧，控制截图密度并过滤切换中间态；可用本地 OCR 多锚点和无文字图像主体生成不保存原文的证据线索索引，用匿名标注私有语料建立脱敏双路径基线，再提供受预算、封闭类别、非破坏性的分类/概括包，以及只做减法且有覆盖存活门禁的去重审计包。显式滚动文字模式用本地 OCR 与保守正文裁区输出可复制 TXT/Markdown、原OCR和回源；该模式保存原文，与线索索引的隐私口径不同。抽帧、OCR与正文拼接由本地程序执行。触发词：视频截图、录屏截图、聊天记录截图、证据截图、视频证据线索、抽帧去重、关键帧提取、截图太密、过渡帧、切换页、截图审计、滚动文字提取、录屏转文字、转录页面提取。不要用于视频压缩、视频剪辑、法律证明力认定或音频提取。
-version: "1.2.0"
+version: "1.2.1"
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
 license: MIT
@@ -168,11 +168,16 @@ uv run scripts/prepare_vision_audit.py \
 
 ### 7. 应用去重视觉审计
 
+此入口启动时会通过共享库导入 Pillow。准备审计包的独立环境不会改变系统 `python3`。从技能根目录先用下列同一环境检查入口，确认 `--help` 成功后再应用审核结果。
+
 ```bash
-python3 scripts/apply_vision_review.py \
+uv run --offline --with 'Pillow>=10.0.0' scripts/apply_vision_review.py --help
+uv run --offline --with 'Pillow>=10.0.0' scripts/apply_vision_review.py \
   -i <基础输出目录> \
   -r <基础输出目录>/_vision_review.json
 ```
+
+若离线缓存不足、Pillow 无法导入或入口检查失败，保留基础结果并标明去重视觉审计尚未应用。改用已安装 `Pillow>=10.0.0` 的 Python 解释器替换以上两条命令的 `uv run --offline --with 'Pillow>=10.0.0'`，先重试同入口的 `--help`。此要求不适用于仅使用标准库的 `apply_evidence_review.py`。
 
 应用脚本必须复算基础报告、manifest 和图片 SHA256。成功后生成 `_curated/` 与 `_curated/_curated_report.json`；不得删除或覆盖基础 `frame_*.jpg`。非法引用、过期 manifest、缺理由、哈希不符或空精选集必须失败关闭。
 

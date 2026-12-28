@@ -1,23 +1,14 @@
 {
   "schema": "disk-insight/cleanup-policy/1",
-  "note": "路径规则决定如何判定一个实测路径。按顺序命中，第一条匹配生效：具体规则在通用规则之前。class 决定归类，reclaimable 决定能否直接列为清理候选。",
+  "note": "保护和待核项优先。reclaimable 仅表示可优先核实，review 表示需额外证据。路径匹配不授权删除。",
   "rules": [
     {
-      "id": "keep-messaging-data",
-      "match": "WeChat|xinWeChat",
-      "class": "messaging-data",
+      "id": "keep-external-volume",
+      "match": "^/Volumes(/|$)",
+      "class": "external-storage",
       "reclaimable": false,
       "risk": "n/a",
-      "reason": "聊天容器是长期存量，主库文件会被重写，不能按体积或扩展名判为垃圾。",
-      "recovery": "不适用"
-    },
-    {
-      "id": "keep-session-history",
-      "match": "/\\.codex/(sessions|archived_sessions|thread_history)/|\\.codex/[^/]*\\.sqlite|\\.claude/projects/",
-      "class": "session-history",
-      "reclaimable": false,
-      "risk": "n/a",
-      "reason": "Agent 会话历史库，长期增长但不是单次骤降主因，删除即丢失历史。",
+      "reason": "外置卷上的内容不占启动盘，清理它不解决启动盘空间问题。",
       "recovery": "不适用"
     },
     {
@@ -30,12 +21,30 @@
       "recovery": "不适用"
     },
     {
-      "id": "keep-external-volume",
-      "match": "^/Volumes(/|$)",
-      "class": "external-storage",
+      "id": "keep-messaging-data",
+      "match": "WeChat|xinWeChat",
+      "class": "messaging-data",
       "reclaimable": false,
       "risk": "n/a",
-      "reason": "外置卷上的内容不占启动盘，清理它不解决启动盘空间问题。",
+      "reason": "聊天容器是长期存量，主库文件会被重写，不能按体积或扩展名判为垃圾。",
+      "recovery": "不适用"
+    },
+    {
+      "id": "keep-session-history",
+      "match": "/\\.codex/(sessions|archived_sessions|thread_history)(/|$)|/\\.codex/[^/]*\\.sqlite|/\\.claude/projects(/|$)|/\\.hermes/(sessions?|memories|memory|skills|context|attachments)(/|$)",
+      "class": "session-history",
+      "reclaimable": false,
+      "risk": "n/a",
+      "reason": "Agent 历史、记忆和个人资料可能只有一份。卸载前核对独有内容与迁移结果。",
+      "recovery": "不适用"
+    },
+    {
+      "id": "keep-business-deliverable",
+      "match": "(?i)/(Clawd|输出文件|[^/]*交付[^/]*|deliverables?|final-delivery|案件材料|原始工程|bundle|library-tests|验收记录)(/|$)",
+      "class": "business-deliverable",
+      "reclaimable": false,
+      "risk": "n/a",
+      "reason": "成片、原始工程与交付目录，属于交付物与长期存档，不按可清理内容处理。",
       "recovery": "不适用"
     },
     {
@@ -44,80 +53,27 @@
       "class": "apfs-clone",
       "reclaimable": false,
       "risk": "medium",
-      "reason": "APFS clone 与源应用共享物理 extent，目录体积远大于真实占用；删除通常不释放空间，还可能破坏应用自更新。",
-      "recovery": "不适用；真实占用以 df 前后差值为准。"
+      "reason": "签名克隆可能与源应用共享存储块，直接移除还可能破坏应用更新。",
+      "recovery": "保留并由应用管理。"
     },
     {
-      "id": "reclaim-app-update-cache",
-      "match": "/update\\.zip$|/pending/.*\\.zip$|-updater/|/Updates?/[^/]*\\.zip$|\\.app\\.tar\\.gz$|code_sign_clone",
-      "class": "app-update-cache",
-      "reclaimable": true,
-      "risk": "low",
-      "reason": "应用更新下载包、已安装暂存与签名克隆，更新完成后可再生。",
-      "recovery": "下次更新时由应用重新下载。"
-    },
-    {
-      "id": "reclaim-reinstallable-dependency",
-      "match": "/node_modules(/|$)|/\\.venv(/|$)|/venv(/|$)|/site-packages(/|$)|/\\.pnpm(/|$)",
-      "class": "reinstallable-dependency",
-      "reclaimable": true,
-      "risk": "low",
-      "reason": "可按锁文件重新安装的依赖目录。",
-      "recovery": "重新安装依赖。"
-    },
-    {
-      "id": "reclaim-build-output",
-      "match": "/(dist|build|out|target|\\.next|\\.turbo|\\.vite|coverage|__pycache__|\\.pytest_cache)(/|$)",
-      "class": "build-output",
-      "reclaimable": true,
-      "risk": "low",
-      "reason": "编译与测试产物，可由构建流程重新生成。",
-      "recovery": "重新运行构建或测试。"
-    },
-    {
-      "id": "keep-business-deliverable",
-      "match": "/(Clawd|输出文件|交付|deliverables?|final-delivery|案件材料|原始工程)(/|$)",
-      "class": "business-deliverable",
+      "id": "keep-state",
+      "match": "(?i)/(\\.git|\\.hg|\\.svn|databases?|file-history|sessions?|memories|credentials|secrets)(/|$)|\\.(db|sqlite3?)(-(wal|shm|journal))?$|/(\\.env(\\..*)?|auth\\.json|Cargo\\.lock|pnpm-lock\\.yaml)$",
+      "class": "protected-state",
       "reclaimable": false,
-      "risk": "n/a",
-      "reason": "成片、原始工程与交付目录，属于交付物与长期存档，不按可清理内容处理。",
-      "recovery": "不适用"
+      "risk": "high",
+      "reason": "数据库、凭据、历史和锁文件需要保留。",
+      "recovery": "按所属工具核对恢复流程。"
     },
     {
-      "id": "reclaim-tool-runtime",
-      "match": "/preinstalled-tools(/|$)|/runtime(/|$)|/versions(/|$)",
-      "class": "tool-runtime",
-      "reclaimable": true,
-      "risk": "low",
-      "reason": "工具运行时与旧版本目录，安装或升级时可重新生成。",
-      "recovery": "重新安装或升级对应工具。"
-    },
-    {
-      "id": "reclaim-cache-root",
-      "match": "^/Users/[^/]+/(\\.cache|Library/Caches)(/|$)|/Library/Caches(/|$)|/Caches(/|$)",
-      "class": "cache-root",
-      "reclaimable": true,
-      "risk": "low",
-      "reason": "标准缓存目录下的内容由应用按需重建。",
-      "recovery": "应用下次运行时自动重建。"
-    },
-    {
-      "id": "reclaim-trash",
-      "match": "/\\.Trash(/|$)",
-      "class": "trash",
-      "reclaimable": true,
-      "risk": "medium",
-      "reason": "废纸篓内的已删除项目，清空后不可恢复。",
-      "recovery": "不可恢复；确认无需要保留的项目后再清空。"
-    },
-    {
-      "id": "conditional-git-backup",
-      "match": "-worktrees(/|$)|/backups?(/|$)|\\.bak(/|$)|-local-backup-|/-backup-|\\.snapshot$",
-      "class": "git-backup",
+      "id": "review-backup",
+      "match": "(?i)/([^/]*[-_.])?(backups?|snapshots?)([-_.][^/]*)?(/|$)|\\.bak(/|$)",
+      "class": "backup",
       "reclaimable": false,
       "risk": "medium",
-      "reason": "Git 备份、工作树或快照现场，删除前需逐对象证明与远端等价。",
-      "recovery": "需先用 git 核对可恢复性。"
+      "reason": "拆分全量回滚包、数据库快照、损坏库及迁移记录。",
+      "recovery": "逐份核实独有内容和可用恢复点，明确放弃哪一版回滚。",
+      "review": true
     },
     {
       "id": "conditional-review-media",
@@ -126,7 +82,116 @@
       "reclaimable": false,
       "risk": "medium",
       "reason": "评审与比稿渲染现场，常混入验收 JSON；需区分可再生媒体与证据材料。",
-      "recovery": "由同目录脚本重建，但证据须单独保留。"
+      "recovery": "由同目录脚本重建，但证据须单独保留。",
+      "review": true
+    },
+    {
+      "id": "review-pnpm-store",
+      "match": "(?i)/(\\.?pnpm/store|\\.pnpm-store)(/|$)",
+      "class": "pnpm-store",
+      "reclaimable": false,
+      "risk": "medium",
+      "reason": "同机可能有多代 store。核实项目实际路径、版本、硬链接和离线需求。",
+      "recovery": "仅确认退役的版本可单列。重新安装可能需要访问原仓库。",
+      "review": true
+    },
+    {
+      "id": "review-build",
+      "match": "(?i)/(dist|build|out|target|\\.next|\\.turbo|\\.vite|coverage)(/|$)",
+      "class": "build-output",
+      "reclaimable": false,
+      "risk": "medium",
+      "reason": "核对项目实际构建路径和交付状态，目录可能混有源码、应用及测试证据。",
+      "recovery": "仅把能独立重建且已停用的中间目录单列。",
+      "review": true
+    },
+    {
+      "id": "review-dependency",
+      "match": "/node_modules(/|$)|/\\.venv(/|$)|/venv(/|$)|/site-packages(/|$)|/\\.pnpm(/|$)",
+      "class": "reinstallable-dependency",
+      "reclaimable": false,
+      "risk": "medium",
+      "reason": "检查是否为安装入口、共享依赖或含本地修改。",
+      "recovery": "先验证锁文件、解释器、软件源和可重装性。",
+      "review": true
+    },
+    {
+      "id": "review-runtime",
+      "match": "/preinstalled-tools(/|$)|/runtime(/|$)|/versions(/|$)",
+      "class": "tool-runtime",
+      "reclaimable": false,
+      "risk": "medium",
+      "reason": "运行时与版本目录可能正在被其他工具引用。",
+      "recovery": "核实实际消费入口和安装来源。",
+      "review": true
+    },
+    {
+      "id": "review-logs",
+      "match": "(?i)/(logs?|runs)(/|$)|\\.log(\\.\\d+)?$",
+      "class": "run-log",
+      "reclaimable": false,
+      "risk": "medium",
+      "reason": "区分历史运行日志与会话、故障证据及当前写入。",
+      "recovery": "保留近期和排障记录，已删除的日志通常无法重建。",
+      "review": true
+    },
+    {
+      "id": "review-trash",
+      "match": "/\\.Trash(/|$)",
+      "class": "trash",
+      "reclaimable": false,
+      "risk": "medium",
+      "reason": "废纸篓里可能有唯一副本。",
+      "recovery": "清空后可能无法恢复，须另行指定。",
+      "review": true
+    },
+    {
+      "id": "review-scope",
+      "match": "(?i)/(\\.hermes|\\.codex/visualizations|[^/]*worktrees?)(/|$)",
+      "class": "mixed-workspace",
+      "reclaimable": false,
+      "risk": "medium",
+      "reason": "核对 Agent 数据、工作树、成果与消费者。",
+      "recovery": "仅按实际用途拆出候选，保留独有资料和工作现场。",
+      "review": true
+    },
+    {
+      "id": "review-update",
+      "match": "(?i)/update\\.zip$|/pending/.*\\.zip$|-updater(/|$)|/Updates?/[^/]*\\.zip$|\\.app\\.tar\\.gz$",
+      "class": "app-update-cache",
+      "reclaimable": false,
+      "risk": "medium",
+      "reason": "先区分已安装旧包、正在升级的文件和唯一离线包。",
+      "recovery": "确认更新完成且有可靠来源后单列旧包。",
+      "review": true
+    },
+    {
+      "id": "check-download",
+      "match": "(?i)/(\\.npm/_cacache|\\.platformio/\\.cache/downloads|(\\.cache|Library/Caches)/(pip|uv|electron|homebrew/downloads))(/|$)",
+      "class": "download-cache",
+      "reclaimable": true,
+      "risk": "low",
+      "reason": "优先检查下载缓存，排除安装事务、共享链接和唯一离线副本。",
+      "recovery": "用原管理器重建，可能需要网络或重新构建。"
+    },
+    {
+      "id": "check-test-cache",
+      "match": "/(__pycache__|\\.pytest_cache)(/|$)",
+      "class": "test-cache",
+      "reclaimable": true,
+      "risk": "low",
+      "reason": "核实源码仍在且无活跃测试。",
+      "recovery": "可由对应解释器或测试重新生成。"
+    },
+    {
+      "id": "review-cache-root",
+      "match": "(?i)/(\\.cache|Caches)(/|$)",
+      "class": "cache-root",
+      "reclaimable": false,
+      "risk": "medium",
+      "reason": "通用缓存目录可能混有离线数据和应用状态，继续下钻。",
+      "recovery": "核实具体生成方和重建条件。",
+      "review": true
     },
     {
       "id": "unknown",

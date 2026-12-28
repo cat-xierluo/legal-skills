@@ -26,3 +26,7 @@ Commercial License
 For commercial use licenses, please contact:
 Email: secretxierluo@gmail.com
 WeChat: ywxlaw (微信)
+
+The summary above is informational and is not the full license.
+The complete, authoritative CC BY-NC 4.0 legal code is available at:
+https://creativecommons.org/licenses/by-nc/4.0/legalcode.en

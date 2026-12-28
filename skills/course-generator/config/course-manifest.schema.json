@@ -18,7 +18,7 @@
   ],
   "properties": {
     "schema_version": {"const": "1.8"},
-    "generator_version": {"type": "string", "minLength": 1},
+    "generator_version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){2}(?![\\s\\S])"},
     "course": {
       "type": "object",
       "additionalProperties": false,

@@ -33,6 +33,7 @@ IMPLICIT_SURFACE = re.compile(
     r"自洽|成文依据|专业外观|格式规范|写完|直接得到(?:一份)?(?:协议|文本))"
 )
 IMAGE_LINE = re.compile(r"^\s*!\[[^\]]*\]\(.+\)\s*$")
+FENCE_LINE = re.compile(r"^ {0,3}(?P<marker>`{3,}|~{3,})(?P<tail>.*)$")
 FUNCTIONAL_NAVIGATION_LABEL = re.compile(
     r"^(?:>\s*)?(?:\*\*)?(?:第[一二三四五六七八九十百]+(?:层|种|类|步|项)|"
     r"[一二三四五六七八九十]+[、.])"
@@ -40,11 +41,14 @@ FUNCTIONAL_NAVIGATION_LABEL = re.compile(
 
 
 def markdown_paragraphs(text: str) -> list[tuple[int, str, str]]:
+    # Markdown 只按 LF、CRLF、CR 分行。splitlines() 还会在换页符等行内字符处截断围栏。
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     paragraphs: list[tuple[int, str, str]] = []
     buffer: list[str] = []
     start_line = 0
     heading = "<document>"
-    in_fence = False
+    seen_headings: set[str] = set()
+    fence: str | None = None
     in_frontmatter = text.startswith("---\n")
 
     def flush() -> None:
@@ -56,7 +60,7 @@ def markdown_paragraphs(text: str) -> list[tuple[int, str, str]]:
         buffer = []
         start_line = 0
 
-    for line_number, line in enumerate(text.splitlines(), start=1):
+    for line_number, line in enumerate(text.split("\n"), start=1):
         stripped = line.strip()
         if line_number == 1 and stripped == "---":
             continue
@@ -64,15 +68,21 @@ def markdown_paragraphs(text: str) -> list[tuple[int, str, str]]:
             if stripped == "---":
                 in_frontmatter = False
             continue
-        if stripped.startswith("```") or stripped.startswith("~~~"):
-            flush()
-            in_fence = not in_fence
+        match = FENCE_LINE.match(line)
+        if fence is not None:
+            # 起始标记必须是结束标记的前缀，结束标记后只允许空格和制表符。
+            if match and match["marker"].startswith(fence) and not match["tail"].strip(" \t"):
+                fence = None
             continue
-        if in_fence:
-            continue
-        if stripped.startswith("#"):
+        if match and (match["marker"].startswith("~") or "`" not in match["tail"]):
             flush()
-            heading = stripped
+            fence = match["marker"]
+            continue
+        if re.match(r"^[ \t]{0,3}#{1,6}(?:[ \t]+|$)", line):
+            flush()
+            # 普通标题沿用原报告键。同名标题从第二次起加行号，避免合并或跨节豁免。
+            heading = f"L{line_number} {stripped}" if stripped in seen_headings else stripped
+            seen_headings.add(stripped)
             continue
         if not stripped or IMAGE_LINE.match(line):
             flush()
@@ -184,8 +194,7 @@ def check(
             }
         )
 
-    headings = list(dict.fromkeys(heading for _, heading, _ in paragraphs))
-    final_heading = headings[-1] if len(headings) >= 2 else None
+    final_heading = paragraphs[-1][1] if paragraphs else None
     final_section_count = section_counts.get(final_heading, 0) if final_heading else 0
 
     failure_reasons = []
