@@ -198,7 +198,7 @@ check_bash_version() {
   if [ "$major" -ge 4 ]; then
     report_ok "bash>=4" "current=$BASH_VERSION"
   else
-    report_warn "bash>=4" "current=${BASH_VERSION:-unknown}; pm-monitor.sh requires bash 4+"
+    report_missing "bash>=4" "current=${BASH_VERSION:-unknown}; orca-supervised-protocol.sh and pm-monitor.sh require bash 4+"
   fi
 }
 
@@ -227,7 +227,8 @@ if [ "$CHECK_GH" -eq 1 ]; then
   check_optional_cmd gh "PR and mergeability checks; run gh auth status separately if needed"
 fi
 
-for backend in "${CHECK_BACKENDS[@]}"; do
+# Bash < 4.4 with nounset treats an empty array as unbound.
+for backend in ${CHECK_BACKENDS[@]+"${CHECK_BACKENDS[@]}"}; do
   case "$backend" in
     claude-code|claude-oauth)
       echo "DEPENDENCY_CHECK: backend=$backend"

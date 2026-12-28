@@ -126,8 +126,14 @@ handle_agents() {
     fi
 }
 
+# 按 NUL 计数，文件名中的换行不增加计数。find 默认不跟随符号链接。
+count_extension() {
+    find "$1" -maxdepth 2 -type f -iname "*$2" -print0 2>/dev/null |
+        LC_ALL=C tr -cd '\000' | wc -c | tr -d ' '
+}
+
 # --- detect: 输出当前目录的指示文件列表 ---
-# 用法: init.sh detect <project_dir>
+# 用法: init.sh detect <project_dir> [extension ...]
 handle_detect() {
     local project_dir="$1"
 
@@ -170,17 +176,31 @@ handle_detect() {
 
     # Jupyter notebook
     local ipynb_count
-    ipynb_count=$(find "$project_dir" -maxdepth 2 -name "*.ipynb" 2>/dev/null | wc -l | tr -d ' ')
+    ipynb_count=$(count_extension "$project_dir" .ipynb)
     if [ "$ipynb_count" -gt 0 ]; then
         echo "FOUND: *.ipynb (${ipynb_count} files)"
     fi
 
-    # 文档文件统计
-    local docx_count pdf_count
-    docx_count=$(find "$project_dir" -maxdepth 2 -name "*.docx" 2>/dev/null | wc -l | tr -d ' ')
-    pdf_count=$(find "$project_dir" -maxdepth 2 -name "*.pdf" 2>/dev/null | wc -l | tr -d ' ')
-    if [ "$docx_count" -gt 0 ] || [ "$pdf_count" -gt 0 ]; then
-        echo "FOUND: .docx(${docx_count}) .pdf(${pdf_count})"
+    # 调用方传入 detect.extensions，未传时沿用示例的法律文档列表。
+    shift
+    if [ "$#" -eq 0 ]; then
+        set -- .docx .pdf .doc
+    fi
+    local ext count total=0 summary="" seen=" "
+    for ext in "$@"; do
+        if ! [[ "$ext" =~ ^\.[[:alnum:]_+-]+$ ]]; then
+            echo "无效扩展名: ${ext}（应为 .doc 等字面后缀）" >&2
+            return 1
+        fi
+        ext=$(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]')
+        [[ "$seen" == *" $ext "* ]] && continue
+        seen+="$ext "
+        count=$(count_extension "$project_dir" "$ext")
+        summary+=" $ext($count)"
+        total=$((total + count))
+    done
+    if [ "$total" -gt 0 ]; then
+        echo "FOUND:$summary"
     fi
 }
 
@@ -197,10 +217,10 @@ case "$ACTION" in
         ;;
     detect)
         if [ -z "$2" ]; then
-            echo "用法: $0 detect <project_dir>"
+            echo "用法: $0 detect <project_dir> [extension ...]"
             exit 1
         fi
-        handle_detect "$2"
+        handle_detect "${@:2}"
         ;;
     codex)
         if [ -z "$2" ]; then
@@ -221,7 +241,7 @@ case "$ACTION" in
         echo ""
         echo "用法:"
         echo "  $0 scaffold <project_dir> [skill_name]   创建 Skill 目录骨架"
-        echo "  $0 detect <project_dir>                  检测项目指示文件"
+        echo "  $0 detect <project_dir> [extension ...]  检测项目指示文件"
         echo "  $0 codex <project_dir>                   创建 .codex/ 目录结构"
         echo "  $0 agents <project_dir>                  创建 .agents/ 目录结构（skills → ../.claude/skills）"
         echo ""
