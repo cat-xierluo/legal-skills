@@ -913,10 +913,10 @@
 <tr>
 <td><a href="skills/disk-insight/"><strong>disk-insight</strong></a></td>
 <td>工具·空间研判</td>
-<td style="word-break:break-word">默认自动发现 Fathom 历史并输出 APFS 容量变化，无历史才独立定向采集；分析模型、Agent 会话、工作树与可视化产物并给出保留建议</td>
+<td style="word-break:break-word">结合 Fathom 历史与定向扫描分析 macOS 空间，核对 Agent 资料、备份、下载及编译缓存的保留条件与清理结果</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/disk-insight-1.2.1.zip">已发布 v1.2.1</a><br>源码 v1.2.2 待发布</td>
+<td style="text-align:center">v1.3.0</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/disk-insight-1.2.1.zip">已发布 v1.2.1</a><br>源码 v1.3.0 待发布</td>
 <td></td>
 </tr>
 <tr>
