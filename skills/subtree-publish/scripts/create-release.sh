@@ -4,25 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SKILL_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-
-# 从 config 或默认值读取配置
-CONFIG_FILE=""
-PREFIX="skills"
-ORG=""
-
-# 尝试定位配置文件
-for candidate in "$SKILL_ROOT/config/subtree-skills.json" "$SKILL_ROOT/../../../config/subtree-skills.json"; do
-  if [ -f "$candidate" ]; then
-    CONFIG_FILE="$candidate"
-    break
-  fi
-done
-
-if [ -n "$CONFIG_FILE" ] && command -v jq &>/dev/null; then
-  PREFIX=$(jq -r '.prefix // "skills"' "$CONFIG_FILE")
-  ORG=$(jq -r '.org // ""' "$CONFIG_FILE")
-fi
+source "$SCRIPT_DIR/subtree-target.sh"
 
 # 参数解析
 NAME=""
@@ -52,14 +34,8 @@ if [ -z "$NAME" ]; then
   exit 1
 fi
 
-# 查找仓库名
-REPO="${NAME}.skill"
-if [ -n "$CONFIG_FILE" ] && command -v jq &>/dev/null; then
-  CUSTOM_REPO=$(jq -r --arg n "$NAME" '.skills[] | select(.name == $n) | .repo // empty' "$CONFIG_FILE" 2>/dev/null || true)
-  if [ -n "$CUSTOM_REPO" ]; then
-    REPO="$CUSTOM_REPO"
-  fi
-fi
+load_subtree_targets "$SCRIPT_DIR/../config/subtree-skills.json"
+resolve_subtree_target "$NAME"
 
 SKILL_DIR="${PREFIX}/${NAME}"
 SKILL_MD="${SKILL_DIR}/SKILL.md"
@@ -70,12 +46,7 @@ if [ ! -f "$SKILL_MD" ]; then
   exit 1
 fi
 
-if [ -z "$ORG" ]; then
-  echo "错误: 无法确定 GitHub org，请检查 config/subtree-skills.json" >&2
-  exit 1
-fi
-
-if ! command -v gh &>/dev/null; then
+if [ "$DRY_RUN" = false ] && ! command -v gh &>/dev/null; then
   echo "错误: 需要安装 gh (GitHub CLI)" >&2
   exit 1
 fi
@@ -88,7 +59,6 @@ if [ -z "$VERSION" ]; then
 fi
 
 TAG="v${VERSION}"
-FULL_REPO="${ORG}/${REPO}"
 
 echo "=== Release 创建 ==="
 echo "  Skill:    $NAME"
@@ -97,10 +67,12 @@ echo "  仓库:     $FULL_REPO"
 echo ""
 
 # 检查是否已有该版本的 Release
-EXISTING=$(gh release list --repo "$FULL_REPO" --limit 100 2>/dev/null | grep -E "^${TAG}\t" || true)
-if [ -n "$EXISTING" ]; then
-  echo "跳过: ${TAG} 已存在 (${FULL_REPO})"
-  exit 0
+if [ "$DRY_RUN" = false ]; then
+  TAGS=$(gh release list --repo "$FULL_REPO" --limit 100 --json tagName --jq '.[].tagName')
+  if grep -Fxq -- "$TAG" <<< "$TAGS"; then
+    echo "跳过: ${TAG} 已存在 (${FULL_REPO})"
+    exit 0
+  fi
 fi
 
 # 准备 Release Notes

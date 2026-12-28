@@ -147,7 +147,7 @@ def cmd_merge_pr(args):
     if not token: raise SystemExit("需要 GITHUB_TOKEN 或本地配置 token")
     owner, repo = parse_repo(repo_url)
 
-    # 如果没指定 PR 号，从当前分支名提取
+    # 仅在当前分支查到唯一有效的 PR 时自动选择
     pr_number = args.pr
     if not pr_number:
         branch = capture(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], cwd=dest)
@@ -155,11 +155,12 @@ def cmd_merge_pr(args):
         encoded_head = urllib.parse.quote(f"{owner}:{branch}", safe='')
         url = f"https://api.github.com/repos/{owner}/{repo}/pulls?head={encoded_head}"
         status, body = github_api('GET', url, token)
-        if status == 200 and body:
-            pr_number = body[0]['number']
-
-    if not pr_number:
-        raise SystemExit("无法找到 PR 编号")
+        if status == 200 and isinstance(body, list) and len(body) == 1:
+            (candidate,) = body
+            if isinstance(candidate, dict):
+                pr_number = candidate.get('number')
+        if type(pr_number) is not int or pr_number <= 0:
+            raise SystemExit("无法确定当前分支唯一有效的 PR，请用 --pr <编号> 显式指定。")
 
     # 合并 PR
     url = f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/merge"
@@ -171,10 +172,6 @@ def cmd_merge_pr(args):
 
     if status == 200:
         print(f"✅ 已合并 PR #{pr_number}")
-        # 删除远程分支
-        branch = capture(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], cwd=dest)
-        git_with_token(token, ['push', 'origin', '--delete', branch], cwd=dest)
-        print(f"✅ 已删除远程分支 {branch}")
     else:
         print(f"❌ 合并失败: {body}")
         raise SystemExit(status)

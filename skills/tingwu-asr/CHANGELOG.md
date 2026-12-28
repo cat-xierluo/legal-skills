@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
+## [0.4.10] - 2026-12-26
+
+### 文档完善
+
+- 区分提交前阻塞、提交结果不明和提交后恢复。已有任务沿用原 ID，处理中仅报告状态，云端完成后核实收尾产物再报交付，避免因回执丢失或会话中断重复提交。
+
 ## [0.4.9] - 2026-12-05
 
 ### 修复
