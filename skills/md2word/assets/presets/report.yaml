@@ -110,6 +110,7 @@ code_block:
     color: "#333333"
     left_indent: 24
     line_spacing: 1.2
+    background_color: "#F5F5F5"
 
 # 行内代码设置
 inline_code:

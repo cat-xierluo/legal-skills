@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -1148,30 +1150,94 @@ A4_PORTRAIT = (595.0, 842.0)
 A4_LANDSCAPE = (842.0, 595.0)
 
 
+def _a4_annotation_rects(page, transform, page_number: int) -> list[tuple]:
+    """只接受可由矩形完整描述位置的简单注释。"""
+    result = []
+    for ref in page.annotations or []:
+        annot = ref.get_object()
+        kind = annot.get("/Subtype")
+        if (
+            kind not in ("/Square", "/Circle", "/Text", "/Link")
+            or any(key in annot for key in ("/AP", "/QuadPoints", "/RD", "/Popup", "/IRT", "/Dest"))
+            or ("/A" in annot and annot["/A"].get("/S") != "/URI")
+            or int(annot.get("/F", 0)) & 24  # NoZoom / NoRotate
+        ):
+            raise ValueError(f"第 {page_number} 页的 {kind} 注释无法保证位置与外观，请保留原件另行处理")
+        x0, y0, x1, y1 = map(float, annot["/Rect"])
+        box = page.cropbox
+        if not (box.left <= x0 <= x1 <= box.right and box.bottom <= y0 <= y1 <= box.top):
+            raise ValueError(f"第 {page_number} 页的注释超出可见区域")
+        p, q = transform.apply_on((x0, y0)), transform.apply_on((x1, y1))
+        rect = (min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1]))
+        result.append((kind, rect))
+    return result
+
+
+def _verify_a4_pages(pages, expected) -> None:
+    """回读实际写出的页面，防止合并时漏转注释或丢失页面变换。"""
+    def matches(actual, wanted):
+        return len(actual) == len(wanted) and all(
+            math.isclose(float(a), float(b), abs_tol=0.001) for a, b in zip(actual, wanted)
+        )
+
+    if len(pages) != len(expected):
+        raise ValueError("A4 标准化后页数不一致")
+    for number, (page, (box, matrix, rects)) in enumerate(zip(pages, expected), 1):
+        if page.rotation or not matches(page.mediabox, box) or not matches(page.cropbox, box):
+            raise ValueError(f"第 {number} 页的 A4 页面框或旋转不一致")
+        if matrix is not None:
+            contents = page.get_contents()
+            ops = contents.operations if contents is not None else []
+            actual = next((args for args, op in ops if op == b"cm"), ())
+            if not matches(actual, matrix):
+                raise ValueError(f"第 {number} 页的内容变换不一致")
+        annotations = page.annotations or []
+        if len(annotations) != len(rects):
+            raise ValueError(f"第 {number} 页的注释数量不一致")
+        for ref, (kind, rect) in zip(annotations, rects):
+            annot = ref.get_object()
+            if annot.get("/Subtype") != kind or not matches(annot["/Rect"], rect):
+                raise ValueError(f"第 {number} 页的注释位置不一致")
+
+
 def normalize_a4_pdf(input_file: Path, output_file: Path | None = None) -> dict[str, Any]:
-    """将 PDF 每页标准化为 A4 尺寸：横图→A4 横版，竖图→A4 竖版，等比缩放居中。"""
+    """按旋转后的可见区域选择 A4 页向，等比居中并在替换前复核。"""
     from pypdf import PdfReader, PdfWriter, Transformation
+    from pypdf.generic import RectangleObject
 
     reader = PdfReader(str(input_file))
     writer = PdfWriter()
     page_stats: list[dict[str, Any]] = []
+    expected = []
 
     for page_idx, page in enumerate(reader.pages):
-        box = page.mediabox
-        w = float(box.width)
-        h = float(box.height)
-
+        media, crop = page.mediabox, page.cropbox
+        left, bottom = max(media.left, crop.left), max(media.bottom, crop.bottom)
+        right, top = min(media.right, crop.right), min(media.top, crop.top)
+        w, h = float(right - left), float(top - bottom)
+        angle = page.rotation % 360
+        if w <= 0 or h <= 0 or angle not in (0, 90, 180, 270):
+            raise ValueError(f"第 {page_idx + 1} 页的可见区域或旋转角度无效")
+        page.cropbox = RectangleObject((left, bottom, right, top))
+        if angle in (90, 270):
+            w, h = h, w
         is_landscape = w > h
         target_w, target_h = A4_LANDSCAPE if is_landscape else A4_PORTRAIT
-
         scale = min(target_w / w, target_h / h)
-        scaled_w = w * scale
-        scaled_h = h * scale
-        tx = (target_w - scaled_w) / 2
-        ty = (target_h - scaled_h) / 2
+        tx, ty = (target_w - w * scale) / 2, (target_h - h * scale) / 2
 
+        # /Rotate 顺时针，合并时不会自动应用。先将旋转后的可见框移至原点。
+        rotation = {
+            0: (1, 0, 0, 1, -left, -bottom),
+            90: (0, -1, 1, 0, -bottom, right),
+            180: (-1, 0, 0, -1, right, top),
+            270: (0, 1, -1, 0, top, -left),
+        }[angle]
+        op = Transformation(rotation).scale(scale, scale).translate(tx, ty)
+        rects = _a4_annotation_rects(page, op, page_idx + 1)
+        matrix = op.ctm if "/Contents" in page else None
+        expected.append(((0, 0, target_w, target_h), matrix, rects))
         new_page = writer.add_blank_page(width=target_w, height=target_h)
-        op = Transformation().scale(scale, scale).translate(tx, ty)
         new_page.merge_transformed_page(page, op)
 
         page_stats.append({
@@ -1184,8 +1250,19 @@ def normalize_a4_pdf(input_file: Path, output_file: Path | None = None) -> dict[
 
     target = output_file or input_file
     target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("wb") as f:
-        writer.write(f)
+    staged = tempfile.NamedTemporaryFile(dir=target.parent, suffix=".pdf", delete=False)
+    temp_path = Path(staged.name)
+    try:
+        with staged:
+            writer.write(staged)
+            staged.seek(0)
+            _verify_a4_pages(PdfReader(staged).pages, expected)
+        # 替换已有文件保留其权限位；新文件沿用临时文件的私有权限。
+        if target.exists():
+            temp_path.chmod(stat.S_IMODE(target.stat().st_mode))
+        temp_path.replace(target)
+    finally:
+        temp_path.unlink(missing_ok=True)
 
     return {
         "input_file": str(input_file),
@@ -1207,14 +1284,6 @@ def normalize_a4_command(paths: list[str], in_place: bool, output_dir: str | Non
         try:
             if output_dir:
                 out_path = Path(output_dir).expanduser().resolve() / pdf_path.name
-            elif in_place:
-                with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
-                    tmp_path = Path(tmp.name)
-                result = normalize_a4_pdf(pdf_path, tmp_path)
-                shutil.move(str(tmp_path), str(pdf_path))
-                result["output_file"] = str(pdf_path)
-                results.append(result)
-                continue
             else:
                 out_path = pdf_path
             result = normalize_a4_pdf(pdf_path, out_path)

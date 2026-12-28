@@ -228,16 +228,13 @@ def compute_grid(per_page: int, page_size: tuple[float, float], margin: float) -
     """Compute cell layout for given per-page count and page size."""
     a4_w, a4_h = page_size
 
-    if per_page == 1:
-        return {"cols": 1, "rows": 1, "cell_w": a4_w - 2 * margin, "cell_h": a4_h - 2 * margin}
+    cols, rows = (2, 2) if per_page == 4 else (per_page, 1)
+    cell_w = (a4_w - (cols + 1) * margin) / cols
+    cell_h = (a4_h - (rows + 1) * margin) / rows
+    if not (cell_w > 0 and cell_h > 0):
+        raise ValueError("页边距过大，无法为每个格位保留有效空间")
 
-    # For per_page >= 2, use columns layout
-    cols = per_page
-    gap = margin
-    cell_w = (a4_w - (cols + 1) * gap) / cols
-    cell_h = a4_h - 2 * margin
-
-    return {"cols": cols, "gap": gap, "cell_w": cell_w, "cell_h": cell_h}
+    return {"cols": cols, "rows": rows, "gap": margin, "cell_w": cell_w, "cell_h": cell_h}
 
 
 def pick_page_size(items: list[tuple[Any, float, float]], per_page: int, orientation: str) -> tuple[float, float]:
@@ -292,17 +289,19 @@ def build_pdf(
 
         new_page = writer.add_blank_page(width=a4_w, height=a4_h)
 
-        for col_idx, (page_obj, img_w, img_h) in enumerate(chunk):
+        for index, (page_obj, img_w, img_h) in enumerate(chunk):
+            row_idx, col_idx = divmod(index, grid["cols"])
             cell_w = grid["cell_w"]
             cell_h = grid["cell_h"]
-            gap = grid.get("gap", margin)
+            gap = grid["gap"]
 
             scale = min(cell_w / img_w, cell_h / img_h)
             scaled_w = img_w * scale
             scaled_h = img_h * scale
 
             tx = gap + col_idx * (cell_w + gap) + (cell_w - scaled_w) / 2
-            ty = margin + (cell_h - scaled_h) / 2
+            # PDF 原点在左下角，首行从页面顶部开始。
+            ty = margin + (grid["rows"] - 1 - row_idx) * (cell_h + gap) + (cell_h - scaled_h) / 2
 
             op = Transformation().scale(scale, scale).translate(tx, ty)
             new_page.merge_transformed_page(page_obj, op)
@@ -448,7 +447,11 @@ def process(
             per_page = 3 if portrait_count >= landscape_count else 1
             print(f"Auto: 竖版{portrait_count}张、横版{landscape_count}张 → 每页{per_page}张")
 
-        build_pdf(items, out_path, per_page, margin, orientation, dry_run)
+        try:
+            build_pdf(items, out_path, per_page, margin, orientation, dry_run)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
         return 0
     finally:
         if split_tmp_dir is not None and split_tmp_dir.exists():

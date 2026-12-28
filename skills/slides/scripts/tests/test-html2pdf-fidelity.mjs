@@ -3,9 +3,9 @@
  * Run from slides/scripts/:
  *   node tests/test-html2pdf-fidelity.mjs
  *
- * Asserts: (a) default path matches v1.5.10 (no regression), (b) all 6 fidelity
- * options produce a valid multi-page PDF without throwing, (c) preferExactSize
- * emits integer px dimensions, (d) tagged produces a Tagged PDF.
+ * Six deck cases require a valid multi-page count. Exact size and Tagged
+ * have extra assertions. The compact single-page case only checks conversion.
+ * Exit 2 means pdfinfo checks were skipped. Any failure takes priority (1).
  */
 import path from 'node:path';
 import fs from 'node:fs';
@@ -14,120 +14,90 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const scriptsDir = path.resolve(here, '..');
-const html2pdf = (await import(pathToFileURL(path.join(scriptsDir, 'html2pdf.js')).href)).default;
-
 const FIXTURE = path.join(here, 'fixtures', 'dynamic-background.html');
-if (!fs.existsSync(FIXTURE)) {
-  console.error(`fixture missing: ${FIXTURE}`);
-  process.exit(1);
-}
 
 function tmpPdf(name) {
   return path.join(os.tmpdir(), `slides-fi-${Date.now()}-${name}.pdf`);
 }
 
-function pdfInfo(pdfPath) {
+function checkPdf(out, options, inspect) {
+  let text;
   try {
-    const out = execFileSync('pdfinfo', [pdfPath], { encoding: 'utf8' });
-    const kv = {};
-    out.split('\n').forEach((line) => {
-      const m = line.match(/^([^:]+):\s+(.+)$/);
-      if (m) kv[m[1].trim()] = m[2].trim();
-    });
-    return kv;
-  } catch (_) {
-    return null;
+    text = inspect('pdfinfo', [out], { encoding: 'utf8' });
+  } catch (error) {
+    if (error.code === 'ENOENT') return 'skipped';
+    throw new Error(`pdfinfo read failed: ${error.message}`);
   }
+  const pages = text.match(/^Pages:[ \t]*(.*)$/m)?.[1].trim();
+  if (!/^\d+$/.test(pages) || !Number.isSafeInteger(Number(pages)) || Number(pages) < 2) {
+    throw new Error(`expected ≥2 pages, got ${pages || 'missing'}`);
+  }
+  if (options?.preferExactSize) {
+    const size = text.match(/^Page size:[ \t]*(.*)$/m)?.[1].trim();
+    if (!/^[1-9]\d*\s+x\s+[1-9]\d*\s+pts(?:\s+\(.+\))?$/.test(size)) {
+      throw new Error(`unexpected page size: ${size || 'missing'}`);
+    }
+  }
+  if (options?.tagged && !/^Tagged:[ \t]*yes[ \t]*$/im.test(text)) {
+    throw new Error('expected Tagged: yes');
+  }
+  return 'passed';
 }
 
-const tests = [];
-async function run(name, fn) { tests.push({ name, fn }); }
-
-await run('default path (v1.5.10 compatibility)', async () => {
-  const out = tmpPdf('default');
-  await html2pdf(FIXTURE, out);
-  const info = pdfInfo(out);
-  if (!info) return 'pdfinfo unavailable, skipping assertions';
-  if (parseInt(info['Pages'], 10) < 2) return `expected ≥2 pages, got ${info['Pages']}`;
-  return null;
-});
-
-await run('preferExactSize → integer px', async () => {
-  const out = tmpPdf('exact');
-  await html2pdf(FIXTURE, out, { preferExactSize: true });
-  const info = pdfInfo(out);
-  if (!info) return 'pdfinfo unavailable';
-  const sz = info['Page size'] || '';
-  if (!/^\d+\s+x\s+\d+/.test(sz)) return `unexpected format: ${sz}`;
-  return null;
-});
-
-await run('tagged → Tagged PDF', async () => {
-  const out = tmpPdf('tagged');
-  await html2pdf(FIXTURE, out, { tagged: true });
-  const info = pdfInfo(out);
-  if (!info) return 'pdfinfo unavailable';
-  if ((info['Tagged'] || '').toLowerCase() !== 'yes') return `expected Tagged: yes, got ${info['Tagged']}`;
-  return null;
-});
-
-await run('textRendering: geometricPrecision', async () => {
-  const out = tmpPdf('geoprec');
-  await html2pdf(FIXTURE, out, { textRendering: 'geometricPrecision' });
-  const info = pdfInfo(out);
-  if (!info) return 'pdfinfo unavailable';
-  if (parseInt(info['Pages'], 10) < 2) return `expected ≥2 pages`;
-  return null;
-});
-
-await run('backgroundStrategy: hide', async () => {
-  const out = tmpPdf('bghide');
-  await html2pdf(FIXTURE, out, { backgroundStrategy: 'hide' });
-  const info = pdfInfo(out);
-  if (!info) return 'pdfinfo unavailable';
-  if (parseInt(info['Pages'], 10) < 2) return `expected ≥2 pages`;
-  return null;
-});
-
-await run('backgroundStrategy: freeze', async () => {
-  const out = tmpPdf('bgfreeze');
-  await html2pdf(FIXTURE, out, { backgroundStrategy: 'freeze' });
-  const info = pdfInfo(out);
-  if (!info) return 'pdfinfo unavailable';
-  if (parseInt(info['Pages'], 10) < 2) return `expected ≥2 pages`;
-  return null;
-});
-
-await run('marginMode: compact on single page (smoke)', async () => {
+async function compactSmoke(html2pdf) {
   const singlePath = path.join(os.tmpdir(), `slides-fi-single-${Date.now()}.html`);
   const html = `<!DOCTYPE html><html><head><style>body{margin:0;width:1280px;height:720px}</style></head><body><div class="content">hello</div></body></html>`;
   fs.writeFileSync(singlePath, html);
   try {
     const out = tmpPdf('compact');
     await html2pdf(singlePath, out, { marginMode: 'compact' });
-    return null;
   } finally {
     try { fs.unlinkSync(singlePath); } catch (_) {}
   }
-});
-
-let passed = 0;
-let failed = 0;
-for (const t of tests) {
-  try {
-    const err = await t.fn();
-    if (err) {
-      console.error(`✗ ${t.name}: ${err}`);
-      failed++;
-    } else {
-      console.log(`✓ ${t.name}`);
-      passed++;
-    }
-  } catch (e) {
-    console.error(`✗ ${t.name}: ${e.message}`);
-    failed++;
-  }
 }
-console.log(`\n${passed} passed, ${failed} failed (of ${tests.length})`);
-process.exit(failed === 0 ? 0 : 1);
+
+const cases = [
+  ['default path (v1.5.10 compatibility)', 'default'],
+  ['preferExactSize → integer dimensions', 'exact', { preferExactSize: true }],
+  ['tagged → Tagged PDF', 'tagged', { tagged: true }],
+  ['textRendering: geometricPrecision', 'geoprec', { textRendering: 'geometricPrecision' }],
+  ['backgroundStrategy: hide', 'bghide', { backgroundStrategy: 'hide' }],
+  ['backgroundStrategy: freeze', 'bgfreeze', { backgroundStrategy: 'freeze' }],
+  ['marginMode: compact on single page (smoke)', 'compact'],
+];
+
+export async function runFidelityTests(html2pdf, inspect = execFileSync, log = console.log, logError = console.error) {
+  const counts = { passed: 0, failed: 0, skipped: 0 };
+  for (const [name, key, options] of cases) {
+    try {
+      if (key === 'compact') {
+        await compactSmoke(html2pdf);
+      } else {
+        const out = tmpPdf(key);
+        await html2pdf(FIXTURE, out, options);
+        if (checkPdf(out, options, inspect) === 'skipped') {
+          counts.skipped++;
+          log(`- ${name}: skipped (pdfinfo unavailable)`);
+          continue;
+        }
+      }
+      counts.passed++;
+      log(`✓ ${name}`);
+    } catch (error) {
+      counts.failed++;
+      logError(`✗ ${name}: ${error.message}`);
+    }
+  }
+  return { ...counts, exitCode: counts.failed ? 1 : counts.skipped ? 2 : 0 };
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  if (!fs.existsSync(FIXTURE)) {
+    console.error(`fixture missing: ${FIXTURE}`);
+    process.exit(1);
+  }
+  const html2pdf = (await import('../html2pdf.js')).default;
+  const { passed, failed, skipped, exitCode } = await runFidelityTests(html2pdf);
+  console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped (of ${cases.length})`);
+  process.exitCode = exitCode;
+}
