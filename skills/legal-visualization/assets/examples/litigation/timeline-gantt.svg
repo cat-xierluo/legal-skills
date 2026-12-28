@@ -1,45 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="958" height="502" viewBox="0 0 958 502" role="img" aria-labelledby="title description">
-<title id="title">履行期间与诉讼时效对照</title>
-<desc id="description">合同履行期间：2023-03-01 至 2023-09-01；诉讼时效期间：2023-09-20 至 2024-09-20；一审审理期间：2024-03-05 至 2024-06-05；2023-09-20，违约发生；2024-03-05，提起诉讼</desc>
-<rect width="958" height="502" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="958" height="549" viewBox="0 0 958 549" role="img" aria-labelledby="title description">
+<title id="title">交付和诉讼分别发生在什么阶段</title>
+<desc id="description">合同履行期间：2023-03-01 至 2023-09-01，分三期交付；约定维护期：2023-09-20 至 2024-09-20，合同附件第 3 条；一审审理期间：2024-03-05 至 2024-06-05；2023年9月20日，卖方称已交付，E07 第4页，签收原件待核；2024年3月5日，提起诉讼；合成示例 · 期间依据合同附件和庭审记录，交付主张仍待核实</desc>
+<rect width="958" height="549" fill="#FFFFFF"/>
 <g font-family="Songti SC, Noto Serif CJK SC, Source Han Serif SC, STSong, serif">
-<text x="479.0" y="56.0" font-size="30" font-weight="700" text-anchor="middle" fill="#1F2933">履行期间与诉讼时效对照</text>
+<text x="479.0" y="56.0" font-size="30" font-weight="700" text-anchor="middle" fill="#1F2933">交付和诉讼分别发生在什么阶段</text>
 </g>
 <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Noto Sans SC, sans-serif">
-<text x="479.0" y="80.0" font-size="14" font-weight="400" text-anchor="middle" fill="#5B6670">示例：虚构案件，仅演示版式</text>
-<rect x="246" y="165" width="656" height="10" fill="#C3C9D2" stroke="none"/>
-<path d="M246.0 165V185" stroke="#D6DAE0" stroke-width="1.5"/>
-<text x="246.0" y="154.0" font-size="13" font-weight="500" text-anchor="middle" fill="#5B6670">2023</text>
-<path d="M598.8 165V185" stroke="#D6DAE0" stroke-width="1.5"/>
-<text x="598.8" y="154.0" font-size="13" font-weight="500" text-anchor="middle" fill="#5B6670">2024</text>
-<path d="M480.0 185V194.0" stroke="#5B6670" stroke-width="1.5" stroke-dasharray="6 4"/>
-<path d="M480.0 220.0V446" stroke="#5B6670" stroke-width="1.5" stroke-dasharray="6 4"/>
-<path d="M672.6 185V224.0" stroke="#5B6670" stroke-width="1.5" stroke-dasharray="6 4"/>
-<path d="M672.6 250.0V446" stroke="#5B6670" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="246" y="135" width="656" height="10" fill="#C3C9D2" stroke="none"/>
+<path d="M246.0 135V155" stroke="#D6DAE0" stroke-width="1.5"/>
+<text x="246.0" y="124.0" font-size="13" font-weight="500" text-anchor="middle" fill="#5B6670">2023</text>
+<path d="M598.8 135V155" stroke="#D6DAE0" stroke-width="1.5"/>
+<text x="598.8" y="124.0" font-size="13" font-weight="500" text-anchor="middle" fill="#5B6670">2024</text>
+<path data-role="event-guide" d="M480.0 148V493" stroke="#C3C9D2" stroke-width="1.5" stroke-dasharray="6 4"/>
+<circle cx="480.0" cy="140" r="5" fill="#FFFFFF" stroke="#D6DAE0" stroke-width="2"/>
+<path data-role="event-guide" d="M672.6 148V493" stroke="#C3C9D2" stroke-width="1.5" stroke-dasharray="6 4"/>
+<circle cx="672.6" cy="140" r="5" fill="#FFFFFF" stroke="#D6DAE0" stroke-width="2"/>
 <g data-role="period" data-id="P1">
-<rect x="246.0" y="272" width="212.1" height="26" rx="0" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1.5"/>
-<text x="56.0" y="289.0" font-size="15" font-weight="650" text-anchor="start" fill="#1F2933">合同履行期间</text>
-<rect x="246.0" y="301.0" width="65.0" height="22" fill="#FFFFFF" stroke="none"/>
-<text x="246.0" y="314.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">分三期交付</text>
+<rect x="246.0" y="256" width="212.1" height="26" rx="0" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1.5"/>
+<text x="56.0" y="273.0" font-size="15" font-weight="650" text-anchor="start" fill="#1F2933">合同履行期间</text>
+<rect data-role="note-mask" x="243.0" y="286.0" width="219.2" height="19" fill="#FFFFFF" stroke="none"/>
+<text x="246.0" y="300.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">2023-03-01 至 2023-09-01</text>
+<rect data-role="note-mask" x="243.0" y="305.0" width="71.0" height="19" fill="#FFFFFF" stroke="none"/>
+<text x="246.0" y="319.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">分三期交付</text>
 </g>
 <g data-role="period" data-id="P2">
-<rect x="480.0" y="339" width="422.0" height="26" rx="0" fill="#215D55" stroke="#215D55" stroke-width="3"/>
-<text x="56.0" y="356.0" font-size="15" font-weight="650" text-anchor="start" fill="#215D55">诉讼时效期间</text>
-<rect x="480.0" y="368.0" width="117.0" height="22" fill="#FFFFFF" stroke="none"/>
-<text x="480.0" y="381.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">自知道权利受损起算</text>
+<rect x="480.0" y="344" width="422.0" height="26" rx="0" fill="#215D55" stroke="#215D55" stroke-width="3"/>
+<text x="56.0" y="361.0" font-size="15" font-weight="650" text-anchor="start" fill="#215D55">约定维护期</text>
+<rect data-role="note-mask" x="477.0" y="374.0" width="219.2" height="19" fill="#FFFFFF" stroke="none"/>
+<text x="480.0" y="388.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">2023-09-20 至 2024-09-20</text>
+<rect data-role="note-mask" x="477.0" y="393.0" width="111.3" height="19" fill="#FFFFFF" stroke="none"/>
+<text x="480.0" y="407.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">合同附件第 3 条</text>
 </g>
 <g data-role="period" data-id="P3">
-<rect x="672.6" y="406" width="106.1" height="26" rx="0" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1.5"/>
-<text x="56.0" y="423.0" font-size="15" font-weight="650" text-anchor="start" fill="#1F2933">一审审理期间</text>
+<rect x="672.6" y="432" width="106.1" height="26" rx="0" fill="#F3F4F6" stroke="#D6DAE0" stroke-width="1.5"/>
+<text x="56.0" y="449.0" font-size="15" font-weight="650" text-anchor="start" fill="#1F2933">一审审理期间</text>
+<rect data-role="note-mask" x="669.6" y="462.0" width="219.2" height="19" fill="#FFFFFF" stroke="none"/>
+<text x="672.6" y="476.0" font-size="13" font-weight="400" text-anchor="start" fill="#5B6670">2024-03-05 至 2024-06-05</text>
 </g>
 <g data-role="event" data-id="E1">
-<rect x="454.0" y="194.0" width="52.0" height="22.0" fill="#FFFFFF" stroke="none"/>
-<text x="454.0" y="209.0" font-size="13" font-weight="500" text-anchor="start" fill="#5B6670">违约发生</text>
+<rect x="393.8" y="164.0" width="172.4" height="66.0" fill="#FFFFFF" stroke="none"/>
+<text x="396.8" y="179.0" font-size="13" font-weight="500" text-anchor="start" fill="#5B6670">2023年9月20日</text>
+<text x="396.8" y="201.0" font-size="13" font-weight="500" text-anchor="start" fill="#5B6670">卖方称已交付</text>
+<text x="396.8" y="223.0" font-size="13" font-weight="500" text-anchor="start" fill="#5B6670">E07 第4页，签收原件待核</text>
 </g>
 <g data-role="event" data-id="E2">
-<rect x="646.6" y="224.0" width="52.0" height="22.0" fill="#FFFFFF" stroke="none"/>
-<text x="646.6" y="239.0" font-size="13" font-weight="500" text-anchor="start" fill="#5B6670">提起诉讼</text>
+<rect x="622.8" y="164.0" width="99.6" height="44.0" fill="#FFFFFF" stroke="none"/>
+<text x="625.8" y="179.0" font-size="13" font-weight="500" text-anchor="start" fill="#5B6670">2024年3月5日</text>
+<text x="625.8" y="201.0" font-size="13" font-weight="500" text-anchor="start" fill="#5B6670">提起诉讼</text>
 </g>
-<text x="56.0" y="472.0" font-size="12" font-weight="400" text-anchor="start" fill="#5B6670">示例数据，非真实案件</text>
+<text x="56.0" y="519.0" font-size="12" font-weight="400" text-anchor="start" fill="#5B6670">合成示例 · 期间依据合同附件和庭审记录，交付主张仍待核实</text>
 </g>
 </svg>

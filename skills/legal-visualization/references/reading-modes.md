@@ -58,11 +58,11 @@ python3 scripts/render_evidence_review.py evidence-review.json evidence-review.h
 
 原件链接相对最终 HTML 所在位置。嵌入一份现有提纲时，可加 `--fragment` 生成单个嵌入区块，放在正文容器中。出图与打印核对同一事实 ID、并列记载和待核项。
 
-**静态 SVG 直接调用。** 小型三方关系与两个策略目标用 Python 3 标准库入口，输入字段见[关系](../assets/examples/litigation/relationship.json)和[策略](../assets/examples/litigation/strategy.json)。关系分支须有状态。可用注册表的主题名覆盖默认主题。超出两个分支或短标签宽度时拆图或走已有模板路径。
+**静态 SVG 直接调用。** 小型三方关系与两个策略目标用 Python 3 标准库入口，输入字段见[关系](../assets/examples/litigation/relationship.json)和[策略](../assets/examples/litigation/strategy.json)。关系分支须有状态。可用注册表的主题名覆盖默认主题。电子稿用 `--screen`，印稿省略这个参数。`--embedded` 保留无障碍名称，沿用正文标题。超出两个分支或短标签宽度时拆图或走已有模板路径。
 
 ```bash
-python3 scripts/render_litigation_svg.py relationship.json relationship.svg --embedded
-python3 scripts/render_litigation_svg.py strategy.json strategy.svg --embedded
+python3 scripts/render_litigation_svg.py relationship.json relationship.svg --screen --embedded
+python3 scripts/render_litigation_svg.py strategy.json strategy.svg --screen --embedded
 python3 scripts/render_litigation_svg.py relationship.json relationship-print.svg --embedded --monochrome
 ```
 

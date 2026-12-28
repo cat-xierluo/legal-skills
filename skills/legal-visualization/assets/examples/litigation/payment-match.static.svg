@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 554" role="img" aria-labelledby="fund-title fund-desc" style="width:100%;height:auto;display:block">
+  <title id="fund-title">凭银行交易号去重</title>
+  <desc id="fund-desc">合成示例。银行已确认两份材料的交易号可直接对应。回单第 2 页与入账明细第 4 页的 0316-A 同为一笔 8 万元，0316-B 是另一笔 8 万元。两笔入账合计 16 万元，款项用途待核。</desc>
+  <rect width="800" height="554" rx="0" fill="#FFFFFF"/>
+  <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#1F2933" font-size="30">
+    <text x="40" y="54" font-weight="650">银行回单</text>
+    <text x="454" y="54" font-weight="650">入账明细</text>
+    <g font-size="28" fill="#5B6670">
+      <text x="40" y="98">E01 · 第 2 页</text>
+      <text x="454" y="98">E02 · 第 4 页</text>
+    </g>
+    <path d="M40 120H346 M454 120H760" stroke="#879B97" stroke-width="2"/>
+    <g font-size="27" fill="#5B6670">
+      <text x="40" y="164">交易号</text>
+      <text x="346" y="164" text-anchor="end">入账</text>
+      <text x="454" y="164">交易号</text>
+      <text x="760" y="164" text-anchor="end">入账</text>
+    </g>
+    <g>
+      <rect x="30" y="188" width="326" height="64" rx="6" fill="#D9EBE6"/>
+      <rect x="444" y="188" width="326" height="64" rx="6" fill="#D9EBE6"/>
+    </g>
+    <g font-family="Menlo, Consolas, monospace" font-size="33" font-weight="650">
+      <text x="40" y="231" fill="#16544B">0316-A</text>
+      <text x="454" y="231" fill="#16544B">0316-A</text>
+      <text x="454" y="312">0316-B</text>
+    </g>
+    <g text-anchor="end" font-weight="600">
+      <text x="346" y="231">8 万元</text>
+      <text x="760" y="231">8 万元</text>
+      <text x="760" y="312">8 万元</text>
+    </g>
+    <g stroke="#215D55" stroke-width="3.5" fill="none">
+      <line x1="356" y1="220" x2="444" y2="220"/>
+      <path d="M356 211V229 M444 211V229"/>
+    </g>
+    <text x="40" y="310" fill="#215D55" font-size="28" font-weight="650">同一交易，只计一次</text>
+    <path d="M40 351H760" stroke="#879B97" stroke-width="2"/>
+    <g>
+      <text x="40" y="415" font-weight="600">去重后共 2 笔</text>
+      <text x="760" y="416" font-size="40" text-anchor="end" font-weight="700" fill="#215D55">8 ＋ 8 ＝ 16 万元</text>
+    </g>
+    <g font-size="27" fill="#5B6670">
+      <text x="40" y="480">示例中，银行已确认交易号可跨材料核对。</text>
+      <text x="40" y="522">金额仅统计入账，款项用途仍待核实。</text>
+    </g>
+  </g>
+</svg>

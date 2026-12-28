@@ -3,7 +3,7 @@ name: magpie-optimizer
 description: 用 Magpie 配置并优化 AI 工作效能：接入供应商、订阅与插件，配置模型路由组与意图规则，管理网关、可见性、共享 MCP 与搜索；盘点额度与套餐，诊断 Token 消耗与限流，把每次调整关联真实任务验收效果。
 license: MIT
 metadata:
-  version: "1.8.3"
+  version: "1.8.6"
   author: 杨卫薪律师（微信ywxlaw）
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
@@ -19,7 +19,7 @@ metadata:
 | 第一次配置 Magpie，不知道从哪下手 | 读[入门主路径](references/onboarding.md) |
 | 扫描本机 Agent 与供应商、账号和额度现状 | 读[环境体检](references/preflight.md)与[脱敏盘点](references/inventory.md) |
 | 接入新账号、导入供应商或安装插件 | 读[供应商与账号接入](references/provider-integration.md)与[插件与客户端接入](references/plugin-guide.md) |
-| 把 Magpie 配置同步到多台电脑，或排查 WebDAV/S3/GitHub 同步 | 读[跨设备同步](references/cross-device-sync.md)，先固定权威设备、数据域、信任边界与回滚，再启用内置同步 |
+| 把 Magpie 配置同步到多台电脑，或排查 WebDAV 双栈超时、登录态缺失、大备份超时、S3/GitHub 同步 | 读[跨设备同步](references/cross-device-sync.md)，先固定权威设备、数据域、信任边界与回滚，再启用内置同步 |
 | 为什么消耗快，哪里值得优化 | 先采集、核覆盖，再诊断；必要时按会话深入 |
 | 从网关检查 Skill、主/子 Agent 的输入与调用开销 | 读[输入开销与职责交接](references/agent-efficiency.md)，提供分项证据和效果复核；Agent/Skill/编排规则交对应维护方 |
 | Codex 反复压缩、实际窗口突然缩小或短命令后迅速占满 | 按[目录与工具定义排查](references/routing-governance.md#codex-反复压缩时先核目录与工具定义)对齐宿主回合、Magpie 目录拉取和请求分项 |
@@ -108,7 +108,7 @@ python3 scripts/magpie_observe.py diagnose --observation /private/path/observati
 新建组继续用 `magpie_route.py plan/apply`；已有组使用 `magpie_change.py plan/apply`，支持成员、路由、会话保持和追加有限条件规则。恢复使用已保存前态生成恢复计划。具体命令和 schema 见[操作入口](references/operations.md)。
 
 <!-- skill-lint:constraint MO-CHANGE -->
-先固定具名对象、允许字段和可读计划，绑定内容哈希、配置哈希、CLI版本及15分钟有效期。逐条通过原生CLI写入并回读目标与无关配置。发现漂移或部分失败即停，保留状态，不自动重放或整文件恢复。自有锁不能阻止GUI或其他writer，因此保持单一配置操作者；不宣称跨进程原子性。
+先固定具名对象、允许字段和可读计划，绑定内容哈希、配置哈希、CLI版本及15分钟有效期。逐条通过原生CLI写入并回读目标与无关配置。发现漂移或部分失败即停，保留状态，不自动重放或整文件恢复。两个 `apply` 入口共用进程退出即释放的文件锁。中断后先核原回执、前态和实际落盘，再按[中断处理](references/operations.md#写入互斥与中断处理)使用新计划。锁不能阻止 GUI 或其他写入者，保持单一配置操作者，不宣称跨进程原子性。
 
 已有明确实施授权则直接推进；仅请求诊断/规划时交付方案。新组同名替换必须拒绝。恢复前核该组仍与本次后态一致，保留他人修改。`CONFIG_READBACK_VERIFIED` 只证明配置落盘，另在授权内用代表性请求核实际 served model、工具回合与客户端生效。
 
@@ -139,7 +139,7 @@ python3 <skill-dir>/scripts/public_release_check.py check --root <skill-dir>/..
 
 | 依赖 | 用途与安装 |
 |---|---|
-| Python 3.10+ | 全部脚本只用标准库，无需 pip；使用本机已有Python，缺失时提示安装 |
+| Python 3.10+ | 全部脚本只用标准库，两个 `apply` 入口需 POSIX `fcntl.flock`。无需 pip，使用本机已有 Python，缺失时提示安装 |
 | 已安装 Magpie CLI 与本机网关 | 采集/配置；沿用官方应用已有安装和登录，不自动下载或升级 |
 | bash 3.2+ 与 macOS 自带 ps/sysctl/find | 仅[网关长跑韧性](references/gateway-resilience.md)的只读巡检脚本需要；脚本不安装后台任务 |
 

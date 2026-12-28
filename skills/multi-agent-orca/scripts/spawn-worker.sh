@@ -39,6 +39,12 @@
 
 set -euo pipefail
 
+# The launch path can source the supervised protocol after creating the terminal.
+if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
+  echo "ERROR: spawn-worker.sh requires bash 4+ (current: $BASH_VERSION). Use bash 4+ first in PATH." >&2
+  exit 64
+fi
+
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 
 # v2.0：PATH 注入 helper（2026-07-12 实战坑：claude 在 ~/.local/bin，wrapper 后

@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="424" viewBox="0 0 760 424" role="img" aria-labelledby="hearing-title hearing-description">
   <title id="hearing-title">支持同一争点的三项证据</title>
   <desc id="hearing-description">变更签证界定约定增项，施工日志定位实施部位，验收记录核对已验收范围。三项材料共同用于核查新增工程是否完成。未验收部分仍需补查完工记录。页码均属合成示例。</desc>
-  <rect width="760" height="424" fill="#fff" data-layout-id="hearing-page" data-layout-role="background"/>
+  <rect width="760" height="424" fill="#F3F4F4" data-layout-id="hearing-page" data-layout-role="background"/>
   <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Noto Sans SC, sans-serif" fill="#1F2933">
-    <g stroke="#C3C9D2" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"
+    <g stroke="#5B6670" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"
        data-layout-id="converging-lines" data-layout-role="background">
       <path d="M226 70H476V276H226 M226 173H510"/>
       <path d="m502 167 8 6-8 6"/>
     </g>
-    <g fill="#F3F4F6">
+    <g fill="#FFFFFF">
       <rect x="31" y="22" width="195" height="94" rx="5" data-layout-id="source-bound-1" data-layout-role="container"/>
       <rect x="31" y="125" width="195" height="94" rx="5" data-layout-id="source-bound-2" data-layout-role="container"/>
       <rect x="31" y="228" width="195" height="94" rx="5" data-layout-id="source-bound-3" data-layout-role="container"/>

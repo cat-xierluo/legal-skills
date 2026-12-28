@@ -80,7 +80,7 @@ avg_cjk_per_text_page = cjk_chars / pages_with_text
 5. `garbled_ratio > max_garbled_ratio` → `high_garbled_ratio`（CID 字体陷阱）
 6. 否则 → `text_layer_ok`（usable=True，进入文本层分支）
 
-`avg_cjk` 判据加了 `AND cjk < total_chars` 是为了**不误判纯英文 PDF**：英文合同每页可能只有几十个 CJK 字符（甚至 0），但 `good_chars` 包含 ASCII 字母数字，garbled_ratio 仍低，所以走兜底路径通过。
+只有全部非空白字符都计入 CJK 时，才会跳过第 4 项的密度限制。纯英文正文的 `cjk` 为 0，即使乱码比例很低，也可能先触发 `low_cjk_density`。
 
 ## 阈值默认值与理由
 
@@ -103,7 +103,7 @@ avg_cjk_per_text_page = cjk_chars / pages_with_text
 
 ### 2. 误判为不可用（false negative）
 
-- **CJK 占比很低但 ASCII 多的纯英文合同**：已通过 `cjk < total_chars` 条件兜底；如果你遇到仍被拒绝，调低 `LEGAL_OCR_TEXT_LAYER_MIN_CHARS_PER_PAGE`。
+- **英文为主的文档**：若原文可读却因 `low_cjk_density` 回退，先核对每文本页平均 CJK 字符数，再评估是否调整 `LEGAL_OCR_TEXT_LAYER_MIN_CHARS_PER_PAGE`。
 - **印章 / 水印占字符比例高**：水印字符也算 good，理论上不影响。但极端情况可能 garbled_ratio 升高。
 - **少量页是图片**：低于 20% 图片页可以容忍（coverage 阈值 0.8）；超过就回退 OCR。
 
@@ -155,5 +155,3 @@ print(probe.to_payload())
 
 - 实现：`scripts/text_layer.py`
 - 主入口集成：`scripts/convert.py` 的 `maybe_probe_text_layer` 函数
-- 决策记录：`DECISIONS.md`「文本层质量阈值（v1.5.0）」段
-- 调研缘由：260707 内部多领域 schema 技术调研 Part B §一

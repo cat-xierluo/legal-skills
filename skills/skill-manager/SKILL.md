@@ -2,7 +2,7 @@
 name: skill-manager
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.9.1"
+version: "1.9.2"
 description: 管理 Claude Code、Codex、OpenClaw、WorkBuddy/CodeBuddy 和 QoderWork Skills 的安装、版本追踪、更新检查与项目 Agent 初始化。支持从本地路径或 GitHub 仓库安装，优先以项目 `.claude/skills` 为单一来源，并识别 `.codebuddy`、`.workbuddy` 等全局配置根，避免嵌套误装。
 license: MIT
 ---
@@ -119,9 +119,10 @@ scripts/remove.sh <name>
 scripts/update.sh [name]
 ```
 
-- 不指定参数：更新所有通过 git 克隆的 skills
-- 指定名称：更新指定的 skill
-- **注意**：符号链接的 items 会自动与源同步，无需手动更新
+- 只拉取安装项自身保留 `.git` 目录的独立克隆，需有 `origin` 和上游跟踪分支。传单个名称可指定一项，不传则逐项检查。
+- `install.sh` 安装的 GitHub 静态副本不保留 `.git`。批量检查跳过，点名时返回 1，不自动覆盖。可先用 `check.sh` 检查来源，替换前保留本地改动并确认安装范围。
+- 软链随源目录变化。批量检查跳过，点名有效软链时提示并返回 0，即使源是 Git 仓库也不代为拉取。
+- 本地与上游提交相同则不登记。获取或拉取失败、无法确认提交变化时返回 1，不登记该项，先核对仓库状态再重试。批量模式继续检查其他项，有失败则汇总并返回 1。
 
 ### 检查更新
 
@@ -139,7 +140,7 @@ scripts/check.sh
 - ✅ 已是最新版本的 Skills
 - ⚠️ 检查失败的 Skills（无来源信息等）
 
-每次安装和更新都会自动记录到 `assets/skill-registry.json`。
+安装记录默认保存在 `assets/skill-registry.json`。更新脚本仅在拉取成功且本地提交变化后尝试更新已有记录，登记异常需单独核对。
 
 ### 查看已安装记录
 
@@ -379,6 +380,7 @@ skill-manager/
 │   ├── list.sh                 # 列表脚本
 │   ├── remove.sh               # 卸载脚本
 │   ├── update.sh               # 更新脚本
+│   ├── test_update.py          # 离线更新回归（模拟 Git）
 │   ├── check.sh                # 更新检查脚本
 │   ├── init.sh                 # 项目 Agent 初始化脚本
 │   ├── auto-check.sh           # 定期自动检查触发器

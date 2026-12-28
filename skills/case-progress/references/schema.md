@@ -26,6 +26,8 @@
 | 案件时间线 | `日期\|事件类型` 复合键 |
 | 当事人（我方/对方） | `姓名\|角色` 复合键 |
 | 证据索引 | `名称` |
+| 摘录笔记 | 存储字段 `id`（excerpt_001 递增，创建后不变） |
+| 事实主张 | 存储字段 `id`（fact_001 递增，创建后不变） |
 | 邮寄跟踪 | `单号` |
 | 索赔与评估 | `项目` |
 | 更新历史 | 追加式，无行键 |
@@ -48,6 +50,8 @@
 | 案件时间线 | list | core | dashboard、lawyer |
 | 开庭与听证 | list | litigation | dashboard、lawyer |
 | 邮寄跟踪 | list（行键=单号） | core | dashboard、agent |
+| 摘录笔记 | list（行键=id） | core | agent、lawyer |
+| 事实主张 | list（行键=id） | core | agent、lawyer |
 | 证据索引 | list | 对抗性 | agent |
 | 费用信息 | map（支出 + 索赔列表） | core | lawyer |
 | 争议焦点与法律研究 | map（两个索引列表） | litigation | agent、dashboard |
@@ -139,7 +143,8 @@
 | 负责人 | str\|null | | 律师名或 agent 名（DocAnalyzer 等） | agent |
 | 描述 | str | ✅ | 一句话；长说明进叙事文档 | 全部 |
 | 关联文件 | str\|null | | 相对案件根目录的路径（如 `06 - 📝 法律文书/xxx.docx`）——看板/待办流 📄 一键打开对应文书（M6-2，可选） | dashboard |
-| 导入来源 | object\|null | | 经人工确认的材料任务可选记录：`key`（64 位小写十六进制幂等键）、`fingerprint`（确认的来源与任务字段规范化摘要）、`path`（案件根相对来源路径）、`sha256`（来源文件字节摘要）、`page`（原文页码正整数或 null）。同键同摘要重试返回原任务；不同摘要拒绝。不得据此覆盖律师后续修改。 | case_store |
+| 关联摘录 | str\|null | | 经 `add-excerpt-task` 登记时记录来源摘录编号（如 `excerpt_001`）；其余任务为空或不出现 | agent |
+| 导入来源 | object\|null | | 经人工确认的材料任务可选记录：`key`（64 位小写十六进制幂等键）、`fingerprint`（确认的来源与任务字段规范化摘要）、`path`（案件根相对来源路径）、`sha256`（来源文件字节摘要）、`page`（原文页码正整数或 null）；从摘录登记时另含 `excerptId`，手工主张无来源时不含 `path`/`sha256`/`page`。同键同摘要重试返回原任务；不同摘要拒绝。不得据此覆盖律师后续修改。 | case_store |
 | source | enum | ✅ | | case_store |
 
 **材料任务登记接口。** 仅在用户已核对原件与任务时向 `case_store.py import-material-task --root <绝对案库>` 的标准输入发送一个 JSON 对象，包含：
@@ -157,6 +162,38 @@
 - `taskId` 为任务行现有 ID；不按标题匹配，合法旧台账可使用非 `task_NNN` ID。 `confirmed` 须为 `true`。
 
 成功经标准输出只返回 `status`（`completed` 或 `existing`）、`taskId` 和当前 `contentRevision`。原状态为 `todo` 或 `in_progress` 时改为 `done`，来源、导入位置和其余行不变；匹配修订下的 `done` 无写返回 `existing`。未知状态或同号重复返回 `TASK_NOT_WRITABLE`，缺行返回 `TASK_NOT_FOUND`，旧修订返回 `REVISION_CONFLICT`，闭案返回 `CASE_CLOSED`。错误经标准错误返回 `code`。收到未知回执时先重扫同一台账确认状态；旧修订不得盲重试。
+
+**庭期变更确认接口。** 仅在用户已对照传票或通知原件并确认后，向 `case_store.py change-hearing --root <绝对案库>` 的标准输入发送一个 JSON 对象，字段固定为：
+
+- `directory`、`expectedRevision`、`confirmed` 的含义同上。`changeKey` 为调用方生成的 64 位十六进制幂等键。
+- `action` 为 `reschedule`（改期）、`add`（另排一场）或 `cancel`（取消本场）。`locator` 为现有行键 `日期|类型|次序`，改期和取消必填；另排须为空。
+- `hearing` 为要写入的 `日期`、`时间`、`类型`、`地点`、`法庭`、`事项`、`来源文件` 子集，取消时须为空对象。改期不得改变类型，次序保持不变；另排在同类型内取下一个次序。
+- `basis` 可为空，或为 `{relativePath, sha256, page?}`，指向案内经核对的依据原件。写入确认前在锁内核对原件摘要。改期或另排的来源文件取自本次依据；没有依据时清空来源路径，之前的来源路径保留在历史中。
+
+成功只返回 `status`（`changed` 或 `existing`）、`action`、变更后的 `locator` 和当前 `contentRevision`，另以 `viewsSynced` 表示已有派生视图的刷新结果。同键同内容重试返回 `existing`，不改台账并重试视图刷新。同键不同内容返回 `IMPORT_CONFLICT`，另排的同内容不同键返回 `DUPLICATE_CANDIDATE`。缺行返回 `HEARING_NOT_FOUND`，重号或改到已有行键返回 `HEARING_AMBIGUOUS`，已进行、已取消或未知非空状态的行返回 `HEARING_NOT_WRITABLE`，旧卷缺状态的行须经用户明确确认才可变更，改类型返回 `HEARING_TYPE_LOCKED`，依据原件变化返回 `SOURCE_CHANGED`。待办、期限与时间线一律不动。
+
+**庭期变更后的逐项待办复核。** 用户逐条确认后，向 `case_store.py review-hearing-task --root <绝对案库>` 发送 stdin JSON；字段必须且只能为 `directory`、`expectedRevision`、`changeKey`、`taskId`、`taskFingerprint`、`reviewKey`、`decision`、`note`、`confirmed`。其中 `expectedRevision`、`changeKey`、`taskFingerprint`、`reviewKey` 均为 64 位小写十六进制；`changeKey` 指向唯一、由用户确认的该庭期最新一条 `reschedule` 或 `cancel` 历史，`taskId` 精确指向唯一 `todo` 或 `in_progress` 任务。`decision` 为 `keep` 或 `needs-adjustment`，`note` 为 0–500 个 Unicode 字符的字符串，需调整时须含非空白字符；`confirmed` 必须为 true。律师可选择任何符合条件的待办，不按标题或日期推断关联。
+
+`taskFingerprint` 是以下数组紧凑 JSON（UTF-8，Unicode 原样输出，无额外空格）的 SHA-256：`[id, 名称, 状态, 截止日期, 负责人, 关联文件, 描述, 优先级, source, 导入来源.key, 导入来源.path, 导入来源.fingerprint, 导入来源.sha256, 导入来源.page]`。前 13 项字符串逐字保留，日期或日期时间转 ISO 字符串，其他类型为 null；最后一项仅为 1 至 9007199254740991 的安全整数（含值相同的整数型浮点数，如 YAML 的 2.0），统一按整数编码，否则为 null。调用方应基于读取台账时得到的相同日期语义先转 ISO 字符串。如任务已有合法的 `任务版本`（64 位小写十六进制），在数组末尾追加该字符串；已进入庭期复核或调整历史的任务实际字段变化时，共用写入路径推进该版本，含旧版状态命令及允许的整表写入。未变更的任务不推进版本。JavaScript 使用 `JSON.stringify` 和 UTF-8 SHA-256；以下对已将日期转换为 ISO 字符串的任务同构：
+
+```js
+const src = task['导入来源'] && typeof task['导入来源'] === 'object' && !Array.isArray(task['导入来源']) ? task['导入来源'] : {};
+const fields = ['id','名称','状态','截止日期','负责人','关联文件','描述','优先级','source'];
+const values = [...fields.map(k => task[k]), src.key, src.path, src.fingerprint, src.sha256].map(v => typeof v === 'string' ? v : null);
+values.push(Number.isSafeInteger(src.page) && src.page > 0 ? src.page : null);
+if (typeof task['任务版本'] === 'string' && /^[a-f0-9]{64}$/.test(task['任务版本'])) values.push(task['任务版本']);
+const fingerprint = createHash('sha256').update(JSON.stringify(values), 'utf8').digest('hex');
+```
+
+复核以 `{reviewKey, taskId, taskFingerprint, decision, note, confirmedBy: 'user', date, previousRevision, taskAdjustmentKey}` 追加到该变更的 `taskReviews`；保留旧记录，**不更改任务、任务状态或期限**。任务变化后旧指纹不代表当前确认，可用新键和新指纹重新确认。taskAdjustmentKey 固定复核时的最近调整键（没有调整时为 null）；复核须与当前最近调整键一致，即使字段改回原值也必须重新复核。旧复核缺该字段按 null 解释。同一 `reviewKey` 与同一变更、任务、指纹、决定和备注重试返回 `existing` 且不写台账；内容冲突返回 `IMPORT_CONFLICT`。成功返回 `status`（`recorded` 或 `existing`）、`changeKey`、`taskId`、`taskFingerprint`、`reviewKey`、`contentRevision`、`viewsSynced`；重试会尝试恢复派生视图。旧修订或指纹不匹配返回 `REVISION_CONFLICT`，不存在的变更或任务返回 `HEARING_NOT_FOUND` 或 `TASK_NOT_FOUND`，旧变更/不适用变更返回 `HEARING_NOT_WRITABLE`，重复任务 ID 或不可复核状态返回 `TASK_NOT_WRITABLE`，其他错误沿用现有接口。收到 `WRITE_MISMATCH` 时先对账，不盲目重试不同键。
+
+**人工确认调整待办字段。** 向 `case_store.py update-task-details --root <绝对案库>` 的标准输入发送 JSON，必须且只能包含 `directory`、`expectedRevision`、`taskId`、`taskFingerprint`、`adjustmentKey`、`fields`、`note`、`hearingReview`、`confirmed`。修订、指纹和幂等键为 64 位小写十六进制；指纹算法同上；`confirmed` 必须为 true。`fields` 非空，只能包含 `deadline` 和 `owner`：截止日期为有效 `YYYY-MM-DD` 或 null，负责人为 1–80 字符、无首尾空白或控制字符的字符串或 null；不传字段保留原值，显式 null 清空，至少一项实际变化。`note` 为 0–500 字符字符串。旧的月级日期在未选择时保持原值。
+
+`hearingReview` 可以为 null；如提供则必须是 `{changeKey, reviewKey}`，两个键均为 64 位小写十六进制，须指向当前该庭期最新的用户确认改期或取消记录，以及该变更下此任务最新的、唯一键对应的 `needs-adjustment` 用户复核；复核指纹必须与当前任务一致。普通待办可不关联复核；不得据名称或日期推断关联。
+
+目标任务行追加 `调整历史`，每项包括 `{adjustmentKey, fields, previous, next, taskFingerprint, resultingFingerprint, hearingReview, note, confirmedBy, date, previousRevision}`。`previous` 和 `next` 均为 `{deadline, owner}`，日期按 ISO 字符串记录，未选择字段保留实际原值；`confirmedBy` 为 `user`。不改变任务状态、材料、其他行、法定期限或时间线。存在调整历史时禁止 `set-fields` 整体替换任务列表，旧专用命令仍可操作并保留历史。
+
+成功返回 `status`（`changed` 或 `existing`）、`taskId`、`adjustmentKey`、`previousFingerprint`、`resultingFingerprint`、`contentRevision`、`viewsSynced`。同键、同任务、字段、备注、指纹和复核关系重试返回 `existing`，不写台账并尝试修复已有视图；同键不同内容返回 `IMPORT_CONFLICT`。旧版本或指纹返回 `REVISION_CONFLICT`；任务不存在返回 `TASK_NOT_FOUND`，重复 ID 或不可操作状态返回 `TASK_NOT_WRITABLE`；闭案返回 `CASE_CLOSED`；缺失庭期变更返回 `HEARING_NOT_FOUND`，失效复核关系返回 `HEARING_NOT_WRITABLE`，重复复核键返回 `IMPORT_CONFLICT`。非法输入或无实际变化返回 `INVALID_REQUEST`。其他安全路径及写后回读错误沿用已有接口。接到未知回执可用原键和原请求重试；`WRITE_MISMATCH` 先对账。
 
 ### 2.6 案件时间线（list）
 
@@ -225,7 +262,9 @@
 
 ### 2.15 开庭与听证（litigation，行键 = 日期|类型|次序）
 
-`{日期: date✅, 类型: enum✅（开庭|听证|谈话|质证）, 地点: str|null, 法庭: str|null, 事项: str✅, 次序: int|null（第几次）, 来源文件: str|null, 状态: enum✅（todo=已排期未开|done=已进行）, source}`——材料盘点确认：多轮庭审跨月进行、听证传票含完整时间/地点/法庭号为真实形态；M5 月历视图的直接数据源。时间线仍记一条对应事件（事件类型=开庭），明细在本表。
+`{日期: date✅, 时间: str|null（HH:MM）, 类型: enum✅（开庭|听证|谈话|质证）, 地点: str|null, 法庭: str|null, 事项: str✅, 次序: int|null（第几次）, 来源文件: str|null, 状态: enum✅（todo=已排期未开|done=已进行|cancelled=已取消）, 变更历史: list|null, source}`——材料盘点确认：多轮庭审跨月进行、听证传票含完整时间/地点/法庭号为真实形态；M5 月历视图的直接数据源。时间线仍记一条对应事件（事件类型=开庭），明细在本表。
+
+改期后行键随日期变化，旧行键不能再定位。经确认接口写入的变更在该行 `变更历史` 追加一条 `{key, fingerprint, action, previousLocator, previous, basis, previousRevision, confirmedBy, nextLocator, date}`，`previous` 保存变更前的日期、时间、地点、法庭、事项、次序、状态和来源文件。已有变更历史的庭期表不得用 set-fields 整表覆盖。`cancelled` 只表示本场取消，不完成任何待办，也不再接受改期或取消。
 
 ### 2.16 扩展信息（core，类型档案插件容器）
 
@@ -249,6 +288,24 @@
 ### 2.18 更新历史（追加式）
 
 `{日期: date, 操作者: str（case_store/律师名/agent 名）, 动作: str, 细节: str}`——统一五种旧字段集（action/更新原因/备注/版本 语义并入 动作/细节）。
+
+### 2.19 摘录笔记（list，行键 = id）
+
+阅卷时框选或手工录入的引句，连同原件摘要、页码和可核位置随卷保存。本节只存引句与指针，是索引而非叙事：`{id: str✅（excerpt_001 递增）, 引句: str✅（≤2000 字，无首尾空白，可含换行/制表）, 来源: map|null✅, 笔记: list✅（追加式）, source: enum✅, 创建日期: date✅, 导入来源: {key, fingerprint}✅}`。
+
+- `来源` 为 `{path: str（案件内相对路径）, sha256: str（原件 SHA-256）, page: int|null（PDF 必填）, offset: int|null（引句在该页文字层中的字符位置）, textSha256: str|null（该页文字层摘要，与 offset 同有同无）}`。手工录入的引句带 path/sha256/page 但 offset/textSha256 为 null；没有任何来源的手工主张 `来源` 为 null，由消费方标明**来源待补**。
+- `笔记` 行为 `{key: str（64 位十六进制幂等键）, 日期: date, 内容: str（≤2000 字）}`，只追加，不改原文。`source=user` 由律师确认接口写入。
+- 本节只由 `save-excerpt`（保存）与 `note-excerpt`（追加笔记）写入（均为 stdin JSON，带修订与幂等键），原件摘要在锁内与实际文件核对。同一来源位置的同一引句只保留一条；同键重试无写回读，内容不同报冲突。`set-fields` 一律拒绝本节（含空表），旧卷没有本节时视为空，无需迁移。
+- `offset` 的字符计数以消费方的文字层为准，脚本只校验范围不解释；读回时由消费方用同版原件的该页文字重新核对位置。
+
+### 2.20 事实主张（list，行键 = id）
+
+从摘录归纳的一条主张及其与摘录的关联：`{id: str✅（fact_001 递增）, 主张: str✅（≤2000 字）, 关联摘录: list[str]✅（不重复的摘录编号，与关联历史一致）, 关联历史: list✅（{key, excerptId, 日期}，key 为 64 位十六进制幂等键、全节唯一）, source: enum✅, 创建日期: date✅, 导入来源: {key, fingerprint}✅}`。陈述方、时间精度、是否争议与修订历史另行约定；本节不替代叙事文档。
+
+- 保存经 `save-fact`（主张 + 已存在的摘录编号，同一主张关联同一组摘录只保留一条；`save-fact` 落库时摘录按编号排序，指纹对顺序不敏感；关联历史键由事实键与摘录编号派生），追加关联经 `link-fact`（一次一条，尾部追加，不重排；`linkKey` 为调用方自选的稳定键；追加关联不更改原保存请求的 `导入来源.fingerprint`，同键同原请求可无写回读；另按当前主张与完整摘录集合判断异键重复，因此扩链后再以同主张同全量摘录保存仍判重复）。两条路径在「同键重放」或「该摘录已关联」时不写入，因而不受 `CASE_CLOSED` 与 `REVISION_CONFLICT` 约束；已关联时回 `existing` 并回显台账持有的键且附 `alreadyLinked: true`，消费方不得把 `existing` 当作自己见过该键的证明。两者只动本节，摘录、待办、期限与庭期不变。`set-fields` 一律拒绝本节，旧卷没有本节时视为空。
+旧实现已在扩链时覆盖的原始保存指纹不自动恢复或猜测；此类旧请求若与已存指纹不一致仍报 `IMPORT_CONFLICT`，需基于原确认回执另行核对。本次修复不改既有案卷。
+
+- 从摘录登记待办经 `add-excerpt-task`：新增一条 `todo` 任务，`关联摘录` 记摘录编号，`关联文件` 与 `导入来源`（含 `excerptId`）指向摘录的原件，手工主张无来源时两者为空；不改摘录，不完成任何任务。同一摘录同一组任务字段只登记一条。
 
 ---
 
@@ -293,6 +350,8 @@
 4. `程序阶段锁定=true` 时记录最后修改者为 user
 5. 无绝对路径（`^/` 或盘符开头即报错）
 6. 生命周期状态=已结案 的案件：提示确认（只应经手工操作产生）
+7. 摘录笔记：id 格式且唯一、引句非空、来源结构合法（PDF 带页码、offset 与 textSha256 同有同无）、笔记 key 全节唯一、导入来源完整
+8. 事实主张：id 格式且唯一、主张非空、关联摘录为不重复的摘录编号且与关联历史一致、关联历史 key 全节唯一、导入来源完整
 
 ---
 
@@ -404,6 +463,8 @@ meta:
 
 | 日期 | 版本 | 变更 |
 | --- | --- | --- |
+| 2026-12-23 | 4.0（增补，可选节向后兼容） | 事实主张：从摘录归纳主张并保存关联；`save-fact` / `link-fact` / `add-excerpt-task` 确认接口 |
+| 2026-12-22 | 4.0（增补，可选节向后兼容） | 摘录笔记：引句随原件摘要、页码与可核位置入卷，手工主张来源待补；`save-excerpt` / `note-excerpt` 确认接口 |
 | 2026-08-14 | 4.0 | 初版定稿：13 顶层节字段字典、行键/source 规则、v3.0→v4.0 章节处置、存量映射、校验规则、最小示例 |
 | 2026-08-14 | 4.0（增补，未发布不另立版） | 8 案件材料盘点 + CaseBoard 对照：新增 关联案件/审级记录/开庭与听证/其他诉讼参与人/扩展信息 五节与 业务领域/计费方式/取证方式/刑事阶段 字段；§7 类型档案与非诉扩展机制；§1 表加层级列（16 节） |
 | 2026-08-16 | 4.0（增补二，可选字段向后兼容） | M6-2 文书关联：任务.关联文件、法定期限.来源文件（均可选，相对路径，看板 📄 打开） |

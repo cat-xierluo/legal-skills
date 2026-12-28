@@ -77,9 +77,25 @@ def number_attr(element, name, default=None):
 
 
 def validate_reveal(path, values):
-    require(tag(path) == 'path' and path.get('d', '').strip(),
-            f'Reveal needs a nonempty <path>; target is <{tag(path)}>')
-    require(not path.get('style'), 'Reveal path uses presentation attributes, not style=""')
+    shape = tag(path)
+    require(shape in {'path', 'line', 'rect'},
+            f'Reveal needs a nonempty <path>, <line>, or <rect>; target is <{shape}>')
+    if shape == 'path':
+        require(path.get('d', '').strip(), 'Reveal needs a nonempty <path>')
+    elif shape == 'line':
+        coordinates = [number_attr(path, name, '0') for name in ('x1', 'y1', 'x2', 'y2')]
+        require(None not in coordinates and coordinates[:2] != coordinates[2:],
+                'Reveal needs a nonzero line')
+    else:
+        for name in ('x', 'y'):
+            require(number_attr(path, name, '0') is not None, f'Reveal needs numeric {name}')
+        for name in ('width', 'height'):
+            require((number_attr(path, name) or 0) > 0, f'Reveal needs {name} > 0')
+        for name in ('rx', 'ry'):
+            if name in path.attrib:
+                radius = number_attr(path, name)
+                require(radius is not None and radius >= 0, f'Reveal needs {name} >= 0')
+    require(not path.get('style'), 'Reveal needs presentation attributes on the target, not style=""')
     require(path.get('stroke', '').strip().lower() not in {'', 'none', 'transparent'},
             'Reveal needs a visible stroke, e.g. stroke="#263230"')
     require((number_attr(path, 'stroke-width', '1') or 0) > 0, 'Reveal needs stroke-width > 0')

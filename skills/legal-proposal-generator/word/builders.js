@@ -14,11 +14,7 @@ const {
 const fs = require("fs");
 
 // ── 配色（与 legal-proposal-designer :root 一一对应）──
-const LP = {
-  primary: "5A4E48", deep: "3D342F", soft: "6E5F56", gold: "927F76",
-  text: "1A1A1A", softText: "333333", muted: "666666",
-  cream: "F5F0ED", card: "FAF7F4", softbg: "FAFAFA", rule: "CCCCCC",
-};
+const LP = {...require("../config/themes/law-firm-brown.json").colors};
 
 const NB = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
 const noBorders = { top: NB, bottom: NB, left: NB, right: NB };
@@ -56,7 +52,7 @@ function buildCoverC(config, decorPngPath) {
   // 右上角装饰（金环+深棕圆）为透明前景层；棕色带本体由原生表格底色承担，
   // 即使浮动图在某引擎定位偏差，色带也绝不出错。
   const decor = new ImageRun({
-    data: fs.readFileSync(decorPngPath), type: "png",
+    data: Buffer.isBuffer(decorPngPath) ? decorPngPath : fs.readFileSync(decorPngPath), type: "png",
     transformation: { width: 794, height: 359 }, // 96dpi 像素 = 210mm × 95mm
     floating: {
       horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
@@ -79,7 +75,7 @@ function buildCoverC(config, decorPngPath) {
   // 色带内：律所名（米白大字）
   inner.push(new Paragraph({
     spacing: { before: 2800, after: 0, line: 340, lineRule: "atLeast" },
-    children: [new TextRun({ text: config.lawFirm, size: 24, bold: true, color: "F5F0ED",
+    children: [new TextRun({ text: config.lawFirm, size: 24, bold: true, color: LP.cream,
       characterSpacing: 120, font: FONT })],
   }));
   // 徽章框：年份 · 法律服务方案
@@ -274,7 +270,7 @@ function makeTable(headers, rows, widths, boldLastCol) {
     tableHeader: true, cantSplit: true,
     children: headers.map((text, i) => new TableCell({
       children: [new Paragraph({ spacing: { line: 280 },
-        children: [new TextRun({ text, bold: true, size: 21, color: "FFFFFF", font: FONT })] })],
+        children: [new TextRun({ text, bold: true, size: 21, color: LP.onPrimary, font: FONT })] })],
       shading: { type: ShadingType.CLEAR, fill: LP.primary },
       margins: { top: 100, bottom: 100, left: 120, right: 120 },
       width: { size: widths[i], type: WidthType.PERCENTAGE },
@@ -290,7 +286,7 @@ function makeTable(headers, rows, widths, boldLastCol) {
           spacing: { line: 280 },
           children: [new TextRun({ text, size: 21, bold: isLast,
             color: isLast ? LP.primary : LP.text, font: FONT })] })],
-        shading: { type: ShadingType.CLEAR, fill: ri % 2 === 0 ? LP.cream : "FFFFFF" },
+        shading: { type: ShadingType.CLEAR, fill: ri % 2 === 0 ? LP.cream : LP.paper },
         margins: { top: 100, bottom: 100, left: 120, right: 120 },
         width: { size: widths[i], type: WidthType.PERCENTAGE },
       });
@@ -562,7 +558,7 @@ function coverMetaTable(config) {
 // 行1 白底 exact 150mm 承载斜切区文字（左侧深在棕内），行2 白区承载底部块。
 function buildCoverD(config, decorPngPath) {
   const decor = new ImageRun({
-    data: fs.readFileSync(decorPngPath), type: "png",
+    data: Buffer.isBuffer(decorPngPath) ? decorPngPath : fs.readFileSync(decorPngPath), type: "png",
     transformation: { width: 794, height: 567 }, // 210×150mm @96dpi
     floating: {
       horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
@@ -577,7 +573,7 @@ function buildCoverD(config, decorPngPath) {
       spacing: { before: 1361, after: 0, line: 300, lineRule: "atLeast" },
       children: [
         decor,
-        new TextRun({ text: config.lawFirm, size: 22, bold: true, color: "F5F0ED",
+        new TextRun({ text: config.lawFirm, size: 22, bold: true, color: LP.cream,
           characterSpacing: 110, font: FONT }),
       ],
     }),
@@ -637,7 +633,7 @@ function buildCoverE(config, decorPngPath) {
   const bandTopMm = 199; // 带行顶 = wrapper 高 15361 缇 = 270.97mm − 带高 71.98mm ≈ 199mm
   const decorOffsetEmu = Math.round(bandTopMm / 25.4 * 914400);
   const decor = new ImageRun({
-    data: fs.readFileSync(decorPngPath), type: "png",
+    data: Buffer.isBuffer(decorPngPath) ? decorPngPath : fs.readFileSync(decorPngPath), type: "png",
     transformation: { width: 794, height: 272 }, // 210×72mm @96dpi，与带行精确对齐
     floating: {
       horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
@@ -669,7 +665,7 @@ function buildCoverE(config, decorPngPath) {
       shading: { type: ShadingType.CLEAR, fill: LP.primary }, borders: noBorders,
       margins: { top: 120, bottom: 120, left: 100, right: 100 },
       children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { line: 240, lineRule: "atLeast" },
-        children: [new TextRun({ text: config.badge, size: 17, color: "FFFFFF",
+        children: [new TextRun({ text: config.badge, size: 17, color: LP.onPrimary,
           characterSpacing: 55, font: FONT })] })],
     })] })],
   }));
@@ -691,9 +687,9 @@ function buildCoverE(config, decorPngPath) {
     margins: { top: 240, bottom: 60, left: withLeftRule ? 227 : 113, right: 113 },
     children: [
       new Paragraph({ spacing: { after: 70, line: 210, lineRule: "atLeast" },
-        children: [new TextRun({ text: label, size: 15, color: "F5F0ED", characterSpacing: 30, font: FONT })] }),
+        children: [new TextRun({ text: label, size: 15, color: LP.cream, characterSpacing: 30, font: FONT })] }),
       new Paragraph({ spacing: { line: 290, lineRule: "atLeast" },
-        children: [new TextRun({ text: value, size: 21, bold: true, color: "FFFFFF", characterSpacing: 15, font: FONT })] }),
+        children: [new TextRun({ text: value, size: 21, bold: true, color: LP.onPrimary, characterSpacing: 15, font: FONT })] }),
     ],
   });
   const row2Children = [
@@ -842,14 +838,14 @@ function buildCoverF(config) {
 }
 
 // 封面调度器：style C/D/E/F → { children, footer }（footer=null 表示该风格自带页脚语义或无页脚）
-function buildCover(style, config, assetsDir) {
+function buildCover(style, config, assetsDir, band) {
   const st = (style || "C").toUpperCase();
   switch (st) {
-    case "C": return { children: buildCoverC(config, path.join(assetsDir, "cover-decor.png")),
+    case "C": return { children: buildCoverC(config, band || path.join(assetsDir, "cover-decor.png")),
       footer: coverFooter(config.lawFirm), bandMm: 95 };
-    case "D": return { children: buildCoverD(config, path.join(assetsDir, "cover-D-decor.png")),
+    case "D": return { children: buildCoverD(config, band || path.join(assetsDir, "cover-D-decor.png")),
       footer: coverFooterBlank(), bandMm: 150 };
-    case "E": return { children: buildCoverE(config, path.join(assetsDir, "cover-E-decor.png")),
+    case "E": return { children: buildCoverE(config, band || path.join(assetsDir, "cover-E-decor.png")),
       footer: coverFooterBlank(), bandMm: 77 };
     case "F": return { children: buildCoverF(config), footer: coverFooterBlank(), bandMm: 0 };
     default: throw new Error("未知封面风格: " + style + "（可选 C/D/E/F）");

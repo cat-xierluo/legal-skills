@@ -2,7 +2,7 @@
 name: legal-client-brief
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: 1.1.0
+version: 1.1.2
 license: CC-BY-NC
 description: 为既有客户画像生成每日、每周或事件触发的行业法律简报草稿，并同时形成完整简报、朋友圈文案和公众号文章三件套；执行增量窗口、白名单信源、案例核验和 DRAFT 人工发布门禁。本技能应在用户需要“客户简报”“每日/每周追踪”“朋友圈或公众号日常触达”时使用。不要用于全面月报/季报、具体客户法律意见或自动发布。
 ---
@@ -45,7 +45,7 @@ description: 为既有客户画像生成每日、每周或事件触发的行业�
 
 | 参数 | 必填 | 默认 | 说明 |
 |---|---|---|---|
-| `period_start` / `period_end` | 是 | 无 | 增量信息窗口 |
+| `period_start` / `period_end` | 是 | 无 | 本期起日与信息截止日（`YYYY-MM-DD`），含首尾两天，起日不得晚于截止日 |
 | `cadence` | 是 | 无 | `daily`、`weekly` 或 `event` |
 | `industry_keywords` | 否 | 客户画像 | 本期检索词 |
 | `previous_cutoff` | 否 | 上期截止日 | 去重和判断新变化 |
@@ -77,35 +77,47 @@ description: 为既有客户画像生成每日、每周或事件触发的行业�
    - `templates/brief-skeleton.md`：完整简报，解释变化、客户相关性和行动建议。
    - `templates/moments-copy.md`：朋友圈短文案，突出一个核心信号和一个行动提示。
    - `templates/wechat-draft.md`：公众号文章草稿，适合移动阅读并保留信源与免责声明。
-7. **运行门禁**：
+7. **校验正文、渠道并核对日期**
+
+   在本技能根目录执行。下例为 2027-03-01 至 2027-03-07 的周报。将第 7、8 步的文件名、起止日和频率换成本期值，两步使用同一窗口。
+
+   正式验收须同时传入 `--period-start` 和 `--period-end`。省略任一端时，单独运行正文校验仍可检查结构与信源，但不会检查窗口。脚本检查“重点变化”中能识别的日期，越窗报 `BRIEF-WINDOW`。逐条复核变化发生日，日期缺失或含糊时先核实。
 
    ```bash
-   python3 scripts/validate_report.py \
-     --kind brief \
-     --input <客户简报_DRAFT.md> \
-     --whitelist config/sources-whitelist.txt
-
-   python3 scripts/validate_channels.py \
-     --moments <朋友圈_DRAFT.md> \
-     --wechat <公众号_DRAFT.md> \
-     --whitelist config/sources-whitelist.txt \
-     --brief <客户简报_DRAFT.md>
+   (
+     set -e
+     python3 scripts/validate_report.py \
+       --kind brief \
+       --input "客户简报_示例_weekly_2027-03-07_DRAFT.md" \
+       --whitelist config/sources-whitelist.txt \
+       --period-start 2027-03-01 \
+       --period-end 2027-03-07
+     python3 scripts/validate_channels.py \
+       --moments "朋友圈_示例_2027-03-07_DRAFT.md" \
+       --wechat "公众号_示例_2027-03-07_DRAFT.md" \
+       --whitelist config/sources-whitelist.txt \
+       --brief "客户简报_示例_weekly_2027-03-07_DRAFT.md"
+   )
    ```
+
+   任一命令失败即停止并保留报错。渠道校验的 `--brief` 只用于比对信源 URL，两项通过也不能证明三稿日期一致。
+
+   涉及业务截止日时，按同一事项逐稿摘录正文日期，保留原写法，统一为 `YYYY-MM-DD` 后对照。不能用文件名、本期信息截止日或变化发生日代替。日期冲突或无法确认时停在 `DRAFT`，核实并修正后重新校验。
 
 8. **构建草稿包**：
 
    ```bash
    python3 scripts/build_report.py \
      --kind brief \
-     --input <客户简报_DRAFT.md> \
-     --moments-copy <朋友圈_DRAFT.md> \
-     --wechat-draft <公众号_DRAFT.md> \
+     --input "客户简报_示例_weekly_2027-03-07_DRAFT.md" \
+     --moments-copy "朋友圈_示例_2027-03-07_DRAFT.md" \
+     --wechat-draft "公众号_示例_2027-03-07_DRAFT.md" \
      --profile config/report-profile.md \
      --audience-profile config/audience-profile.md \
      --whitelist config/sources-whitelist.txt \
      --cadence weekly \
-     --period-start <YYYY-MM-DD> \
-     --period-end <YYYY-MM-DD>
+     --period-start 2027-03-01 \
+     --period-end 2027-03-07
    ```
 
 9. **可视与人工复核**：把 PDF 全页渲染为图片，检查紧凑度、表格、裁切和异常空白；逐条打开信源，复核法律含义与渠道表达。
@@ -168,4 +180,19 @@ Mermaid CLI 为可选依赖：`npm install -g @mermaid-js/mermaid-cli`。缺失�
 - 完整简报与渠道模板：`templates/brief-skeleton.md`、`templates/moments-copy.md`、`templates/wechat-draft.md`
 - 人工复核：`templates/checklist-template.md`
 - 视觉规范：`references/design-spec.md`
-- 故障排查：依次运行 `validate_industry_rules.py`、`industry_rules_selftest.py`、`validate_report_selftest.py`、`validate_channels_selftest.py`
+
+## 故障排查
+
+在本技能根目录依次运行以下四项检查。任一命令退出码非零时停止，记录失败命令、退出码和报错，修复后从第一项重跑。
+
+```bash
+(
+  set -e
+  python3 scripts/validate_industry_rules.py
+  python3 scripts/industry_rules_selftest.py
+  python3 scripts/validate_report_selftest.py
+  python3 scripts/validate_channels_selftest.py
+)
+```
+
+其余检查通过不能抵消失败项。四项全部通过后，仍须对本期草稿运行正文和渠道校验，完成构建与人工复核，保持 `DRAFT`。

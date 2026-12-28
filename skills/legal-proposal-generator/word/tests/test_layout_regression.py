@@ -19,6 +19,64 @@ class LayoutRegressionTest(unittest.TestCase):
             npm = subprocess.run(["npm", "root", "-g"], check=True, capture_output=True, text=True)
             self.env["NODE_PATH"] = npm.stdout.strip()
 
+    def test_figure_uses_local_bytes_and_rejects_ambiguous_input(self):
+        if subprocess.run(["node", "-e", "require('sharp')"], cwd=WORD,
+                          env=self.env, capture_output=True).returncode:
+            self.skipTest("正文图片需要 sharp")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'pack'
+            root.mkdir()
+            source = root / 'proposal.md'
+            output = root / 'proposal.docx'
+            header = "---\nlaw_firm: 示例律所\nclient: 示例客户\nlawyer: 示例律师\ndate: 2026年12月21日\n---\n# 核对方案\n"
+            command = ["node", str(WORD / "render.js"), "--input", str(source), "--output", str(output)]
+            figure = root / '范围 图.png'
+            subprocess.run(["node", "-e", "require('sharp')({create:{width:160,height:65,"
+                            "channels:3,background:'#F3F4F4'}}).png().toFile(process.argv[1])", str(figure)],
+                           check=True, cwd=WORD, env=self.env, capture_output=True)
+            source.write_text(header + '核对范围\n![待核区域](范围%20图.png)\n材料依据\n', encoding='utf-8')
+            subprocess.run(command, check=True, env=self.env, capture_output=True)
+            original = output.read_bytes()
+            with zipfile.ZipFile(output) as package:
+                document = package.read("word/document.xml").decode()
+                self.assertLess(document.index("核对范围"), document.index('descr="待核区域"'))
+                self.assertLess(document.index('descr="待核区域"'), document.index("材料依据"))
+                self.assertNotIn(">待核区域<", document)
+                self.assertEqual(sum(package.read(name) == figure.read_bytes() for name in package.namelist()
+                                     if name.startswith('word/media/')), 1)
+            (root.parent / 'outside.png').write_bytes(figure.read_bytes())
+            (root / 'wrong.jpg').write_bytes(figure.read_bytes())
+            for bad in ['![图](../outside.png)', '段落![图](范围%20图.png)', '![图](wrong.jpg)',
+                        '![图](missing.png)', '![图](https://example.invalid/figure.png)']:
+                with self.subTest(bad=bad):
+                    source.write_text(header + bad, encoding='utf-8')
+                    result = subprocess.run(command, env=self.env, capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(output.read_bytes(), original)
+
+    def test_theme_reaches_cover_and_body(self):
+        if subprocess.run(["node", "-e", "require('sharp')"], cwd=WORD,
+                          env=self.env, capture_output=True).returncode:
+            self.skipTest("自定义封面需要 sharp")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'theme.md'
+            source.write_text("---\nlaw_firm: 示例律所\nclient: 示例客户\nlawyer: 示例律师\n"
+                              "date: 2026年12月21日\ntheme: navy\n---\n# 交接方案\n## 交接范围\n"
+                              "| 事项 | 进度 |\n|---|---|\n| 补件 | 待核 |\n", encoding='utf-8')
+            for cover in 'CDEF':
+                with self.subTest(cover=cover):
+                    output = root / (cover + '.docx')
+                    subprocess.run(["node", str(WORD / 'render.js'), "--input", str(source),
+                                    "--output", str(output), "--cover", cover],
+                                   check=True, env=self.env, capture_output=True)
+                    with zipfile.ZipFile(output) as package:
+                        xml = package.read('word/document.xml').decode()
+                        self.assertNotIn('5A4E48', xml)
+                        self.assertIn('29465B', xml.split('交接范围')[-1])
+                        if cover != 'D':
+                            self.assertIn('29465B', xml.split('交接范围')[0])
+
     def test_generated_docx_semantics(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

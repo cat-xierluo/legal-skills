@@ -94,6 +94,26 @@ class TimelineSvgTest(unittest.TestCase):
             self.assertIn(event["date_text"], text)
             self.assertIn(event["text"], text)
 
+    def test_qualified_event_dates_stay_visible_and_agree(self):
+        for mode in ("dated", "gantt"):
+            data = self.load("timeline-" + mode)
+            event = data["events"][0]
+            event.update(text="卖方称已交付", note="签收原件待核")
+            for label in ("待核", "交付当日", event["date"] + "（待核）"):
+                event["date_text"] = label
+                root = ET.fromstring(render(data, self.registry, embedded=True))
+                group = root.find(".//{*}g[@data-role='event'][@data-id='E1']")
+                visible = "".join(node.text for node in group.findall("{*}text"))
+                for text in (visible, root.findtext("{*}desc")):
+                    self.assertIn(event["date"], text)
+                    self.assertIn(label, text)
+                    self.assertIn(event["note"], text)
+            for label in ("2024-01-30（暂定）", "据称2024年1月30日", "2024-5-7（待核）",
+                          "约 2024/5/7", "2024.5.7", "2024 年 5 月 7 日（待核）"):
+                event["date_text"] = label
+                with self.subTest(mode=mode, label=label), self.assertRaisesRegex(TimelineError, "date_text"):
+                    render(data, self.registry)
+
     def test_dated_rejects_conflicting_full_display_date(self):
         for label in ("2023年3月8日", "2023-03-08"):
             with self.subTest(label=label):
@@ -103,7 +123,7 @@ class TimelineSvgTest(unittest.TestCase):
                     render(data, self.registry)
 
     def test_dated_keeps_matching_and_free_form_display_labels(self):
-        for label in ("2023年03月01日", "2023-03-01", "交付当日"):
+        for label in ("2023年03月01日", "2023-03-01", "2023-3-1（待核）", "2023/3/1", "交付当日"):
             with self.subTest(label=label):
                 data = self.load("timeline-dated")
                 data["events"][0]["date_text"] = label
@@ -251,7 +271,7 @@ class TimelineSvgTest(unittest.TestCase):
         group = svg.find(".//{*}g[@data-role='period']")
         texts = group.findall("{*}text")
         self.assertGreater(len(texts), 1)
-        for node in texts:
+        for node in texts[:2]:
             self.assertEqual(float(node.get("x")), 56.0)
             self.assertLessEqual(56.0 + conservative_width(node.text, float(node.get("font-size"))), 246.0)
 
@@ -285,6 +305,17 @@ class TimelineSvgTest(unittest.TestCase):
         group = svg.find(".//{*}g[@data-role='period']")
         widths = [float(node.get("width")) for node in group.findall("{*}rect")]
         self.assertTrue(any(width >= conservative_width(note, 13) for width in widths))
+        note_node = next(node for node in group.findall("{*}text") if node.text == note)
+        mask = list(group)[list(group).index(note_node) - 1]
+        self.assertEqual(mask.get("data-role"), "note-mask")
+        self.assertLessEqual(float(mask.get("x")), float(note_node.get("x")))
+        self.assertGreaterEqual(float(mask.get("x")) + float(mask.get("width")),
+                                float(note_node.get("x")) + conservative_width(note, 13))
+        guide = svg.find(".//{*}path[@data-role='event-guide']")
+        self.assertLess(list(svg.iter()).index(guide), list(svg.iter()).index(mask))
+        guide_x = float(guide.get("d").split()[0][1:])
+        self.assertLess(float(mask.get("x")), guide_x)
+        self.assertGreater(float(mask.get("x")) + float(mask.get("width")), guide_x)
 
     def test_long_date_text_is_rejected(self):
         with self.assertRaisesRegex(TimelineError, "date_text"):
@@ -345,6 +376,78 @@ class TimelineSvgTest(unittest.TestCase):
         with self.assertRaises(TimelineError):
             render({"type": "timeline", "mode": "dated", "title": "坏副标题", "subtitle": 1,
                     "events": [{"id": "E1", "date": "2024-01-01", "text": "事件"}]}, self.registry)
+
+    def test_gantt_shows_calendar_label_once_and_keeps_qualifications(self):
+        data = self.load("timeline-gantt")
+        event = data["events"][0]
+        for options in ({}, {"embedded": True}, {"screen": True}, {"monochrome": True}):
+            with self.subTest(options=options):
+                svg = ET.fromstring(render(data, self.registry, **options))
+                group = svg.find(".//{*}g[@data-role='event'][@data-id='E1']")
+                visible = "".join(node.text or "" for node in group.findall("{*}text"))
+                self.assertIn(event["date_text"], visible)
+                self.assertNotIn(event["date"], visible)
+                self.assertIn(event["note"], visible)
+                self.assertIn(event["note"], svg.findtext("{*}desc"))
+
+    def test_gantt_facts_and_accessible_description(self):
+        data = {
+            "type": "timeline", "mode": "gantt", "title": "合成标题", "subtitle": "副标题",
+            "source": "来源 E07 待核",
+            "periods": [{"id": 'P"&<', "start": "2024-01-01", "end": "2024-12-31",
+                         "label": "期间", "note": "期限待核"}],
+            "events": [{"id": 'E"&<', "date": "2024-05-06", "date_text": "五月初六（待核）",
+                        "text": "收到通知", "note": "E07 第4页待核"}],
+        }
+        svg = ET.fromstring(render(data, self.registry, screen=True))
+        event = svg.find(".//{*}g[@data-role='event']")
+        period = svg.find(".//{*}g[@data-role='period']")
+        self.assertEqual(event.get("data-id"), 'E"&<')
+        self.assertEqual(period.get("data-id"), 'P"&<')
+        event_text = "".join(event.itertext())
+        period_text = "".join(period.itertext())
+        description = svg.find("{*}desc").text
+        for value in ("2024-05-06", "五月初六（待核）", "收到通知", "E07 第4页待核"):
+            self.assertIn(value, event_text)
+            self.assertIn(value, description)
+        for value in ("2024-01-01", "2024-12-31", "期限待核"):
+            self.assertIn(value, period_text)
+            self.assertIn(value, description)
+        self.assertIn(data["source"], description)
+        self.assertIn(data["source"], "".join(svg.itertext()))
+        for label in ("2024-05-07", "2024年5月7日"):
+            data["events"][0]["date_text"] = label
+            with self.subTest(label=label), self.assertRaisesRegex(TimelineError, "date_text.*date"):
+                render(data, self.registry)
+
+    def test_embedded_screen_and_monochrome(self):
+        data = self.load("timeline-gantt")
+        data["subtitle"] = "合成副标题"
+        normal = ET.fromstring(render(data, self.registry, screen=True))
+        embedded = ET.fromstring(render(data, self.registry, embedded=True, screen=True))
+        monochrome = ET.fromstring(render(data, self.registry, screen=True, monochrome=True))
+        colors = self.registry["visual_language"]["color"]
+        self.assertEqual(normal.find("{*}rect").get("fill"), colors["canvas"])
+        self.assertEqual(monochrome.find("{*}rect").get("fill"), "#FFFFFF")
+        self.assertEqual(embedded.find("{*}title").text, data["title"])
+        visible = [node.text for node in embedded.findall(".//{*}text")]
+        self.assertNotIn(data["title"], visible)
+        self.assertNotIn(data["subtitle"], visible)
+        self.assertEqual(float(normal.get("height")) - float(embedded.get("height")), 80)
+        def structure(root):
+            return [(node.tag, node.text, {key: value for key, value in node.attrib.items()
+                                          if key not in ("fill", "stroke")}) for node in root.iter()]
+        self.assertEqual(structure(normal), structure(monochrome))
+        data["source"] = "来源待核" * 200
+        with self.assertRaisesRegex(TimelineError, "来源过长"):
+            render(data, self.registry)
+
+    def test_overlapping_markers_are_rejected(self):
+        data = {"type": "timeline", "mode": "dated", "title": "合成标题", "events": [
+            {"id": "A", "date": "2024-01-01", "text": "甲"},
+            {"id": "B", "date": "2024-01-01", "text": "乙"}]}
+        with self.assertRaisesRegex(TimelineError, "同日.*拆图"):
+            render(data, self.registry)
 
     def test_registry_has_one_colour_source(self):
         self.assertNotIn("figure_style", self.registry)

@@ -1,17 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="958" height="412" viewBox="0 0 958 412" role="img" aria-labelledby="title description">
 <title id="title">案件事实时间轴</title>
-<desc id="description">2023年3月1日，双方签订设备采购合同，约定分三期交付；2023年6月15日，买方支付第二期货款；2023年9月20日，卖方未按期交付第三批设备；2024年1月10日，买方发出催告函；2024年3月5日，买方向法院提起诉讼</desc>
+<desc id="description">2023年3月1日，双方签订设备采购合同，约定分三期交付；2023年6月15日，买方支付第二期货款，来源：付款回单第2页；2023年9月20日，卖方未按期交付第三批设备；2024年1月10日，买方发出催告函；2024年3月5日，买方向法院提起诉讼；示例数据，非真实案件</desc>
 <rect width="958" height="412" fill="#FFFFFF"/>
 <g font-family="Songti SC, Noto Serif CJK SC, Source Han Serif SC, STSong, serif">
 <text x="479.0" y="56.0" font-size="30" font-weight="700" text-anchor="middle" fill="#1F2933">案件事实时间轴</text>
 </g>
 <g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Noto Sans SC, sans-serif">
-<text x="479.0" y="80.0" font-size="14" font-weight="400" text-anchor="middle" fill="#5B6670">示例：虚构案件，仅演示版式</text>
 <rect x="56" y="115" width="846" height="10" fill="#C3C9D2" stroke="none"/>
-<path d="M96.0 115V135" stroke="#D6DAE0" stroke-width="1.5"/>
-<text x="96.0" y="152.0" font-size="13" font-weight="500" text-anchor="middle" fill="#5B6670">2023</text>
-<path d="M729.5 115V135" stroke="#D6DAE0" stroke-width="1.5"/>
-<text x="729.5" y="152.0" font-size="13" font-weight="500" text-anchor="middle" fill="#5B6670">2024</text>
 <path d="M96.0 120V164.0" stroke="#C3C9D2" stroke-width="2"/>
 <circle cx="96.0" cy="120" r="5" fill="#FFFFFF" stroke="#D6DAE0" stroke-width="1.5"/>
 <g data-role="event" data-id="E1">

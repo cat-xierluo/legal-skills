@@ -3,7 +3,6 @@
   "type": "timeline",
   "mode": "dated",
   "title": "案件事实时间轴",
-  "subtitle": "示例：虚构案件，仅演示版式",
   "emphasis": "E2",
   "events": [
     {

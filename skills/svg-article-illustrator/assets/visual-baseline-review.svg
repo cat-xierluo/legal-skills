@@ -112,7 +112,7 @@
     <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="discrete" values="0;1;1" keyTimes="0;0.356;1" /></g>
     <g transform="translate(653 393)">
       <g opacity="0">
-        <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.044;0.076;0.392;0.434;1" /><g><animateTransform attributeName="transform" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="53 263;53 263;47 232;6 45;0 0;0 0;20 19;20 19" keyTimes="0;0.076;0.112;0.188;0.23;0.39;0.436;1" type="translate" /><g><path d="M0 0L1 40L11 30L19 48L28 44L20 27L34 26Z" fill="#101820" stroke="#fff" stroke-width="2.8" stroke-linejoin="round" />
+        <animate attributeName="opacity" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.044;0.076;0.392;0.434;1" /><g><animateTransform attributeName="transform" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="53 224;53 224;47 199;6 45;0 0;0 0;20 19;20 19" keyTimes="0;0.076;0.112;0.188;0.23;0.39;0.436;1" type="translate" /><g><path d="M0 0L1 40L11 30L19 48L28 44L20 27L34 26Z" fill="#101820" stroke="#fff" stroke-width="2.8" stroke-linejoin="round" />
       <animateTransform attributeName="transform" begin="0s" dur="5s" repeatCount="indefinite" fill="freeze" calcMode="linear" values="1;1;0.8;0.8;1;1" keyTimes="0;0.284;0.31;0.33;0.348;1" type="scale" /></g></g></g>
     </g>
   </g>
