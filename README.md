@@ -389,8 +389,8 @@
 <td>工具·搜索</td>
 <td style="word-break:break-word">使用 Playwright 无头模式抓取微信公众号文章，支持动态加载内容，保存为 Markdown</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/wechat-article-fetch-1.4.0.zip">已发布 v1.4.0</a></td>
+<td style="text-align:center">v1.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/wechat-article-fetch-1.4.0.zip">已发布 v1.4.0</a><br>源码 v1.4.1 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a></td>
 </tr>
 <tr>
@@ -432,8 +432,8 @@
 <td>工具·下载</td>
 <td style="word-break:break-word">输入视频网站/播客平台链接后自动下载，支持抖音/B站/YouTube/小宇宙等平台，可下载字幕和音频</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.5.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/universal-media-downloader-0.5.2.zip">已发布 v0.5.2</a></td>
+<td style="text-align:center">v0.5.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/universal-media-downloader-0.5.2.zip">已发布 v0.5.2</a><br>源码 v0.5.3 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -531,8 +531,8 @@
 <td>工具·视频处理</td>
 <td style="word-break:break-word">从录屏视频中以有界高召回抽取证据截图并过滤切换中间态；可用本地 OCR 多锚点与无文字图像主体生成不保存原文的证据线索包，再为普通或较弱多模态模型提供封闭分类/概括及只做减法的去重审计</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-screenshot-1.2.0.zip">已发布 v1.2.0</a></td>
+<td style="text-align:center">v1.2.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-screenshot-1.2.0.zip">已发布 v1.2.0</a><br>源码 v1.2.1 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
@@ -576,8 +576,8 @@
 <td>工具·图床</td>
 <td style="word-break:break-word">通过 PicList HTTP Server 将 Markdown 中的本地图片上传到图床，自动替换为云端链接，支持批量处理和跨设备访问</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.5.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/piclist-upload-1.5.0.zip">已发布 v1.5.0</a></td>
+<td style="text-align:center">v1.5.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/piclist-upload-1.5.0.zip">已发布 v1.5.0</a><br>源码 v1.5.1 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -602,8 +602,8 @@
 <td>工具·格式转换</td>
 <td style="word-break:break-word">视频压缩与静默片段剪切工具，使用 FFmpeg CRF 模式压缩视频，自动检测硬件选择最优编码方案（Apple Silicon VideoToolbox 硬件加速），支持检测并去除静默静止片段</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.5.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a></td>
+<td style="text-align:center">v1.5.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a><br>源码 v1.5.5 待发布</td>
 <td></td>
 </tr>
 </tbody>

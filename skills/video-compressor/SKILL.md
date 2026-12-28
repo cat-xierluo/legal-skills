@@ -3,7 +3,7 @@ name: video-compressor
 description: 视频压缩与静默片段剪切工具。使用 FFmpeg CRF 模式压缩视频，适配屏幕录制/课件场景；支持检测并去除静默静止片段。自动检测硬件与源码率并选择最优编码方案（高码率源走 VideoToolbox 硬件加速，低码率录屏自动改用 x264 CRF 自适应编码）。本技能应在用户需要压缩视频、减小视频大小、去除视频空档时使用。不要用于：视频剪辑、音频提取、格式转换。
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
-version: "1.5.3"
+version: "1.5.5"
 license: MIT
 ---
 
@@ -107,7 +107,7 @@ video1.mp4                120.5 MB    28.3 MB     76.5%
 python3 scripts/trim_silences.py -i <视频文件路径>
 ```
 
-使用默认参数（同时检测静音+静止，最短3秒才计入）。
+默认使用 `both` 模式，先取静音和静止区间的交集。三种模式都会先合并重叠或间距不超过 0.5 秒的候选区间，再按最短时长筛选（默认 120 秒）。两段各 130 秒但仅重叠 5 秒时，默认保留该重叠段。
 
 指定自定义参数：
 
@@ -118,7 +118,7 @@ python3 scripts/trim_silences.py -i <路径> --mode silence
 # 仅检测画面静止片段（不考虑是否有声音）
 python3 scripts/trim_silences.py -i <路径> --mode static
 
-# 自定义阈值：更严格的静默检测
+# 提高静音判定要求，同时将最短剪切时长缩短到 5 秒
 python3 scripts/trim_silences.py -i <路径> --noise-db -40 --min-duration 5
 ```
 
@@ -126,7 +126,7 @@ python3 scripts/trim_silences.py -i <路径> --noise-db -40 --min-duration 5
 
 | 视频类型 | 推荐模式 | 说明 |
 |----------|---------|------|
-| 课程录制休息时 | `both` | 同时满足静音+静止，不误剪 |
+| 课程录制休息时 | `both` | 取静音与静止的共同区间，合并后按最短时长筛选 |
 | 会议无人时段 | `both` 或 `static` | 若全程有空调白噪声用 `both` |
 | 比赛/电影解说（全程有声音） | `static` | 仅剪画面静止部分 |
 | 监控录像（画面固定） | `static` | 几乎不需要音频 |
@@ -149,7 +149,7 @@ python3 scripts/trim_silences.py -i <路径> --noise-db -40 --min-duration 5
 |------|--------|------|
 | `--noise-db` | -30 | 静默检测分贝阈值，越小越严格 |
 | `--scene-threshold` | 0.05 | 画面静止阈值 0~1，越小越严格（轻微页面变化可接受） |
-| `--min-duration` | 120 | 最短片段时长(秒)，默认2分钟，仅剪掉长片段 |
+| `--min-duration` | 120 | 最短时长（秒）。三种模式在检测阶段和最终合并后都按十进制秒数比较，时长大于或等于下限的区间才入选 |
 | `--mode` | both | 检测模式：both=同时静音+静止，silence=仅静音，static=仅画面静止 |
 | `--crf` | 23 | CRF 质量值 |
 | `--maxrate` | 2500k | 最大码率限制 |

@@ -21,10 +21,15 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
+from fractions import Fraction
+from math import isfinite
 from pathlib import Path
 
 from hw_detect import (build_encode_args, detect_hardware, find_ffmpeg,
                        print_hardware_info, probe_bitrate, select_profile)
+
+
+DEFAULT_MIN_DURATION = 120.0
 
 
 @dataclass
@@ -34,6 +39,13 @@ class Segment:
 
     def duration(self) -> float:
         return self.end - self.start
+
+
+def _meets_min_duration(start: float, end: float, minimum: float) -> bool:
+    """按端点和下限各自的十进制表示精确比较，避免浮点差值在边界两侧舍入。"""
+    if not (isfinite(start) and isfinite(end) and isfinite(minimum)):
+        return end - start >= minimum
+    return Fraction(str(end)) - Fraction(str(start)) >= Fraction(str(minimum))
 
 
 def sec_to_time(sec: float) -> str:
@@ -111,7 +123,7 @@ def detect_silent_segments(
             merged.append(seg)
 
     # 过滤总时长
-    return [s for s in merged if s.duration() >= min_duration]
+    return [s for s in merged if _meets_min_duration(s.start, s.end, min_duration)]
 
 
 def detect_static_segments(
@@ -210,22 +222,58 @@ def detect_static_segments(
             merged.append((start, end))
 
     # 过滤时长太短的
-    result = [Segment(start, end) for start, end in merged if end - start >= min_duration]
-    return result
+    return [Segment(start, end) for start, end in merged
+            if _meets_min_duration(start, end, min_duration)]
+
+
+def _within_merge_gap(previous_end: float, next_start: float, gap: float) -> bool:
+    """与最短时长一样，按十进制秒数比较间距，避免浮点加法改变合并边界。"""
+    if not (isfinite(previous_end) and isfinite(next_start) and isfinite(gap)):
+        return next_start <= previous_end + gap
+    return Fraction(str(next_start)) - Fraction(str(previous_end)) <= Fraction(str(gap))
 
 
 def merge_segments(segments: list[Segment], gap: float = 0.5) -> list[Segment]:
-    """合并有重叠或间距过近的片段。"""
+    """合并重叠或间距不超过 gap 秒的片段。"""
     if not segments:
         return []
     segments = sorted(segments, key=lambda s: s.start)
     merged = [segments[0]]
     for seg in segments[1:]:
-        if seg.start <= merged[-1].end + gap:
+        if _within_merge_gap(merged[-1].end, seg.start, gap):
             merged[-1].end = max(merged[-1].end, seg.end)
         else:
             merged.append(seg)
     return merged
+
+
+def select_segments(
+    silent: list[Segment], static: list[Segment], mode: str,
+    min_duration: float = DEFAULT_MIN_DURATION,
+) -> list[Segment]:
+    """先按模式求候选，再对合并后的每个剪切区间检查最短时长。"""
+    if mode == "both":
+        candidates = []
+        i = j = 0
+        silent = sorted(silent, key=lambda s: s.start)
+        static = sorted(static, key=lambda s: s.start)
+        while i < len(silent) and j < len(static):
+            a, b = silent[i], static[j]
+            start, end = max(a.start, b.start), min(a.end, b.end)
+            if end > start:
+                candidates.append(Segment(start, end))
+            if a.end < b.end:
+                i += 1
+            else:
+                j += 1
+    elif mode == "silence":
+        candidates = silent
+    elif mode == "static":
+        candidates = static
+    else:
+        raise ValueError(f"未知检测模式: {mode}")
+    return [s for s in merge_segments(candidates)
+            if _meets_min_duration(s.start, s.end, min_duration)]
 
 
 def cut_segments(
@@ -353,7 +401,8 @@ def main():
     parser = argparse.ArgumentParser(description="视频静默/静态片段检测与剪切")
     parser.add_argument("-i", "--input", required=True, help="输入视频文件路径")
     parser.add_argument("--noise-db", type=float, default=-30.0, help="静默检测分贝阈值 (默认 -30dB)")
-    parser.add_argument("--min-duration", type=float, default=120.0, help="最短片段时长(秒)，小于此值忽略 (默认 120s，即2分钟)")
+    parser.add_argument("--min-duration", type=float, default=DEFAULT_MIN_DURATION,
+                        help="合并后的最短剪切时长（秒），默认 %(default)s 秒")
     parser.add_argument("--scene-threshold", type=float, default=0.05,
                         help="画面静止阈值 0~1，越小越严格 (默认 0.05，差异<5%%视为静止)")
     parser.add_argument("--crf", type=int, default=23, help="CRF 质量值 (默认 23)")
@@ -411,32 +460,9 @@ def main():
     static_segs = detect_static_segments(video_path, args.scene_threshold, args.min_duration)
     print(f"  找到 {len(static_segs)} 个静止片段")
 
-    # 3. 取目标片段
-    if args.mode == "both":
-        target_segs: list[Segment] = []
-        i = j = 0
-        s_sorted = sorted(silent_segs, key=lambda s: s.start)
-        st_sorted = sorted(static_segs, key=lambda s: s.start)
-        while i < len(s_sorted) and j < len(st_sorted):
-            a, b = s_sorted[i], st_sorted[j]
-            start = max(a.start, b.start)
-            end = min(a.end, b.end)
-            if end > start:
-                target_segs.append(Segment(start, end))
-            if a.end < b.end:
-                i += 1
-            else:
-                j += 1
-        print(f"\n[3/3] 同时满足静音+静止的片段: {len(target_segs)} 个")
-    elif args.mode == "silence":
-        target_segs = silent_segs
-        print(f"\n[3/3] 静音片段: {len(target_segs)} 个")
-    else:
-        target_segs = static_segs
-        print(f"\n[3/3] 静止片段: {len(target_segs)} 个")
-
-    # 合并相邻/重叠
-    target_segs = merge_segments(target_segs)
+    # 3. 按最终剪切区间复核时长，避免长区间之间的短交集被剪掉。
+    target_segs = select_segments(silent_segs, static_segs, args.mode, args.min_duration)
+    print(f"\n[3/3] 筛选剪切片段（模式: {args.mode}）")
     total_removed = sum(s.duration() for s in target_segs)
     print(f"  合并后片段数: {len(target_segs)}, 总时长: {total_removed:.1f}s")
 
