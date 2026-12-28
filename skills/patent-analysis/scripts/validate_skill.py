@@ -15,7 +15,7 @@ import check_legal_sources
 
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
-RELEASE_VERSION = "2.2.0"
+RELEASE_VERSION = "2.2.1"
 
 FORBIDDEN_PATTERNS = {
     "placeholder_case": re.compile(r"(?:案号\s*[:：]?|最高法知(?:民|行)[^\n]{0,12})(?:[^\n]{0,20})(?:XXX|若干)"),
@@ -290,17 +290,39 @@ def check_root_readme_release(readme_text: str) -> list[str]:
     )
     if not match:
         return ["root README: patent-analysis release row not found"]
-    block = match.group(0)
+    cells = [cell.strip() for cell in re.findall(r"<td\b[^>]*>(.*?)</td>", match.group(0), re.DOTALL)]
     expected_label = f"v{RELEASE_VERSION}"
-    if expected_label not in block:
+    if expected_label not in cells:
         errors.append(f"root README: patent-analysis release row does not show {expected_label}")
-    linked_versions = re.findall(r"patent-analysis-(\d+\.\d+\.\d+)\.zip", block)
-    if any(version != RELEASE_VERSION for version in linked_versions):
-        errors.append(f"root README: download version mismatch: {linked_versions}")
-    if not linked_versions and "待发布" not in block:
-        errors.append(
-            f"root README: {expected_label} has neither a matching download nor a pending-release label"
-        )
+
+    # A pending source label must refer to this release, independently of the version column.
+    pending = f"源码 {expected_label} 待发布"
+    downloads = [cell for cell in cells if ".zip" in cell or "待发布" in cell]
+    if len(downloads) != 1:
+        return errors + ["root README: expected one download or pending-release cell"]
+    cell = downloads[0]
+    if cell in ("待发布", pending):
+        return errors
+
+    link = re.fullmatch(
+        r'<a\s+href="(?:[^"]*/)?patent-analysis-(\d+\.\d+\.\d+)\.zip"[^>]*>'
+        r'([^<]+)</a>(?:\s*<br\s*/?>\s*(.*))?',
+        cell,
+        re.DOTALL,
+    )
+    if not link:
+        return errors + ["root README: invalid patent-analysis download or pending-release label"]
+    version, label, note = link.groups()
+    if version == RELEASE_VERSION:
+        labels = re.findall(r"\d+\.\d+\.\d+", label)
+        if note is not None or "待发布" in label or any(item != version for item in labels):
+            errors.append(f"root README: download label mismatch for v{version}")
+    elif not (
+        tuple(map(int, version.split("."))) < tuple(map(int, RELEASE_VERSION.split(".")))
+        and label.strip() == f"已发布 v{version}"
+        and note == pending
+    ):
+        errors.append(f"root README: download version mismatch: {version}")
     return errors
 
 
@@ -345,19 +367,17 @@ def check_local_release() -> list[str]:
     return errors
 
 
-def check_repo_sync(repo_root: Path) -> list[str]:
+def inspect_repo_sync(repo_root: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     root_readme = repo_root / "README.md"
     try:
         readme_text = root_readme.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         errors.append(f"root README read failed: {exc}")
     else:
         errors.extend(check_root_readme_release(readme_text))
     for collaborator in [
         "patent-download",
-        "legal-ocr",
-        "mineru-ocr",
         "legal-research",
         "legal-proposal-generator",
         "legal-visualization",
@@ -365,20 +385,20 @@ def check_repo_sync(repo_root: Path) -> list[str]:
     ]:
         if not (repo_root / "skills" / collaborator / "SKILL.md").is_file():
             errors.append(f"collaborator not found: skills/{collaborator}/SKILL.md")
-    return errors
+    ocr_paths = ("skills/legal-ocr/SKILL.md", "skills/mineru-ocr/SKILL.md")
+    found = [path for path in ocr_paths if (repo_root / path).is_file()]
+    if not found:
+        errors.append(f"OCR collaborator not found: expected at least one of {', '.join(ocr_paths)}")
+    return errors, found
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--repo-root", type=Path, help="Also validate repository publishing metadata")
-    args = parser.parse_args()
+def check_repo_sync(repo_root: Path) -> list[str]:
+    """Keep the error-list interface for callers that do not need the OCR inventory."""
+    return inspect_repo_sync(repo_root)[0]
 
-    files = public_markdown_files()
+
+def check_package(existing: list[Path]) -> list[str]:
     errors: list[str] = []
-    missing = [str(path.relative_to(SKILL_DIR)) for path in files if not path.is_file()]
-    errors.extend(f"missing file: {path}" for path in missing)
-    existing = [path for path in files if path.is_file()]
-
     skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
     metadata = frontmatter(skill_text)
     expected = {"name": "patent-analysis", "version": RELEASE_VERSION, "license": "CC-BY-NC"}
@@ -408,10 +428,52 @@ def main() -> int:
             )
         )
     errors.extend(f"eval contract: {error}" for error in check_evals.validate_contract())
-    if args.repo_root:
-        errors.extend(check_repo_sync(args.repo_root.resolve()))
+    return errors
 
-    result = {"status": "PASS" if not errors else "FAIL", "checks": len(existing), "errors": errors}
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        help=(
+            "Also check the root README release row and SKILL.md files for five required "
+            "collaborators and at least one of legal-ocr or mineru-ocr (file presence only)"
+        ),
+    )
+    args = parser.parse_args()
+
+    existing: list[Path] = []
+    package_errors: list[str] = []
+    for path in public_markdown_files():
+        if path.is_file():
+            existing.append(path)
+        else:
+            package_errors.append(f"missing file: {path.relative_to(SKILL_DIR)}")
+    if not package_errors:
+        try:
+            package_errors = check_package(existing)
+        except (OSError, UnicodeError) as exc:
+            package_errors.append(f"package read failed: {exc}")
+
+    repo_errors: list[str] = []
+    repo_status = "NOT_RUN"
+    ocr = None
+    if args.repo_root:
+        repo_errors, found = inspect_repo_sync(args.repo_root.resolve())
+        repo_status = "FAIL" if repo_errors else "PASS"
+        ocr = {"check": "file_presence_only", "found": found}
+
+    errors = package_errors + repo_errors
+    result = {
+        "status": "FAIL" if errors else "PASS",
+        "checks": len(existing),
+        "checks_unit": "existing_public_markdown_files",
+        "package_status": "FAIL" if package_errors else "PASS",
+        "repo_sync_status": repo_status,
+        "ocr": ocr,
+        "errors": errors,
+    }
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if not errors else 1
 

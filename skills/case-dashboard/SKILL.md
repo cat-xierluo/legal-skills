@@ -2,23 +2,35 @@
 name: case-dashboard
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.9.0"
+version: "0.9.1"
 license: CC-BY-NC
-description: 律师案件看板。本地零依赖看板服务（案件总览、任务三态看板、期限预警、进度写回）＋周研判分析。当用户说"打开看板/dashboard/案件面板/看下案件进度/给我案件周报研判"时使用。案件状态写入与上下文管理用 case-progress（/progress 命令也归它）。不要用于：案件实体分析、文书起草、法律研究。
+description: 律师案件看板。本地看板服务（案件总览、任务三态看板、期限预警、进度写回）＋周研判分析。当用户说"打开看板/dashboard/案件面板/看下案件进度/给我案件周报研判"时使用。案件状态写入与上下文管理用 case-progress（/progress 命令也归它）。不要用于：案件实体分析、文书起草、法律研究。
 ---
 
 # case-dashboard - 案件看板与项目管理
-
-> **状态：v0.1.0 骨架（M1 迁移进行中；数据层职责已移交 case-progress skill）**。设计真值见消费项目 SuitAgent `docs/case-dashboard与数据真值方案.md`（v1.4，决策 #045/#046）。
 
 ## 职责边界
 
 | 功能 | 形式 |
 | --- | --- |
 | 看板生命周期 | `/dashboard`：健康检查 7879 → 未运行则启动 → 打开浏览器；端口占用 / PyYAML 缺失 / 扫描为空排障 |
-| 进度分析 | `/dashboard --review`：周研判（停滞案件、期限叠加风险、下一步建议），护栏见 `references/manual.md` |
+| 进度分析 | `/dashboard --review`：周研判（停滞案件、期限叠加风险、下一步建议），按下文只读流程执行 |
 
 > 项目管理（`/progress`：新增任务、推进状态、登记期限、更新阶段）自 v0.1.1 起归 **case-progress** skill。
+
+## 周研判（只读）
+
+`/dashboard --review` 是交给 Agent 的研判请求，勿把 `--review` 传给 `scripts/dashboard_server.py`。
+
+1. 明确研判周起止日期和数据截至时间。只读用户授权的案件快照或 v4.0 台账，按完整案件短码（含后缀）逐卷核对。缺卷、重码、日期不明、同步过期等列入待核，不把缺少记录推断为无风险或停滞。
+2. 按卷列明最近一次有据可查的进展、未完任务与到期日，分别列出已逾期、本周期限叠加和需跟进的停滞事项。每条注明短码、记录日期和依据，区分已核事实、风险判断与下一步建议。
+3. 只输出研判，不启动服务、不改任务或日历、不发通知。需要执行建议时另取用户确认，交 `case-progress` 处理。
+
+## 看板任务写回
+
+用户手动切换时，向 `POST /api/v1/task/toggle` 传回总览或详情中同一任务的 `case_id`、原样的 `source_ref`（`kind=case_store`、`task_id`、`revision`）和 `target_status`（`todo` 或 `done`）。服务端绕过展示缓存，核对唯一卷目录、唯一台账、短码、任务及读取版本，再交写端。缺少短码、来源类型或状态无效返回 400，重码、任务缺失、版本缺失或过期、写端拒绝等返回 409。依提示核对案卷、刷新后重新确认，不自动重试。
+
+读取版本与案卷、台账文件、内容和任务绑定。同一进程串行复核和调用。写端没有预期版本参数，复核后到写端加锁前仍可能发生外部变更。
 
 ## 开发红线（符号链接安装的硬约束）
 
@@ -30,12 +42,5 @@ description: 律师案件看板。本地零依赖看板服务（案件总览、�
 
 ## 目录结构
 
-```
-scripts/     dashboard_server.py（薄 HTTP 路由，subprocess 调 case-progress 的 case_store CLI）—— M1 迁入
-assets/      dashboard.html（前端单文件）—— M1 迁入
-references/  API.md（/api/v1 契约）、manual.md（--review 说明书）；字段字典 schema.md 见 case-progress skill（唯一权威）
-```
-
-## 路线图
-
-M1 搬迁成型 → M5 功能扩展；数据层 M2/M3a/M3b/M4/M6 见 **case-progress** skill。详见 TASKS.md 与消费项目方案文档（v1.4）。
+- `scripts/dashboard_server.py` 提供 HTTP 路由，写回调用 case-progress 的 case_store CLI。
+- `assets/dashboard.html` 是单文件前端。

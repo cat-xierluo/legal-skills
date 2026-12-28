@@ -1,9 +1,9 @@
 ---
 name: git-workflow
-description: Git 工作流安全助手。用于分支与 worktree 管理、主目录 main 防切换保护、Skill 稀疏检出、PR 创建/审查/合并，以及提交身份、隐私检查和隐私待核对项的例外登记与审计；也支持 CI 额度治理、敏感文件历史撤回与仓库瘦身。不要用于批量生成提交信息、项目任务分配或本地 Agent 会话编排。
+description: Git 工作流安全助手。用于分支与 worktree 管理、Rust/Tauri 多工作树编译空间优化、主目录 main 防切换保护、Skill 稀疏检出、PR 创建/审查/合并，以及提交身份、隐私检查和隐私待核对项的例外登记与审计；也支持 CI 额度治理、敏感文件历史撤回与仓库瘦身。不要用于批量生成提交信息、项目任务分配或本地 Agent 会话编排。
 license: MIT
 metadata:
-  version: "1.28.0"
+  version: "1.29.0"
   homepage: https://github.com/cat-xierluo/legal-skills
   author: 杨卫薪律师（微信ywxlaw）
 ---
@@ -20,6 +20,7 @@ metadata:
 |---|---|
 | 本地隔离开发到交付、基准落后或共享主树被占用 | [本地 Worktree SOP](references/local-worktree-sop.md) |
 | 新建或限缩 Skill/套件工作树、跨目录占用审计 | [稀疏工作树](references/sparse-worktree.md)；创建用 `scoped-worktree.py`，完整登记只读审计用 `sparse-worktree-audit.py` |
+| Rust/Tauri 多工作树重复编译、共享 Cargo 目录或验收跑错版本 | [共享依赖与跨树验收](references/cargo-worktrees.md)，先判断是否应隔离 |
 | 提交身份、Co-authored-by 污染、已合历史回执、完整 PR 范围推送 | [身份与推送](references/identity-and-push.md)，再按内容读取[隐私预检](references/privacy-preflight.md) |
 | PR 创建/审查/合并、CI 未知、冲突或更新 base | [PR 流程](references/pr-workflow.md)；文本与完整历史核验读取[隐私预检](references/privacy-preflight.md) |
 | 隐私预检报待核对项，要登记或审计精确例外 | [隐私预检](references/privacy-preflight.md#待核对项与精确例外)；先改稿，确需例外时按类型逐条登记，登记后用 `audit` 回读 |
@@ -37,6 +38,8 @@ metadata:
 | 查 gh 参数 | [gh 速查](references/gh-cli-quickref.md)，命令示例仍受对应合同约束 |
 
 本 Skill 内脚本名均相对技能目录。执行时将 `git_workflow_dir` 设置为本技能安装目录的绝对路径，在目标仓库运行；不要为了调用脚本切换到技能源码仓库。本文及参考文档提供方法，不能代替用户对外部写入或破坏性操作的授权。
+
+`privacy_check.py` 和 `safe-pr.py` 省略 `--repo` 时均使用当前目录。先对照任务核实工作树根目录、分支和 HEAD，再在子命令前显式传入 `--repo`。仅在已核实的目标根目录使用 `--repo .`。跨树调用时用 `--repo "$target_repo"` 指定目标工作树绝对路径，配套 Git 命令也用 `git -C "$target_repo"`。目录不符或目标未核实时停止，技能源码仓库的检查结果仅对该仓库有效。
 
 ## 共同约束
 
@@ -67,6 +70,7 @@ metadata:
 | 依赖 | 使用范围与安装方式 |
 |---|---|
 | Git | 全部 Git 操作；macOS 可用 Command Line Tools 提供的 Git，Linux 使用发行版包管理器 |
+| POSIX sh、Cargo、Python 3 | 可选的 [Rust 多工作树模板](references/cargo-worktrees.md)，使用目标项目已有 Git 与 Rust 工具链，指定隔离目录时用 Python 3 核对路径 |
 | Bash | `.sh` 门禁与审计；使用系统 Bash |
 | Python 3.10+ | 隐私、PR、稀疏创建/审计脚本；macOS: `brew install python`，Linux: `apt install python3` |
 | GitHub CLI（gh） | GitHub PR/CI 与远端状态查询，先核已有认证；macOS: `brew install gh`，Linux 按 GitHub CLI 官方安装说明 |

@@ -2,7 +2,7 @@
 name: legal-research
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.1.0"
+version: "2.1.1"
 license: MIT
 description: 法律检索与检索复核。用于从咨询、案情、合同、答辩或庭审记录发现应查的法律问题，查法条、类案和相关主体信息，判断现有检索是否充分、还漏了什么，按需形成研究报告或法院用类案材料。综合案情判断、完整证据审查与代理词撰写另行处理。
 ---
