@@ -2,7 +2,7 @@
 
 ## 读入
 
-直接把 `disk_probe.py scan` 的结果传给 `cleanup_classifier.py --report`。也可传同一轮可信的监控报告，`measurements` 中每项给 `id` 和本地 `snapshot` 路径，建议绝对路径。可选 `comparisons` 中仅采用 `status=COMPARABLE` 的 `top_growth`。容量字段可选，缺失时核对同卷实测。没有可比历史则只报存量，不把空增量榜解释为零增长。
+直接把 `disk_probe.py scan` 的结果传给 `cleanup_classifier.py --report`。也可传同一轮可信的监控报告，`measurements` 中每项给 `id` 和本地 `snapshot` 路径，建议绝对路径。汇总报告必须包含非空 `measurements` 和 `comparisons` 数组（无历史时为 `[]`），无效快照和格式错误会拒绝输出。`comparisons` 中仅采用 `status=COMPARABLE` 的 `top_growth`。容量字段可选，缺失时核对同卷实测。没有可比历史时 `growth_status=INSUFFICIENT_EVIDENCE`，不把空增量榜解释为零增长；可比历史的空排行标为 `COMPARABLE`。没有有效测量行时 `occupancy_status=INSUFFICIENT_EVIDENCE`，占用汇总为 null 而非零。
 
 - `growth_ranking` 用于追查变化，`occupancy_ranking` 用于查看当前存量。已长期堆积的资料可能没有近期增长。
 - [路径策略](cleanup_policy.json) 按顺序匹配。保护和待核规则先于通用缓存，未知对象默认保留。每项保留判断原因与恢复条件。

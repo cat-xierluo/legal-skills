@@ -45,15 +45,72 @@ class CleanupClassifierChecks(unittest.TestCase):
             "comparisons": comparisons,
         }
 
-    def _run(self, report):
+    def _run(self, report, error=None):
         report_path = self.base / "report.json"
         report_path.write_text(json.dumps(report), encoding="utf-8")
-        out = self.base / "out.json"
+        out = self.base / f"out-{len(list(self.base.glob('out-*.json')))}.json"
         proc = subprocess.run(
             [sys.executable, str(SCRIPT), "--report", str(report_path), "--out", str(out)],
             capture_output=True, text=True, timeout=20)
+        if error:
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn("证据不足", proc.stderr)
+            self.assertIn(error, proc.stderr)
+            self.assertFalse(out.exists())
+            return
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return json.loads(out.read_text())
+
+    def test_strict_report_and_snapshot_validation(self):
+        self._run({"kind": "scan-diff", "rows": []}, "scan-diff")
+        self._run({"comparisons": []}, "measurements")
+        self._run({"measurements": [], "comparisons": []}, "measurements")
+        self._run({"measurements": [{}]}, "comparisons")
+        self._run({"measurements": [{}], "comparisons": []}, "snapshot")
+        path = self.base / "missing.json"
+        report = self._report({"app": path}, [])
+        self._run(report, "snapshot")
+        for content in ("{", "{}", '{"results":[{"status":"complete"}]}',
+                        '{"results":[{"status":"complete","rows":[{"path":"/x"}]}]}'):
+            path.write_text(content, encoding="utf-8")
+            self._run(report, "snapshot")
+        snapshot = self._snapshot("valid", [{"path": "/app", "allocated_bytes": GIB}])
+        for diff in ({}, {"status": "COMPARABLE"}, {"status": "COMPARABLE", "top_growth": [{}]},
+                     {"status": "COMPARABLE", "top_growth": [{"path": "/x", "delta_bytes": True}]}):
+            self._run(self._report({"app": snapshot}, [diff]), "status" if not diff else "top_growth")
+
+    def test_growth_evidence_and_empty_measurements(self):
+        snapshot = self._snapshot("valid", [{"path": "/app", "allocated_bytes": GIB}])
+        for comparisons in ([], [{"status": "INCOMPARABLE"}]):
+            result = self._run(self._report({"app": snapshot}, comparisons))
+            self.assertEqual(result["growth_status"], "INSUFFICIENT_EVIDENCE")
+            self.assertTrue(any("增长证据不足" in note for note in result["notes"]))
+            self.assertEqual(result["occupancy_status"], "MEASURED")
+        result = self._run(self._report({"app": snapshot}, [{"status": "COMPARABLE", "top_growth": []}]))
+        self.assertEqual(result["growth_status"], "COMPARABLE")
+        self.assertEqual(result["growth_ranking"], [])
+        snapshot.write_text(json.dumps({"results": [{"status": "complete", "rows": []}]}))
+        result = self._run(self._report({"app": snapshot}, []))
+        self.assertEqual(result["occupancy_status"], "INSUFFICIENT_EVIDENCE")
+        self.assertIsNone(result["keep_occupancy_gib"])
+        self.assertEqual(result["skipped"][0]["reason"], "empty_rows")
+        snapshot.write_text(json.dumps({"results": [{"status": "complete", "rows": [
+            {"path": "/app", "allocated_bytes": 0}]}]}))
+        result = self._run(self._report({"app": snapshot}, []))
+        self.assertEqual(result["occupancy_status"], "MEASURED")
+        self.assertEqual(result["keep_occupancy_gib"], 0)
+
+    def test_all_conflicting_leaves_do_not_become_zero(self):
+        parent = "/demo/.cache/pip"
+        child = parent + "/http"
+        a = self._snapshot("conflict-a", [{"path": parent, "allocated_bytes": 4 * GIB},
+                                           {"path": child, "allocated_bytes": GIB}])
+        b = self._snapshot("conflict-b", [{"path": child, "allocated_bytes": 2 * GIB}])
+        result = self._run(self._report({"a": a, "b": b}, []))
+        self.assertEqual(result["occupancy_status"], "INSUFFICIENT_EVIDENCE")
+        self.assertIsNone(result["reclaimable_occupancy_gib"])
+        self.assertEqual({item["reason"] for item in result["skipped"]},
+                         {"inconsistent_size", "no_consistent_leaf"})
 
     def test_occupancy_and_growth_are_reported_separately(self):
         snapshots = {
@@ -110,8 +167,8 @@ class CleanupClassifierChecks(unittest.TestCase):
         data["results"][0]["status"] = "partial"
         path.write_text(json.dumps(data), encoding="utf-8")
         result = self._run(report)
-        self.assertEqual(result["reclaimable_occupancy_gib"], 0.0)
-
+        self.assertIsNone(result["reclaimable_occupancy_gib"])
+        self.assertEqual(result["occupancy_status"], "INSUFFICIENT_EVIDENCE")
         self.assertEqual(result["skipped"][0]["reason"], "incomplete_or_excluded")
 
     def test_mixed_windows_and_native_builds_are_not_automatic_candidates(self):
@@ -159,10 +216,10 @@ class CleanupClassifierChecks(unittest.TestCase):
                                  {"path": conflict, "allocated_bytes": GIB}])
         c = self._snapshot("c", [child, {"path": parent + "/wheels", "allocated_bytes": 4 * GIB},
                                  {"path": conflict, "allocated_bytes": 2 * GIB}])
-        result = self._run(self._report({"a": a, "b": b, "c": c, "d": self.base / "absent"}, []))
+        result = self._run(self._report({"a": a, "b": b, "c": c}, []))
         self.assertEqual(result["reclaimable_occupancy_gib"], 1)
         self.assertEqual({r["reason"] for r in result["skipped"]},
-                         {"inconsistent_size", "unreadable_snapshot", "no_consistent_leaf"})
+                         {"inconsistent_size", "no_consistent_leaf"})
         missing = [r for r in result["skipped"] if r["reason"] == "no_consistent_leaf"]
         self.assertEqual([(r["path"], r["allocated_bytes"]) for r in missing], [(other, 8 * GIB)])
 
@@ -175,6 +232,7 @@ class CleanupClassifierChecks(unittest.TestCase):
                                "rows": [{"path": "/else/.cache/pip", "allocated_bytes": GIB}]})
         result = self._run(raw)
         self.assertEqual(result["growth_ranking"], [])
+        self.assertEqual(result["growth_status"], "INSUFFICIENT_EVIDENCE")
         self.assertIsNone(result["capacity_delta_gib"])
         self.assertEqual(result["reclaimable_occupancy_gib"], 18)
         self.assertEqual(result["occupancy_ranking"][0]["path_count"], 18)

@@ -50,17 +50,24 @@ def _deepest_only(paths):
 
 
 def _iter_comparable_growth(comparisons):
-    for diff in comparisons or []:
-        if diff.get("status") != "COMPARABLE":
+    for diff in comparisons:
+        if not isinstance(diff, dict) or not isinstance(diff.get("status"), str) or not diff["status"].strip():
+            raise ValueError("comparisons 每项需包含 status")
+        if diff["status"] != "COMPARABLE":
             continue
-        for row in diff.get("top_growth") or []:
-            if row.get("delta_bytes"):
+        if not isinstance(diff.get("top_growth"), list):
+            raise ValueError("COMPARABLE 项需包含 top_growth 数组")
+        for row in diff["top_growth"]:
+            if (not isinstance(row, dict) or not isinstance(row.get("path"), str)
+                    or not row["path"].strip() or type(row.get("delta_bytes")) is not int):
+                raise ValueError("top_growth 每行需包含路径 path 和整数 delta_bytes")
+            if row["delta_bytes"] > 0:
                 yield diff.get("id"), row
 
 
 def growth_view(report, compiled, min_bytes, max_listed):
     entries = []
-    for target_id, row in _iter_comparable_growth(report.get("comparisons")):
+    for target_id, row in _iter_comparable_growth(report.get("comparisons", [])):
         rule = classify(row["path"], compiled)
         entries.append({
             "target": target_id,
@@ -84,18 +91,22 @@ def snapshot_results(report, skipped):
         yield "scan", report
         return
     for measurement in report.get("measurements", []):
+        if not isinstance(measurement, dict):
+            raise ValueError("measurements 每项必须是对象")
         target = measurement.get("id")
         if measurement.get("status") not in (None, "complete", "COMPLETE"):
             skipped.append({"target": target, "reason": "measurement_incomplete"})
             continue
         try:
-            snapshot = Path(measurement["snapshot"])
+            value = measurement["snapshot"]
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError("invalid snapshot path")
+            snapshot = Path(value)
             if not snapshot.is_file():
                 raise ValueError("not a file")
             data = json.loads(snapshot.read_text(encoding="utf-8"))
-        except (KeyError, OSError, ValueError, TypeError):
-            skipped.append({"target": target, "reason": "unreadable_snapshot"})
-            continue
+        except (KeyError, OSError, ValueError, TypeError) as exc:
+            raise ValueError("snapshot 缺失、不可读取或无法解析") from exc
         yield target, data
 
 
@@ -104,20 +115,27 @@ def occupancy_view(report, compiled, min_bytes, max_listed, skipped):
     measured = {}
     conflicts = set()
     for target, data in snapshot_results(report, skipped):
-        if not isinstance(data, dict) or not data.get("results"):
-            skipped.append({"target": target, "reason": "missing_results"})
-            continue
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list) or not data["results"]:
+            raise ValueError("snapshot 缺少扫描结果 results")
         for result in data["results"]:
+            if not isinstance(result, dict) or result.get("status") not in ("complete", "partial", "unavailable"):
+                raise ValueError("snapshot 缺少有效的扫描状态")
             if (result.get("status") != "complete" or result.get("excluded_mounts")
                     or result.get("error_count") or result.get("budget_exhausted")):
                 skipped.append({"target": target, "root": result.get("root"),
                                 "reason": "incomplete_or_excluded"})
                 continue
-            for row in result.get("rows") or []:
-                if not row.get("path"):
-                    continue
+            rows = result.get("rows")
+            if not isinstance(rows, list) or any(
+                    not isinstance(row, dict) or not isinstance(row.get("path"), str)
+                    or not row["path"].strip() or type(row.get("allocated_bytes")) is not int
+                    or row["allocated_bytes"] < 0 for row in rows):
+                raise ValueError("snapshot 扫描行需包含 path 和非负整数 allocated_bytes")
+            if not rows:
+                skipped.append({"target": target, "root": result.get("root"), "reason": "empty_rows"})
+            for row in rows:
                 path = str(Path(row["path"]))
-                size = row.get("allocated_bytes") or 0
+                size = row["allocated_bytes"]
                 if path in measured and measured[path][0] != size:
                     conflicts.add(path)
                 measured[path] = (size, target)
@@ -151,20 +169,26 @@ def occupancy_view(report, compiled, min_bytes, max_listed, skipped):
         bucket["paths"].sort(key=lambda item: item["allocated_bytes"], reverse=True)
         bucket["path_count"] = len(bucket["paths"])
         bucket["paths"] = bucket["paths"][:max_listed]
-    return ordered
+    return ordered, bool(leaves)
 
 
 def analyze(report, policy_path=DEFAULT_POLICY):
+    if not isinstance(report, dict) or report.get("kind") == "scan-diff":
+        raise ValueError("请提供扫描快照或汇总报告，不能直接使用 scan-diff")
+    if report.get("kind") != "scan":
+        if not isinstance(report.get("measurements"), list) or not report["measurements"]:
+            raise ValueError("汇总报告需包含非空 measurements 数组及对应快照")
+        if not isinstance(report.get("comparisons"), list):
+            raise ValueError("汇总报告需包含 comparisons 数组，无可比历史时传 []")
     policy, compiled = load_policy(policy_path)
     limits = policy["reporting"]
     min_bytes = limits["min_gib"] * GIB
     max_listed = limits["max_listed"]
 
-    if report.get("kind") != "scan" and not ("measurements" in report or "comparisons" in report):
-        raise ValueError("expected scan JSON or report with measurements/comparisons")
     skipped = []
-    occupancy = occupancy_view(report, compiled, min_bytes, max_listed, skipped)
     growth = growth_view(report, compiled, min_bytes, max_listed)
+    comparable = any(diff["status"] == "COMPARABLE" for diff in report.get("comparisons", []))
+    occupancy, has_measurements = occupancy_view(report, compiled, min_bytes, max_listed, skipped)
     reclaimable = [b for b in occupancy if b["reclaimable"]]
     keep = [b for b in occupancy if not b["reclaimable"]]
     available = None
@@ -177,14 +201,18 @@ def analyze(report, policy_path=DEFAULT_POLICY):
         "schema": "disk-insight/cleanup-analysis/1",
         "available_gib": available,
         "capacity_delta_gib": delta,
+        "growth_status": "COMPARABLE" if comparable else "INSUFFICIENT_EVIDENCE",
+        "occupancy_status": "MEASURED" if has_measurements else "INSUFFICIENT_EVIDENCE",
         "growth_ranking": growth,
         "occupancy_ranking": occupancy,
-        "reclaimable_occupancy_gib": round(sum(b["total_bytes"] for b in reclaimable) / GIB, 3),
-        "keep_occupancy_gib": round(sum(b["total_bytes"] for b in keep) / GIB, 3),
+        "reclaimable_occupancy_gib": round(sum(b["total_bytes"] for b in reclaimable) / GIB, 3) if has_measurements else None,
+        "keep_occupancy_gib": round(sum(b["total_bytes"] for b in keep) / GIB, 3) if has_measurements else None,
         "skipped": skipped,
         "review_occupancy_gib": round(sum(b["total_bytes"] for b in keep
-                                          if b["decision"] == "review") / GIB, 3),
+                                          if b["decision"] == "review") / GIB, 3) if has_measurements else None,
         "notes": [
+            *([] if comparable else ["增长证据不足，缺少可比历史，空排行不能解释为零增长。"]),
+            *([] if has_measurements else ["占用证据不足，没有有效测量，不能解释为零占用。"]),
             "growth 回答「哪里在膨胀」，occupancy 回答「哪里堆着可清理的东西」，两者不可混用。",
             "同路径及父子项跨目标去重。只统计达到阈值的完整末级行，未覆盖部分见 skipped。",
             "candidate 仅供优先核实。review 计入 keep，不能再相加。所有分类均不授权删除。",
@@ -203,7 +231,7 @@ def main():
     try:
         result = analyze(json.loads(args.report.read_text(encoding="utf-8")), args.policy)
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
-        parser.error(str(exc))
+        parser.error(f"证据不足，无法生成排行：{exc}")
     text = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
     if args.out:
         try:
