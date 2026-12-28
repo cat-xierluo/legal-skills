@@ -48,7 +48,6 @@
 | 2026-12-26 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.3（源码） | 分别检查控制字符与字面反引用，发现残留时保留原件。源码待发布。 |
 | 2026-12-26 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.1（源码） | 统一四段问答正文，未答不建卡，另订选题单独交付并回指编号。源码待发布。 |
 | 2026-12-26 | 更新 | [judgment-analysis](skills/judgment-analysis/) | v2.0.1（源码） | 按报告版本和完整二级标题定位图示，找不到唯一位置时改由人工核对。源码待发布。 |
-| 2026-12-26 | 更新 | [code2patent](skills/code2patent/) | v1.6.1（源码） | 统一项目画像编号，保留名称澄清与人工确认步骤。源码待发布。 |
 
 </details>
 
@@ -819,8 +818,8 @@
 <td>工具·Git</td>
 <td style="word-break:break-word">智能 Git 批量提交工具，自动将混合的文件修改按类型分类并创建多个清晰聚焦的提交，使用标准化的提交信息格式</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.5.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-batch-commit-1.5.0.zip">已发布 v1.5.0</a></td>
+<td style="text-align:center">v1.5.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-batch-commit-1.5.0.zip">已发布 v1.5.0</a><br>源码 v1.5.1 待发布</td>
 <td>所属套件：<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td>
 </tr>
 <tr>
@@ -855,8 +854,8 @@
 <td>工具·发布</td>
 <td style="word-break:break-word">GitHub 项目全流程发布工作流：版本号、Release Notes、CI 与发布验证；支持 monorepo 单 Skill ZIP 和基于符号链接定义、Release 时展开的专家套件 ZIP</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.6.8</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/release-workflow-1.6.8.zip">已发布 v1.6.8</a></td>
+<td style="text-align:center">v1.6.9</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/release-workflow-1.6.8.zip">已发布 v1.6.8</a><br>源码 v1.6.9 待发布</td>
 <td>所属套件：<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td></tr>
 <tr>
 <td><a href="skills/github-star-manager/"><strong>github-star-manager</strong></a></td>
@@ -898,8 +897,8 @@
 <td>工具·发布</td>
 <td style="word-break:break-word">将 monorepo 中的子目录通过 git subtree 推送到独立 GitHub 仓库，支持注册清单、变更自动检测、增量推送</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.7.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/subtree-publish-1.7.1.zip">已发布 v1.7.1</a></td>
+<td style="text-align:center">v1.7.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/subtree-publish-1.7.1.zip">已发布 v1.7.1</a><br>源码 v1.7.2 待发布</td>
 <td>所属套件：<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td>
 </tr>
 <tr>
