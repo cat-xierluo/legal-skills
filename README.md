@@ -285,8 +285,8 @@
 <td>专业·知产</td>
 <td style="word-break:break-word">中国发明与实用新型专利分析工具，支持10种场景；以 A/B/C/D 证据门禁、无网址多条款法源登记和2026年指南影响映射约束侵权、无效、FTO、规避设计、估值和可视化结论</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v2.2.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/patent-analysis-2.2.0.zip">已发布 v2.2.0</a></td>
+<td style="text-align:center">v2.2.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/patent-analysis-2.2.0.zip">已发布 v2.2.0</a><br>源码 v2.2.1 待发布</td>
 <td><a href="https://github.com/cat-xierluo/patent-analysis.skill">独立仓库</a>；所属套件：<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td></tr>
 <tr>
 <td><a href="skills/patent-download/"><strong>patent-download</strong></a></td>
