@@ -293,8 +293,8 @@
 <td>工具·知产</td>
 <td style="word-break:break-word">专利 PDF 批量下载工具，Google Patents 为首选通道（免费免登录），支持多平台、自动处理申请号和公告号格式；凭证环境变量化 + 防泄露自检</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.7.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/patent-download-2.7.1.zip">已发布 v2.7.1</a></td>
+<td style="text-align:center">v2.7.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/patent-download-2.7.1.zip">已发布 v2.7.1</a><br>源码 v2.7.2 待发布</td>
 <td>本仓库；所属套件：<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td></tr>
 <tr>
 <td><a href="skills/code2patent/"><strong>code2patent</strong></a></td>
