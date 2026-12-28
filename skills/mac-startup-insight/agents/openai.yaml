@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mac 自启与后台研判"
+  short_description: "核对 Mac 登录项与后台任务，找出持续占用并按功能给出取舍建议"
+  default_prompt: "请用 $mac-startup-insight 排查我的 Mac 自启项和后台负载，按功能说明哪些可以按需启动。"
