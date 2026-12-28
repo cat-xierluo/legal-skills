@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Shared, deterministic Task-spec prefix for Orca supervised workers.
 
+# Bash 3.2 cannot parse the nested here-documents below. Stop before defining them.
+if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
+  echo "ERROR: orca-supervised-protocol.sh requires bash 4+ (current: $BASH_VERSION). Use bash 4+ first in PATH." >&2
+  return 64 2>/dev/null || exit 64
+fi
+
 orca_supervised_task_spec() {
   local task_spec="$1"
   local completion_protocol messaging_protocol delivery_protocol protocol

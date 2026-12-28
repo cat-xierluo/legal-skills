@@ -2,7 +2,7 @@
 name: tingwu-asr
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.4.9"
+version: "0.4.10"
 license: MIT
 description: 使用阿里云通义听悟进行云端音频/视频转录。本技能应在用户需要云端语音转文字、长音频转录、本地 ASR 不可用或需要更高精度时使用。不适用于无网络环境或需要完全离线的场景。
 ---
@@ -167,6 +167,10 @@ skills/tingwu-asr/
 
 ### 1. 异步提交
 
+**提交前阻塞**：逐个输入核对是否已有对应任务。确认尚未提交且前置条件未满足时，报告阻塞原因和恢复条件，停止提交。前置检查通过并再次确认尚未提交后，才可提交一次。收到并记录对应的任务 ID 才算提交成功，转录仍待完成。
+
+**提交结果不明**：请求发出后超时、回执丢失或本地待办为空，都不能据此断定未提交。先核对原任务及已有产物，无法确认时报告状态待核实，不重复提交。
+
 ```bash
 python3 skills/tingwu-asr/scripts/transcribe.py /path/to/video.mp4 --async --speakers 2
 ```
@@ -188,10 +192,13 @@ nohup python3 skills/tingwu-asr/scripts/poll_tasks.py --monitor --timeout 7200 -
 nohup bash skills/tingwu-asr/scripts/watch_active.sh <task_id> >> /tmp/tingwu_watch.log 2>&1 &
 ```
 
-Agent 恢复会话后按此顺序接管（不重新提交任务）：
+**提交后恢复**：已有任务时复用原任务 ID，先查状态，不重新提交任务。按以下顺序接管。
 
-1. `cat skills/tingwu-asr/config/pending_tasks.json` — 非空即有未完任务，拿 trans_id
-2. `python3 skills/tingwu-asr/scripts/poll_tasks.py`（一次性）— 已完成则当场触发 finish_task 收尾（下载 PPT/生成 Markdown/归档），未完成则打印状态与预计剩余时间
+1. 从 `config/pending_tasks.json` 匹配当前输入的 `trans_id`。若原任务已收尾，核对并复用归档产物。
+2. 对待办任务运行一次 `python3 skills/tingwu-asr/scripts/poll_tasks.py`，按原任务状态处理。
+   - 处理中：仅报告原任务状态和可用的预计剩余时间。
+   - 云端已完成：接续 `finish_task` 收尾，核实 Markdown、所需附件和归档路径后才报告交付完成。
+   - 任务失败：按原 ID 报告失败原因，不自动重提。查询或收尾失败时保留原 ID，从失败环节恢复。
 3. finish_task 收尾可能耗时数分钟（185 张幻灯片下载+压缩实测约 3 分钟）：**用后台运行且不要设短超时**，或改用 watch_active.sh 接管
 4. 需要持续监控再启动档位 A/B，重跑安全幂等（flock 防并发重复归档）
 

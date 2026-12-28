@@ -3,7 +3,7 @@ name: self-evolve
 description: 扫描本机 Claude Code、Codex、WorkBuddy、CodeBuddy、ZCode 等 Agent 会话，保留初始化和增量处理记录，低成本初筛后由当前 Agent 提炼经验、迭代与 Skill 沉淀建议，生成可独立打开的 HTML 报告。也用于复盘当前对话、接续每周沉淀或检查扫描覆盖。无需单独配置模型 API Key；不自动应用建议或安装 Skill。
 license: MIT
 metadata:
-  version: "1.28.1"
+  version: "1.28.2"
   homepage: https://github.com/cat-xierluo/legal-skills
   author: 杨卫薪律师（微信ywxlaw）
 ---
