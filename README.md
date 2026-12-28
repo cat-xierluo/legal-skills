@@ -42,12 +42,12 @@
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.13（源码） | 校正固定角色审计的退出码说明，区分首行格式错误、缺定位键和定位失效。源码待发布。 |
 | 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
+| 2026-12-27 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.8（源码） | 修复尖括号内含圆括号的引用路径被截断导致的缺失误报和恢复漏报。源码待发布。 |
 | 2026-12-26 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.3（源码） | 分别检查控制字符与字面反引用，发现残留时保留原件。源码待发布。 |
 | 2026-12-26 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.1（源码） | 统一四段问答正文，未答不建卡，另订选题单独交付并回指编号。源码待发布。 |
 | 2026-12-26 | 更新 | [judgment-analysis](skills/judgment-analysis/) | v2.0.1（源码） | 按报告版本和完整二级标题定位图示，找不到唯一位置时改由人工核对。源码待发布。 |
 | 2026-12-26 | 更新 | [code2patent](skills/code2patent/) | v1.6.1（源码） | 统一项目画像编号，保留名称澄清与人工确认步骤。源码待发布。 |
 | 2026-12-26 | 更新 | [multi-agent-orca](skills/multi-agent-orca/) | v3.1.2（源码） | 在派发入口和协议加载时核对 Bash 版本并提示升级。源码待发布。 |
-| 2026-12-26 | 更新 | [dsh-plugin-dev](skills/dsh-plugin-dev/) | v0.7.3（源码） | 分别报告预期版本来源、匹配情况和无法验证的原因。源码待发布。 |
 
 </details>
 
@@ -157,8 +157,8 @@
 <td>知识产权·开源合规</td>
 <td style="word-break:break-word">审计软件项目、发布包和 Skill 的开源许可证，按模块定位到文件与条款，列出整改建议、责任角色和复验条件。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.0.0</td>
-<td style="text-align:center">暂无 ZIP</td>
+<td style="text-align:center">v1.0.1</td>
+<td style="text-align:center">暂无 ZIP<br>源码 v1.0.1 待发布</td>
 <td>源码 v1.0.0 待发布</td>
 </tr>
 <tr>
@@ -166,8 +166,8 @@
 <td>通用·检索</td>
 <td style="word-break:break-word">从案情、文书和争点中发现检索要素，按用途核验规范、类案与主体信息，复核检索充分性及遗留问题。类案和法院附件按专项办理。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.1.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip">已发布 v1.10.1</a></td>
+<td style="text-align:center">v2.1.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip">已发布 v1.10.1</a><br>源码 v2.1.1 待发布</td>
 <td>旧名历史包 v1.10.1；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；原名 yuandian-law-search；源码 v2.1.0 待发布</td>
 </tr>
 <tr>
@@ -276,8 +276,8 @@
 <td>专业·知产</td>
 <td style="word-break:break-word">商标服务助手，提供类别规划、可注册性初筛及申请材料准备。支持商品清单生成、商标说明撰写，整合尼斯分类与审查指南</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.7.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a></td>
+<td style="text-align:center">v1.7.8</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a><br>源码 v1.7.8 待发布</td>
 <td><a href="https://github.com/cat-xierluo/trademark-assistant.skill">独立仓库</a>；所属套件：<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td></tr>
 <tr>
 <td><a href="skills/patent-analysis/"><strong>patent-analysis</strong></a></td>
@@ -309,8 +309,8 @@
 <td>专业·顾问</td>
 <td style="word-break:break-word">面向一人公司、单人创业者与小微企业的法律业务判断技能：识别经营主矛盾、跨领域风险、行动和升级边界；现行法条、税率、名录、地方政策与平台规则通过工具中立协议交由法律数据库、MCP 或官方来源核验</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.0.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/opc-legal-counsel-1.0.2.zip">已发布 v1.0.2</a></td>
+<td style="text-align:center">v1.0.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/opc-legal-counsel-1.0.2.zip">已发布 v1.0.2</a><br>源码 v1.0.3 待发布</td>
 <td><a href="https://github.com/cat-xierluo/opc-legal-counsel.skill">独立仓库</a>；所属套件：<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/legal-visualization/"><strong>legal-visualization</strong></a></td>
