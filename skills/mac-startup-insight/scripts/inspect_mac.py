@@ -98,6 +98,8 @@ def parse_btm(raw, uid):
         if header or key == "Name":
             kind = fields.get("Type", "").split(" (")[0]
             if section in {uid, -2} and kind in types:
+                if not fields.get("Name"):
+                    raise ValueError("missing background record Name")
                 flags = re.search(r"\[([^\]]+)\]", fields.get("Disposition", ""))
                 if not flags:
                     raise ValueError("unknown disposition")
@@ -144,7 +146,7 @@ def correlate(jobs, domains):
         if not label:
             continue
         if domain not in domains:
-            job.update(state="unknown", override="unknown")
+            job.update(state="unknown", override="unknown", pid=None)
             continue
         services, overrides = domains[domain]
         pid = services.get(label)

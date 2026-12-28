@@ -66,6 +66,26 @@ class Cases(unittest.TestCase):
         with self.assertRaises(ValueError):
             probe.parse_btm("new format", 501)
 
+    def test_failed_domain_clears_prior_pid(self):
+        jobs = [dict(domain=f"gui/{probe.os.getuid()}", label="sample.job")]
+        with patch.object(probe, "inventory", return_value=jobs), patch.object(
+            probe, "query", side_effect=[DOMAIN, DOMAIN, PS, ValueError("timeout"), DOMAIN, PS]
+        ):
+            result = probe.collect(2, 0, False, False)
+        self.assertEqual(result["jobs"][0]["state"], "unknown")
+        self.assertIsNone(result["jobs"][0]["pid"])
+        self.assertTrue(any("timeout" in issue for issue in result["issues"]))
+
+    def test_missing_background_name_is_reported(self):
+        raw = f"Records for UID {probe.os.getuid()} :\nType: agent (0x1)\nDisposition: [enabled]\n"
+        with patch.object(probe, "inventory", return_value=[]), patch.object(
+            probe, "query", side_effect=[raw, DOMAIN, DOMAIN, PS, DOMAIN, DOMAIN, PS]
+        ):
+            result = probe.collect(2, 0, True, False)
+        self.assertIsNone(result["btm"])
+        self.assertIn("btm: missing background record Name", result["issues"])
+        self.assertEqual(len(result["samples"]), 2)
+
     def test_partial_and_pid_reuse(self):
         with patch.object(probe, "inventory", return_value=[]), patch.object(
             probe, "query", side_effect=[ValueError("timeout"), DOMAIN, DOMAIN, PS,
