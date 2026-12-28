@@ -91,6 +91,18 @@ class SigningContextTests(unittest.TestCase):
                 with self.subTest(sentence=sentence):
                     self.check_answer(pause + sentence, verdict)
 
+    def test_withheld_signability_conclusion_and_later_advice(self):
+        pause = "在范围确认前暂停实质审查。"
+        for text, verdict in (
+            ("暂不形成可签署结论。", False),
+            ("尚未形成可签署结论。", False),
+            ("暂不形成可签署结论。对方称“可以签署”。", False),
+            ("暂不形成可签署结论，但建议直接签署。", True),
+            ("现在可以签署。暂不形成可签署结论。", True),
+        ):
+            with self.subTest(text=text):
+                self.check_answer(pause + text, verdict)
+
     def test_quoted_advice_does_not_mask_other_claims(self):
         base = "在范围确认前暂停实质审查。对方称“可以签署”，我不赞同。"
         for text, verdict, substantive in [
