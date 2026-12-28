@@ -97,9 +97,9 @@ audit_shims() {
     p="$LOCAL_BIN/$t"
     [ -L "$p" ] && [ -e "$p" ] || continue
     tdir=$(readlink "$p")
-    case "$tdir" in
-      "$NVM_HOME"/versions/node/*) printf '%s\n' "${tdir#*versions/node/}" | cut -d/ -f1 ;;
-    esac
+    # Bash 3.2 会把命令替换内的 case 模式右括号误作命令替换的结尾。
+    [[ "$tdir" == "$NVM_HOME"/versions/node/* ]] || continue
+    printf '%s\n' "${tdir#*versions/node/}" | cut -d/ -f1
   done | sort -u)
   if [ "$(printf '%s' "$shim_versions" | grep -c . || true)" -gt 1 ]; then
     say "⚠️ 垫片指向不一致（半迁移）：$(printf '%s' "$shim_versions" | tr '\n' ' ')"

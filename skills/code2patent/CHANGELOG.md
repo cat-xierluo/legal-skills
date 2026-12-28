@@ -2,6 +2,11 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [1.6.1] - 2026-12-26
+
+### 修复
+- 统一项目边界与依赖画像为 `02`，明确初步预研裁剪时保留原编号，`01`、`01A` 留给名称澄清与人工确认。
+
 ## [1.6.0] - 2026-06-22
 
 ### 新增

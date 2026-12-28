@@ -7,7 +7,8 @@ core_statement: "<待律师确认：一句话说明为谁解决什么问题>"
 target_audience:
   primary: "<待律师确认>"
   secondary: []
-  stance: "<劳动者方|公司方|中立；待确认>"
+  # 单选劳动者方、公司方或中立，未确认时保留下值。
+  stance: "待确认"
 content_mainline: "<待律师确认：一条可连续表达的专业主线>"
 platform_roles: {}
 public_boundaries:
