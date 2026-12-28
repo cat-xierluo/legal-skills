@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from check_vizspec import (
+    DEFAULT_EPISTEMIC_STATUS,
     DEFAULT_REGISTRY,
     MissingDependencyError,
     VizSpecError,
@@ -132,7 +133,7 @@ def compile_tree(
         role = registry["roles"][role_name]
         token = declaration.get("shape_token", role["shape_token"])
         emphasis_name = declaration.get("emphasis", "normal")
-        status_name = declaration.get("epistemic_status", "confirmed")
+        status_name = declaration.get("epistemic_status", DEFAULT_EPISTEMIC_STATUS)
         style = parse_style(cell.get("style"))
 
         apply_shape(style, token, registry)
@@ -270,6 +271,9 @@ def main() -> int:
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     elif report["ok"]:
+        for item in compilation["vizspec_findings"]:
+            if item["code"] == "epistemic_status_missing":
+                print("! {path}: {message}".format(**item), file=sys.stderr)
         print(f"样式编译完成: {args.output}")
         print("mxGeometry 未改变，领域校验通过")
     else:

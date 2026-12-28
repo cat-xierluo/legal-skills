@@ -2,7 +2,7 @@
 name: env-doctor
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.4.0"
+version: "0.4.1"
 license: MIT
 description: 本机开发环境与全局包的体检、账本与安装纪律，覆盖所有包管理器（npm/npx、nvm、pip/pipx、uv、brew、bun）与运行时环境面（~/.local/bin 垫片、PATH、python 解释器版图、LaunchAgents、cron、shell rc 漂移对照）。当用户问「node/python 为什么是这个版本」「npm/pip 全局包装到哪了」「环境怎么又乱了」「PATH/rc 被谁改了」「多了个 LaunchAgent」，或任何 agent 在执行 npm i -g / uv tool install / pipx install / brew install 等全局安装、修改 shell rc 文件、注册 LaunchAgent/cron、触碰 ~/.local/bin 符号链接、或在厂商应用（Hermes/Deck/Wukong 等）更新后复核环境之前，必须先读本 skill 并遵守其纪律。不要用于：单个项目内的 node_modules / venv 依赖管理、CI 环境、Linux 服务器初始化。仅 macOS。
 ---
@@ -69,6 +69,8 @@ brew）⑤ `~/.local/bin` 全部符号链接与死链 ⑥ LaunchAgents 与 cron 
 ## 依赖
 
 无外部硬依赖：bash 3.2+ 与 macOS 标准命令；npm/uv/pipx/brew 缺失时对应段自动降级。
+
+离线回归：在本技能目录运行 `/bin/bash scripts/tests/test_shim_versions.sh`。先做主脚本语法检查，再用合成目录验证垫片版本去重、链接筛选和默认版本无法解析时的退出码，不执行整机体检。
 
 ## 部署
 

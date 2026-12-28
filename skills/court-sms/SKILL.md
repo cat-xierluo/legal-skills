@@ -2,7 +2,7 @@
 name: court-sms
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.1"
+version: "1.7.2"
 license: MIT
 description: 处理法院短信和送达链接，识别立案或开庭通知，下载并归档文书，核对送达证据及期限。zxfw 链接先用 download_zxfw.py 只读探测，按需核验，明确授权后才签收。适用于送达材料处理和事实报告。
 ---

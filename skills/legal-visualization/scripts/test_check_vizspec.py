@@ -56,6 +56,34 @@ class CheckVizspecTest(unittest.TestCase):
         findings = validate(valid_spec())
         self.assertFalse([item for item in findings if item["severity"] == "error"], findings)
 
+    def test_omitted_node_status_warns_at_each_field_without_changing_input(self) -> None:
+        for host in ("entities", "events", "amounts", "sections"):
+            with self.subTest(host=host):
+                data = valid_spec()
+                node = data["entities"].pop(0)
+                del node["epistemic_status"]
+                data.setdefault(host, []).insert(0, node)
+                findings = validate(data)
+                self.assertFalse([f for f in findings if f["severity"] == "error"], findings)
+                warnings = [f for f in findings if f["severity"] == "warning"]
+                self.assertEqual([f["path"] for f in warnings], [f"{host}[0].epistemic_status"])
+                self.assertIn("missing", warnings[0]["message"])
+                self.assertNotIn("epistemic_status", node)
+
+    def test_invalid_status_and_omitted_relation_status_are_errors(self) -> None:
+        for value in (None, "", "unknown", False, [], {}):
+            with self.subTest(value=value):
+                data = valid_spec()
+                data["entities"][0]["epistemic_status"] = value
+                data["relations"][0]["status"] = value
+                errors = {f["code"] for f in validate(data) if f["severity"] == "error"}
+                self.assertEqual(errors, {"epistemic_status", "relation_status"})
+
+        data = valid_spec()
+        del data["relations"][0]["status"]
+        errors = [f["path"] for f in validate(data) if f["severity"] == "error"]
+        self.assertEqual(errors, ["relations[0].status"])
+
     def test_every_registered_role_is_accepted(self) -> None:
         registry = load_registry()
         data = valid_spec()

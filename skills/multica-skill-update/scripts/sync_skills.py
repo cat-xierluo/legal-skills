@@ -14,10 +14,10 @@ Multica Skill 同步工具 —— 维护同步清单并批量导入/更新 Multi
     plan    无副作用预览：只列出将执行的操作，不调用 import。
 
 用法:
-    python sync_skills.py --manifest scripts/manifest.local.json --mode init
-    python sync_skills.py --mode update              # 默认读 scripts/manifest.local.json
-    python sync_skills.py --mode plan                # 预览
-    python sync_skills.py --dry-run                  # 打印命令但不执行
+    python3 scripts/sync_skills.py --manifest scripts/manifest.local.json --mode init
+    python3 scripts/sync_skills.py --mode update              # 默认读 scripts/manifest.local.json
+    python3 scripts/sync_skills.py --mode plan                # 预览
+    python3 scripts/sync_skills.py --dry-run                  # 打印命令但不执行
 
 连接参数（真实调用时通常需要）:
     --multica-bin       multica CLI 路径。默认自动探测：
@@ -42,7 +42,7 @@ Multica Skill 同步工具 —— 维护同步清单并批量导入/更新 Multi
         on_conflict fail(默认) | overwrite | rename | skip
         enabled     false 时跳过该条目
 
-依赖: multica CLI，Python 标准库。
+依赖: multica CLI，Python 3.7+ 标准库。
 """
 
 from __future__ import annotations
@@ -505,21 +505,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"multica: {ctx.bin}" + (f" (profile={ctx.profile})" if ctx.profile else ""))
 
+    dry_run = args.dry_run or args.mode == "plan"
     if args.mode == "plan":
         print("plan 模式：仅预览，不调用 import\n")
-        for item in items:
-            _import_one(item, ctx, dry_run=True)
-        print("\n（plan 结束，未执行任何 import）")
-        return 0
 
-    # init/update：验证连接
-    if not args.dry_run:
-        if not _check_connection(ctx):
-            return 2
+    if not dry_run and not _check_connection(ctx):
+        return 2
 
     for item in items:
-        _import_one(item, ctx, args.dry_run)
+        _import_one(item, ctx, dry_run)
 
+    if args.mode == "plan":
+        print("\n（plan 结束，未执行任何 import）")
     _report()
 
     # 有失败时退出码非零，便于调用方（autopilot/CI）感知

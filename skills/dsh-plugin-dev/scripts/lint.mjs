@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * dsh-plugin-lint §1 机械层 v2：声明一致性 + client 工件契约 + harness 溯源 + 版本感知规则。
- * 用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--client-source <插件内源码路径>] [--json]
+ * 用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--harness-baseline <预期版本>] [--client-source <插件内源码路径>] [--json]
  *
  * harness 根解析优先级：--harness-root > 环境变量 DSH_HARNESS_ROOT >
  * config/harness-path.local.yaml。解析不到时 harness 依赖项检查标 NOT_VERIFIED（不误判 PASS）。
@@ -64,14 +64,15 @@ process.on('uncaughtException', (error) => {
 // ── CLI 参数 ────────────────────────────────────────────────────────────────
 class CliError extends Error {}
 function parseArgv(argv) {
-  const parsed = { target: undefined, harnessRoot: undefined, clientSources: [], json: false }
+  const parsed = { target: undefined, harnessRoot: undefined, harnessBaseline: undefined, clientSources: [], json: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
-    if (arg === '--harness-root') {
-      parsed.harnessRoot = argv[i + 1]
-      i += 1
-    } else if (arg.startsWith('--harness-root=')) {
-      parsed.harnessRoot = arg.slice('--harness-root='.length)
+    const flag = arg.split('=', 1)[0]
+    if (flag === '--harness-root' || flag === '--harness-baseline') {
+      const value = arg === flag ? argv[++i] : arg.slice(flag.length + 1)
+      if (!value?.trim() || value.startsWith('--')) throw new CliError(`${flag} 需要非空参数`)
+      if (flag === '--harness-root') parsed.harnessRoot = value
+      else parsed.harnessBaseline = value.trim()
     } else if (arg === '--client-source') {
       const source = argv[i + 1]
       if (source === undefined || source.startsWith('--')) {
@@ -92,7 +93,7 @@ let argv
 try {
   argv = parseArgv(process.argv.slice(2))
   if (argv.target === undefined || !existsSync(argv.target)) {
-    throw new CliError('用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--client-source <插件内源码路径>] [--json]')
+    throw new CliError('用法: node lint.mjs <插件目录> [--harness-root <DSH 源码仓库>] [--harness-baseline <预期版本>] [--client-source <插件内源码路径>] [--json]')
   }
 } catch (error) {
   fatal = error instanceof Error ? error.message : String(error)
@@ -110,7 +111,7 @@ function readHarnessConfig() {
   if (!existsSync(local)) return {}
   const text = readFileSync(local, 'utf8')
   const root = text.match(/^harness_root:\s*["']?([^"'\n#]+)["']?\s*$/m)?.[1]?.trim()
-  const baseline = text.match(/^harness_baseline:\s*["']?([^"'\n#]+)["']?\s*$/m)?.[1]?.trim()
+  const baseline = text.match(/^harness_baseline:[ \t]*["']?([^"'\r\n#]+)["']?[ \t]*(?:#.*)?$/m)?.[1]?.trim()
   return { root, baseline, configPath: local }
 }
 
@@ -231,14 +232,20 @@ const platform = harnessAvailable ? loadPlatformModules(harness.root) : undefine
 const purity = harnessAvailable ? loadPurityPatterns(harness.root) : undefined
 const clientPackages = harnessAvailable ? loadClientPackageIndex(harness.root) : undefined
 
-harnessProvenance = { root: harness.root, source: harness.source, version: undefined, binVersion: undefined, commit: undefined }
+// 配置基线只随配置根返回。参数或环境选根时不读取其他检出的本地声明。
+const baseline = argv.harnessBaseline ?? (harness.baseline || null)
+const baselineSource = argv.harnessBaseline !== undefined ? '--harness-baseline' : baseline ? 'harness_baseline' : null
+harnessProvenance = {
+  root: harness.root, source: harness.source, version: undefined, binVersion: undefined, commit: undefined,
+  baseline, baselineSource, baselineComparison: 'NOT_COMPARED',
+}
 if (harnessAvailable) {
   const rootManifest = readJsonSafe(path.join(harness.root, 'package.json'))
-  harnessProvenance.version = typeof rootManifest?.version === 'string' ? rootManifest.version : undefined
+  harnessProvenance.version = typeof rootManifest?.version === 'string' ? rootManifest.version.trim() || undefined : undefined
   const binJs = path.join(harness.root, 'apps', 'cli', 'lib', 'bin.js')
   if (existsSync(binJs)) {
     try {
-      harnessProvenance.binVersion = runNode(binJs, ['--version']).trim()
+      harnessProvenance.binVersion = runNode(binJs, ['--version']).trim() || undefined
     } catch {
       harnessProvenance.binVersion = undefined
     }
@@ -616,7 +623,9 @@ console.log(`harness: ${harnessAvailable ? `${harness.root}（溯源: ${harness.
 // ══ §0 harness 溯源 ═══════════════════════════════════════════════════════
 console.log('\n§ 0 harness 溯源')
 if (!harnessAvailable) {
-  unverifiable('未解析 harness 根：--harness-root / DSH_HARNESS_ROOT / config/harness-path.local.yaml 均未提供；版本相关检查将标 NOT_VERIFIED')
+  unverifiable(harness.root === undefined
+    ? '未解析 harness 根：--harness-root / DSH_HARNESS_ROOT / config/harness-path.local.yaml 均未提供；版本相关检查将标 NOT_VERIFIED'
+    : `harness 根不存在（${harness.source}）：${harness.root}`)
 } else {
   const versions = [harnessProvenance.binVersion, harnessProvenance.version].filter(v => v !== undefined)
   const unique = [...new Set(versions)]
@@ -635,8 +644,22 @@ if (!harnessAvailable) {
   else pass(`平台模块表 ${platform.baseline.length} 项（${path.relative(harness.root, platform.file)}）`)
   if (purity === undefined) unverifiable('无法从 packages/client/tsdown.client.ts 解析内联安全正则——纯度复核降级')
   if (clientPackages === undefined) unverifiable('harness packages/ 目录不可读——inject 目标 workspace 侧核验降级')
-  if (harness.baseline !== undefined && harnessProvenance.dshVersion !== undefined && harness.baseline !== harnessProvenance.dshVersion) {
-    warn(`config 声明的基线版本 ${harness.baseline} 与当前 harness 版本 ${harnessProvenance.dshVersion} 不一致——先复核规范再审查`)
+}
+
+if (baseline === null) {
+  console.log('  未提供基线版本，未比较')
+} else {
+  const actual = harnessProvenance.dshVersion
+  const label = `${baselineSource} 声明的基线版本 ${baseline}`
+  if (actual === undefined) {
+    harnessProvenance.baselineComparison = 'NOT_VERIFIED'
+    unverifiable(`${label} 缺少可对照的 harness 版本`)
+  } else if (baseline === actual) {
+    harnessProvenance.baselineComparison = 'MATCH'
+    pass(`${label} 与当前 harness 版本一致`)
+  } else {
+    harnessProvenance.baselineComparison = 'MISMATCH'
+    warn(`${label} 与当前 harness 版本 ${actual} 不一致——先复核规范再审查`)
   }
 }
 

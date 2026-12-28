@@ -2,7 +2,7 @@
 name: patent-analysis
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.2.0"
+version: "2.2.1"
 license: CC-BY-NC
 description: 面向中国发明和实用新型专利的结构化初步分析工具。本技能应在用户需要拆解或解释权利要求、比较专利保护范围、进行产品侵权比对、等同分析、稳定性与无效风险分析、FTO、规避设计、专利价值评估或制作专利分析图表时使用。不要用于：代替专利律师或专利代理师出具正式意见、仅下载/OCR专利、撰写专利申请文件，或在未确认法域与有效权利要求时给出确定性结论；外观设计近似判断需另行采用专门方法并人工复核。
 ---
@@ -154,7 +154,7 @@ description: 面向中国发明和实用新型专利的结构化初步分析工�
 | 技能 | 配合方式 |
 |---|---|
 | `patent-download` | 获取用户指定的专利文件及可回溯来源 |
-| `legal-ocr` / `mineru-ocr` | 将扫描件转换为可检索文本，并回查原页 |
+| `legal-ocr` / `mineru-ocr` | 按需选用其一，将扫描件转换为可检索文本，并回查原页 |
 | `legal-research` | 核验中国法条、司法解释和案例，不把检索摘要直接当结论 |
 | `legal-proposal-generator` | 基于已经复核的分析结果生成法律服务方案 |
 | `legal-visualization` | 将经复核的数据生成高保真图表 |
@@ -168,4 +168,4 @@ description: 面向中国发明和实用新型专利的结构化初步分析工�
 
 ### Python 包
 
-本技能无第三方 Python 包依赖。维护者先运行 `python3 scripts/check_legal_sources.py --expected-version 2.2.0` 校验法源登记表，再运行 `python3 scripts/validate_skill.py --repo-root ../..` 进行完整静态一致性检查。
+本技能无第三方 Python 包依赖。维护者先运行 `python3 scripts/check_legal_sources.py --expected-version 2.2.1` 校验法源登记表。用 `python3 scripts/validate_skill.py` 检查本包。核对仓库同步时运行 `python3 scripts/validate_skill.py --repo-root ../..`，另核对根 README 发布行和上表中的协作入口。两个 OCR 技能至少有一个提供 `SKILL.md`，其余五个技能均须提供该文件。检查只确认入口文件存在，不执行协作技能。
