@@ -44,11 +44,11 @@
 | 2026-12-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.13（源码） | 校正固定角色审计的退出码说明，区分首行格式错误、缺定位键和定位失效。源码待发布。 |
 | 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
 | 2026-12-27 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.8（源码） | 修复尖括号内含圆括号的引用路径被截断导致的缺失误报和恢复漏报。源码待发布。 |
+| 2026-12-27 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.11（源码） | 首行过短或变短只提示回查，保留合法短答，逐块核对原话归属。源码待发布。 |
 | 2026-12-26 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.3（源码） | 分别检查控制字符与字面反引用，发现残留时保留原件。源码待发布。 |
 | 2026-12-26 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.1（源码） | 统一四段问答正文，未答不建卡，另订选题单独交付并回指编号。源码待发布。 |
 | 2026-12-26 | 更新 | [judgment-analysis](skills/judgment-analysis/) | v2.0.1（源码） | 按报告版本和完整二级标题定位图示，找不到唯一位置时改由人工核对。源码待发布。 |
 | 2026-12-26 | 更新 | [code2patent](skills/code2patent/) | v1.6.1（源码） | 统一项目画像编号，保留名称澄清与人工确认步骤。源码待发布。 |
-| 2026-12-26 | 更新 | [multi-agent-orca](skills/multi-agent-orca/) | v3.1.2（源码） | 在派发入口和协议加载时核对 Bash 版本并提示升级。源码待发布。 |
 
 </details>
 
@@ -416,16 +416,16 @@
 <td>工具·ASR</td>
 <td style="word-break:break-word">本地语音识别服务，Apple Silicon 默认 MOSS-MLX，保留 FunASR 管线；输出带时间戳和说话人的 Markdown，支持认领式声纹注册自动标注本人</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.3.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/local-asr-2.3.5.zip">已发布 v2.3.5</a></td>
+<td style="text-align:center">v2.3.6</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/local-asr-2.3.5.zip">已发布 v2.3.5</a><br>源码 v2.3.6 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td></tr>
 <tr>
 <td><a href="skills/tingwu-asr/"><strong>tingwu-asr</strong></a></td>
 <td>工具·ASR</td>
 <td style="word-break:break-word">阿里云通义听悟云端语音转录，适用于长音频、高精度场景，支持说话人分离和 AI 摘要生成</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.4.9</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/tingwu-asr-0.4.8.zip">已发布 v0.4.8</a><br>源码 v0.4.9 待发布</td>
+<td style="text-align:center">v0.4.10</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/tingwu-asr-0.4.8.zip">已发布 v0.4.8</a><br>源码 v0.4.10 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
@@ -523,8 +523,8 @@
 <td>工具·校对</td>
 <td style="word-break:break-word">ASR 转录稿纠错与轻度优化工具：按用户词典统一替换同音字与英文专有名称漂移，可选合并同发言人发言、清理标点和切分段落；与 course-generator 共用词典格式，原始文件保持不动并双写归档</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.0.9</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/transcription-corrector-1.0.9.zip">已发布 v1.0.9</a></td>
+<td style="text-align:center">v1.0.11</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/transcription-corrector-1.0.9.zip">已发布 v1.0.9</a><br>源码 v1.0.11 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
