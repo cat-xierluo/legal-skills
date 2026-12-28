@@ -552,6 +552,7 @@ def apply_result(data: dict[str, Any], result: dict[str, Any]) -> tuple[dict[str
             **(candidate.get("extra_json") if isinstance(candidate.get("extra_json"), dict) else {}),
             "last_run_id": run_id,
         }
+        candidate["extra_json"].pop("output_variant_id", None)
         if not material.get("primary_readable_variant_id"):
             material["readability_status"] = "failed" if status == "failed" else "unknown"
         material["content_status"] = "failed" if status == "failed" else "needs_review"

@@ -434,6 +434,24 @@ class ReadabilityReplayTest(unittest.TestCase):
                 self.assertEqual(self.path.read_bytes(), before)
                 self.assertEqual(self.path.stat().st_ino, inode)
 
+    def test_partial_then_failed_retry_preserves_history(self) -> None:
+        first = self.record(self.completed("partial"))
+        before = json.loads(self.path.read_text())
+        first_run = before["processing_runs"][0].copy()
+        first_variant = before["variants"][-1].copy()
+        failure = self.record({"status": "failed", "error_message": "合成重试失败"})
+        after = json.loads(self.path.read_text())
+        self.assertEqual(after["processing_runs"][0], first_run)
+        self.assertEqual(after["variants"][-1], first_variant)
+        candidate = next(c for c in after["follow_up_candidates"] if c["candidate_id"] == self.common["candidate_id"])
+        self.assertEqual(candidate["extra_json"]["last_run_id"], failure["run_id"])
+        self.assertNotIn("output_variant_id", candidate["extra_json"])
+        self.assertEqual(after["materials"][0]["primary_readable_variant_id"], first["variant_id"])
+        self.assert_valid_manifest()
+        snapshot = self.path.read_bytes()
+        self.assertFalse(self.record({"status": "failed", "error_message": "合成重试失败"})["changed"])
+        self.assertEqual(self.path.read_bytes(), snapshot)
+
     def test_readable_to_partial_is_not_a_replay(self) -> None:
         self.assert_conflict("readable", "partial")
 

@@ -37,6 +37,8 @@
       "file_path": "/workspace/case/.legal-material-organizer/sample/work/readable/sample.md",
       "readability_status": "readable",
       "processing_status": "completed",
+      "generator": "available-document-reader",
+      "extra_json": {"source_run_id": "run_M_000001_text_extract_123456789abcdef0"},
       "is_primary_readable": true
     }
   ],

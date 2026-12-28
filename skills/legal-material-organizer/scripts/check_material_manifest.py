@@ -356,6 +356,9 @@ def validate_processing_history(
                 closure.append(f"完成运行输出路径与变体不一致: {run_id}")
             is_current = bool(output_variant_id) and material.get("primary_readable_variant_id") == output_variant_id
             candidate_status = str(candidate.get("status", ""))
+            candidate_extra = candidate.get("extra_json")
+            last_run_id = candidate_extra.get("last_run_id") if isinstance(candidate_extra, dict) else None
+            is_latest = not last_run_id or last_run_id == run_id
             # 每个输出都要能回溯到自己的来源运行。共享输出不能替无快照的其他运行作证。
             origin = output_variant.get("extra_json")
             source_id = str(origin.get("source_run_id") or "") if isinstance(origin, dict) else ""
@@ -368,11 +371,11 @@ def validate_processing_history(
             readability = str(run["extra_json"].get("readability_status", output_readability))
             if has_snapshot and readability not in {"readable", "partial"}:
                 closure.append(f"完成运行可读性无效: {run_id}")
-            if readability == "readable" and candidate_status != "completed":
+            if is_latest and readability == "readable" and candidate_status != "completed":
                 closure.append(f"可读结果的候选项未闭合为 completed: {candidate_id}")
             if readability == "partial":
                 review_reasons_by_run.setdefault(material_id, {})[run_id] = PARTIAL_REVIEW_REASON
-                if candidate_status != "needs_review":
+                if is_latest and candidate_status != "needs_review":
                     closure.append(f"部分可读结果的候选项未标记 needs_review: {candidate_id}")
 
             if source_id == run_id:
