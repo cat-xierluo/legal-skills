@@ -30,14 +30,17 @@ def _launch_browser(playwright):
         raise RuntimeError("browser unavailable") from exc
 
 
-def _render_part(browser, content: str, style: str, title: str, *, margin, body_class: str = "") -> bytes:
+def _render_part(browser, content: str, style: str, title: str, *, margin, body_class: str = "", base_url: str = "", document_url: str = "") -> bytes:
     """渲染一部分 HTML；页眉、页脚和边距以模板内 @page 为单一权威。"""
     html = (
         f'<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
-        f'<title>{escape(title)}</title>{style}</head>'
+        f'<title>{escape(title)}</title><base href="{escape(base_url, quote=True)}">{style}</head>'
         f'<body class="{escape(body_class, quote=True)}">{content}</body></html>'
     )
     page = browser.new_page()
+    # 先进入本地文档的 file 源，再设置内容；about:blank 无权读取本地图片。
+    if document_url:
+        page.goto(document_url, wait_until="load")
     page.set_content(html, wait_until="networkidle")
     page.emulate_media(media="screen")
     pdf_bytes = page.pdf(print_background=True, margin=margin, prefer_css_page_size=True)
@@ -66,6 +69,7 @@ def render_playwright(html_path: Path, pdf_path: Path) -> bool:
 
             style = page.evaluate('document.querySelector("style").outerHTML')
             title = page.evaluate('document.title') or ""
+            base_url = page.evaluate('document.baseURI')
             body_class = page.evaluate('document.body.className') or ""
 
             cover = page.evaluate(
@@ -80,9 +84,9 @@ def render_playwright(html_path: Path, pdf_path: Path) -> bool:
             browser = _launch_browser(p)
             pdfs = []
             if cover:
-                pdfs.append(_render_part(browser, cover, style, title, margin=ZERO_MARGIN, body_class=body_class))
+                pdfs.append(_render_part(browser, cover, style, title, margin=ZERO_MARGIN, body_class=body_class, base_url=base_url, document_url=html_path.resolve().as_uri()))
             if body_pages:
-                pdfs.append(_render_part(browser, body_pages, style, title, margin=ZERO_MARGIN, body_class=body_class))
+                pdfs.append(_render_part(browser, body_pages, style, title, margin=ZERO_MARGIN, body_class=body_class, base_url=base_url, document_url=html_path.resolve().as_uri()))
             browser.close()
 
         out = fitz.open()

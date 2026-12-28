@@ -15,6 +15,7 @@ import sys
 import tempfile
 from contextlib import contextmanager
 from datetime import date, datetime
+from html import escape
 from pathlib import Path
 
 
@@ -335,7 +336,18 @@ def main() -> int:
             if args.kind == "brief":
                 render_command.extend(["--period-start", args.period_start, "--period-end", args.period_end, "--cadence", args.cadence])
             _run(render_command)
-            _run([sys.executable, str(SKILL_DIR / "scripts" / "pdf.py"), "--input", str(staged_html), "--output", str(staged_pdf), "--profile", str(profile)])
+            # PDF 临时副本使用最终 HTML 的目录作为相对资源基址；交付 HTML 保持原样。
+            render_html = stage / ("pdf-render-" + html_path.name)
+            html = staged_html.read_text(encoding="utf-8")
+            base = f'<base href="{escape(html_path.as_uri(), quote=True)}">'
+            html, count = re.subn(r"(<head\b[^>]*>)", lambda m: m.group(1) + base, html, count=1, flags=re.I)
+            if count != 1:
+                raise ValueError("渲染 HTML 缺少 head，无法设置资源基址")
+            render_html.write_text(html, encoding="utf-8")
+            try:
+                _run([sys.executable, str(SKILL_DIR / "scripts" / "pdf.py"), "--input", str(render_html), "--output", str(staged_pdf), "--profile", str(profile)])
+            finally:
+                render_html.unlink(missing_ok=True)
 
             input_text = source.read_text(encoding="utf-8")
             artifacts = {

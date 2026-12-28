@@ -36,12 +36,13 @@ class BuildTest(unittest.TestCase):
             if step == "pdf.py":
                 src = Path(command[command.index("--input") + 1])
                 self.assertEqual(src.parent, dest.parent)
-                self.assertEqual(src.read_text(), "HTML substitute")
+                self.assertIn("HTML substitute", src.read_text())
+                self.assertIn(self.html.as_uri(), src.read_text())
                 dest.write_text("PDF substitute")
                 if self.after_pdf:
                     return subprocess.CompletedProcess(command, self.after_pdf(dest))
             else:
-                dest.write_text("HTML substitute")
+                dest.write_text("<html><head></head><body>HTML substitute</body></html>")
         else:
             self.assertIn(step, ("validate_report.py", "validate_channels.py"))
         return subprocess.CompletedProcess(command, 0)
@@ -141,7 +142,7 @@ class BuildTest(unittest.TestCase):
         self.assertIn("勿直接覆盖", self.error)
         self.assertEqual({p.name: p.read_bytes() for p in (stage / "previous").iterdir()},
                          {p.name: data for p, data in old.items()})
-        self.assertEqual((stage / self.html.name).read_bytes(), b"HTML substitute")
+        self.assertEqual((stage / self.html.name).read_bytes(), b"<html><head></head><body>HTML substitute</body></html>")
         self.assertEqual((stage / self.pdf.name).read_bytes(), b"PDF substitute")
         if pdf_failed:
             self.assertFalse((stage / self.meta.name).exists())
@@ -212,8 +213,8 @@ class BuildTest(unittest.TestCase):
         self.assertIn("回滚未完成", self.error)
         self.assertIn(str(stage), self.error)
         self.assertEqual((stage / "previous" / self.html.name).read_text(), "old")
-        self.assertEqual((stage / self.html.name).read_text(), "HTML substitute")
-        self.assertEqual(self.html.read_text(), "HTML substitute")
+        self.assertEqual((stage / self.html.name).read_text(), "<html><head></head><body>HTML substitute</body></html>")
+        self.assertEqual(self.html.read_text(), "<html><head></head><body>HTML substitute</body></html>")
         self.assertEqual(self.meta.read_text(), "old")
 
     def old_set(self):
@@ -236,7 +237,7 @@ class BuildTest(unittest.TestCase):
         self.assertIn(str(stage), self.error)
         self.assertIn("勿直接覆盖", self.error)
         self.assertEqual((stage / "previous" / self.html.name).read_text(), "H0")
-        self.assertEqual((stage / self.html.name).read_text(), "HTML substitute")
+        self.assertEqual((stage / self.html.name).read_text(), "<html><head></head><body>HTML substitute</body></html>")
         return stage
 
     def test_second_install_failure_restores_original_files(self):
@@ -301,7 +302,7 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(self.html.read_text(), "人工另存")
         stage, = self.out.glob(".report-build-*")
         self.assertIn(str(stage), self.error)
-        self.assertEqual((stage / self.html.name).read_text(), "HTML substitute")
+        self.assertEqual((stage / self.html.name).read_text(), "<html><head></head><body>HTML substitute</body></html>")
 
     def test_no_hard_links_leaves_originals_in_place(self):
         original = self.old_set()
@@ -363,7 +364,7 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(self.html.read_text(), "人工另存")
         stage, = self.out.glob(".report-build-*")
         self.assertIn(str(stage), self.error)
-        self.assertEqual((stage / self.html.name).read_text(), "HTML substitute")
+        self.assertEqual((stage / self.html.name).read_text(), "<html><head></head><body>HTML substitute</body></html>")
 
     def test_edit_after_install_prevents_success(self):
         self.old_set()
