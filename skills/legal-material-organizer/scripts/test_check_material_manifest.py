@@ -46,6 +46,16 @@ class MaterialManifestCheckerTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PROCESSING-CLOSURE", payload["passed_constraint_ids"])
 
+    def test_legacy_output_without_confirmed_origin_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manifest.json"
+            data = json.loads((ASSETS / "stability-manifest-processing-complete.json").read_text(encoding="utf-8"))
+            del data["variants"][1]["extra_json"]
+            path.write_text(json.dumps(data), encoding="utf-8")
+            result = subprocess.run(["python3", "-sB", str(CHECKER), "--input", str(path)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+            self.assertIn("PROCESSING-CLOSURE", json.loads(result.stdout.strip().splitlines()[-1])["failed_constraint_ids"])
+
     def test_completed_candidate_without_writeback_isolated(self) -> None:
         result, payload = self.run_checker("stability-manifest-processing-without-writeback.json")
         self.assertEqual(result.returncode, 3)
