@@ -2,7 +2,7 @@
 name: local-asr
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.3.5"
+version: "2.3.6"
 license: MIT
 description: 使用本地 ASR 服务将音频或视频文件转录为带时间戳和说话人的 Markdown，Apple Silicon 默认使用 MOSS-MLX，保留 FunASR 原生及 ONNX 管线供显式选择；支持认领式声纹注册，本人声纹注册后自动识别标注。支持 mp4、mov、mp3、wav、m4a 等格式；用于会议记录、电话录音、视频字幕和播客转录。
 ---
@@ -192,7 +192,7 @@ cd <skill目录> && export PATH="$PWD/venv/bin:/opt/homebrew/bin:/usr/bin:/bin:/
 
 `speaker_states` 为每位说话人给出完整状态，按状态决定下一步动作：
 - `matched`：已命中注册声纹（`name` 为注册名），无需询问；
-- `unknown`：有声纹向量但未达阈值，**可认领注册**——按下述流程询问用户；
+- `unknown`：声纹未达匹配阈值，按下述流程询问用户。仅当 `speaker_embeddings` 中**同一标签**有非空向量数组时才提示认领，缺失或为空时仅可按用户说明在本稿标注；
 - `insufficient_audio`：总发言不足 3 秒，无声纹向量，**只能根据用户说明在 Markdown 中为本稿标注，不能注册**；
 - `extraction_failed`：声纹提取/识别失败，本次无法识别或认领，可提示用户重试；
 - `disabled`：说话人声纹识别未启用（fast/显式关闭/CAM++ 不可用），跳过认领流程。
@@ -206,7 +206,7 @@ cd <skill目录> && export PATH="$PWD/venv/bin:/opt/homebrew/bin:/usr/bin:/bin:/
 
 示例呈现："转录完成，共 2 位说话人。**发言人1**（占 35% 发言）：自述是房东，询问拖欠房租的起诉流程，多次被对方称为'张女士'。**发言人2**（占 65% 发言）：以律师口吻分析证据和诉讼策略，开头说'诶，张女士'。请问这两位分别是谁？"
 
-用户回答"是我"、"客户张三"或"不用标"后，对命名的说话人执行认领注册：
+仅对满足上述认领条件、已确认身份且用户明确同意长期注册的说话人执行认领。涉及客户或第三方时须先取得其单独同意。
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/speaker/register \
@@ -280,8 +280,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PAT
 Agent：
   1. 检查/启动服务
   2. POST /transcribe {"file_path": "xxx.aac"}  ← 一次调用拿到转录+识别结果+提示词
-  3. 按 speaker_states 处理：unknown 说话人询问用户身份 → POST /speaker/register 认领注册
-     （insufficient_audio 只能本稿标注，不能注册）
+  3. 逐标签核对 speaker_states 和 speaker_embeddings，仅对有对应向量的 unknown 在确认身份并取得长期注册同意后认领
   4. 根据转录内容直接生成总结 JSON（speaker_order 逐字用稿件发言标签）
   5. 写 JSON 到临时文件 → python3 summary.py inject 注入
   6. python3 summary.py verify 验证（含发言人覆盖）→ 失败则重试步骤 4-5

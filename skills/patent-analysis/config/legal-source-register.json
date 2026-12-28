@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "skill_name": "patent-analysis",
-  "skill_version": "2.2.0",
+  "skill_version": "2.2.1",
   "jurisdiction": "中国",
   "baseline_id": "cn-patent-law-2026-08-01",
   "verified_on": "2026-08-01",

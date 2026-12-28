@@ -1,7 +1,7 @@
 ---
 name: subtree-publish
 author: 杨卫薪律师（微信 ywxlaw）
-version: "1.7.1"
+version: "1.7.2"
 license: MIT
 description: 将 monorepo 中的子目录通过 git subtree 推送到独立 GitHub 仓库。支持注册清单、变更自动检测、增量推送。本技能应在用户提交涉及已注册子项目的变更后，或手动请求推送到独立仓库时使用。不要用于初次创建 monorepo 或管理 git submodule。
 ---
@@ -16,6 +16,7 @@ description: 将 monorepo 中的子目录通过 git subtree 推送到独立 GitH
 
 - 当前工作目录是 monorepo 根目录
 - 子目录位于 `<prefix>/<name>/`
+- 在本技能的 `config/subtree-skills.json` 中明确 `org` 并登记目标。推送与发布共用这份清单，缺失、格式错误、名称重复或找不到目标时停止，不向上级目录查找替代清单。
 - 已安装上述依赖（git subtree、gh、jq）
 
 ## 依赖
@@ -91,29 +92,19 @@ README.md 是独立 GitHub 仓库的人类展示页，不是 skill runtime 文�
 5. 许可证、作者、关联项目是否与当前 skill 元数据一致？
 6. 是否删除了模板占位符、内部维护口吻和过长目录树？
 
-**Step 3: 创建独立 GitHub 仓库**（如果需要首次设置）
+**Step 3: 登记发布目标**
+
+将子项目加入清单的 `skills` 数组。核对 `org`、`name`、`repo` 和 `remote` 后预览目标。
 
 ```bash
-gh repo create <org>/<repo-name> --public --description "<描述>"
+bash scripts/subtree-push.sh <name> --dry-run
 ```
 
-**Step 4: 添加 remote**
+**Step 4: 首次推送**
 
-```bash
-git remote add <name>-standalone https://github.com/<org>/<repo-name>.git
-```
+仅在已获创建公开仓库和推送授权、且确需新建仓库时运行 `bash scripts/subtree-push.sh <name> --setup`。已有仓库时先配置并核实对应 remote，再按下节手动推送。
 
-**Step 5: 首次推送**
-
-```bash
-git subtree push --prefix=<prefix>/<name> <name>-standalone main
-```
-
-**Step 6: 注册到清单**
-
-将子项目信息加入 `config/subtree-skills.json`，并更新上面的清单表格。
-
-**Step 7: 创建首个 Release**
+**Step 5: 创建首个 Release**
 
 首次推送后，运行脚本创建 GitHub Release：
 
@@ -124,15 +115,15 @@ bash scripts/create-release.sh <name>
 ### 3. 手动推送单个子项目
 
 ```bash
-bash scripts/subtree-push.sh <name> [--setup] [--dry-run]
+bash scripts/subtree-push.sh <name> [--setup|--dry-run]
 ```
 
 - `--setup`: 同时创建 GitHub 仓库和添加 remote
-- `--dry-run`: 只显示将要执行的操作，不实际推送
+- `--dry-run`: 仅预览清单目标，不核验本地 remote，也不连接远端
 
 ## Remote 命名规则
 
-独立仓库的 remote 名称统一为 `<name>-standalone`。
+默认 remote 名为 `<name>-standalone`，可在清单中指定。手动和自动推送前均要求该 remote 只有一个推送地址，且指向清单中的 GitHub 组织和仓库。支持 github.com 的 HTTPS、SSH 和 `git@github.com:` 形式。缺失、无法核对或不匹配时停止，先核对映射再重试。
 
 ## Release 创建规则
 
@@ -141,9 +132,9 @@ bash scripts/subtree-push.sh <name> [--setup] [--dry-run]
 ### 触发条件
 
 1. 读取 `<prefix>/<name>/SKILL.md` 中的 `version` 字段，获取当前版本号
-2. 通过 `gh release list --repo <org>/<repo-name> --limit 1` 检查最新 Release 的 tag
-3. 如果当前版本号对应的 `v<version>` tag 尚不存在，则创建 Release
-4. 如果已存在相同版本的 Release，跳过
+2. 正式发布前查询该仓库最近 100 个 Release 的标签，查询失败时停止
+3. 若列表已有 `v<version>`，跳过创建。发布较早版本时另核列表外的同版本记录
+4. 确认目标和版本无误后按授权发布。`--dry-run` 仅预览，不查询远端或确认版本可用
 
 ### 执行步骤
 
@@ -200,14 +191,17 @@ bash scripts/create-release.sh <name> [--dry-run]
 
 字段说明：
 
-- `prefix`: 子目录前缀（相对于 monorepo 根目录）
-- `org`: GitHub 组织/用户名
-- `skills`: 子项目数组
-  - `name`: 子目录名称（必填）
-  - `repo`: 独立仓库名（可选，默认为 `<name>.skill`）
+- `prefix`: 子目录前缀（相对于 monorepo 根目录，省略时为 `skills`）
+- `org`: GitHub 组织或用户名（必填）
+- `skills`: 子项目数组（必填）
+  - `name`: 子目录名称（必填且唯一）
+  - `repo`: 独立仓库名（省略时默认为 `<name>.skill`，显式空值无效）
+  - `remote`: 本地 remote 名（省略时默认为 `<name>-standalone`）
   - `version`: 当前 SKILL.md 中的版本号（可选，用于核查是否需要发布新 Release）
   - `last_release`: 最新已发布的 Release tag（可选，如 `v1.0.0`）
   - `last_updated`: 最近一次 subtree push 或 Release 更新时间（可选，格式 `YYYY-MM-DDTHH:MM:SS`）
+
+`name`、`repo`、`remote` 和 `prefix` 中的各级目录仅支持英文字母、数字、点、下划线和连字符，不能以连字符开头，也不能为 `.` 或 `..`。
 
 ### config/readme-profile.json（可选）
 
