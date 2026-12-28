@@ -352,9 +352,9 @@
 <td>专业·案件管理</td>
 <td style="word-break:break-word">案件进度与状态台账管理：案件 case.yaml 的唯一写入引擎（新增/推进/确认完成任务、登记期限、更新案件阶段、校验、存量迁移）</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.11.0</td>
+<td style="text-align:center">v0.11.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-progress-0.9.0.zip">已发布 v0.9.0</a></td>
-<td>源码 v0.11.0 待发布</td>
+<td>源码 v0.11.2 待发布</td>
 </tr>
 <tr>
 <td><a href="skills/elements-complaint-generator/"><strong>elements-complaint-generator</strong></a></td>
@@ -441,9 +441,9 @@
 <td>工具·会议</td>
 <td style="word-break:break-word">基于钉钉官方 dws CLI 封装 AI 听记（妙记）只读能力：列表/摘要/语音转写原文/关键词/待办/音频地址；本地归档与增量同步（archive 按 YYMMDD_标题 命名，index.json 记录同步状态）；镜像 transcript/summary/todos 到外部文件夹</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.1.1</td>
+<td style="text-align:center">v1.1.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/dingtalk-minutes-1.1.1.zip">已发布 v1.1.1</a></td>
-<td>使用需自行安装 dws CLI、开启组织 CLI 访问开关并扫码授权；所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>；SKILL.md 声明 v1.1.0，CHANGELOG 为 v1.1.1；源码版本声明待统一</td></tr>
+<td>源码 v1.1.2 待发布。使用需自行安装 dws CLI、开启组织 CLI 访问开关并扫码授权。所属套件为<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>。</td></tr>
 </tbody>
 </table>
 
@@ -756,11 +756,11 @@
 <tr>
 <td><a href="skills/agent-email/"><strong>agent-email</strong></a></td>
 <td>工具·邮件</td>
-<td style="word-break:break-word">Agent 专用邮箱服务，通过邮件接收指令、发送结果、与其他 Agent 或人类通信。支持邮件收发、搜索、附件处理，目前支持网易 ClawEmail</td>
+<td style="word-break:break-word">Agent 专用邮箱服务，支持网易 ClawEmail 和腾讯 Agent Mail。两种后端的邮件、附件和文件夹操作范围见技能说明。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.4.1</td>
+<td style="text-align:center">v0.4.2</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/agent-email-0.4.1.zip">已发布 v0.4.1</a></td>
-<td>所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a></td>
+<td>源码 v0.4.2 待发布。所属套件为<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a>。</td>
 </tr>
 <tr>
 <td><a href="skills/project-init/"><strong>project-init</strong></a></td>

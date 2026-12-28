@@ -382,14 +382,64 @@ claw_create()    { _claw_cli clawemail create "$@"; }
 # 首次配置 — 网易 ClawEmail（API Key 模式）
 # 用法: claw_init "t1/xxxxxxxxxx" ["显示名称"]
 # ════════════════════════════════════════════════════════════════
+
+# 配置保护：已有配置一律不覆盖
+
+# 目标是否已被占用。普通文件、目录、符号链接（含失效链接）都算“已存在”。
+_mail_env_taken() {
+  [[ -e "$1" || -L "$1" ]]
+}
+
+# 已有配置 → 拒绝覆盖（保留现有服务商、自定义字段与联系人）
+_mail_env_refuse_overwrite() {
+  echo "错误: 已存在配置文件 $1，已中止初始化，不会覆盖现有配置。" >&2
+  echo "      现有配置里的服务商、显示名、自定义字段和联系人全部保留。" >&2
+  echo "      如需重新初始化，请先自行确认如何处置该文件；本函数不会替你删除或改写它。" >&2
+  return 1
+}
+
+# 精确目标排他发布：目标已存在（文件、目录、符号链接）即失败，
+# 既不覆盖已有内容，也不会把内容写进同名目录。用 Node 的 fs.linkSync 实现。
+_mail_publish_exclusive() {
+  local src="$1" dst="$2" err="" rc=0
+  err="$(node -e '
+const fs = require("fs");
+try {
+  fs.linkSync(process.argv[1], process.argv[2]);
+} catch (e) {
+  process.stderr.write(String(e.code || e.message));
+  process.exit(1);
+}
+' "$src" "$dst" 2>&1)" || rc=$?
+  if [[ $rc -ne 0 ]]; then
+    echo "排他发布失败（${err:-未知错误}）；本 skill 需要 Node 18+" >&2
+    return 1
+  fi
+  return 0
+}
+
 claw_init() {
-  local auth_url="$1"
+  local auth_url="${1:-}"
+  local display_name_arg="${2:-}"
+  local env_path="${SCRIPT_DIR}/.env"
+
+  if [[ -z "$auth_url" ]]; then
+    echo "用法: claw_init \"t1/认证URL\" [\"显示名称\"]" >&2
+    return 1
+  fi
+
+  # 0. 已有配置（含符号链接）→ 立即拒绝，绝不覆盖。
+  #    检查放在任何授权动作之前，避免“已配置却先改了平台侧 Profile”。
+  if _mail_env_taken "${env_path}"; then
+    _mail_env_refuse_overwrite "${env_path}"
+    return 1
+  fi
 
   # 1. 解析认证 URL 获取凭证
   echo "→ 解析认证 URL..."
-  local creds
-  creds=$(curl -sL "https://u.163.com/${auth_url}")
-  if [[ -z "$creds" ]]; then
+  local creds curl_status=0
+  creds=$(curl -sL "https://u.163.com/${auth_url}") || curl_status=$?
+  if [[ $curl_status -ne 0 || -z "$creds" ]]; then
     echo "错误: 认证 URL 无效或已过期（有效期 30 分钟）" >&2
     return 1
   fi
@@ -408,23 +458,36 @@ claw_init() {
 
   # 2. 存储 API Key
   echo "→ 存储 API Key..."
-  _claw_cli auth apikey set "$apikey"
+  if ! _claw_cli auth apikey set "$apikey"; then
+    echo "错误: API Key 存储失败，已中止初始化（未写入配置）。" >&2
+    return 1
+  fi
 
   # 3. 创建默认 Profile
   echo "→ 配置 Profile..."
-  _claw_cli auth login --user "${name}@claw.163.com" --auth-method password --password "$apikey"
+  if ! _claw_cli auth login --user "${name}@claw.163.com" --auth-method password --password "$apikey"; then
+    echo "错误: Profile 创建失败，已中止初始化（未写入配置）。" >&2
+    return 1
+  fi
 
   # 4. 验证
   echo "→ 验证连通..."
-  _claw_cli folder list
+  if ! _claw_cli folder list; then
+    echo "错误: 连通性验证失败，已中止初始化（未写入配置）。" >&2
+    return 1
+  fi
 
-  echo ""
-  echo "✅ 配置完成！邮箱: ${name}@claw.163.com"
-
-  # 5. 写入 .env 备份配置（保留已有的 MAIL_PROVIDER 等字段）
-  local display_name="${2:-${name}}"
+  # 5. 写入 .env 备份配置（排他发布完整文件，绝不替换已存在的目标）
+  local display_name="${display_name_arg:-${name}}"
   printf -v display_name_q '%q' "$display_name"
-  cat > "${SCRIPT_DIR}/.env" <<EOF
+  local env_tmp
+  env_tmp="$(mktemp "${env_path}.tmp.XXXXXX" 2>/dev/null)" || env_tmp=""
+  if [[ -z "$env_tmp" ]]; then
+    echo "错误: 无法在 ${SCRIPT_DIR} 创建临时配置文件，已中止（未写入配置）。" >&2
+    return 1
+  fi
+
+  if ! cat > "$env_tmp" <<EOF
 # Agent Email 环境配置
 # 默认后端（claw | agently）
 MAIL_PROVIDER=claw
@@ -442,7 +505,27 @@ SENT_FID=3
 
 # ── 常用联系人（按需补充）──
 EOF
-  echo "  配置已写入 ${SCRIPT_DIR}/.env"
+  then
+    rm -f "$env_tmp"
+    echo "错误: 写入临时配置失败，已中止（未写入配置）。" >&2
+    return 1
+  fi
+
+  # 排他发布：目标已存在（含并发新建、目录、符号链接）即失败，绝不替换已有内容
+  if ! _mail_publish_exclusive "$env_tmp" "$env_path"; then
+    rm -f "$env_tmp"
+    if _mail_env_taken "$env_path"; then
+      echo "错误: ${env_path} 在初始化过程中已被创建（并发写入），已放弃发布，未覆盖该文件。" >&2
+    else
+      echo "错误: 无法创建配置文件 ${env_path}，未写入配置。" >&2
+    fi
+    return 1
+  fi
+  rm -f "$env_tmp"
+
+  echo "  配置已写入 ${env_path}"
+  echo ""
+  echo "✅ 配置完成！邮箱: ${name}@claw.163.com"
   echo "  发送邮件: mail_send --to 'xxx@example.com' --subject '主题' --body '内容'"
   echo "  查看收件箱: mail_list --fid 1   （或 MAIL_PROVIDER=agently mail_list --dir inbox）"
 }
