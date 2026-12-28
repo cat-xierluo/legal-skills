@@ -86,6 +86,31 @@ class InventoryTests(unittest.TestCase):
         self.assertIn("转换为可读文本", self.markdown)
         self.assertEqual(self.scan(), summary)
 
+    def test_repeated_scan_ignores_own_outputs_but_keeps_nearby_sources(self):
+        self.output = self.source / "results"
+        self.output.mkdir()
+        (self.output / "notes.md").write_text("# 正文", encoding="utf-8")
+        (self.output / "other.csv").write_text("素材", encoding="utf-8")
+        (self.source / "article_inventory.md").write_text("# 用户文章", encoding="utf-8")
+        first = self.scan()
+        second = self.scan()
+        self.assertEqual(first, second)
+        self.assertEqual((second["source_count"], second["unindexed_count"]), (2, 1))
+        self.assertEqual({r["relative_path"] for r in self.records}, {"results/notes.md", "article_inventory.md"})
+        old = self.source / "old-results"
+        old.mkdir()
+        for name in ("article_inventory.csv", "article_inventory.jsonl", "article_inventory.md"):
+            (old / name).write_bytes((self.output / name).read_bytes())
+        self.assertEqual(self.scan(), second)
+
+    def test_empty_historical_jsonl_with_companion_is_excluded(self):
+        old = self.source / "old-results"
+        old.mkdir()
+        (old / "article_inventory.jsonl").touch()
+        (old / "article_inventory.md").write_text("# 素材清单\n", encoding="utf-8")
+        summary = self.scan()
+        self.assertEqual((summary["source_count"], summary["unindexed_count"]), (0, 0))
+
     def test_empty_directory_has_no_unindexed_sources(self):
         summary = self.scan()
         self.assertEqual(summary["source_count"], 0)

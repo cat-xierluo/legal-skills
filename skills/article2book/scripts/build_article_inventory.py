@@ -149,13 +149,34 @@ def make_preprocess_preview(path: Path) -> str:
     return "需先转换为可读文本后再纳入通读判断。"
 
 
+def is_inventory_artifact(path: Path) -> bool:
+    """历史清单按固定文件名和内容特征识别，避免屏蔽同目录其他素材。"""
+    if path.name not in {"article_inventory.csv", "article_inventory.jsonl", "article_inventory.md"}:
+        return False
+    try:
+        with path.open(encoding="utf-8") as handle:
+            first = handle.readline().strip()
+        if path.suffix == ".md":
+            return first == "# 素材清单"
+        if path.suffix == ".csv":
+            return first.startswith("id,relative_path,title,source_type,processing_status,")
+        if not first:
+            return any(is_inventory_artifact(path.with_suffix(ext)) for ext in (".csv", ".md"))
+        row = json.loads(first)
+        return isinstance(row, dict) and {"id", "relative_path", "source_type", "processing_status", "preview"} <= row.keys()
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return False
+
+
 def collect_records(
-    source_dir: Path, *, unindexed: Counter[str] | None = None
+    source_dir: Path, *, unindexed: Counter[str] | None = None, output_dir: Path | None = None
 ) -> list[dict[str, object]]:
     records: list[dict[str, object]] = []
     candidate_files = []
     for path in source_dir.rglob("*"):
         if should_skip(path.relative_to(source_dir)) or not path.is_file():
+            continue
+        if (output_dir is not None and path.parent.resolve() == output_dir and path.name in {"article_inventory.csv", "article_inventory.jsonl", "article_inventory.md"}) or is_inventory_artifact(path):
             continue
         suffix = path.suffix.lower()
         if suffix in ALLOWED_EXTENSIONS:
@@ -268,7 +289,7 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     unindexed = Counter()
-    records = collect_records(source_dir, unindexed=unindexed)
+    records = collect_records(source_dir, unindexed=unindexed, output_dir=output_dir)
     by_extension = dict(sorted(unindexed.items()))
 
     write_csv(output_dir / "article_inventory.csv", records)
