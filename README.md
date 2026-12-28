@@ -649,8 +649,8 @@
 <td>工具·内容成稿</td>
 <td style="word-break:break-word">先交可审阅母版与主张台账，律师人工复核后再派生小红书、朋友圈、公众号或海报文案，并执行五项机械校验。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.3.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-draft-0.3.1.zip">已发布 v0.3.1</a></td>
+<td style="text-align:center">v0.3.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-draft-0.3.1.zip">已发布 v0.3.1</a><br>源码 v0.3.3 待发布</td>
 <td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
