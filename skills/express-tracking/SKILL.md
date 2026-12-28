@@ -2,7 +2,7 @@
 name: express-tracking
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.2.1"
+version: "0.2.2"
 license: CC-BY-NC
 description: |
   快递邮寄跟踪与证据留痕。当用户说"查快递""查物流""EMS 到哪了""顺丰单号""邮寄凭证"
@@ -83,9 +83,9 @@ node scripts/cdp_ems.js pdf 1234567890123 <路径.pdf> # 水印注入 + printToP
 
 ### 3. PDF 留痕（水印 + printToPDF）
 
-轨迹页完全加载后，`page.evaluate` 注入页眉水印（fixed 顶栏）：
-左=当前时间 `YYYY-MM-DD HH:MM:SS`，右=页面 URL；再经 `page.cdp("Page.printToPDF", …)`
-导出 A4 PDF（关键参数见 references/query-flows.md §3）。
+EMS 先打开单票详情并展开全部轨迹，再执行 `cdp_ems.js pdf`。脚本只接受可见结果区中与参数完全一致的单号（10 至 20 位数字，或两字母、九数字、两字母）及带日期时间的物流事件。验证、未展开、混单、空结果或无法确认详情结构时停止，核对后重试。搜索框和单号标签不能代替轨迹。
+
+脚本核对后注入时间、单号与页面 URL 水印，打印前后复核结果区。轨迹变化时不保存，成功或失败均尝试清除本次水印。若提示已有留痕，先核对页面归属。只有导出成功且人工对照内容后才进入回写步骤。
 
 命名：`YYMMDD <承运商>轨迹 <单号>.pdf`，落 08 目录。
 

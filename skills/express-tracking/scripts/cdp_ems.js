@@ -174,27 +174,18 @@ if (cmd === "status") {
 } else if (cmd === "pdf") {
   const [num, outPath] = rest;
   if (!num || !outPath) { console.error("用法: pdf <单号> <输出路径>"); process.exit(1); }
-  const ts = new Date().toLocaleString("sv-SE").replace("T", " ");
-  const url = await evalJS(cdp, "location.href");
-  await evalJS(cdp, `(() => {
-    const d = document.createElement('div');
-    d.id = '__track_wm__';
-    d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;' +
-      'background:rgba(0,0,0,0.78);color:#fff;padding:6px 16px;font-size:12px;' +
-      'display:flex;justify-content:space-between;pointer-events:none;';
-    d.innerHTML = '<span>查询时间 ${ts}｜邮件号 ${num}</span>' +
-      '<span style="opacity:.7;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${url}</span>';
-    document.body.appendChild(d);
-  })()`);
-  await new Promise(r => setTimeout(r, 400));
-  const pdf = await cdp.send("Page.printToPDF", {
-    printBackground: true, paperWidth: 8.27, paperHeight: 11.69,
-    marginTop: 0.5, marginBottom: 0.3, marginLeft: 0.3, marginRight: 0.3,
-  });
-  const { writeFileSync } = await import("node:fs");
-  writeFileSync(outPath, Buffer.from(pdf.data, "base64"));
-  await evalJS(cdp, `document.getElementById('__track_wm__')?.remove()`);
-  console.log(`PDF_WRITTEN ${outPath} (${Math.round(pdf.data.length * 3/4 / 1024)} KB)`);
+  try {
+    const { exportEms } = await import("./export_ems.mjs");
+    const { writeFileSync } = await import("node:fs");
+    await exportEms(num, expr => evalJS(cdp, expr), options => cdp.send("Page.printToPDF", options),
+      data => {
+        writeFileSync(outPath, Buffer.from(data, "base64"));
+        console.log("PDF_WRITTEN " + outPath + " (" + Math.round(data.length * 3 / 4 / 1024) + " KB)");
+      });
+  } catch (error) {
+    console.error("导出失败，请核对当前单号、完整轨迹和输出路径后重试：", error.message);
+    process.exitCode = 1;
+  }
 } else {
   console.error("用法: cdp_ems.js status|query|pdf|text");
   process.exit(1);
