@@ -925,8 +925,8 @@
 <td>工具·环境体检</td>
 <td style="word-break:break-word">本机开发环境与全局包的体检、账本与安装纪律：覆盖 npm/npx、nvm、pip/pipx、uv、brew、bun 等包管理器与 PATH、Python 解释器版图、LaunchAgents、cron、shell rc 漂移对照，支持 snapshot 漂移基线</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.4.0</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/env-doctor-0.4.0.zip">已发布 v0.4.0</a></td>
+<td style="text-align:center">v0.4.1</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/env-doctor-0.4.0.zip">已发布 v0.4.0</a><br>源码 v0.4.1 待发布</td>
 <td></td>
 </tr>
 </tbody>
