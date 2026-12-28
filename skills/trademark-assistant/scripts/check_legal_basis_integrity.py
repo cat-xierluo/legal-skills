@@ -17,10 +17,14 @@
 """
 
 import argparse
+from collections import Counter
+import json
+import posixpath
 import re
 import statistics
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 parser = argparse.ArgumentParser(description="检查商标助手法源数据的结构和关键迁移不变量")
 parser.add_argument(
@@ -221,22 +225,145 @@ if guide_idx.exists():
 else:
     flag(SEVERE, "审查指南索引文件缺失")
 
-# 转换后的指南和法规材料可能保留本地图片链接，但压缩包未携带对应资产。
+
+# 图片只核对 Markdown 中的引用路径，不打开目标。基线随检查器维护，不从候选导入。
+IMAGE_START = re.compile(r"!\[[^]]*\]\(\s*")
+ANGLE_TARGET = re.compile(r"<[^<>\n]*>")
+BARE_BOUNDARY = re.compile(r"""[()\n]|\s(?=["'(])""")
+IMAGE_END = re.compile(
+    r"""(?:\s+(?:
+          "(?:\\.|[^"\\])*"
+        | '(?:\\.|[^'\\])*'
+        | \((?:\\.|[^()\\])*\)
+    ))?\s*\)""",
+    re.VERBOSE | re.DOTALL,
+)
+
+
+def image_target_end(text, offset):
+    if text.startswith("<", offset):
+        target = ANGLE_TARGET.match(text, offset)
+        return target.end() if target else None
+
+    # 普通文件名可含 ![ 和成对圆括号。内层右括号不能结束整条引用。
+    depth = 0
+    for mark in BARE_BOUNDARY.finditer(text, offset):
+        if mark[0] == "(":
+            depth += 1
+        elif mark[0] == ")" and depth:
+            depth -= 1
+        else:
+            if depth:
+                return None
+            stop = mark.start()
+            # 兼容含空格的旧路径，但不把后续完整引用和正文拼成一个路径。
+            if IMAGE_START.search(text, offset, stop) and len(text[offset:stop].split(None, 1)) > 1:
+                return None
+            return stop
+    return None
+
+
+def image_targets(text):
+    # 标题可以折行，但不能跨空行。完整标题中的引用示例不另计。
+    for paragraph in re.split(r"\n[ \t]*\n", text):
+        pos = 0
+        while start := IMAGE_START.search(paragraph, pos):
+            stop = image_target_end(paragraph, start.end())
+            end = IMAGE_END.match(paragraph, stop) if stop is not None else None
+            if end:
+                yield paragraph[start.end():stop]
+                pos = end.end()
+            else:
+                # 未闭合时只跳过开头，让后续引用仍能单独匹配。
+                yield None
+                pos = start.end()
+
+
+def local_target(raw):
+    link = raw.strip()
+    if link.startswith("<") and link.endswith(">"):
+        link = link[1:-1]
+    if re.match(r"^(?:[a-z][a-z0-9+.-]*:|//)", link, re.I):
+        return None
+    path = unquote(re.split(r"[?#]", link, 1)[0]).replace("\\", "/")
+    return posixpath.normpath(path) if path else None
+
+
+def reachable(doc, target):
+    # 不沿绝对路径、越界路径或符号链接探测候选之外的文件。
+    relative = posixpath.normpath(posixpath.join(doc.parent.relative_to(SKILL_DIR).as_posix(), target))
+    if relative.startswith(("/", "../")) or relative == ".." or "\x00" in relative:
+        return False
+    path = SKILL_DIR
+    for part in relative.split("/"):
+        path = path / part
+        if path.is_symlink():
+            return False
+    return path.is_file()
+
+
+def read_baseline():
+    path = Path(__file__).resolve().parents[1] / "references" / "known-missing-images.json"
+    entries = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(entries, dict) or not entries:
+        raise ValueError("缺少文档清单")
+    baseline = Counter()
+    for doc, targets in entries.items():
+        if not doc.endswith(".md") or not isinstance(targets, dict) or not targets:
+            raise ValueError("文档或目标清单无效")
+        for target, count in targets.items():
+            if not target or posixpath.normpath(target) != target or type(count) is not int or count < 1:
+                raise ValueError("目标路径或引用次数无效")
+            baseline[doc, target] = count
+    return baseline
+
+
+def report_changes(label, changes, watch=False):
+    if not changes:
+        return
+    summary = f"{label}: {sum(changes.values())} 处 / {len({doc for doc, _ in changes})} 份文件"
+    lines = [f"  {doc} → {target} × {count}" for (doc, target), count in sorted(changes.items())]
+    message = "\n".join([summary, *lines])
+    if watch:
+        flag(WATCH, message)
+    else:
+        print(message)
+
+
 asset_docs = list(guide_files.values()) + list((REF / "laws-regulations").glob("*.md"))
-missing_images = []
+references = Counter()
+unparsed = Counter()
 for doc in asset_docs:
     text = doc.read_text(encoding="utf-8")
-    for target in re.findall(r"!\[[^]]*\]\(([^)]+)\)", text):
-        if "://" in target or target.startswith("data:"):
+    source = doc.relative_to(REF).as_posix()
+    for raw in image_targets(text):
+        if raw is None:
+            unparsed[source] += 1
             continue
-        if not (doc.parent / target).exists():
-            missing_images.append((doc.relative_to(REF), target))
+        target = local_target(raw)
+        if target:
+            references[source, target] += 1
 
-if missing_images:
-    affected = sorted({str(doc) for doc, _ in missing_images})
-    print(f"ℹ 原始材料未附本地图片资产: {len(missing_images)} 个引用 / {len(affected)} 份文件（已知来源限制，不计入问题）")
+for source, count in sorted(unparsed.items()):
+    flag(WATCH, f"{source} 有 {count} 处 Markdown 引用无法确认目标或标题边界，请核对原文")
+
+missing = Counter({
+    (doc, target): count for (doc, target), count in references.items()
+    if not reachable(REF / doc, target)
+})
+try:
+    accepted = read_baseline()
+except (OSError, ValueError) as exc:
+    flag(SEVERE, f"已知缺失引用基线不可用，无法区分新增与恢复: {exc}")
 else:
-    print("✓ 审查指南与法规材料的本地图片引用均可达")
+    known = missing & accepted
+    if known:
+        print(f"ℹ 既有缺失引用: {sum(known.values())} 处 / {len({doc for doc, _ in known})} 份文件（已知来源限制，不计入问题）")
+    report_changes("新增缺失引用", missing - accepted, watch=True)
+    report_changes("已恢复引用（路径可达）", (accepted & references) - missing)
+    report_changes("基线引用减少或文档未扫描（不代表资产恢复）", accepted - references)
+    if references and not missing and not unparsed:
+        print("✓ 审查指南与法规材料的本地图片引用均可达")
 
 
 # ==================== 总结 ====================

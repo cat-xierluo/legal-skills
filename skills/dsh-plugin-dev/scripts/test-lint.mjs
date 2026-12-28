@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const SCRIPT = fileURLToPath(new URL('./lint.mjs', import.meta.url))
+const LINT_SOURCE = fileURLToPath(new URL('./lint.mjs', import.meta.url))
 const FAKE_VERSION = '9.8.7-test.1'
 
 let passed = 0
@@ -184,14 +184,14 @@ function buildInvalidPlugin(root) {
 // ── 运行 lint 并解析 --json ─────────────────────────────────────────────────
 function runLint(target, harnessRoot, viaEnv = false, options = []) {
   const args = [SCRIPT, target]
-  if (!viaEnv) args.push('--harness-root', harnessRoot)
+  if (!viaEnv && harnessRoot !== undefined) args.push('--harness-root', harnessRoot)
   args.push('--json', ...options)
-  const env = viaEnv ? { ...process.env, DSH_HARNESS_ROOT: harnessRoot } : { ...process.env }
+  const env = { HOME: workspace, PATH: process.env.PATH, DSH_HARNESS_ROOT: viaEnv ? harnessRoot : '' }
   const res = spawnSync(process.execPath, args, { env, encoding: 'utf8' })
   const marker = '__DSH_LINT_JSON__'
   const line = (res.stdout ?? '').split('\n').find(l => l.startsWith(marker))
   assert.ok(line !== undefined, `lint 输出缺少 ${marker} 行；stderr: ${res.stderr}`)
-  return { report: JSON.parse(line.slice(marker.length)), exitStatus: res.status }
+  return { report: JSON.parse(line.slice(marker.length)), exitStatus: res.status, stdout: res.stdout }
 }
 
 function findingsOf(report, level) {
@@ -210,7 +210,10 @@ function assertHasFinding(report, level, substring) {
 
 // ── 执行 ────────────────────────────────────────────────────────────────────
 const workspace = mkdtempSync(path.join(tmpdir(), 'dsh-plugin-lint-test-'))
+// 在临时 Skill 下运行同一份源码，配置回退只能看到合成声明。
+const SCRIPT = path.join(workspace, 'scripts', 'lint.mjs')
 try {
+  write(SCRIPT, readFileSync(LINT_SOURCE))
   const harnessRoot = path.join(workspace, 'harness')
   const gitOk = buildFakeHarness(harnessRoot)
   const validDir = path.join(workspace, 'plugin-valid')
@@ -318,7 +321,8 @@ try {
   }
 
   // F01 事实源缺失降级：无 harness 时同一有效基线不得误报 FAIL（此前 3 FAIL）
-  const degraded = runLint(cloneValid('f01-no-harness'), '/nonexistent-harness', true)
+  const missing = path.join(workspace, 'missing')
+  const degraded = runLint(cloneValid('f01-no-harness'), missing, true)
   ok('F01 无 harness: 0 FAIL（此前误报 3 FAIL）', () => {
     assert.equal(degraded.report.fails, 0, JSON.stringify(findingsOf(degraded.report, 'FAIL')))
   })
@@ -331,7 +335,7 @@ try {
   // F01 事实无关 FAIL 在降级模式下保留：external 自引用仍抓
   const degradedSelf = runLint(cloneValid('f01-self-external', (root) => {
     mutatePkg(root, (p) => { p.dsh.client.external = ['@test/valid-plugin'] })
-  }), '/nonexistent-harness', true)
+  }), missing, true)
   ok('F01 降级不吞事实无关 FAIL: external 自引用仍抓', () => {
     assertHasFinding(degradedSelf.report, 'FAIL', 'dsh.client.external 声明了自身包名')
   })
@@ -492,7 +496,7 @@ try {
   const brokenManifest = cloneValid('dpd03-broken-manifest', (root) => {
     write(path.join(root, 'package.json'), '{oops')
   })
-  const brokenRun = rawRun([brokenManifest, '--json'])
+  const brokenRun = rawRun([brokenManifest, '--harness-root', harnessRoot, '--json'])
   ok('DPD-03 损坏清单：退出 1 且恰有一条 JSON', () => {
     assert.equal(brokenRun.status, 1)
     assert.equal(jsonLines(brokenRun.stdout).length, 1)
@@ -691,6 +695,71 @@ try {
   ok('F06 alwaysBundle 与 external 同名 → 方向冲突 FAIL', () => {
     assertHasFinding(f06b.report, 'FAIL', '方向冲突')
   })
+
+  // DPD-16 版本基线与源码根分别溯源。另一个检出的声明不能污染参数或环境指定的根。
+  const otherRoot = path.join(workspace, 'other')
+  write(path.join(otherRoot, 'package.json'), JSON.stringify({ version: '1.0.0' }))
+  write(path.join(workspace, 'config', 'harness-path.local.yaml'),
+    `harness_root: "${otherRoot}"\nharness_baseline: "1.0.0"\n`)
+  const matched = runLint(validDir, harnessRoot, false, ['--harness-baseline', FAKE_VERSION])
+  ok('DPD-16 指定版本匹配，终端与 JSON 一致', () => {
+    assert.equal(matched.exitStatus, 0)
+    assert.equal(matched.report.warns, 0)
+    assert.equal(matched.report.harness.baselineSource, '--harness-baseline')
+    assert.equal(matched.report.harness.baseline, FAKE_VERSION)
+    assert.equal(matched.report.harness.baselineComparison, 'MATCH')
+    assert.match(matched.stdout, /\[PASS\].*基线版本.*一致/)
+  })
+  const mismatch = runLint(validDir, harnessRoot, true, ['--harness-baseline=1.0.0'])
+  ok('DPD-16 环境指定根与显式基线不符，仅告警', () => {
+    assert.equal(mismatch.exitStatus, 0)
+    assert.equal(mismatch.report.harness.baselineComparison, 'MISMATCH')
+    assertHasFinding(mismatch.report, 'WARN', '基线版本 1.0.0')
+  })
+  for (const viaEnv of [false, true]) {
+    const absent = runLint(validDir, harnessRoot, viaEnv)
+    ok(`DPD-16 ${viaEnv ? '环境' : '参数'}根不继承其他检出的基线`, () => {
+      assert.equal(absent.report.harness.baselineSource, null)
+      assert.equal(absent.report.harness.baseline, null)
+      assert.equal(absent.report.harness.baselineComparison, 'NOT_COMPARED')
+      assert.match(absent.stdout, /未比较/)
+      assert.equal(absent.report.warns, 0)
+    })
+  }
+  const local = runLint(validDir)
+  ok('DPD-16 声明中的根使用配套基线，允许显式覆盖', () => {
+    assert.equal(local.report.harness.baselineSource, 'harness_baseline')
+    assert.equal(local.report.harness.baselineComparison, 'MATCH')
+    const override = runLint(validDir, undefined, false, ['--harness-baseline', FAKE_VERSION])
+    assert.equal(override.report.harness.baselineSource, '--harness-baseline')
+    assert.equal(override.report.harness.baselineComparison, 'MISMATCH')
+  })
+  for (const available of [false, true]) {
+    if (available) {
+      write(path.join(missing, 'package.json'), '{"version":" "}')
+      write(path.join(missing, 'apps', 'cli', 'lib', 'bin.js'), 'console.log("")')
+    }
+    const unknown = runLint(validDir, missing, false, ['--harness-baseline', FAKE_VERSION])
+    ok(`DPD-16 ${available ? '版本为空' : '根不存在'}时保留未验证`, () => {
+      assert.equal(unknown.report.harness.baselineComparison, 'NOT_VERIFIED')
+      assertHasFinding(unknown.report, 'NOT_VERIFIED', '基线版本')
+      assertNoFinding(unknown.report, 'WARN', '基线版本')
+    })
+  }
+  write(path.join(harnessRoot, 'package.json'), JSON.stringify({ version: '1.0.0' }))
+  const drift = runLint(validDir, harnessRoot, false, ['--harness-baseline', FAKE_VERSION])
+  ok('DPD-16 官方门匹配仍独立告警清单漂移', () => {
+    assert.equal(drift.report.harness.baselineComparison, 'MATCH')
+    assertHasFinding(drift.report, 'WARN', '根 manifest 版本')
+  })
+  for (const flag of ['--harness-baseline', '--harness-baseline=', '--harness-root']) {
+    const bad = rawRun([validDir, flag, '--json'])
+    ok(`DPD-16 ${flag} 缺值不吞掉 --json`, () => {
+      assert.equal(bad.status, 1)
+      assert.equal(jsonLines(bad.stdout).length, 1)
+      assert.ok(parseJson(jsonLines(bad.stdout)[0]).error.includes(flag.split('=')[0]))
+    })
+  }
 
   console.log(`\n自测通过：${passed} 项断言全部成立（夹具: ${workspace}）`)
 } finally {

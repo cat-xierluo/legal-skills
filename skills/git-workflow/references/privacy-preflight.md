@@ -43,12 +43,12 @@ bash skills/git-workflow/scripts/safe-push.sh \
   --expected-name '<已确认作者>' --expected-email '<已确认邮箱>'
 
 # final-title.txt 必须单行；正文必须明确写入文件，不能让 gh 自动汇总历史
-python3 skills/git-workflow/scripts/safe-pr.py create \
+python3 "$git_workflow_dir/scripts/safe-pr.py" --repo . create \
   --base main --head feat/example --expected-head "$(git rev-parse HEAD)" \
   --title-file final-title.txt --body-file final-body.md
 
 # 仅在用户已授权合并、review 和 CI 都通过后；标题含 (#PR编号)
-python3 skills/git-workflow/scripts/safe-pr.py squash --number 227 \
+python3 "$git_workflow_dir/scripts/safe-pr.py" --repo . squash --number 227 \
   --expected-head '<完整已审核 head OID>' \
   --title-file squash-title.txt --body-file squash-body.md
 ```

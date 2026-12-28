@@ -1,5 +1,11 @@
 # DSH Plugin Dev 任务
 
+## 2026-12-26 DPD-16 源码根与版本对照
+
+- [x] `fix/repo/tool-status` 单写者完成 lint 与合成自测。原来仅配置选根时携带基线。保留该边界，新增 `--harness-baseline` 和独立的基线来源、对照结果，见[机械审查](SKILL.md#机械审查scriptslintmjs)。
+- [x] 隔离 HOME 下以空目录作为 PATH，用 Node 22 的绝对路径运行 `skills/dsh-plugin-dev/scripts/test-lint.mjs`。85 项断言通过，含 11 项新增对照，覆盖匹配、偏差、无基线、缺事实、跨根隔离、参数缺值及二进制与清单的独立告警。
+- `NOT_VERIFIED` 包括 Git 提交溯源（隔离路径未提供 Git）、真实源码检出、CLI 和宿主。独立验收与提交由集成者接续。
+
 ## 2026-12-13 迭代任务
 
 - [x] 已评估 0.7.1 源码和近期插件验收记录。优先修正会误导开发判断的检查，再减少重复验收工作。下表列的是待办，尚未实施。
