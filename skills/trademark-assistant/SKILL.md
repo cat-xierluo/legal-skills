@@ -2,7 +2,7 @@
 name: trademark-assistant
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.8"
+version: "1.7.9"
 license: CC-BY-NC
 description: 面向中国商标申请的类别规划、可注册性初筛及申请材料准备技能。基于尼斯分类（国际商标分类），引用中国法律法规。本技能应在接到商标咨询、需要结构化输出建议与风险分级、或需要准备申请材料时使用。不要用于：替代正式法律意见、承诺注册成功率、处理复杂商标争议案件。
 ---
@@ -18,6 +18,8 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 **法律依据：** 本技能引用的法律法规均为中国国内法律法规，包括但不限于《中华人民共和国商标法》《商标法实施条例》及《商标审查审理指南》等。
 
 **时点门禁：** 2026 年修订《商标法》自 2027 年 1 月 1 日起施行。在此之前不得把新法作为现行裁判或审查依据；申请、检索或复核跨越生效日时，先核对国家知识产权局最新法源及审查指南，再标明所适用的时间版本。
+
+**分类时点门禁（国内申请）：** 以申请日选用当期尼斯分类及国内区分表，不以制表日或当前运行日期替代。2027 年 1 月 1 日起使用 NCL(13-2027)；本地 2026 分类库只作旧版基线，跨年未提交、日期待定或 2027 新申请须先按 [类别规划指南](references/02-classification-planning-guide.md) 核对官方新表及逐项证据。未核实的行标待核，不作为可申报清单出件；已提交的 2026 申请不因换版自动改写。
 
 **国际适用性说明：**
 - 尼斯分类（Nice Classification）为国际通用的商标分类标准，因此类别规划部分可适用于国际商标申请
@@ -67,7 +69,7 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 
 当客户确认设计方案后，进入申请材料准备阶段：
 
-1. **商品清单生成**：根据确定的目标类别，生成规范的商品清单 Excel 文件
+1. **商品清单生成**：确认实际或计划申请日并按类别规划指南逐项核实当期分类依据后，再生成 Excel；尚未核实的行保留在待核清单中
 2. **商标说明撰写**：分析商标设计图片，撰写符合官方要求的商标说明文本
 3. **材料保存**：仅写入用户明确指定或确认的输出目录；不得默认把客户材料写入 Skill 安装目录
 4. **CNIPA 交接**：逐件列明申请人、申请件标识、确认的图样版本、颜色口径及逐类精确商品/服务清单。证书需求、件数和类别须与报价一致。规则见 `references/01-service-intake-checklist.md` 与 `references/02-classification-planning-guide.md`。
@@ -96,7 +98,7 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 - 侵权判断标准：`references/laws-regulations/trademark-infringement-criteria.md`、`references/laws-regulations/trademark-infringement-criteria-interpretation-and-application.md`
 - **商品清单导入模板**：`templates/导入商品信息.xlsx`
 
-> 检索建议：涉及类别规划时，默认先读 `references/nice-classification-v13-2026/nice-classification-v13-2026-index.md`，再按需读取对应 `class-XX.md`；涉及审查规则时，先读 `references/trademark-examination-and-adjudication-guidelines/trademark-examination-and-adjudication-guidelines-index.md`，再按需读取对应 `chapter-XX.md`。35-45 类通常为服务类高频区间，优先按业务场景筛查。
+> 检索建议：涉及类别规划时，先按申请日选择适用版本；仅 2026 年申请以 `references/nice-classification-v13-2026/nice-classification-v13-2026-index.md` 为本地索引，其他时点按类别规划指南核对官方依据，涵盖对应 `class-XX.md` 的历史基线与官方变更；涉及审查规则时，先读 `references/trademark-examination-and-adjudication-guidelines/trademark-examination-and-adjudication-guidelines-index.md`，再按需读取对应 `chapter-XX.md`。35-45 类通常为服务类高频区间，优先按业务场景筛查。
 
 维护指南和法规材料时，运行 `python3 scripts/check_legal_basis_integrity.py`。检查器按文档、相对文档的规范化目标路径和出现次数对照随附的 `references/known-missing-images.json`。既有缺失仅提示，新增缺失列为关注项，路径恢复与引用减少分列。只核对路径，不核验图片内容。
 
@@ -116,13 +118,13 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 ### 输出要求
 
 1. 按实际业务和合理计划选择核心商品/服务，不为凑数选择不相关项目；不把类似群等同核定范围
-2. 商品名称必须是尼斯分类中的规范名称（可在 `references/nice-classification-v13-2026/class-XX.md` 中查找）
+2. 标准项目须逐项核对申请日适用的国内规范名称、类别、类似群和基本号；非标准项目另按官方申报指南核实，不将旧版命中或 WIPO 英文条目视为国内已确认标准项目。
 3. 同一类似群的商品归为一组，便于审查
 4. 输出文件命名格式：`{商标名}-第{X}类-商品清单.xlsx`
 
 ### 生成方式
 
-使用 `scripts/script.py` 生成 Excel。它已内置模板表头校验、类别整数校验、类别与类似群一致性校验、商品名称类型校验、openpyxl 缺失提示和禁止静默覆盖规则，可直接运行。
+使用 `scripts/script.py` 生成 Excel。该脚本仅格式化已核清单，不能校验申请日、商品规范性、版本或官方导入。它已内置模板表头校验、类别整数校验、类别与类似群一致性校验、商品名称类型校验、openpyxl 缺失提示和禁止静默覆盖规则，可直接运行。
 
 输入为 JSON 数组（每项含 `类别`、`类似群`、`商品名称`，可附 `商品编码` 供交接；编码不会写入四列 XLSX，序号自动生成；商品名称保留原始字符并作为纯文本写入，空白名称或超过 32767 字符明确拒绝）：
 

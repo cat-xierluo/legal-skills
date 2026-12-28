@@ -140,7 +140,7 @@ def load_items(args) -> list:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="生成可导入商标系统的商品清单 Excel")
+    ap = argparse.ArgumentParser(description="格式化商品清单 Excel（不验证分类版本、商品名称规范性或官方导入）")
     ap.add_argument("--input", "-i", default="-", help="商品清单 JSON 路径，- 或缺省读 stdin")
     ap.add_argument("--output", "-o", required=True, help="输出 Excel 路径")
     ap.add_argument("--force", action="store_true", help="目标已存在时允许覆盖")
@@ -188,6 +188,7 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out)
     log(f"[完成] 已生成 {len(items)} 条商品 → {out}")
+    log("[提示] 仅完成格式校验与写表；未验证申请日适用的分类版本、商品名称规范性、实际类似群或官方导入。")
 
 
 if __name__ == "__main__":
