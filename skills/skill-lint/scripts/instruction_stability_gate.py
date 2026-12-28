@@ -71,7 +71,7 @@ _ADVANCE_UNIT = r"[^\S\r\n]*(?:[天日周步轮次]|分钟|(?:个[^\S\r\n]*)?(?:
 _ADVANCE_STOP = (
     r"[^\S\r\n]*"
     r"(?:<!--[ \t]*skill-lint:constraint\b[^>\r\n]*-->[^\S\r\n]*)*"
-    r"(?:[，。；！？、,;!?\r\n]|\.(?!\d)|\Z)"
+    r"(?:(?:后再|然后|并|再)(?:发布|留档|归档|提交|执行|审核|核对|校对|比对|检查|处理|通知|交付|实施|完成)|[，。；！？、,;!?\r\n]|\.(?!\d)|\Z)"
 )
 _ADVANCE_END = rf"(?:[^\S\r\n]*{_ADVANCE_NUMBER}{_ADVANCE_UNIT})?{_ADVANCE_STOP}"
 SHOULD_ZH = (

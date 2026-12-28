@@ -83,6 +83,18 @@ class RequirementWords(unittest.TestCase):
                     [6] if starts and not anchored else [],
                 )
 
+    def test_advance_followed_by_actions_preserves_discovery_and_lines(self):
+        text = ("# 草稿\n字段对应当前版本。\n"
+                "校对应当前置后再发布。\n"
+                "发布前的校对应当前置两天并留档。\n"
+                "核对应当前置 `2` 天后再归档。\n"
+                "状态表中，复核对应当前置 1 次的行。\n")
+        self.source.write_text(text, encoding="utf-8")
+        for words in (gate.REQUIREMENT_WORDS, gate.HARD_REQUIREMENT_WORDS):
+            self.assertEqual(words.findall(text), ["应当"] * 3)
+        self.assertEqual(gate.discover_hard_requirement_sources(self.root), {"SKILL.md"})
+        self.assertEqual(gate.unanchored_hard_requirements(self.source), [3, 4, 5])
+
     def test_process_end_in_multiline_source(self):
         text = (
             "校对应当前置  \t\n"
