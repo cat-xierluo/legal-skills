@@ -42,9 +42,9 @@
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-28 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.2（源码） | 恢复转换入口的可执行权限。自动模式回退云端前提示，仅限本地请显式指定 `--backend rapid`。源码待发布。 |
 | 2026-12-28 | 更新 | [git-workflow](skills/git-workflow/) | v1.29.0（源码） | Rust/Tauri 多工作树复用编译依赖，增加跨树程序核对与隔离示例。源码待发布。 |
+| 2026-12-28 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.9（源码） | 按申请日区分 2026 历史基线与 2027 申请，逐项核实分类依据；待核行不进入可申报清单。Excel 格式化不代表分类核验或官方导入成功。源码待发布。 |
 | 2026-12-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.13（源码） | 校正固定角色审计的退出码说明，区分首行格式错误、缺定位键和定位失效。源码待发布。 |
 | 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
-| 2026-12-27 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.8（源码） | 修复尖括号内含圆括号的引用路径被截断导致的缺失误报和恢复漏报。源码待发布。 |
 | 2026-12-27 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.11（源码） | 首行过短或变短只提示回查，保留合法短答，逐块核对原话归属。源码待发布。 |
 | 2026-12-27 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.4（源码） | 文字检查可识别同一段内被 `bdi` 或 `cite` 拆开的固定引流短语。源码待发布。 |
 | 2026-12-27 | 更新 | [legal-client-brief](skills/legal-client-brief/) | v1.1.2（源码） | 正文校验示例补齐窗口起止日，增加边界自检，明确三稿业务截止日须人工核对。源码待发布。 |
@@ -276,8 +276,8 @@
 <td>专业·知产</td>
 <td style="word-break:break-word">商标服务助手，提供类别规划、可注册性初筛及申请材料准备。支持商品清单生成、商标说明撰写，整合尼斯分类与审查指南</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.7.8</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a><br>源码 v1.7.8 待发布</td>
+<td style="text-align:center">v1.7.9</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a><br>源码 v1.7.9 待发布</td>
 <td><a href="https://github.com/cat-xierluo/trademark-assistant.skill">独立仓库</a>；所属套件：<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td></tr>
 <tr>
 <td><a href="skills/patent-analysis/"><strong>patent-analysis</strong></a></td>

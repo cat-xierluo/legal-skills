@@ -3,8 +3,9 @@
 """
 商标商品清单生成脚本（trademark-assistant）
 ================================================
-基于 templates/导入商品信息.xlsx 模板，把一份商品清单数据写成可导入
-中国商标网申请系统的 Excel 文件。
+基于 templates/导入商品信息.xlsx 模板，将商品清单格式化为 Excel。
+仅检查输入格式与模板表头，不验证申请日、分类版本、商品名称规范性、
+实际类似群或官方系统导入结果；出件前须按适用官方依据逐项核实。
 
 输入（JSON 数组，每项含：类别、类似群、商品名称；序号自动生成）：
 
@@ -140,7 +141,7 @@ def load_items(args) -> list:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="生成可导入商标系统的商品清单 Excel")
+    ap = argparse.ArgumentParser(description="格式化商品清单 Excel（不验证分类版本、商品名称规范性或官方导入）")
     ap.add_argument("--input", "-i", default="-", help="商品清单 JSON 路径，- 或缺省读 stdin")
     ap.add_argument("--output", "-o", required=True, help="输出 Excel 路径")
     ap.add_argument("--force", action="store_true", help="目标已存在时允许覆盖")
@@ -188,6 +189,7 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out)
     log(f"[完成] 已生成 {len(items)} 条商品 → {out}")
+    log("[提示] 仅完成格式校验与写表；未验证申请日适用的分类版本、商品名称规范性、实际类似群或官方导入。")
 
 
 if __name__ == "__main__":
