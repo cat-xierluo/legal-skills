@@ -18,8 +18,38 @@ if [ -n "${CARGO_TARGET_DIR:-}" ]; then
         /*) ;;
         *) CARGO_TARGET_DIR="$PWD/$CARGO_TARGET_DIR" ;;
     esac
-    [ "${CARGO_TARGET_DIR%/}" != "${common%/.git}/.local/cargo-target" ] ||
-        fail 'Unset CARGO_TARGET_DIR to use the shared cache with worktree separation.'
+    # Compare actual directories, including paths whose final components do not exist yet.
+    python3 -I -B - "$CARGO_TARGET_DIR" "${common%/.git}/.local/cargo-target" <<'PY' ||
+import sys
+from pathlib import Path
+from unicodedata import normalize
+
+
+def physical(path):
+    missing = []
+    while True:
+        try:
+            path.lstat()
+            break
+        except FileNotFoundError:
+            if path.name == ".." or path == path.parent:
+                raise
+            missing.append(path.name)
+            path = path.parent
+    return path.resolve(strict=True).joinpath(*reversed(missing))
+
+
+try:
+    custom, shared = (physical(Path(arg)) for arg in sys.argv[1:])
+    # Compare conservatively on case-insensitive and Unicode-normalizing volumes.
+    if normalize("NFD", str(custom)).casefold() == normalize("NFD", str(shared)).casefold():
+        sys.exit(1)
+    if custom.exists() and shared.exists() and custom.samefile(shared):
+        sys.exit(1)
+except (OSError, RuntimeError, ValueError):
+    sys.exit(1)
+PY
+        fail 'Cannot verify an isolated target. Choose another directory or unset CARGO_TARGET_DIR.'
     export CARGO_TARGET_DIR
     exec "$@"
 fi

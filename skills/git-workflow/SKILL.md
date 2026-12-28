@@ -68,7 +68,7 @@ metadata:
 | 依赖 | 使用范围与安装方式 |
 |---|---|
 | Git | 全部 Git 操作；macOS 可用 Command Line Tools 提供的 Git，Linux 使用发行版包管理器 |
-| POSIX sh、Cargo | 可选的 [Rust 多工作树模板](references/cargo-worktrees.md)，使用目标项目已有 Git 与 Rust 工具链 |
+| POSIX sh、Cargo、Python 3 | 可选的 [Rust 多工作树模板](references/cargo-worktrees.md)，使用目标项目已有 Git 与 Rust 工具链，指定隔离目录时用 Python 3 核对路径 |
 | Bash | `.sh` 门禁与审计；使用系统 Bash |
 | Python 3.10+ | 隐私、PR、稀疏创建/审计脚本；macOS: `brew install python`，Linux: `apt install python3` |
 | GitHub CLI（gh） | GitHub PR/CI 与远端状态查询，先核已有认证；macOS: `brew install gh`，Linux 按 GitHub CLI 官方安装说明 |

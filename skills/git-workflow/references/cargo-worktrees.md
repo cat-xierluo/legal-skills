@@ -17,11 +17,13 @@
 ./scripts/cargo-shared.sh cargo build --locked --message-format=json
 ```
 
-入口通过 Git 公共目录定位主检出的 `.local/cargo-target`。仅统一输出目录时，较旧工作树可能误用另一棵树的较新产物。每棵树使用自己路径下的 [RUSTC_WORKSPACE_WRAPPER](https://doc.rust-lang.org/cargo/reference/environment-variables.html#environment-variables-cargo-reads)，区分工作区成员的编译产物。依赖仍可复用。显式 `CARGO_TARGET_DIR` 交由调用者管理，用于隔离，勿用来手工指定同一个共享路径。
+入口通过 Git 公共目录定位主检出的 `.local/cargo-target`。仅统一输出目录时，较旧工作树可能误用另一棵树的较新产物。每棵树使用自己路径下的 [RUSTC_WORKSPACE_WRAPPER](https://doc.rust-lang.org/cargo/reference/environment-variables.html#environment-variables-cargo-reads)，区分工作区成员的编译产物。依赖仍可复用。显式 `CARGO_TARGET_DIR` 用于隔离。模板用 Python 3 核对已有路径和待建目录，拒绝指回共享目录的别名、无法解析的链接及仅大小写或 Unicode 规范化形式不同的路径。选择与共享目录明确不同的隔离路径，不要让多棵树共用同一个覆盖值。
 
 Tauri 和 npm 项目用入口包住整个构建与验收命令。检查脚本中写死的 `target/debug`、`target/release` 和 `bundle`。按实际 profile、目标三元组和包名定位程序，优先取构建消息中对应目标的 `executable`，把实际路径传给测试。共享的顶层同名程序仍会被替换，从构建到运行结束都需串行。把用法与隔离例外写进项目现有开发规范。
 
 ## 验证与空间核算
+
+在本 Skill 目录运行 `python3 scripts/test_cargo_worktrees.py`，通过临时 Git 仓库测试目录别名和合法覆盖，不改项目目录。接入项目后另做以下验证。
 
 1. 用隔离仓库的两个真实工作树，保持包名和版本相同，让程序分别输出 A、B。先编译 A，再写入并编译 B，最后不改 A 的源码重新编译 A。每次运行刚构建的程序，须依次得到 A、B、A。再测项目日常的 npm、Tauri 或测试入口。给第三次构建强行改时间戳会掩盖误用旧程序的问题。
 2. 对比两次构建的结构化消息，按包来源核第三方 `compiler-artifact` 的 `fresh` 与本仓产物归属。检查是否又在各树生成额外输出目录。另验显式隔离路径、子目录、含空格路径和命令失败。误用其他树的程序或无法验证时恢复隔离。
