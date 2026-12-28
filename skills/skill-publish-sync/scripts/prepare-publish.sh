@@ -125,25 +125,39 @@ echo -e "${GREEN}准备发布目录（平台: $PLATFORM）: $TEMP_DIR${NC}"
 # 清理旧的临时目录
 rm -rf "$TEMP_DIR"
 
-# 构建 rsync 参数
-RSYNC_ARGS=(
-    -av                    # 归档模式，显示详细信息
-    --delete               # 删除目标目录中多余的文件
-    --exclude='.git'       # 排除 Git 目录
-    --exclude='node_modules/'  # 排除 node_modules
-    --exclude='__pycache__/'   # 排除 Python 缓存
-    --exclude='.DS_Store'      # 排除 macOS 系统文件
-    --exclude='**/.env'        # 排除环境变量文件（防止凭证泄露）
-    --exclude='**/*.db'        # 排除数据库文件
-    --exclude='**/*.sqlite'    # 排除 SQLite 文件
-    --exclude='**/logs/'       # 排除日志目录
-    --exclude='**/output/'     # 排除输出目录
-    --exclude='**/downloads/'  # 排除下载目录
-    --exclude='**/archive/'    # 排除运行时缓存目录
-)
-
-# 这些文件只供本地同步使用；即使误纳入索引，也不作为发布输入。
+# 两种复制方式共用相同路径规则；目录规则在任意层级生效。
+EXCLUDED_FILES=(.DS_Store .env '*.db' '*.sqlite')
+EXCLUDED_DIRS=(.git node_modules __pycache__ logs output downloads archive)
 LOCAL_ONLY=(config/allowlist-{clawhub,skillhub,lenovo}.yaml config/sync-records.yaml)
+
+excluded_path() {
+    local path="$1" part pattern
+    for pattern in "${LOCAL_ONLY[@]}"; do
+        [ "$path" != "$pattern" ] || return 0
+    done
+    while [[ "$path" == */* ]]; do
+        part="${path%%/*}"
+        for pattern in "${EXCLUDED_DIRS[@]}" "${EXCLUDED_FILES[@]}"; do
+            [[ "$part" != $pattern ]] || return 0
+        done
+        path="${path#*/}"
+    done
+    for pattern in "${EXCLUDED_FILES[@]}"; do
+        [[ "$path" != $pattern ]] || return 0
+    done
+    return 1
+}
+
+RSYNC_ARGS=(-av --delete)
+for pattern in "${EXCLUDED_FILES[@]}"; do
+    RSYNC_ARGS+=(--exclude="$pattern")
+done
+for pattern in "${EXCLUDED_DIRS[@]}"; do
+    RSYNC_ARGS+=(--exclude="$pattern/")
+done
+for pattern in "${LOCAL_ONLY[@]}"; do
+    RSYNC_ARGS+=(--exclude="/$pattern")
+done
 
 if [ -n "$PROJECT_ROOT" ]; then
     echo -e "${GREEN}复制文件到临时目录（git ls-files 模式）...${NC}"
@@ -157,12 +171,7 @@ if [ -n "$PROJECT_ROOT" ]; then
 
     COPIED=0
     while IFS= read -r -d '' FILE; do
-        for LOCAL_FILE in "${LOCAL_ONLY[@]}"; do
-            [ "$FILE" != "$LOCAL_FILE" ] || continue 2
-        done
-        case "/$FILE" in
-            /archive/*|/output/*|/downloads/*|/logs/*|*/node_modules/*|*/__pycache__/*|*/.DS_Store) continue ;;
-        esac
+        excluded_path "$FILE" && continue
         SOURCE="$SKILL_PATH/$FILE"
         PARENT=$(dirname "$SOURCE")
         if [ -L "$SOURCE" ] || [ ! -f "$SOURCE" ] ||
@@ -181,9 +190,6 @@ if [ -n "$PROJECT_ROOT" ]; then
     fi
     echo -e "${GREEN}已复制 $COPIED 个文件到临时目录${NC}"
 else
-    for LOCAL_FILE in "${LOCAL_ONLY[@]}"; do
-        RSYNC_ARGS+=(--exclude="/$LOCAL_FILE")
-    done
     if [ -f "$SKILL_PATH/.gitignore" ]; then
         RSYNC_ARGS+=(--filter=":- .gitignore")
     fi

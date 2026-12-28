@@ -7,7 +7,7 @@ import unittest
 
 PLATFORMS = ("clawhub", "skillhub", "lenovo")
 LOCAL = ["config/allowlist-" + p + ".yaml" for p in PLATFORMS] + ["config/sync-records.yaml"]
-PUBLIC = ["SKILL.md", "docs/short note.md"] + [s.replace(".yaml", ".example.yaml") for s in LOCAL]
+PUBLIC = ["SKILL.md", "docs/short note.md", "config/.env.example", "data/test.db.example"] + [s.replace(".yaml", ".example.yaml") for s in LOCAL]
 
 
 class PreparePublish(unittest.TestCase):
@@ -38,7 +38,7 @@ class PreparePublish(unittest.TestCase):
         base.mkdir(parents=True, exist_ok=True)
         for name in PUBLIC + LOCAL + ["archive/note.md", "draft.txt"]:
             dest = base / name
-            dest.parent.mkdir(exist_ok=True)
+            dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text("---\nname: demo\n---\n" if name == "SKILL.md" else "fixture\n")
         if tracked:
             self.git(base, "update-index", "--add", "--", *PUBLIC)
@@ -95,6 +95,27 @@ class PreparePublish(unittest.TestCase):
         skill = self.fixture(self.root / "repo/demo")
         self.git(skill, "update-index", "--add", "--", *LOCAL, "archive/note.md")
         self.prepare(skill)
+
+    def test_sensitive_paths_match_in_linked_and_standalone(self):
+        sensitive = [".env", "config/.env", "test.db", "data/test.sqlite", "nested/logs/trace.txt", "nested/private.db/secret.txt"]
+        self.git(self.root, "init", "-q", "repo")
+        self.git(self.root / "repo", "worktree", "add", "-q", "--orphan", "-b", "sensitive", str(self.root / "linked"))
+        for base, tracked in ((self.root / "linked/demo", True), (self.root / "standalone/demo", False)):
+            skill = self.fixture(base, tracked=tracked)
+            for name in sensitive:
+                path = skill / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("placeholder\n")
+            if tracked:
+                self.git(skill, "update-index", "--add", "--", *sensitive)
+                for name in sensitive:
+                    (skill / name).write_text("modified secret\n")
+            else:
+                (skill / ".gitignore").write_text("draft.txt\n.gitignore\n")
+            with self.subTest(tracked=tracked):
+                out = self.prepare(skill)
+                for name in sensitive:
+                    self.assertFalse((out / name).exists(), name)
 
     def test_untracked_entry(self):
         self.git(self.root, "init", "-q", "repo")
