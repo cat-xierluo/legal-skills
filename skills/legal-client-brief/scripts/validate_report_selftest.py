@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import shlex
 import tempfile
 from pathlib import Path
 
@@ -51,6 +52,21 @@ https://www.cac.gov.cn/a
 """
 
 
+def brief_example_window() -> tuple[str, str]:
+    """只取正文校验命令的窗口，不执行文档，也不读取示例指向的文件。"""
+    doc = (Path(__file__).resolve().parents[1] / "SKILL.md").read_text(encoding="utf-8")
+    for line in doc.replace("\\\n", "").splitlines():
+        if not line.lstrip().startswith("python3 scripts/validate_report.py "):
+            continue
+        args = shlex.split(line, comments=True)[2:]
+        options = dict(zip(args[::2], args[1::2]))
+        start, end = options.get("--period-start"), options.get("--period-end")
+        if options.get("--kind") == "brief" and start and end:
+            return start, end
+        break  # 后续命令不能补足这条正文命令缺少的参数。
+    raise ValueError("SKILL.md 的 validate_report.py --kind brief 示例须同时传入 --period-start 和 --period-end")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
@@ -74,6 +90,23 @@ def main() -> int:
         rejected = root / "客户简报_event_2026-08-30_DRAFT.md"
         rejected.write_text(BRIEF_OK.replace("cac.gov.cn", "example.com"), encoding="utf-8")
         cases.append(("白名单反例", validate(rejected, "brief", whitelist, "2026-08-24", "2026-08-30"), False, "BRIEF-WHITELIST"))
+
+        try:
+            start, end = brief_example_window()
+        except (OSError, ValueError) as exc:
+            print(f"[FAIL] 正文示例: {exc}")
+            return 1
+        example = root / "客户简报_示例_weekly_2027-03-07_DRAFT.md"
+        for label, day, inside in (
+            ("窗口内", "2027-03-03", True),
+            ("起日", "2027-03-01", True),
+            ("止日", "2027-03-07", True),
+            ("提前一天", "2027-02-28", False),
+            ("延后一天", "2027-03-08", False),
+        ):
+            example.write_text(BRIEF_OK.replace("2026-08-28", day), encoding="utf-8")
+            result = validate(example, "brief", whitelist, start, end)
+            cases.append((f"正文示例{label} {day}", result, inside, None if inside else "BRIEF-WINDOW"))
 
         failed = False
         for name, result, expected_pass, expected_id in cases:

@@ -7,7 +7,10 @@ import os
 import multiprocessing
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
+
+import yaml
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -38,12 +41,88 @@ def seed_position(project: Path, stance: str) -> Path:
         f'project: "{project.name}"',
     )
     text = text.replace(
-        'stance: "<劳动者方|公司方|中立；待确认>"',
+        'stance: "待确认"',
         f'stance: "{stance}"',
     )
     target = state_dir / "position.yaml"
     target.write_text(text, encoding="utf-8")
     return target
+
+
+def check_snapshots(root: Path) -> None:
+    """只用空白模板和临时项目。每个拒收样本都使用尚未占用的编号。"""
+    project = root / "alpha"
+    position = seed_position(project, "公司方")
+    other = seed_position(root / "beta", "公司方")
+    board = position.parent / state.BOARD_NAME
+    board.write_text("project: alpha\nplans: []\n", encoding="utf-8")
+    profile = yaml.safe_load(position.read_text(encoding="utf-8"))
+    profile["version"] = "2032-01-02"
+    profile["target_audience"]["primary"] = "演练组"
+    position.write_text(yaml.safe_dump(profile, allow_unicode=True), encoding="utf-8")
+    snapshot = dict(project="alpha", source=str(position), version=profile["version"],
+                    audience="演练组", stance="公司方")
+    ready = dict(status="planning_ready", position_snapshot=snapshot)
+
+    def append(job: str, fields: dict) -> None:
+        plan = dict(content_job_id=job, **fields)
+        state.upsert_plan(project, job, yaml.safe_dump([plan], allow_unicode=True))
+
+    def reject(fields: dict, reason: str) -> None:
+        before = board.read_bytes()
+        try:
+            append("unused", fields)
+        except state.StateError as exc:
+            if reason not in str(exc):
+                raise AssertionError(f"拒绝原因应含 {reason}，实际为 {exc}") from exc
+        else:
+            raise AssertionError(f"未阻断 {reason}")
+        if board.read_bytes() != before:
+            raise AssertionError("拒收后看板发生变化")
+
+    append("ready", ready)
+    relative = dict(snapshot, source="lawyer-ip/state/position.yaml")
+    append("relative", dict(ready, position_snapshot=relative))
+    append("partial", {"position_snapshot": {"source": str(position), "project": "alpha"}})
+    if state.existing_job_ids(board.read_text(encoding="utf-8")) != ["ready", "relative", "partial"]:
+        raise AssertionError("同项目合法快照未逐条追加")
+
+    reject({"status": "planning_ready"}, "position_snapshot")
+    reject({"position_snapshot": None}, "position_snapshot")
+    reject(dict(ready, project="beta"), "project")
+    reject({"position_snapshot": dict(snapshot, source=str(other))}, "source")
+    for key, value in (
+        ("source", str(other)), ("source", "../beta/lawyer-ip/state/position.yaml"),
+        ("source", "position.example.yaml"), ("project", "beta"), ("version", "old"),
+        ("audience", "  "), ("audience", "<待律师确认>"), ("stance", "中立"),
+    ):
+        reject(dict(ready, position_snapshot=dict(snapshot, **{key: value})), key)
+    for key in snapshot:
+        partial = snapshot.copy()
+        del partial[key]
+        reject(dict(ready, position_snapshot=partial), key)
+
+    position.write_text("project: beta\n", encoding="utf-8")
+    reject(ready, "项目标识")
+    position.unlink()
+    reject(ready, "position.yaml")
+    position.symlink_to(other)
+    reject(ready, "position.yaml")
+    position.unlink()
+    for stance in ("<劳动者方|公司方|中立；待确认>", "待确认"):
+        profile["target_audience"]["stance"] = stance
+        position.write_text(yaml.safe_dump(profile, allow_unicode=True), encoding="utf-8")
+        reject(dict(ready, position_snapshot=dict(snapshot, stance=stance)), "stance")
+    append("pending", {"position_snapshot": dict(snapshot, stance="待确认")})
+
+    # 补齐定位后复用此前被拒收的编号。未加引号的日期与同值文本应兼容。
+    profile["target_audience"]["stance"] = "公司方"
+    profile["version"] = date.fromisoformat(snapshot["version"])
+    position.write_text(yaml.safe_dump(profile, allow_unicode=True), encoding="utf-8")
+    append("unused", ready)
+    reject(ready, "已存在")
+    if state.existing_job_ids(board.read_text(encoding="utf-8"))[-2:] != ["pending", "unused"]:
+        raise AssertionError("未保留待确认草稿或补正后的计划")
 
 
 def run() -> int:
@@ -69,6 +148,7 @@ def run() -> int:
 
     with tempfile.TemporaryDirectory(prefix="lawyer-ip-state-") as temp:
         root = Path(temp)
+        check_snapshots(root)
         project_a = root / "project-a"
         project_b = root / "project-b"
         project_c = root / "project-c"
