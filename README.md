@@ -794,8 +794,8 @@
 <td>工具·Skill开发</td>
 <td style="word-break:break-word">管理 AI Agent Skills 的安装、同步、卸载和列表查看，支持本地路径和 GitHub 仓库/子目录，自动识别 Codex、Claude Code 和 OpenClaw 目标目录并批量处理</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.9.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-manager-1.9.1.zip">已发布 v1.9.1</a></td>
+<td style="text-align:center">v1.9.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-manager-1.9.1.zip">已发布 v1.9.1</a><br>源码 v1.9.2 待发布</td>
 <td>所属套件：<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td>
 </tr>
 <tr>
