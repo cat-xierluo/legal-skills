@@ -28,8 +28,8 @@ class SummaryTest(unittest.TestCase):
         return result, client.chat.completions.create, constructor, output.getvalue()
 
     @staticmethod
-    def response(content):
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+    def response(content, finish_reason='stop', refusal=None):
+        return SimpleNamespace(choices=[SimpleNamespace(finish_reason=finish_reason, message=SimpleNamespace(content=content, refusal=refusal))])
 
     def test_default_and_blank(self):
         for value in (None, '', '   ', ' gpt-6-luna '):
@@ -65,10 +65,19 @@ class SummaryTest(unittest.TestCase):
             self.assertNotIn('other-model', output)
 
     def test_invalid_config_does_not_leak_or_call(self):
-        for model in ('sk-fake-secret', 'model\nsecret'):
+        for model in ('sk-fake-secret', 'model\nsecret', os.fsdecode(b'model-secret\xff')):
             result, call, _, output = self.run_summary({'OPENAI_API_KEY':'fake','STAR_SUMMARY_MODEL':model}, self.response('ok'))
             call.assert_not_called()
             self.assertIn('basic', result)
             self.assertNotIn(model, output)
+
+    def test_incomplete_or_refused_text_falls_back(self):
+        for reason, refusal in [('length', None), ('content_filter', None), (None, None), ('tool_calls', None), ('stop', 'synthetic refusal')]:
+            result, call, _, output = self.run_summary({'OPENAI_API_KEY':'fake'}, self.response('partial sensitive text', reason, refusal))
+            call.assert_called_once()
+            self.assertIn('basic', result)
+            self.assertNotIn('partial sensitive text', result + output)
+            self.assertNotIn('synthetic refusal', output)
+            self.assertIn('未正常完成或拒绝回答', output)
 
 if __name__ == '__main__': unittest.main()

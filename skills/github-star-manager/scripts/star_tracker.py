@@ -567,18 +567,22 @@ README 内容（前6000字）:
 **适用场景**: 什么情况下使用
 """
         model = os.getenv("STAR_SUMMARY_MODEL", "").strip() or "gpt-6-luna"
-        # 不回显任意配置：误填的密钥或其他敏感值也可能符合模型名称格式。
-        model_ref = "gpt-6-luna" if model == "gpt-6-luna" else hashlib.sha256(model.encode()).hexdigest()[:12]
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", model) or model.lower().startswith("sk-"):
             print("AI 摘要失败: 模型配置无效，使用基础摘要")
             return self._basic_summary(repo_info)
+        # 不回显任意配置：误填的密钥或其他敏感值也可能符合模型名称格式。
+        model_ref = "gpt-6-luna" if model == "gpt-6-luna" else hashlib.sha256(model.encode('ascii')).hexdigest()[:12]
         try:
             options = {"model": model, "messages": [{"role": "user", "content": prompt}],
                        "max_completion_tokens": 1024}
             if model == "gpt-6-luna":
                 options["reasoning_effort"] = "none"
             response = self._client.chat.completions.create(**options)
-            content = response.choices[0].message.content
+            choice = response.choices[0]
+            if choice.finish_reason != "stop" or getattr(choice.message, "refusal", None):
+                print(f"AI 摘要失败: 模型 {model_ref} 未正常完成或拒绝回答，使用基础摘要")
+                return self._basic_summary(repo_info)
+            content = choice.message.content
             if not isinstance(content, str) or not content.strip():
                 print(f"AI 摘要失败: 模型 {model_ref} 返回空内容，使用基础摘要")
                 return self._basic_summary(repo_info)

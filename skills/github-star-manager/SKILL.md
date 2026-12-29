@@ -173,7 +173,7 @@ export GITHUB_PAT="你的_github_pat_token"
 export OPENAI_API_KEY="你的_openai_api_key"
 ```
 
-项目 AI 摘要默认使用 `gpt-6-luna`；可用 `STAR_SUMMARY_MODEL` 指定其他 Chat Completions 模型，未设或空白时使用默认值，首尾空白会被去除。默认模型使用 `reasoning_effort=none`；覆盖模型须自行确认支持 `max_completion_tokens`，推理 token 与可见输出共享 1024 token 上限。Python SDK 依赖下限为 openai 2.20.0，已离线核对该版本的方法签名，未测试真实 API。模型可用性取决于账户；初始化、请求失败或响应为空时降级为基础摘要，日志对自定义模型显示短哈希而非配置原文。不要把密钥填入模型变量。
+项目 AI 摘要默认使用 `gpt-6-luna`；可用 `STAR_SUMMARY_MODEL` 指定其他 Chat Completions 模型，未设或空白时使用默认值，首尾空白会被去除。默认模型使用 `reasoning_effort=none`；覆盖模型须自行确认支持 `max_completion_tokens`，推理 token 与可见输出共享 1024 token 上限。Python SDK 依赖下限为 openai 2.20.0，已离线核对该版本的方法签名，未测试真实 API。模型可用性取决于账户；初始化、请求失败、响应为空、未正常结束或拒绝回答时降级为基础摘要，日志对自定义模型显示短哈希而非配置原文。不要把密钥填入模型变量。
 
 #### 如何获取 GitHub PAT
 
