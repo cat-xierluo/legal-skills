@@ -13,7 +13,7 @@
 
 适用场景
 --------
-- 当前：09 民间借贷（编号按 67 类完整版上中下顺序）
+- 当前：09 民间借贷、05 离婚（编号按 67 类完整版上中下顺序）
 - 输入：起诉状.md（律师手写或 AI 生成的常规版）
 - 输出：elements.json（按 case-types/{案由}.md §一的 Schema）
 
@@ -41,7 +41,7 @@ import argparse
 import json
 import re
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 
@@ -134,7 +134,7 @@ PARTY_FIELD_PATTERNS = [
     ("性别", r"，([男女])[，,]"),
     # 出生日期（含"出生"字样，避免吞其他字段）
     ("出生日期", r"(\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日)\s*出生"),
-    ("出生日期", r"出生(?:日期)?[：:]?\s*(\d{4}[\-\.年]\d{1,2}[\-\.月]\d{1,2}日?)"),
+    ("出生日期", r"出生(?:日期)?[：:]?\s*(\d{4}[\-\.年]\d{1,2}[\-\.月]\d{1,2}日?)(?!\d)(?=\s*(?:[，,。；;\n]|$))"),
     # 民族（紧跟"，X族，"或"民族：族"）
     ("民族", r"，(\S{1,3}族)[，,]"),
     ("民族", r"民族[：:]\s*(\S{1,3}族)"),
@@ -170,6 +170,8 @@ def extract_party(text: str, party_type: str) -> dict:
             # 出生日期归一化为 ISO（YYYY-MM-DD），便于 fill_template.py 的 fmt_date 再格式化
             if field == "出生日期":
                 value = _normalize_date(value)
+                if not value:
+                    continue
             elements[field] = value
     if elements.get("统一社会信用代码") or elements.get("法定代表人"):
         elements["主体类型"] = "法人或非法人组织"
@@ -177,18 +179,71 @@ def extract_party(text: str, party_type: str) -> dict:
 
 
 def _normalize_date(s: str) -> str:
-    """把 '1985年3月12日' / '1985-3-12' / '1985.3.12' 归一为 '1985-03-12'。失败返回原串。"""
+    """仅将完整且真实存在的日历日期归一为 ISO；缺失或无效时留空待核。"""
     if not s:
-        return s
-    # 1985年3月12日
-    m = re.match(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?", s)
+        return ""
+    text = s.strip()
+    m = re.fullmatch(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?", text)
     if m:
-        return f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
-    # 1985-3-12 / 1985.3.12 / 1985/3/12
-    m = re.match(r"(\d{4})[\-\.\/](\d{1,2})[\-\.\/](\d{1,2})", s)
-    if m:
-        return f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
-    return s
+        year, month, day = m.groups()
+    else:
+        m = re.fullmatch(r"(\d{4})([-./])(\d{1,2})\2(\d{1,2})", text)
+        if not m:
+            return ""
+        year, _, month, day = m.groups()
+    try:
+        return date(int(year), int(month), int(day)).isoformat()
+    except ValueError:
+        return ""
+
+
+# Use explicit source values only; regex fallback must not invent a rate period,
+# legal status, missing amount, or mediation choice.
+_MONEY = r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?"
+
+
+def _extract_money(text: str, label: str) -> str | None:
+    pattern = rf"(?:{label})\s*(?:[：:]|为)?\s*(?:人民币\s*)?({_MONEY})\s*元"
+    values = set()
+    for clause in re.split(r"[。；;，\n]|(?<!\d),(?!\d)", text):
+        matches = list(re.finditer(pattern, clause))
+        if matches and re.search(r"不主张|未主张|不要求|放弃|待核|待确认|不确定|疑似", clause):
+            return None
+        values.update(m.group(1).replace(",", "") for m in matches)
+    return next(iter(values)) if len(values) == 1 else None
+
+
+def _extract_explicit_rate(text: str) -> tuple[str, str] | None:
+    values = set()
+    for clause in re.split(r"[。；;，\n]", text):
+        for match in re.finditer(r"([年季月])?利率\s*[：:]?\s*(\d+(?:\.\d+)?)\s*[%％](?:\s*/\s*([年季月]))?", clause):
+            prefix, number, suffix = match.groups()
+            if ((prefix and suffix and prefix != suffix) or not (prefix or suffix) or
+                    re.search(r"未约定|不主张|未主张|不要求|不认可|待核|待确认|不确定|疑似", clause)):
+                return None
+            values.add((number, prefix or suffix))
+    return next(iter(values)) if len(values) == 1 else None
+
+
+def _explicit_boolean(text: str, label: str, positive=(), negative=()) -> bool | None:
+    """仅接受明确的字段答复或完整陈述；不从词语出现推断事实。"""
+    values = set()
+    for clause in re.split(r"[。；;，,\n]", text):
+        clause = clause.strip()
+        match = re.fullmatch(rf"{re.escape(label)}\s*[：:]\s*(是|否)", clause)
+        if match:
+            values.add(match.group(1) == "是")
+        elif clause in positive:
+            values.add(True)
+        elif clause in negative:
+            values.add(False)
+    return next(iter(values)) if len(values) == 1 else None
+
+
+def _extract_cost_claim(text: str) -> bool | None:
+    return _explicit_boolean(text, "是否主张诉讼费用",
+                             ("诉讼费由被告承担", "诉讼费用由被告承担", "由被告承担诉讼费", "主张诉讼费"),
+                             ("不主张诉讼费", "不主张诉讼费用", "放弃诉讼费"))
 
 
 # ---------------------------------------------------------------------------
@@ -234,15 +289,8 @@ def extract_02_private_lending(sections: dict[str, str]) -> dict:
     fr_text = sections.get("事实与理由", "")
     elements["事实与理由"] = extract_02_facts_reasons(fr_text)
 
-    # 调解意愿（默认填"了解"+全部了解）
-    if sections.get("调解意愿"):
-        elements["对纠纷解决方式的意愿"] = extract_02_mediation(sections["调解意愿"])
-    else:
-        elements["对纠纷解决方式的意愿"] = {
-            "是否了解调解": "了解",
-            "是否了解先行调解好处": ["了解"] * 5,
-            "是否考虑先行调解": "是",
-        }
+    # 未陈述的调解意愿留空，不替当事人默认选择。
+    elements["对纠纷解决方式的意愿"] = extract_02_mediation(sections.get("调解意愿", ""))
 
     # 具状人/日期
     ji_text = sections.get("具状", "")
@@ -250,9 +298,9 @@ def extract_02_private_lending(sections: dict[str, str]) -> dict:
         m = re.search(r"具状人[：:]?\s*([^\n]+)", ji_text)
         if m:
             elements["具状人_签字_盖章"] = m.group(1).strip()
-        m = re.search(r"(\d{4}[\-\.年]\d{1,2}[\-\.月]\d{1,2}日?)", ji_text)
-        if m:
-            elements["具状日期"] = m.group(1).replace(".", "-").replace("年", "-").replace("月", "-").replace("日", "")
+        m = re.search(r"(\d{4}[\-\.年]\d{1,2}[\-\.月]\d{1,2}日?)(?!\d)(?=\s*(?:[，,。；;\n]|$))", ji_text)
+        if m and (day := _normalize_date(m.group(1))):
+            elements["具状日期"] = day
 
     return elements
 
@@ -260,27 +308,18 @@ def extract_02_private_lending(sections: dict[str, str]) -> dict:
 def extract_02_litigation_request(text: str) -> dict:
     """从诉讼请求段抽要素。"""
     res: dict = {}
-    # 本金（"借款本金 500000.00 元"）
-    m = re.search(r"(?:借款)?本金[^\d]*?([\d,\.]+)\s*元", text)
-    if m:
-        res["本金"] = {"尚欠金额": m.group(1).replace(",", "")}
-    # 利息（"借款利息 180000.00 元"）
-    m = re.search(r"(?:借款)?利息[^\d]*?([\d,\.]+)\s*元", text)
-    if m:
-        res["利息"] = {"尚欠利息": m.group(1).replace(",", "")}
-    # 利率
-    m = re.search(r"(?:年利率|月利率|利率)\s*[：:]?\s*(\d+(?:\.\d+)?)\s*[%％]", text)
-    if m:
-        rate = m.group(1)
-        unit = "年" if "年" in m.group(0) else ("月" if "月" in m.group(0) else "年")
-        res.setdefault("利息", {})["计算方式"] = f"按{rate}%/{unit}计算"
-    # 律师费
-    m = re.search(r"律师费\s*[：:]?\s*([\d,\.]+)\s*元", text)
-    if m:
-        res["是否主张实现债权的费用"] = {"勾选": True, "明细": f"律师费 {m.group(1).replace(',', '')} 元"}
-    # 诉讼费用
-    if "诉讼费" in text or "诉讼费用" in text:
-        res["是否主张诉讼费用"] = True
+    # 确切金额和计息周期必须来自原文，缺失/约数/负值不自动变成正金额。
+    if (amount := _extract_money(text, r"(?:借款)?本金")) is not None:
+        res["本金"] = {"尚欠金额": amount}
+    if (amount := _extract_money(text, r"(?:借款)?利息")) is not None:
+        res["利息"] = {"尚欠利息": amount}
+    if (rate := _extract_explicit_rate(text)) is not None:
+        number, unit = rate
+        res.setdefault("利息", {})["计算方式"] = f"按{number}%/{unit}计算"
+    if (amount := _extract_money(text, r"律师费")) is not None:
+        res["是否主张实现债权的费用"] = {"勾选": True, "明细": f"律师费 {amount} 元"}
+    if (status := _extract_cost_claim(text)) is not None:
+        res["是否主张诉讼费用"] = status
     return res
 
 
@@ -294,42 +333,51 @@ def extract_02_facts_reasons(text: str) -> dict:
     m = re.search(r"借款人[：:]?\s*([^\n，,。]+?)(?:[，,。]|借款金额|约定)", text)
     if m:
         res.setdefault("签订主体", {})["借款人"] = m.group(1).strip()
-    # 借款金额
-    m = re.search(r"借款(?:金额)?[：:]?\s*人民币?\s*([\d,\.]+)\s*元", text)
+    if (amount := _extract_money(text, r"借款(?:金额)?")) is not None:
+        res.setdefault("借款金额", {})["约定"] = amount
+    # 日期区间不是“已到期”的事实来源；无效/倒置的区间留空。
+    m = re.search(r"借款期限[：:]?\s*(\d{4}[\-\.年]\d{1,2}[\-\.月]\d{1,2}日?)\s*起?(?:至|到)\s*(\d{4}[\-\.年]\d{1,2}[\-\.月]\d{1,2}日?)(?!\d)\s*止?(?=\s*(?:[，,。；;\n]|$))", text)
     if m:
-        res.setdefault("借款金额", {})["约定"] = m.group(1).replace(",", "")
-    # 借款期限
-    m = re.search(r"借款期限[：:]?\s*(\d{4}[\-\.年]\d{1,2}[\-\.月]\d{1,2}日?)\s*起?(?:至|到)\s*(\d{4}[\-\.年]\d{1,2}[\-\.月]\d{1,2}日?)\s*止?", text)
-    if m:
-        res.setdefault("借款期限", {})["约定期限起"] = _normalize_date(m.group(1))
-        res.setdefault("借款期限", {})["约定期限止"] = _normalize_date(m.group(2))
-        res["借款期限"]["是否到期"] = True
-    # 借款利率
-    m = re.search(r"(?:约定)?(?:年利率|月利率|利率)[：:]?\s*(\d+(?:\.\d+)?)\s*[%％]", text)
-    if m:
-        res.setdefault("借款利率", {})["数值"] = m.group(1)
-        res["借款利率"]["单位"] = "年"
-    # 还款情况
-    m = re.search(r"(?:已还本金|已归还本金)[：:]?\s*([\d,\.]*)\s*元", text)
-    if m:
-        res.setdefault("还款情况", {})["已还本金"] = (m.group(1) or "0").replace(",", "")
-    # 是否逾期
-    if "逾期" in text:
-        res.setdefault("是否存在逾期还款", {})["勾选"] = True
+        start, stop = _normalize_date(m.group(1)), _normalize_date(m.group(2))
+        if start and stop and start <= stop:
+            res["借款期限"] = {"约定期限起": start, "约定期限止": stop}
+    if (status := _explicit_boolean(text, "是否到期", ("借款已到期",), ("借款未到期", "借款尚未到期"))) is not None:
+        res.setdefault("借款期限", {})["是否到期"] = status
+    if (rate := _extract_explicit_rate(text)) is not None:
+        number, unit = rate
+        res["借款利率"] = {"数值": number, "单位": unit}
+    if (amount := _extract_money(text, r"(?:已还本金|已归还本金)")) is not None:
+        res.setdefault("还款情况", {})["已还本金"] = amount
+    if (status := _explicit_boolean(text, "是否存在逾期还款",
+                                    ("存在逾期还款", "已逾期还款"),
+                                    ("不存在逾期还款", "无逾期还款", "未发生逾期还款"))) is not None:
+        res.setdefault("是否存在逾期还款", {})["勾选"] = status
     return res
 
 
 def extract_02_mediation(text: str) -> dict:
-    res = {"是否了解调解": "了解", "是否了解先行调解好处": ["了解"] * 5, "是否考虑先行调解": "是"}
-    if "不同意调解" in text or "不愿调解" in text:
-        res["是否考虑先行调解"] = "否"
-    elif "暂不确定" in text or "暂不考虑" in text:
-        res["是否考虑先行调解"] = "暂不确定"
-    if "不了解" in text:
-        res["是否了解调解"] = "不了解"
+    res = {}
+    understanding = set()
+    decisions = set()
+    for clause in re.split(r"[。；;，,\n]", text):
+        clause = clause.strip()
+        if clause in ("了解调解", "不了解调解"):
+            understanding.add("不了解" if clause.startswith("不") else "了解")
+        elif match := re.fullmatch(r"是否了解调解[：:]\s*(了解|不了解)", clause):
+            understanding.add(match.group(1))
+        if clause in ("同意调解", "愿意调解", "愿意先行调解"):
+            decisions.add("是")
+        elif clause in ("不同意调解", "不愿调解", "不愿意调解", "不考虑先行调解"):
+            decisions.add("否")
+        elif clause in ("暂不确定", "暂不考虑"):
+            decisions.add("暂不确定")
+        elif match := re.fullmatch(r"是否考虑先行调解[：:]\s*(是|否|暂不确定)", clause):
+            decisions.add(match.group(1))
+    if len(understanding) == 1:
+        res["是否了解调解"] = next(iter(understanding))
+    if len(decisions) == 1:
+        res["是否考虑先行调解"] = next(iter(decisions))
     return res
-
-
 
 
 # ---------------------------------------------------------------------------
@@ -352,45 +400,55 @@ def extract_05_divorce(sections: dict[str, str]) -> dict:
     sr = sections.get("诉讼请求", "")
     fr = sections.get("事实与理由", "")
 
-    # 财产归属（"房屋归原告所有"）
-    def attribution(kw_pattern):
-        m = re.search(r"(?:%s)[^，,。]*?归(原告|被告)" % kw_pattern, sr + fr)
-        return m.group(1) if m else ""
-    prop = {"勾选": "有财产" if re.search(r"分割|共同财产", sr) else "无财产"}
-    for key, kw in (("房屋", r"房屋|房产"), ("汽车", r"汽车|车辆"), ("存款", r"存款")):
-        prop[key] = {"归属": attribution(kw)}
-    elements["诉讼请求"]["夫妻共同财产"] = prop
-    elements["诉讼请求"]["夫妻共同债务"] = {"勾选": "无债务" if "无共同债务" in sr + fr or "无夫妻共同债务" in sr + fr else ""}
+    # 财产、债务及子女事项的缺失不是“无”的事实，保留明确陈述。
+    combined = sr + "\n" + fr
 
-    # 子女抚养（"婚生子王小一由原告直接抚养"）
-    m = re.search(r"婚生[子女儿]+\s*([^\s，,。]{2,4})[^。]*?由(原告|被告)[^。]*?抚养", sr + fr)
+    def attribution(kw_pattern):
+        m = re.search(r"(?:%s)[^，,。]*?归(原告|被告)" % kw_pattern, combined)
+        return m.group(1) if m else ""
+
+    property_fields = {}
+    for key, kw in (("房屋", r"房屋|房产"), ("汽车", r"汽车|车辆"), ("存款", r"存款")):
+        if owner := attribution(kw):
+            property_fields[key] = {"归属": owner}
+    property_status = _explicit_boolean(combined, "是否有夫妻共同财产",
+                                         ("请求分割夫妻共同财产", "有夫妻共同财产"),
+                                         ("无共同财产", "无夫妻共同财产"))
+    if property_status is False and not property_fields:
+        elements["诉讼请求"]["夫妻共同财产"] = {"勾选": "无财产"}
+    elif property_status is True or (property_status is None and property_fields):
+        elements["诉讼请求"]["夫妻共同财产"] = {"勾选": "有财产", **property_fields}
+    if (debt_status := _explicit_boolean(combined, "是否有夫妻共同债务",
+                                         ("有夫妻共同债务",), ("无共同债务", "无夫妻共同债务"))) is not None:
+        elements["诉讼请求"]["夫妻共同债务"] = {"勾选": "有债务" if debt_status else "无债务"}
+
+    # 子女直接抚养：仅有明确主体与归属时填写。
+    m = re.search(r"婚生[子女儿]+\s*([^\s，,。]{2,4})[^。]*?由(原告|被告)[^。]*?抚养", combined)
     if m:
         elements["诉讼请求"]["子女直接抚养"] = {
-            "勾选": "有此问题",
-            "子女1": {"姓名": m.group(1), "归属": m.group(2)},
-            "子女2": {"姓名": "", "归属": ""},
+            "勾选": "有此问题", "子女1": {"姓名": m.group(1), "归属": m.group(2)},
         }
-    else:
+    elif _explicit_boolean(combined, "是否有子女直接抚养问题", (), ("无子女直接抚养问题",)) is False:
         elements["诉讼请求"]["子女直接抚养"] = {"勾选": "无此问题"}
 
-    # 抚养费（"每月支付抚养费 2000 元"）
-    m = re.search(r"(原告|被告)[^，,。\d]{0,8}(?:每月|按月)?支付抚养费[^\d]*?([\d,，\.]+)\s*元", sr + fr)
+    # 不把未写支付周期或一次性金额改成每月金额。
+    m = re.search(rf"(原告|被告)\s*(?:应|须|需)?\s*(每月|按月|一次性)?\s*支付抚养费\s*(?:为|[：:])?\s*({_MONEY})\s*元", combined)
     if m:
+        payer, period, amount = m.groups()
+        description = f"{period + ' ' if period else ''}{amount.replace(',', '')} 元"
         elements["诉讼请求"]["子女抚养费"] = {
-            "勾选": "有此问题", "承担主体": m.group(1),
-            "金额及明细": f"每月 {m.group(2)} 元", "支付方式": "",
+            "勾选": "有此问题", "承担主体": payer, "金额及明细": description,
         }
-    else:
+    elif _explicit_boolean(combined, "是否有子女抚养费问题", (), ("无子女抚养费问题",)) is False:
         elements["诉讼请求"]["子女抚养费"] = {"勾选": "无此问题"}
 
-    # 探望权（"被告每月探望"）
-    m = re.search(r"(原告|被告)[^\n。]*?每月[^\n。]*?探望", sr + fr)
-    elements["诉讼请求"]["探望权"] = {
-        "勾选": "有此问题" if m else "无此问题",
-        "行使主体": m.group(1) if m else "",
-        "行使方式": "",
-    }
-    elements["诉讼请求"]["是否主张诉讼费用"] = ("诉讼费" in sr)
+    m = re.search(r"(原告|被告)\s*(?:每月|按月)\s*探望", combined)
+    if m:
+        elements["诉讼请求"]["探望权"] = {"勾选": "有此问题", "行使主体": m.group(1)}
+    elif _explicit_boolean(combined, "是否有探望权问题", (), ("无探望权问题",)) is False:
+        elements["诉讼请求"]["探望权"] = {"勾选": "无此问题"}
+    if (cost_status := _extract_cost_claim(sr)) is not None:
+        elements["诉讼请求"]["是否主张诉讼费用"] = cost_status
 
     # 结婚时间（"于 2012年5月20日 登记结婚"）
     m = re.search(r"(\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日|\d{4}[\-\.]\d{1,2}[\-\.]\d{1,2})\s*(?:登记)?结婚", fr)
@@ -399,11 +457,7 @@ def extract_05_divorce(sections: dict[str, str]) -> dict:
     if m:
         elements["事实与理由"]["生育子女情况"] = "婚生" + m.group(1)
 
-    elements["对纠纷解决方式的意愿"] = {
-        "是否了解调解": "了解",
-        "是否了解先行调解好处": ["了解"] * 5,
-        "是否考虑先行调解": "是",
-    }
+    elements["对纠纷解决方式的意愿"] = extract_02_mediation(sections.get("调解意愿", ""))
     return elements
 
 
@@ -453,7 +507,7 @@ def main() -> int:
     print(f"  - 打开 {args.output}")
     print(f"  - 检查 '诉讼请求.本金.尚欠金额'、'事实与理由.借款利率.数值' 等关键字段是否已抽取")
     print(f"  - 补齐缺失字段（特别是勾选类字段：是否要求提前还款、是否主张担保权利 等）")
-    print(f"  - 复核 '对纠纷解决方式的意愿'（默认全勾'了解'/'是'，按案件调整）")
+    print(f"  - 复核 '对纠纷解决方式的意愿'（未明确的选择留空，按当事人的实际意愿补齐）")
     print()
     print("复核完成后跑：")
     print(f"  python scripts/fill_template.py --case-type {args.case_type} \\")

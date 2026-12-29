@@ -4,7 +4,7 @@ description: Use when converting 律师已写好的常规起诉状(md/docx)或�
 license: MIT
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.16.3"
+version: "0.16.4"
 ---
 
 # 要素式起诉状生成 Skill（elements-complaint-generator）
@@ -83,8 +83,8 @@ version: "0.16.3"
 按 `references/extraction-prompt-template.md` 执行：
 - **通用块**（common-elements.md）：当事人 / 代理人 / 调解意愿 / 具状人
 - **案由特定块**（case-types/{{key}}.md §一）：诉讼请求勾选与金额 / 保全 / 事实与理由
-- 纪律：材料没有→留空；枚举用选项原文；日期 ISO；产出 elements.json 后**必须用户复核**
-- 兜底：Agent 不可用时 `extract_from_markdown.py`（09/05 已实现 regex 兜底）
+- 纪律：材料没有、无效或不确定→留空并列入复核；布尔值仅按明确陈述填写，未提及不等于否；枚举用选项原文；日期须为真实日历日期，利率须保留原文明示周期，金额/支付周期不补造；产出 elements.json 后**必须用户复核**
+- 兜底：Agent 不可用时 `extract_from_markdown.py`（09/05 已实现 regex 兜底）。此路径只识别受支持的明确句式，未匹配的要素交由人工核对，不能默认勾选调解、到期、无财产或无子女事项；09 结构化借款利率须同时提供数值与单位。
 
 ### 3.3 ③ 渲染（纯代码）
 
