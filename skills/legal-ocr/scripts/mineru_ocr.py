@@ -834,8 +834,15 @@ class MinerUBackend:
         if source.source_type == "local_file" and source.suffix not in MINERU_LOCAL_SUFFIXES:
             raise ValueError(f"MinerU 不支持该本地文件类型：{source.suffix}")
 
-        self._check_daily_limit()
         mode = self._mode()
+        # 轻量接口没有 page_ranges 字段，不能把指定页请求静默扩大为整份材料。
+        if mode == "light" and (options.pages is not None or self.page_ranges):
+            raise ValueError(
+                "MinerU 轻量接口不支持指定页码；不会按整份材料提交。"
+                "请改用支持页范围的后端（本地 PDF 可选 --backend rapid），或配置 MinerU Token 后重试。"
+            )
+
+        self._check_daily_limit()
         if mode == "token":
             if source.source_type == "local_file":
                 return self._convert_local_with_token(source, options, work_dir, assets_dir)

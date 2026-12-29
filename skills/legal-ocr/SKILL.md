@@ -1,7 +1,7 @@
 ---
 name: legal-ocr
 description: 本技能应在用户需要 OCR、扫描识别、图片文字识别、文档识别，或将 PDF、图片、Office 文档、URL 转换为 Markdown 时使用。检测到法律材料时可进行保守的法律术语与文书结构优化。不要用于法律事实判断、补写缺失内容、语义改写、印章深度识别或图表实体分析。
-version: "1.6.3"
+version: "1.6.4"
 license: MIT
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -119,7 +119,7 @@ uv run --with rapidocr --with onnxruntime scripts/convert.py "/path/to/scan.pdf"
 | `--backend auto|paddle|mineru|rapid` | 指定后端；默认读取 `LEGAL_OCR_BACKEND`，未配置时为 `auto`。`rapid` 为本地 RapidOCR（onnx 推理，不出本机） |
 | `--text-layer auto|never|always` | PDF 原生文本层分支；默认 `auto`，达标则直读跳过 OCR；`never` 强制走 OCR；`always` 强制文本层，不可用即失败 |
 | `--output <path>` | 输出 Markdown 路径或目录 |
-| `--pages <spec>` | 页码范围，如 `1-20`、`1-5,8,10-12` |
+| `--pages <spec>` | 页码范围，如 `1-20`、`1-5,8,10-12`；MinerU 轻量接口不支持指定页码，不会将选页请求扩大为整份材料 |
 | `--archive-name <name>` | 自定义 archive 目录名 |
 | `--no-archive` | 不写入 archive |
 | `--no-post-process` | 跳过全部后处理 |
@@ -130,6 +130,8 @@ uv run --with rapidocr --with onnxruntime scripts/convert.py "/path/to/scan.pdf"
 | `--paddle-model PP-OCRv5|PaddleOCR-VL-1.5` | PaddleOCR 异步任务模型 |
 | `--paddle-api-protocol auto|sync|async` | PaddleOCR API 协议 |
 | `--paddle-api-extra-json <path>` | 合并额外 PaddleOCR optionalPayload |
+
+MinerU 无 Token 的轻量接口不支持页范围；显式 `--pages`（含不合法的空参数）或配置非空 `MINERU_PAGE_RANGES` 时，在提交前停止并提示改用支持页范围的路径，不将请求扩大为整份材料。Token API 的页范围用于指定处理页，不代表仅上传这些页；如材料本身不能外传，仍使用显式本地 `--backend rapid`。
 
 PaddleOCR 同步接口会校验后端实际返回页数。若返回页数少于本地 PDF 批次页数，转换会失败并提示降低 `PADDLEOCR_BATCH_PAGES` 或使用 `--pages` 重跑，避免缺页结果被误当作成功。
 
