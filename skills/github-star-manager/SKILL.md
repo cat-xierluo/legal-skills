@@ -2,7 +2,7 @@
 name: github-star-manager
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.18.1"
+version: "0.18.2"
 license: MIT
 description: GitHub Star 项目管理、近期关注与更新追踪工具；用于从收藏中发现对本地 Skill 有价值的项目机会、生成证据包与每日候选队列，也支持内容自动 Star、照片库截图批量处理与 Dashboard。不要用于单个未知仓库的一次性深度研究。
 ---
@@ -139,7 +139,7 @@ description: GitHub Star 项目管理、近期关注与更新追踪工具；用�
 | `requests` | HTTP 请求，调用 GitHub API | `pip install requests` |
 | `pyyaml` | 分类配置解析（必需） | `pip install pyyaml` |
 | `python-dotenv` | 从 .env 文件加载配置 | `pip install python-dotenv` |
-| `openai` | AI 摘要生成（可选，未安装时自动降级） | `pip install openai` |
+| `openai` | AI 摘要生成（可选，未安装时自动降级） | `pip install 'openai>=2.20.0'` |
 
 ### 依赖包文件
 
@@ -172,6 +172,8 @@ pip install -r assets/requirements.txt
 export GITHUB_PAT="你的_github_pat_token"
 export OPENAI_API_KEY="你的_openai_api_key"
 ```
+
+项目 AI 摘要默认使用 `gpt-6-luna`；可用 `STAR_SUMMARY_MODEL` 指定其他 Chat Completions 模型，未设或空白时使用默认值，首尾空白会被去除。默认模型使用 `reasoning_effort=none`；覆盖模型须自行确认支持 `max_completion_tokens`，推理 token 与可见输出共享 1024 token 上限。Python SDK 依赖下限为 openai 2.20.0，已离线核对该版本的方法签名，未测试真实 API。模型可用性取决于账户；初始化、请求失败或响应为空时降级为基础摘要，日志对自定义模型显示短哈希而非配置原文。不要把密钥填入模型变量。
 
 #### 如何获取 GitHub PAT
 

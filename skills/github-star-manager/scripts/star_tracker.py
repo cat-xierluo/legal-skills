@@ -6,6 +6,8 @@ GitHub Star 追踪器 - 核心分析模块
 import os
 import json
 import time
+import hashlib
+import re
 
 try:
     import yaml
@@ -564,15 +566,25 @@ README 内容（前6000字）:
 **技术栈**: 主要技术/语言
 **适用场景**: 什么情况下使用
 """
+        model = os.getenv("STAR_SUMMARY_MODEL", "").strip() or "gpt-6-luna"
+        # 不回显任意配置：误填的密钥或其他敏感值也可能符合模型名称格式。
+        model_ref = "gpt-6-luna" if model == "gpt-6-luna" else hashlib.sha256(model.encode()).hexdigest()[:12]
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", model) or model.lower().startswith("sk-"):
+            print("AI 摘要失败: 模型配置无效，使用基础摘要")
+            return self._basic_summary(repo_info)
         try:
-            response = self._client.chat.completions.create(
-                model="gpt-4.1-mini",
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=300
-            )
-            return response.choices[0].message.content
-        except Exception as e:
-            print(f"AI 摘要失败: {e}")
+            options = {"model": model, "messages": [{"role": "user", "content": prompt}],
+                       "max_completion_tokens": 1024}
+            if model == "gpt-6-luna":
+                options["reasoning_effort"] = "none"
+            response = self._client.chat.completions.create(**options)
+            content = response.choices[0].message.content
+            if not isinstance(content, str) or not content.strip():
+                print(f"AI 摘要失败: 模型 {model_ref} 返回空内容，使用基础摘要")
+                return self._basic_summary(repo_info)
+            return content.strip()
+        except Exception:
+            print(f"AI 摘要失败: 模型 {model_ref} 调用或响应异常，使用基础摘要")
             return self._basic_summary(repo_info)
 
     def _ensure_ai_client(self, use_ai: bool = True) -> bool:
@@ -588,7 +600,7 @@ README 内容（前6000字）:
             return False
 
         if not HAS_OPENAI:
-            print("💡 未安装 openai 包，使用基础摘要替代（可选: pip install openai）")
+            print("💡 未安装 openai 包，使用基础摘要替代（可选: pip install 'openai>=2.20.0'）")
             return False
 
         if self._client is not None:
@@ -598,8 +610,8 @@ README 内容（前6000字）:
             self._client = OpenAI()
             self._use_ai = True
             return True
-        except Exception as e:
-            print(f"⚠️ AI 客户端初始化失败: {e}")
+        except Exception:
+            print("⚠️ AI 客户端初始化失败")
             print("💡 将使用基础摘要替代")
             self._client = None
             self._use_ai = False
