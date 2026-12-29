@@ -825,7 +825,7 @@ def create_book(md_files, output_path, config, notes_mode='footnote'):
         print(f"  第 {ch_idx} 章: {os.path.basename(f)}")
     if not merged:
         print("❌ 无可合并的章节")
-        return
+        return False
     full = f'\n\n{BOOK_CHAPTER_BREAK_MARKER}\n\n'.join(merged)
     tmp_md = output_path + '.merged.md'
     with open(tmp_md, 'w', encoding='utf-8') as fh:
@@ -837,6 +837,7 @@ def create_book(md_files, output_path, config, notes_mode='footnote'):
             os.unlink(tmp_md)
         except OSError:
             pass
+    return True
 
 
 # ============================================================================
@@ -1343,21 +1344,21 @@ def main():
                     print(f"  - {preset}: {cfg.description}")
         else:
             print("  没有可用的预设配置")
-        return
+        return 0
     
     config = None
     if args.config:
         config = load_config(args.config)
         if config is None:
             print(f"❌ 无法加载配置文件: {args.config}")
-            return
+            return 1
         print(f"📋 使用配置文件: {args.config}")
     elif args.preset:
         config = get_preset(args.preset)
         if config is None:
-            print(f"❌ 预设不存在: {args.preset}")
-            print(f"可用预设: {', '.join(list_presets())}")
-            return
+            print(f"❌ 无法加载预设: {args.preset}")
+            print(f"可用预设名称: {', '.join(list_presets())}")
+            return 1
         print(f"📋 使用预设: {args.preset}")
     
     if config is None:
@@ -1367,12 +1368,10 @@ def main():
 
     if args.book:
         output_file = args.out_file or 'book.docx'
-        create_book(args.book, output_file, config, args.notes)
-        return
+        return 0 if create_book(args.book, output_file, config, args.notes) else 1
 
     if not args.input:
-        auto_mode(config)
-        return
+        return auto_mode(config)
     
     script_dir = os.path.dirname(os.path.abspath(__file__))
     md_file = args.input
@@ -1383,7 +1382,7 @@ def main():
     
     if not os.path.exists(md_file):
         print(f"❌ 错误: 找不到文件 {md_file}")
-        return
+        return 1
     
     output_file = args.output if args.output else generate_output_filename(md_file)
     if args.template:
@@ -1399,10 +1398,12 @@ def main():
     try:
         create_word_document(md_file, output_file, template_file, config, args.notes)
         print_success_info(output_file, config)
+        return 0
     except Exception as e:
         print(f"❌ 错误: {e}")
         import traceback
         traceback.print_exc()
+        return 1
 
 
 def auto_mode(config: Config):
@@ -1422,7 +1423,7 @@ def auto_mode(config: Config):
                 cfg = get_preset(preset)
                 if cfg:
                     print(f"  - {preset}: {cfg.description}")
-        return
+        return 1
     
     print(f"🔍 找到 {len(md_files)} 个Markdown文件:")
     for i, md_file in enumerate(md_files, 1):
@@ -1441,8 +1442,12 @@ def auto_mode(config: Config):
         except Exception as e:
             print(f"❌ 处理 {md_file} 时出错: {e}")
     
+    if success_count != len(md_files):
+        print(f"\n❌ 转换未全部完成：成功处理 {success_count}/{len(md_files)} 个文件")
+        return 1
     print(f"\n✅ 转换完成！成功处理 {success_count}/{len(md_files)} 个文件")
     print_success_info(None, config)
+    return 0
 
 
 def print_success_info(filename=None, config: Config = None):
@@ -1484,4 +1489,4 @@ def print_success_info(filename=None, config: Config = None):
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

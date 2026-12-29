@@ -2,7 +2,7 @@
 name: md2word
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.3.11"
+version: "1.3.12"
 license: MIT
 description: Markdown转Word文档技能。将Markdown文档转换为符合中文排版标准的专业格式Word文档，支持多种预设格式。适用于正式文档、论文、报告等需要规范排版的文档转换。
 ---
@@ -153,6 +153,7 @@ cp assets/config-template.yaml my-config.yaml
 
 ## 错误处理
 
+- **命令行状态**：配置或预设加载失败、找不到输入、转换失败、全书无可用章节、自动模式未全部成功时返回非零退出码；成功转换和列出预设返回 0。调用方仍须核对本次输出文件及正文内容，不能把已有同名文件当作新产物。
 - **文件编码**：自动检测 UTF-8 和 GBK
 - **模板找不到**：使用默认格式创建新文档
 - **Mermaid 失败**：降级为文本描述
