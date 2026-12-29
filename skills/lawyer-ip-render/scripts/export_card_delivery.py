@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from html_safety import HtmlSafetyError, validate_card_html
+from card_evidence import REQUIRED_FILES, evidence_errors
 
 
 CANVASES = {
@@ -474,13 +475,17 @@ def main() -> int:
         supporting_sources: list[Path] = []
         copied_names: set[str] = set()
         for raw in args.supporting:
-            source = Path(raw).expanduser().resolve()
+            source = Path(raw).expanduser().absolute()
             if not source.is_file():
                 raise DeliveryError(f"支持文件不存在：{source}")
             if source.name in copied_names:
                 raise DeliveryError(f"支持文件重名，不能安全复制：{source.name}")
             copied_names.add(source.name)
             supporting_sources.append(source)
+        evidence_files = {source.name: source for source in supporting_sources}
+        issues = evidence_errors(manifest, evidence_files)
+        if issues:
+            raise DeliveryError("\n".join(issues))
         task_dir = resolve_task_dir(args)
 
         png_dir = task_dir / "01-可直接发布PNG"
@@ -498,12 +503,18 @@ def main() -> int:
         for source in supporting_sources:
             shutil.copy2(source, review_dir / source.name)
 
+        # Check the actual copies before invoking any browser.
+        issues = evidence_errors(manifest, {name: review_dir / name for name in REQUIRED_FILES})
+        if issues:
+            raise DeliveryError("\n".join(issues))
         browser = find_browser(args.chrome_bin)
         delivery_manifest = dict(manifest)
         delivery_manifest["render_handoff"] = dict(manifest.get("render_handoff") or {})
         delivery_manifest["render_handoff"]["canvas"] = dict(profile)
         delivery_manifest["rendering"] = {
             "schema_version": 3,
+            "master_version": manifest["master_version"],
+            "evidence": json.loads(json.dumps(manifest["render_handoff"]["evidence"])),
             "status": "rendered_needs_verification",
             "canvas": profile,
             "png_scale": args.png_scale,
