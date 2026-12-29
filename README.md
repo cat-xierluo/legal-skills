@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.6（源码） | 读取静音检测诊断并核对后台剪切完成状态。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.2（源码） | 按来源变化增量重算并保留原有成功记录。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.3（源码） | 恢复移回材料的身份并复查可读成果与约束。源码待发布。 |
 | 2026-12-29 | 更新 | [md2word](skills/md2word/) | v1.3.10（源码） | 在 Word 列表项中保留脚注和尾注。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [case-dashboard](skills/case-dashboard/) | v0.9.2（源码） | 按生效庭期和当天日期刷新提醒，显式报告台账异常。源码待发布。 |
 | 2026-12-29 | 更新 | [img2pdf](skills/img2pdf/) | v1.3.3（源码） | 隔离同名图片切片并保护输入和已有输出。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.11（源码） | 按证据范围、义务、收付与工作依赖组织图件，切换假设时保留不变事实。源码待发布。 |
-| 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.3（源码） | 区分引用、审阅与实际采用，试画时可核对固定参照是否被动画带动。源码待发布。 |
 
 </details>
 
@@ -602,8 +602,8 @@
 <td>工具·格式转换</td>
 <td style="word-break:break-word">视频压缩与静默片段剪切工具，使用 FFmpeg CRF 模式压缩视频，自动检测硬件选择最优编码方案（Apple Silicon VideoToolbox 硬件加速），支持检测并去除静默静止片段</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.5.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a><br>源码 v1.5.5 待发布</td>
+<td style="text-align:center">v1.5.6</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a><br>源码 v1.5.6 待发布</td>
 <td></td>
 </tr>
 </tbody>
