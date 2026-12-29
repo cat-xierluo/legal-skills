@@ -12,8 +12,9 @@
 - `06-admin-heavy.md`：行政沟通占比高
 - `07-incomplete-answer.md`：回答不完整
 - `08-batch-mixed-directory.md`：目录批处理混合场景
+- `09-incremental-project.md`：项目来源快照、变更与失败重试
 
 ## 使用方式
 
-- 每次调整 `SKILL.md`、输出模板或规则文档后，至少按上述 8 类场景做一次纸面回归。
+- 每次调整 `SKILL.md`、输出模板或规则文档后，至少按上述 9 类场景做一次纸面回归。
 - 若有真实脱敏咨询记录，可将其映射到最接近的样本类型，复核输出是否满足 `references/benchmark-rubric.md`。

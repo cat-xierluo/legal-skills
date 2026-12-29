@@ -5,7 +5,6 @@ import argparse
 import contextlib
 import fcntl
 import json
-import subprocess
 import sys
 import time
 from datetime import datetime
@@ -15,7 +14,7 @@ SKILL_ROOT = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tingwu import TingwuClient, VIDEO_EXTS
-from format_output import result_to_markdown, lab_to_markdown, save_archive
+from format_output import result_to_markdown, lab_to_markdown, save_archive, write_new_transcript
 
 PENDING_PATH = SKILL_ROOT / "config" / "pending_tasks.json"
 COMPLETED_PATH = SKILL_ROOT / "config" / "completed_tasks.json"
@@ -134,9 +133,6 @@ def finish_task(client, task):
         out_path = Path(task["output_path"])
     else:
         out_path = Path(task["file_path"]).with_suffix(".md")
-    out_path.write_text(md, encoding="utf-8")
-    print(f"  转录完成: {out_path}")
-
     # 智能分析
     if not task.get("no_lab"):
         try:
@@ -144,39 +140,20 @@ def finish_task(client, task):
             lab_md = lab_to_markdown(lab_data)
             if lab_md:
                 md += lab_md
-                out_path.write_text(md, encoding="utf-8")
         except Exception:
             pass
+
+    out_path = write_new_transcript(out_path, md, explicit=task.get("output_path_explicit") is True)
+    print(f"  转录完成: {out_path}")
 
     # 归档
     if not task.get("no_archive"):
         archive_root = SKILL_ROOT / "archive"
         save_archive(Path(task["file_path"]), md, trans_id, trans_result, archive_root)
 
-    # 自动 AI 总结
-    # summary.py inject 需要 Agent 预先生成 {out}.json（prompt → LLM → inject 流程），
-    # 纯脚本 runtime 里 json 不存在属正常情况：打印延后提示而非报错。
+    # 不在收尾中自动回写稿件；摘要另经版本核对后处理。
     if not task.get("no_summary"):
-        try:
-            summary_py = SKILL_ROOT.parent / "local-asr" / "scripts" / "summary.py"
-            summary_json = out_path.with_suffix(".json")
-            if not summary_py.exists():
-                print(f"  跳过 AI 总结: 未找到 local-asr/summary.py")
-            elif summary_json.exists():
-                print(f"  注入 AI 总结...")
-                proc = subprocess.run(
-                    [
-                        sys.executable, str(summary_py), "inject",
-                        str(out_path), str(summary_json),
-                    ],
-                    check=False, timeout=120,
-                )
-                if proc.returncode == 0:
-                    print(f"  AI 总结已注入")
-            else:
-                print(f"  AI 总结待生成: 缺 {summary_json.name}（Agent 可用 summary.py prompt 生成后 inject）")
-        except Exception as e:
-            print(f"  AI 总结失败: {e}")
+        print("  AI 总结待处理：回写前须核对稿件版本。")
 
     return {
         "output_path": str(out_path),

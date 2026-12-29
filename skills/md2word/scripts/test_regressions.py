@@ -44,6 +44,125 @@ def _is_border_rule_paragraph(paragraph):
 
 
 class Md2WordRegressionTest(unittest.TestCase):
+    def test_styled_list_notes_and_missing_reference_are_not_lost(self):
+        for mode in ("footnote", "endnote"):
+            with self.subTest(mode=mode), TemporaryDirectory() as temp:
+                markdown = Path(temp) / "input.md"
+                output = Path(temp) / "output.docx"
+                markdown.write_text("- **加粗前[^a]加粗后** 空缺[^missing]。\n\n[^a]: 注释内容\n",
+                                    encoding="utf-8")
+                config = md2word.get_preset("book-publish")
+                md2word.set_config(config)
+                with redirect_stdout(io.StringIO()):
+                    md2word.create_word_document(str(markdown), str(output), config=config, notes_mode=mode)
+                paragraph = next(p for p in Document(output).paragraphs if "加粗前" in p.text)
+                self.assertNotIn("**", paragraph.text)
+                self.assertIn("[^missing]", paragraph.text)
+                self.assertNotIn("[^a]", paragraph.text)
+                self.assertEqual([r.text for r in paragraph.runs if r.bold], ["加粗前", "加粗后"])
+                if mode == "footnote":
+                    self.assertEqual(len(list(paragraph._p.iter(qn("w:footnoteReference")))), 1)
+                else:
+                    self.assertEqual(sum(bool(r.font.superscript) for r in paragraph.runs), 1)
+
+    def test_list_inline_code_note_marker_is_literal(self):
+        for mode in ('footnote', 'endnote'):
+            with self.subTest(mode=mode), TemporaryDirectory() as temp:
+                markdown = Path(temp) / 'input.md'
+                output = Path(temp) / 'output.docx'
+                markdown.write_text('- 代码 `[^a]` 与引用[^a]。\n\n[^a]: 合成定义\n', encoding='utf-8')
+                config = md2word.get_preset('book-publish')
+                md2word.set_config(config)
+                with redirect_stdout(io.StringIO()):
+                    md2word.create_word_document(str(markdown), str(output), config=config, notes_mode=mode)
+                paragraph = next(p for p in Document(output).paragraphs if '代码' in p.text)
+                self.assertEqual(paragraph.text.count('[^a]'), 1)
+                code = next(r for r in paragraph.runs if r.text == '[^a]')
+                self.assertEqual(code.font.name, config.get('inline_code.font', 'Consolas'))
+                if mode == 'footnote':
+                    self.assertEqual(len(list(paragraph._p.iter(qn('w:footnoteReference')))), 1)
+                else:
+                    self.assertEqual(sum(bool(r.font.superscript) for r in paragraph.runs), 1)
+
+    def test_list_and_nested_paragraph_notes_in_both_modes(self):
+        source = (
+            '正文[^shared]。\n\n'
+            '- **无序**[^bullet]。\n'
+            '  - 嵌套无序[^nested]。\n'
+            '    嵌套正文[^continuation]。\n'
+            '1. 有序[^ordered]。\n'
+            '- [ ] 未完成[^task]。\n'
+            '- [x] 已完成[^shared]。\n\n'
+            '[^shared]: 共享定义\n'
+            '[^bullet]: 无序定义\n'
+            '[^nested]: 嵌套定义\n'
+            '[^continuation]: 嵌套正文定义\n'
+            '[^ordered]: 有序定义\n'
+            '[^task]: 任务定义\n'
+        )
+        expected_texts = [
+            '共享定义', '无序定义', '嵌套定义', '嵌套正文定义',
+            '有序定义', '任务定义', '共享定义',
+        ]
+        for mode in ('footnote', 'endnote'):
+            with self.subTest(mode=mode), TemporaryDirectory() as temp:
+                markdown = Path(temp) / 'input.md'
+                output = Path(temp) / 'output.docx'
+                markdown.write_text(source, encoding='utf-8')
+                config = md2word.get_preset('book-publish')
+                md2word.set_config(config)
+                with redirect_stdout(io.StringIO()):
+                    md2word.create_word_document(
+                        str(markdown), str(output), config=config, notes_mode=mode
+                    )
+                with zipfile.ZipFile(output) as archive:
+                    document = ET.fromstring(archive.read('word/document.xml'))
+                    text = ''.join(node.text or '' for node in document.iter(qn('w:t')))
+                    self.assertNotIn('[^', text)
+                    paragraphs = list(document.iter(qn('w:p')))
+                    content_paragraphs = []
+                    for label in ('正文', '无序', '嵌套无序', '嵌套正文', '有序', '未完成', '已完成'):
+                        matches = [p for p in paragraphs if
+                                   ''.join(t.text or '' for t in p.iter(qn('w:t'))).startswith(
+                                       {'无序': '• 无序', '嵌套无序': '• 嵌套无序',
+                                        '有序': '1. 有序', '未完成': '☐ 未完成',
+                                        '已完成': '☑ 已完成'}.get(label, label))]
+                        self.assertEqual(len(matches), 1, label)
+                        content_paragraphs.append(matches[0])
+                    bold = next(run for run in content_paragraphs[1].findall(qn('w:r'))
+                                if ''.join(t.text or '' for t in run.iter(qn('w:t'))) == '无序')
+                    self.assertIsNotNone(bold.find(f"{qn('w:rPr')}/{qn('w:b')}"))
+                    if mode == 'footnote':
+                        references = [n.get(qn('w:id')) for n in document.iter(qn('w:footnoteReference'))]
+                        notes = ET.fromstring(archive.read('word/footnotes.xml'))
+                        definitions = {
+                            n.get(qn('w:id')): ''.join(t.text or '' for t in n.iter(qn('w:t'))).strip()
+                            for n in notes.iter(qn('w:footnote'))
+                            if int(n.get(qn('w:id'))) > 0
+                        }
+                        self.assertEqual(len(references), 7)
+                        self.assertEqual(len(set(references)), 7)
+                        self.assertEqual(set(references), set(definitions))
+                        self.assertEqual([definitions[ref] for ref in references], expected_texts)
+                        self.assertEqual(
+                            [[n.get(qn('w:id')) for n in p.iter(qn('w:footnoteReference'))]
+                             for p in content_paragraphs], [[ref] for ref in references]
+                        )
+                    else:
+                        self.assertNotIn('word/footnotes.xml', archive.namelist())
+                        superscripts = [
+                            ''.join(t.text or '' for t in run.iter(qn('w:t')))
+                            for paragraph in paragraphs for run in paragraph.findall(qn('w:r'))
+                            if run.find(f"{qn('w:rPr')}/{qn('w:vertAlign')}") is not None
+                            and run.find(f"{qn('w:rPr')}/{qn('w:vertAlign')}").get(qn('w:val')) == 'superscript'
+                        ]
+                        self.assertEqual(superscripts, ['1', '2', '3', '4', '5', '6', '1'])
+                        paragraph_texts = [
+                            ''.join(t.text or '' for t in p.iter(qn('w:t'))) for p in paragraphs
+                        ]
+                        for number, definition in enumerate(expected_texts[:-1], 1):
+                            self.assertEqual(paragraph_texts.count(f'[{number}] {definition}'), 1)
+
     def test_plain_identifiers_keep_intraword_underscores_without_emphasis(self):
         config = md2word.get_preset("book-publish")
         md2word.set_config(config)
