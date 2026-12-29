@@ -3,7 +3,7 @@ name: legal-harness-init
 description: 法律 AI 上下文初始化。为律师、法务等法律工作者按业务梳理个人、团队与事项三层的协作规则，列出各层的规则来源、维护人和保存位置，将已确认的个人或事项规则安全合并到 AGENTS.md/CLAUDE.md。用于首次配置或更新 AI 工作上下文、建立法律安全基线或设置相关指令文件时。不要用于直接审合同、研判案件、起草文书、创建项目脚手架或开发 Skill。
 license: MIT
 metadata:
-  version: "0.5.5"
+  version: "0.5.6"
   author: 杨卫薪律师（微信ywxlaw）
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
