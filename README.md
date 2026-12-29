@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | 更新 | [md2word](skills/md2word/) | v1.3.11（源码） | 识别真实 Markdown 表格边界，保留含竖线的正文、转义单元格和后续块，避免内容丢失及错列；源码待发布。 |
 | 2026-12-29 | 更新 | [github-star-manager](skills/github-star-manager/) | v0.18.2（源码） | 更新项目 AI 摘要模型并支持覆盖配置；拒绝与已配置凭据相等的模型值，异常或不完整响应回退基础摘要。默认模型与参数组合未在目标服务验证。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.12（源码） | 按对象回查证据、版本和图面落点，缺少归属依据时保留待核项。源码待发布。 |
 | 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.4（源码） | 区分界面操作和各处实际反馈，可按时点核对成图字段与静态稿。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.25（源码） | 校正稳定性配置并区分明确拒绝与缺失产物。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-harness-init](skills/legal-harness-init/) | v0.5.6（源码） | 对齐初始化技能的稳定性配置与版本校验。源码待发布。 |
 | 2026-12-29 | 更新 | [de-ai-polish](skills/de-ai-polish/) | v3.2.9（源码） | 校正稳定性配置并加强图文交付检查。源码待发布。 |
-| 2026-12-29 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.10（源码） | 逐项核验远端资产并固定归档元数据。源码待发布。 |
 
 </details>
 
@@ -586,7 +586,7 @@
 <td style="word-break:break-word">将 Markdown 文档转换为专业格式 Word 文档，支持法律文书标准，自动应用字体、字号、行距和段落格式</td>
 <td style="text-align:center">MIT</td>
 <td style="text-align:center">v1.3.10</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/md2word-1.3.8.zip">已发布 v1.3.8</a><br>源码 v1.3.10 待发布</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/md2word-1.3.8.zip">已发布 v1.3.8</a><br>源码 v1.3.11 待发布</td>
 <td><a href="https://github.com/cat-xierluo/md2word.skill">独立仓库</a>；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td></tr>
 <tr>
 <td><a href="skills/de-ai-polish/"><strong>de-ai-polish</strong></a></td>

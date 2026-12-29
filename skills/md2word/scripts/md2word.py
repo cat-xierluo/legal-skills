@@ -42,6 +42,7 @@ from formatter import (
 )
 from table_handler import (
     is_table_row,
+    is_table_start,
     create_word_table,
     create_word_table_from_html,
 )
@@ -1111,8 +1112,9 @@ def create_word_document(md_file_path, output_path, template_file=None, config: 
             continue
 
         # Markdown 表格
-        if is_table_row(line):
-            table_lines = []
+        if is_table_start(lines, i):
+            table_lines = [line, lines[i + 1].strip()]
+            i += 2
             while i < len(lines) and is_table_row(lines[i].strip()):
                 table_lines.append(lines[i].strip())
                 i += 1

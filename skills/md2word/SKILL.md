@@ -2,7 +2,7 @@
 name: md2word
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.3.10"
+version: "1.3.11"
 license: MIT
 description: Markdown转Word文档技能。将Markdown文档转换为符合中文排版标准的专业格式Word文档，支持多种预设格式。适用于正式文档、论文、报告等需要规范排版的文档转换。
 ---
@@ -74,6 +74,8 @@ python scripts/md2word.py --book ch01.md ch02.md ch03.md -o book.docx --preset=b
 > 普通技术标识内部的下划线按字面量保留：正文与 Markdown 表格中的 `payment_instance_id`、`API_SERVER_KEY` 等名称不会被解释为斜体或粗体。下划线强调须位于单词边界，明确的 `_斜体_`、`__粗体__` 与 `___粗斜体___` 仍按原语义渲染。
 
 > 所有 fenced code block（包括 `text`、`markdown` 与无语言围栏）均沿用既有等宽、紧凑的代码内容样式；可通过 `code_block.content.space_before` 与 `space_after` 仅调整整个框与前后正文的垂直间距。
+
+> Markdown 表格需有相邻、同列数的有效表头与分隔行；普通含竖线的内容、标题、列表、引用和分割线不自动归入表格。表格单元格中的字面竖线应写成 `\|`，明确留空单元格与横线文本原样保留。检查复杂表格时逐列对照源稿，尤其费用、证据与对应条件。
 
 > Markdown 表格固定在页面正文可用宽度内；多列长表头会自动换行，转换器会统一表格总宽、网格列宽和单元格宽度，避免表格越过左右页边距。
 

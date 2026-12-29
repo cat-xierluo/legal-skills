@@ -121,31 +121,58 @@ def _lighten_color(hex_color, factor=0.35):
     return f'{r:02X}{g:02X}{b:02X}'
 
 
-def is_separator_line(line):
-    """判断是否是表格分隔行。分隔行必须包含'-'，且只能包含'|', '-', ':', ' '等符号。"""
+def _split_table_row(line):
+    """按未转义的竖线分列；\\| 表示单元格内容中的字面竖线。"""
     line = line.strip()
-    if not line or '-' not in line:
-        return False
-    return all(c in '|-: 	' for c in line)
+    if not line:
+        return [], False
+    cells = []
+    current = []
+    delimiters = []
+    slash_count = 0
+    for index, char in enumerate(line):
+        if char == "|" and slash_count % 2:
+            # 消费转义竖线的一次反斜线，其余反斜线保留给行内处理。
+            current.pop()
+            current.append(char)
+        elif char == "|":
+            cells.append("".join(current).strip())
+            current = []
+            delimiters.append(index)
+        else:
+            current.append(char)
+        slash_count = slash_count + 1 if char == "\\" else 0
+    cells.append("".join(current).strip())
+    if delimiters and delimiters[0] == 0:
+        cells.pop(0)
+    if delimiters and delimiters[-1] == len(line) - 1:
+        cells.pop()
+    return cells, bool(delimiters)
+
+
+def is_separator_line(line):
+    """分隔行须含真实列界，每个单元格为横线和可选对齐冒号。"""
+    cells, has_pipe = _split_table_row(line)
+    return has_pipe and bool(cells) and all(re.fullmatch(r":?-+:?", cell) for cell in cells)
 
 
 def is_table_row(line):
-    """判断是否是表格行"""
-    if not line or not line.strip():
-        return False
-
+    """仅识别有未转义列界的行，不把其他块级元素并入表格。"""
     line = line.strip()
+    if not line or re.match(r"^(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>|```|~~~|!\[|"
+                            r"<(?:svg|table|div|p|span|section|article)\b)", line, re.IGNORECASE):
+        return False
+    _, has_pipe = _split_table_row(line)
+    return has_pipe
 
-    # 检查是否是分隔行
-    if is_separator_line(line):
-        return True
 
-    # 检查是否是数据行（包含 |）
-    # 这里的逻辑保持宽松，依赖于主循环中对其他块级元素的优先判断
-    if '|' in line:
-        return True
-
-    return False
+def is_table_start(lines, index):
+    """Markdown 表格需有相邻表头和合法、同列数的分隔行。"""
+    if index + 1 >= len(lines) or not is_table_row(lines[index]):
+        return False
+    separator = lines[index + 1]
+    return (is_separator_line(separator) and
+            len(parse_table_row(lines[index])) == len(parse_table_row(separator)))
 
 
 def create_word_table(doc, table_lines, md_file_path=None):
@@ -154,22 +181,9 @@ def create_word_table(doc, table_lines, md_file_path=None):
     if len(table_lines) < 2:
         return
 
-    # 解析表格数据
-    rows_data = []
-    header_row = None
-
-    for i, line in enumerate(table_lines):
-        # 跳过分隔行（包含横线的行）
-        if is_separator_line(line):
-            continue
-
-        # 解析单元格
-        cells = parse_table_row(line)
-        if cells:
-            if header_row is None:
-                header_row = cells
-            else:
-                rows_data.append(cells)
+    # 仅跳过表头后的分隔行；后续相同字符可以是真实单元格数据。
+    header_row = parse_table_row(table_lines[0])
+    rows_data = [parse_table_row(line) for line in table_lines[2:]]
 
     if not header_row:
         return
@@ -319,22 +333,8 @@ def create_word_table(doc, table_lines, md_file_path=None):
 
 
 def parse_table_row(line):
-    """解析表格行，提取单元格内容"""
-    if not line or not line.strip():
-        return []
-
-    line = line.strip()
-
-    # 移除开头和结尾的 |
-    if line.startswith('|'):
-        line = line[1:]
-    if line.endswith('|'):
-        line = line[:-1]
-
-    # 分割单元格
-    cells = [cell.strip() for cell in line.split('|')]
-
-    # 过滤掉空单元格（但保留有意义的空单元格）
+    """解析表格行，保留空单元格及转义竖线。"""
+    cells, _ = _split_table_row(line)
     return cells
 
 
