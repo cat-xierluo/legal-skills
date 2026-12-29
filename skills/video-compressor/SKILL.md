@@ -3,7 +3,7 @@ name: video-compressor
 description: 视频压缩与静默片段剪切工具。使用 FFmpeg CRF 模式压缩视频，适配屏幕录制/课件场景；支持检测并去除静默静止片段。自动检测硬件与源码率并选择最优编码方案（高码率源走 VideoToolbox 硬件加速，低码率录屏自动改用 x264 CRF 自适应编码）。本技能应在用户需要压缩视频、减小视频大小、去除视频空档时使用。不要用于：视频剪辑、音频提取、格式转换。
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
-version: "1.5.5"
+version: "1.5.6"
 license: MIT
 ---
 
@@ -107,7 +107,7 @@ video1.mp4                120.5 MB    28.3 MB     76.5%
 python3 scripts/trim_silences.py -i <视频文件路径>
 ```
 
-默认使用 `both` 模式，先取静音和静止区间的交集。三种模式都会先合并重叠或间距不超过 0.5 秒的候选区间，再按最短时长筛选（默认 120 秒）。两段各 130 秒但仅重叠 5 秒时，默认保留该重叠段。
+默认使用 `both` 模式，先取静音和静止区间的交集。含静音条件的模式只合并重叠或相接的区间，保留任何可检测到的有声间隙；仅画面静止模式可合并间距不超过 0.5 秒的候选区间。最终按最短时长筛选（默认 120 秒）。两段各 130 秒但仅重叠 5 秒时，默认保留该重叠段。
 
 指定自定义参数：
 
@@ -141,7 +141,7 @@ python3 scripts/trim_silences.py -i <路径> --noise-db -40 --min-duration 5
 | `原文件名_cuts/` | 存放被剪片段的目录 |
 | `原文件名_cuts/_report.json` | 被剪片段的时间戳报告 |
 
-被剪片段目录中，每个片段保存为一个独立的 MP4 文件，文件名包含起止时间，方便复查。
+被剪片段目录中，每个片段保存为一个独立的 MP4 文件，方便复查。已有输出不会被覆盖，重名时自动编号。静音或静态检测失败会停止处理并返回非零。
 
 ### 3. 参数说明
 
@@ -199,6 +199,10 @@ python3 scripts/compress.py -i <路径> --codec x265      # 软件 HEVC 编码�
 
 输出命名：默认 `原名_compressed.mp4`；`--name-pattern '{date} {stem}'` 可产出 `YYMMDD 原名.mp4`（`{date}`=当天 YYMMDD），已存在同名输出仍自动序号递增。
 
+### 剪切任务的后台状态
+
+`trim_silences.py -i <视频> --detach` 启动完整后台工作进程，返回任务目录、PID 与日志。用 `python3 scripts/trim_silences.py --job-status <任务目录>` 查询；`starting`、`running` 表示未完成，`completed` 包含输出与报告路径，`failed` 或 `start_failed` 返回非零并记录错误。编码和复查片段均成功后才会报告完成；进程意外中断时状态可能停留在 `running`，需结合 PID 与日志核查，不自动重试。
+
 ## 长视频与 detach 模式
 
 对超过 30 分钟的视频，建议加 `--detach` 启动：
@@ -240,7 +244,7 @@ brew reinstall ffmpeg      # 完全重装
 - **输出到同目录**：精剪版和被剪片段目录都与原文件在同一目录
 - **保留音频质量**：音频使用 AAC 编码，默认 96k
 - **固定 MP4 输出**：所有输出文件均为 MP4 格式（硬件编码 HEVC/H.264 + AAC，软件编码 x264 + AAC）
-- **长视频一律 `--detach`**：预期超过几分钟的编码必须加 `--detach`（ffmpeg 脱离进程组，会话超时/终止不影响编码）；同步模式或终端托管后台都实测被杀过，残缺输出无 moov atom 不可播放
+- **长视频一律 `--detach`**：预期超过几分钟的编码必须加 `--detach`。压缩和剪切分别使用各自的后台流程；剪切须查询任务状态，不能把启动当完成。
 
 ## 依赖
 

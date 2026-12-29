@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill": {
     "name": "de-ai-polish",
-    "version": "3.2.6"
+    "version": "3.2.9"
   },
   "producer": {
     "id": "de-ai-polish-workflow",
@@ -10,7 +10,11 @@
       "SKILL.md",
       "references/personal-style-guide.md",
       "references/expression-transformations.md",
+      "references/pollution-patterns.md",
+      "references/sentence-rhythm-guide.md",
+      "references/quality-scoring.md",
       "scripts/fix_punctuation.py",
+      "scripts/protected_markdown_gate.py",
       "scripts/heading_preservation_gate.py",
       "scripts/style_regression_gate.py",
       "scripts/semantic_repetition_gate.py",

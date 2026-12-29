@@ -38,24 +38,9 @@ START_SET=1; END_SET=1; TITLE_SET=1; LOC_SET=1; NOTES_SET=1
 [ -z "$LOC" ]   || [ "$LOC"   = "-" ] && LOC_SET=0   || true
 [ -z "$NOTES" ] || [ "$NOTES" = "-" ] && NOTES_SET=0 || true
 
-read -r SY SM SD SH SMI SS EY EM ED EH EMI ES D1Y D1M D1D D2Y D2M D2D < <(python3 - "$START" "$END" "$BACK_DAYS" "$AHEAD_DAYS" <<'PYEOF'
-import sys, re
-from datetime import datetime, timedelta
-def parse(s):
-    s = (s or "").strip().replace("T", " ")
-    m = (re.match(r"(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)", s)
-         or re.match(r"(\d{4}-\d{2}-\d{2})", s))
-    return datetime.fromisoformat(m.group(0)) if m else None
-def parts(d):
-    return [d.year, d.month, d.day, d.hour, d.minute, d.second] if d else [0]*6
-sd = parse(sys.argv[1]) if len(sys.argv) > 1 else None
-ed = parse(sys.argv[2]) if len(sys.argv) > 2 else None
-back, ahead = int(sys.argv[3]), int(sys.argv[4])
-now = datetime.now()
-d1, d2 = now - timedelta(days=back), now + timedelta(days=ahead)
-print(*(parts(sd) + parts(ed) + [d1.year, d1.month, d1.day, d2.year, d2.month, d2.day]))
-PYEOF
-)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+COMPONENTS=$(python3 "$SCRIPT_DIR/parse_time.py" update "$START" "$END" "$BACK_DAYS" "$AHEAD_DAYS")
+read -r SY SM SD SH SMI SS EY EM ED EH EMI ES D1Y D1M D1D D2Y D2M D2D <<< "$COMPONENTS"
 
 # 文本只作为参数传入，避免日历名、定位值和备注改变脚本语义。
 /usr/bin/osascript - "$CAL" "$MODE" "$KEY" "$TITLE" "$LOC" "$NOTES" <<APPLESCRIPT
@@ -120,6 +105,12 @@ on run argv
       end considering
     end if
 
+    -- 在写入任何字段前，用原值和传入值共同确定最终区间。
+    set oldStart to start date of e
+    set oldEnd to end date of e
+    if oldEnd is less than or equal to oldStart then error "INVALID_EXISTING_EVENT_INTERVAL"
+    set sd to oldStart
+    set ed to oldEnd
     -- ⚠️ 组件顺序：先 day=1，再 year/month/day，最后 hours/minutes/seconds（避免月份溢出）
     -- ⚠️ 禁止用减法跨天：要「9 日 17:00」就直接设 day=9, hours=17；
     --    写成 day=9, hours=0 再减 7 小时会跨天回退成 8 日 17:00，把两天行程压进一天。
@@ -132,7 +123,6 @@ on run argv
       set hours of sd to $SH
       set minutes of sd to $SMI
       set seconds of sd to $SS
-      set start date of e to sd
     end if
 
     if endSet is 1 then
@@ -144,7 +134,18 @@ on run argv
       set hours of ed to $EH
       set minutes of ed to $EMI
       set seconds of ed to $ES
+    end if
+
+    if ed is less than or equal to sd then error "INVALID_EVENT_INTERVAL: 结束时间必须晚于开始时间"
+
+    -- 若新开始不早于旧结束，必须先扩展结束；否则先写开始。
+    -- 两端的目标都已验证，任何一步出错立即向调用者传播。
+    if startSet is 1 and endSet is 1 and sd is greater than or equal to oldEnd then
       set end date of e to ed
+      set start date of e to sd
+    else
+      if startSet is 1 then set start date of e to sd
+      if endSet is 1 then set end date of e to ed
     end if
 
     if titleSet is 1 then set summary of e to titleStr

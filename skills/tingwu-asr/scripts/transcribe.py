@@ -16,7 +16,7 @@ URL_DOWNLOAD_DIR = Path(tempfile.gettempdir()) / "tingwu_downloads"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tingwu import TingwuClient, LANG_MAP, VIDEO_EXTS
-from format_output import result_to_markdown, lab_to_markdown, save_archive
+from format_output import result_to_markdown, lab_to_markdown, save_archive, write_new_transcript
 
 AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".wma", ".aac", ".ogg", ".amr", ".flac", ".aiff",
               ".mp4", ".wmv", ".m4v", ".flv", ".rmvb", ".dat", ".mov", ".mkv", ".webm", ".avi",
@@ -219,13 +219,14 @@ def _run(client, args, lang):
             if prev_spk != args.speakers:
                 print(f"    (云端说话人={prev_spk}, 本次={args.speakers}，如需新参数请加 --force)")
             try:
+                fetched = _transcribe_one(client, f, args, lang, existing_task=task)
                 redownload_outcomes.append({
                     "file": f.name, "status": "completed",
-                    "result": _transcribe_one(client, f, args, lang, existing_task=task)["result"],
+                    "result": fetched["result"], "output_paths": fetched.get("output_paths", []),
                 })
             except Exception as e:
-                print(f"  云端下载失败 ({e})，将重新上传")
-                deduped.append(f)
+                print(f"  云端收尾失败 ({e})，保留原任务以便重试")
+                redownload_outcomes.append({"file": f.name, "status": "failed", "error": str(e)})
         skipped = len(all_files) - len(deduped) - len(redownload)
         if skipped > 0 or redownload:
             print(f"\n去重: 跳过 {skipped} 个，云端下载 {len(redownload)} 个，剩余 {len(deduped)} 个待上传")
@@ -287,7 +288,8 @@ def _submit_async(client, file_path, args, lang):
         "file_name": task["file_name"],
         "lang": task["lang"],
         "role_split_num": task["role_split_num"],
-        "output_path": str(file_path.with_suffix(".md").resolve()),
+        "output_path": str(Path(args.output).resolve() if args.output else file_path.with_suffix(".md").resolve()),
+        "output_path_explicit": bool(args.output),
         "ppt": args.ppt or file_path.suffix.lower() in VIDEO_EXTS,
         "no_lab": args.no_lab,
         "no_archive": args.no_archive,
@@ -421,16 +423,7 @@ def _transcribe_one(client, file_path, args, lang, verbose=True, existing_task=N
         slides_ext=slides_ext,
     )
 
-    # 1. 保存到文件所在目录（支持 --output 参数）
-    if args.output:
-        out_path = Path(args.output)
-    else:
-        out_path = file_path.with_suffix(".md")
-    out_path.write_text(md, encoding="utf-8")
-    if verbose:
-        print(f"[{file_path.name}] 转录完成: {out_path}")
-
-    # 2. 获取智能分析并追加
+    # 1. 先合并智能分析，再独占创建输出，避免二次覆盖。
     if not args.no_lab:
         try:
             if verbose:
@@ -439,14 +432,20 @@ def _transcribe_one(client, file_path, args, lang, verbose=True, existing_task=N
             lab_md = lab_to_markdown(lab_data)
             if lab_md:
                 md += lab_md
-                out_path.write_text(md, encoding="utf-8")
                 if verbose:
-                    print(f"[{file_path.name}] 智能分析已追加到: {out_path}")
+                    print(f"[{file_path.name}] 智能分析已合并")
         except Exception as e:
             if verbose:
                 print(f"[{file_path.name}] 获取智能分析失败: {e}")
 
-    # 3. 保存到 archive 目录
+    out_path = write_new_transcript(
+        Path(args.output) if args.output else file_path.with_suffix(".md"),
+        md, explicit=bool(args.output),
+    )
+    if verbose:
+        print(f"[{file_path.name}] 转录完成: {out_path}")
+
+    # 2. 保存到 archive 目录
     output_paths = [str(out_path)]
     if not args.no_archive:
         archive_root = SKILL_ROOT / "archive"
@@ -457,33 +456,11 @@ def _transcribe_one(client, file_path, args, lang, verbose=True, existing_task=N
             print(f"[{file_path.name}] 已归档: {archive_dir}")
         output_paths.append(str(md_path))
 
-    # 4. 自动 AI 总结（除非指定 --no-summary）
-    # summary.py inject 需要 Agent 预先生成 {out}.json（prompt → LLM → inject 流程），
-    # 纯脚本 runtime 里 json 不存在属正常情况：打印延后提示而非报错。
+    # 摘要注入会回写已有 Markdown，收尾阶段无法保证用户未修改当前版本。
+    # 保留新建稿件，交由后续显式版本核对后处理。
     if not getattr(args, "no_summary", False):
-        try:
-            summary_py = SKILL_ROOT.parent / "local-asr" / "scripts" / "summary.py"
-            summary_json = out_path.with_suffix(".json")
-            if not summary_py.exists():
-                if verbose:
-                    print(f"[{file_path.name}] 跳过 AI 总结: 未找到 local-asr/summary.py")
-            elif summary_json.exists():
-                if verbose:
-                    print(f"[{file_path.name}] 注入 AI 总结...")
-                proc = subprocess.run(
-                    [
-                        sys.executable, str(summary_py), "inject",
-                        str(out_path), str(summary_json),
-                    ],
-                    check=False, timeout=120,
-                )
-                if verbose and proc.returncode == 0:
-                    print(f"[{file_path.name}] AI 总结已注入")
-            elif verbose:
-                print(f"[{file_path.name}] AI 总结待生成: 缺 {summary_json.name}（Agent 可用 summary.py prompt 生成后 inject）")
-        except Exception as e:
-            if verbose:
-                print(f"[{file_path.name}] AI 总结失败: {e}")
+        if verbose:
+            print(f"[{file_path.name}] AI 总结待处理：回写前须核对稿件版本。")
 
     if verbose:
         print(f"[{file_path.name}] 时长: {trans_result.get('duration', 'N/A')}秒 | 字数: {trans_result.get('wordCount', 'N/A')}")

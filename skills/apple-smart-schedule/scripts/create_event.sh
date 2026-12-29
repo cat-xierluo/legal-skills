@@ -17,21 +17,9 @@ LOC="${5:-}"
 NOTES="${6:-}"
 
 # 用 python3 把开始/结束时间解析成绝对组件，规避 osascript 的 locale 日期解析坑
-read -r SY SM SD SH SMI SS EY EM ED EH EMI ES < <(python3 - "$START" "$END" <<'PY'
-import sys, re
-from datetime import datetime, timedelta
-def parse(s):
-    s = s.strip().replace("T", " ")
-    m = (re.match(r"(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)", s)
-         or re.match(r"(\d{4}-\d{2}-\d{2})", s))
-    return datetime.fromisoformat(m.group(0)) if m else datetime.now()
-def parts(d): return [d.year, d.month, d.day, d.hour, d.minute, d.second]
-sd = parse(sys.argv[1])
-e = sys.argv[2].strip() if len(sys.argv) > 2 and sys.argv[2] else ""
-ed = parse(e) if e else sd + timedelta(minutes=60)
-print(*(parts(sd) + parts(ed)))
-PY
-)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+COMPONENTS=$(python3 "$SCRIPT_DIR/parse_time.py" event "$START" "$END")
+read -r SY SM SD SH SMI SS EY EM ED EH EMI ES <<< "$COMPONENTS"
 
 # 转义双引号;换行只在行间转成 " & linefeed & " 拼接(字面量不能含裸换行;单行/末行不加,否则等值匹配会带上换行符)
 esc() {
