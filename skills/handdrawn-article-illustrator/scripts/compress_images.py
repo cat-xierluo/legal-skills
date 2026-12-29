@@ -135,29 +135,36 @@ def compress_non_png(path: Path, *, target_kb: int, max_kb: int, allow_resize: b
         best = path
         best_size = original_size
         for quality in (82, 74, 66, 58, 50):
-            candidate = temp_dir / path.name
+            candidate = temp_dir / f"{path.stem}_quality_{quality}{path.suffix}"
             subprocess.check_call([magick, str(path), "-strip", "-quality", str(quality), str(candidate)])
             size = candidate.stat().st_size
             if size < best_size:
                 best = candidate
                 best_size = size
-            if size <= target_kb * 1024:
-                shutil.copy2(candidate, path)
-                return original_size, size
+            if best_size <= target_kb * 1024:
+                if best != path:
+                    shutil.copy2(best, path)
+                return original_size, path.stat().st_size
         if best_size <= max_kb * 1024 or not allow_resize:
-            shutil.copy2(best, path)
-            return original_size, best_size
+            if best != path:
+                shutil.copy2(best, path)
+            return original_size, path.stat().st_size
+        resize_source = best
         for scale in (90, 82, 75, 68, 60):
             candidate = temp_dir / f"{path.stem}_{scale}{path.suffix}"
             subprocess.check_call(
-                [magick, str(best), "-strip", "-resize", f"{scale}%", "-quality", "66", str(candidate)]
+                [magick, str(resize_source), "-strip", "-resize", f"{scale}%", "-quality", "66", str(candidate)]
             )
             size = candidate.stat().st_size
-            if size <= max_kb * 1024:
-                shutil.copy2(candidate, path)
-                return original_size, size
-        shutil.copy2(best, path)
-        return original_size, best_size
+            if size < best_size:
+                best, best_size = candidate, size
+            if best_size <= max_kb * 1024:
+                if best != path:
+                    shutil.copy2(best, path)
+                return original_size, path.stat().st_size
+        if best != path:
+            shutil.copy2(best, path)
+        return original_size, path.stat().st_size
 
 
 def main() -> None:

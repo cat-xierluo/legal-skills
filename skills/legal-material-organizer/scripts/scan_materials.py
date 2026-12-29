@@ -41,7 +41,10 @@ from chat_html_extract import (  # noqa: E402
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-SKILL_VERSION = "0.17.2"
+SKILL_VERSION = "0.17.3"
+MISSING_REASON = "源文件未在本次扫描中发现"
+IDENTITY_REVIEW = "同路径历史材料内容变化或身份不唯一，需人工复核"
+READABLE_REVIEW = "主可读变体缺失、内容变化或无法核验，需人工复核"
 MAX_ARCHIVE_MEMBERS = 10_000
 MAX_ARCHIVE_EXPANDED_BYTES = 2 * 1024 * 1024 * 1024
 REFERENCE_LEVELS = ("A", "B", "C", "D")
@@ -509,11 +512,12 @@ class MaterialScanner:
         self.records: list[MaterialRecord] = []
         self.previous_manifest = previous_manifest or {}
         previous_records = [normalize_previous_record(record) for record in self.previous_manifest.get("materials", [])]
-        self.previous_by_key = {
-            previous_key(record): record
-            for record in previous_records
-            if record.get("lifecycle_status", "active") != "missing" and record.get("fingerprint")
-        }
+        self.previous_by_key: dict[tuple[str, Optional[str]], list[dict]] = {}
+        self.previous_by_path: dict[str, list[dict]] = {}
+        for record in previous_records:
+            self.previous_by_path.setdefault(str(record.get("display_path", "")), []).append(record)
+            if record.get("fingerprint"):
+                self.previous_by_key.setdefault(previous_key(record), []).append(record)
         self.previous_records = previous_records
         self.previous_variants = list(self.previous_manifest.get("variants", []))
         self.previous_processing_runs = list(self.previous_manifest.get("processing_runs", []))
@@ -557,8 +561,9 @@ class MaterialScanner:
         return scan_order
 
     def resolve_material_id(self, display_path: str, fingerprint: str) -> tuple[str, Optional[dict]]:
-        previous = self.previous_by_key.get((display_path, fingerprint))
-        if previous:
+        candidates = self.previous_by_key.get((display_path, fingerprint), [])
+        if len(candidates) == 1 and candidates[0]["material_id"] not in self.used_previous_ids:
+            previous = candidates[0]
             material_id = normalize_material_id(previous["material_id"])
             self.used_previous_ids.add(material_id)
             return material_id, previous
@@ -806,6 +811,8 @@ class MaterialScanner:
         review_reasons: list[str] = []
         if material_type == "其他文件":
             review_reasons.append("材料类型无法自动识别")
+        if previous is None and self.previous_by_path.get(display_path):
+            review_reasons.append(IDENTITY_REVIEW)
 
         record = MaterialRecord(
             material_id=material_id,
@@ -851,10 +858,27 @@ class MaterialScanner:
             naming_basis=previous.get("naming_basis") if previous else None,
             confirmation_status=previous.get("confirmation_status", "待处理") if previous else "待处理",
             needs_human_review=bool(review_reasons) or bool(previous.get("needs_human_review", False)) if previous else bool(review_reasons),
-            review_reasons=previous.get("review_reasons", review_reasons) if previous else review_reasons,
+            review_reasons=list(previous.get("review_reasons") or []) if previous else review_reasons,
             confidence=previous.get("confidence") if previous else None,
-            extra_json=previous.get("extra_json", {}) if previous else {},
+            extra_json=dict(previous.get("extra_json") or {}) if previous else {},
         )
+        if previous and previous.get("lifecycle_status") == "missing":
+            record.review_reasons = [reason for reason in record.review_reasons if reason != MISSING_REASON]
+            missing_state = record.extra_json.pop("missing_state", {})
+            record.needs_human_review = bool(record.review_reasons) or bool(
+                missing_state.get("prior_needs_human_review", True)
+            )
+        reviewed = any(item.get("material_id") == material_id and item.get("candidate_type") == "human_review"
+                       and item.get("status") == "completed" and item.get("reason")
+                       and (item.get("reason") in record.review_reasons
+                            or item.get("reason") == "；".join(record.review_reasons))
+                       for item in self.previous_follow_up_candidates.values())
+        if record.readability_status in {"not_readable", "unreadable"} and not reviewed:
+            if record.processing_need == "none":
+                record.processing_need = "need_review"
+            record.needs_human_review = True
+            record.review_reasons = add_review_reason(record.review_reasons, "材料当前不可读，需人工复核")
+        self.check_readable_variant(record)
         self.records.append(record)
 
         if not (self.expand_archives and is_container):
@@ -938,21 +962,65 @@ class MaterialScanner:
             shutil.rmtree(target_dir, ignore_errors=True)
             return None
 
+    def check_readable_variant(self, record: MaterialRecord) -> None:
+        """Recheck a reused processed variant without discarding its historical run."""
+        variant_id = record.primary_readable_variant_id
+        if not variant_id or variant_id == record.primary_variant_id:
+            return
+        matches = [v for v in self.previous_variants if v.get("variant_id") == variant_id
+                   and v.get("material_id") == record.material_id]
+        valid = False
+        if len(matches) == 1:
+            variant = matches[0]
+            raw_path, expected = variant.get("file_path"), variant.get("file_hash")
+            if isinstance(raw_path, str) and isinstance(expected, str) and len(expected) == 64:
+                path = Path(raw_path)
+                try:
+                    path.resolve().relative_to(self.work_dir)
+                    valid = not path.is_symlink() and path.is_file() and file_fingerprint(path) == expected
+                except (OSError, ValueError):
+                    valid = False
+        state = record.extra_json.get("readable_integrity")
+        if not valid:
+            if not isinstance(state, dict):
+                state = {"variant_id": variant_id, "prior_readability": record.readability_status,
+                         "prior_processing_need": record.processing_need, "prior_content_status": record.content_status,
+                         "prior_ocr_status": record.ocr_status, "prior_needs_human_review": record.needs_human_review}
+            record.extra_json["readable_integrity"] = state
+            record.readability_status = "unknown"
+            record.processing_need = "need_review"
+            record.content_status = "needs_review"
+            record.ocr_status = "needs_review"
+            record.needs_human_review = True
+            record.review_reasons = add_review_reason(record.review_reasons, READABLE_REVIEW)
+        elif isinstance(state, dict) and state.get("variant_id") == variant_id:
+            record.readability_status = state.get("prior_readability", "unknown")
+            record.processing_need = state.get("prior_processing_need", "need_review")
+            record.content_status = state.get("prior_content_status", "pending")
+            record.ocr_status = state.get("prior_ocr_status", "pending")
+            record.review_reasons = [reason for reason in record.review_reasons if reason != READABLE_REVIEW]
+            record.needs_human_review = bool(record.review_reasons) or bool(state.get("prior_needs_human_review"))
+            record.extra_json.pop("readable_integrity", None)
+
     def build_missing_records(self) -> list[dict]:
         missing: list[dict] = []
         for record in self.previous_records:
             material_id = str(record.get("material_id", ""))
+            if material_id in self.used_previous_ids:
+                continue
             if record.get("lifecycle_status") == "missing":
                 missing.append(dict(record))
                 continue
-            if material_id in self.used_previous_ids:
-                continue
             missing_record = dict(record)
+            missing_record["extra_json"] = dict(record.get("extra_json") or {})
+            missing_record["extra_json"]["missing_state"] = {
+                "prior_needs_human_review": bool(record.get("needs_human_review"))
+            }
             missing_record["lifecycle_status"] = "missing"
             missing_record["status"] = "missing"
             missing_record["needs_human_review"] = True
             missing_record["review_reasons"] = add_review_reason(
-                missing_record.get("review_reasons"), "源文件未在本次扫描中发现"
+                missing_record.get("review_reasons"), MISSING_REASON
             )
             missing.append(missing_record)
         return missing
@@ -966,8 +1034,23 @@ class MaterialScanner:
                 record.scan_order,
             ),
         )
+        missing_codes = {str(r.get("display_code")) for r in self.previous_records
+                         if r.get("material_id") not in self.used_previous_ids and r.get("display_code")}
+        used = set(missing_codes)
+        for record in sorted_records:
+            code = record.display_code
+            if code and code.startswith(record.reference_level) and code not in used:
+                used.add(code)
+            else:
+                record.display_code = ""
         for index, record in enumerate(sorted_records, start=1):
-            record.display_code = f"{record.reference_level}{index:03d}"
+            if record.display_code:
+                continue
+            number = index
+            while f"{record.reference_level}{number:03d}" in used:
+                number += 1
+            record.display_code = f"{record.reference_level}{number:03d}"
+            used.add(record.display_code)
 
     def sorted_records_for_report(self) -> list[MaterialRecord]:
         return sorted(
@@ -1047,7 +1130,30 @@ class MaterialScanner:
         candidate_ids: set[str] = set()
 
         def append_candidate(candidate: dict) -> None:
-            previous = self.previous_follow_up_candidates.get(str(candidate.get("candidate_id")), {})
+            base_id = str(candidate.get("candidate_id"))
+            previous = self.previous_follow_up_candidates.get(base_id, {})
+            if (candidate.get("candidate_type") == "human_review" and previous and
+                    (previous.get("status") in {"dismissed", "cancelled"} or
+                     (previous.get("status") == "completed" and previous.get("reason") != candidate.get("reason")))):
+                # Keep the closed decision intact and create/reuse a separate current review.
+                prior_extra = previous.get("extra_json")
+                prior_reason = previous.get("reason")
+                same_reason = (isinstance(prior_reason, str) and bool(prior_reason) and
+                               f"；{prior_reason}；" in f"；{candidate.get('reason', '')}；")
+                if same_reason and isinstance(prior_extra, dict) and prior_extra.get("source_run_id"):
+                    candidate = {**candidate, "extra_json": {"source_run_id": prior_extra["source_run_id"]}}
+                candidates.append(dict(previous))
+                candidate_ids.add(base_id)
+                number = 1
+                while True:
+                    new_id = f"{base_id}_retry_{number}"
+                    old = self.previous_follow_up_candidates.get(new_id)
+                    if old is None or (old.get("status") not in {"dismissed", "cancelled"}
+                                       and old.get("reason") == candidate.get("reason")):
+                        candidate = {**candidate, "candidate_id": new_id}
+                        previous = old or {}
+                        break
+                    number += 1
             merged = {
                 **candidate,
                 "status": previous.get("status", candidate["status"]),
@@ -1088,8 +1194,31 @@ class MaterialScanner:
                         "extra_json": {},
                     }
                 )
+            if "readable_integrity" in record.extra_json:
+                candidate_id = f"follow_{record.material_id.replace('-', '_')}_readable_integrity"
+                candidates.append({
+                    "candidate_id": candidate_id, "material_id": record.material_id,
+                    "display_code": record.display_code, "candidate_type": "human_review",
+                    "title": f"{record.display_code} 可读产物需复核",
+                    "suggested_action": "核对可读产物的路径、内容与登记指纹",
+                    "priority": "P2", "status": "candidate", "reason": READABLE_REVIEW,
+                    "extra_json": {"variant_id": record.extra_json["readable_integrity"]["variant_id"]},
+                })
+                candidate_ids.add(candidate_id)
+        active_by_id = {record.material_id: record for record in self.records}
         for candidate_id, previous in self.previous_follow_up_candidates.items():
-            if candidate_id not in candidate_ids and previous.get("status") not in {None, "", "candidate"}:
+            if candidate_id in candidate_ids:
+                continue
+            material_id = str(previous.get("material_id", ""))
+            record = active_by_id.get(material_id)
+            open_candidate = previous.get("status") in {None, "", "candidate"}
+            resolved_integrity = (candidate_id.endswith("_readable_integrity") and record is not None
+                                  and "readable_integrity" not in record.extra_json)
+            resolved_generated_review = (record is not None and not record.needs_human_review
+                                         and candidate_id == f"follow_{material_id.replace('-', '_')}_human_review")
+            if (not open_candidate or (not resolved_integrity and
+                    not resolved_generated_review and
+                    (record is None or previous.get("candidate_type") == "human_review"))):
                 candidates.append(previous)
         return candidates
 
