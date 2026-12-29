@@ -402,8 +402,6 @@ def protocol_output(
         SCENE_CONSTRAINT: {"scene-declared": SCENE_CONSTRAINT not in failures},
         VOICE_CONSTRAINT: {
             "voice-mode-declared": VOICE_CONSTRAINT not in failures,
-            "voice-mode": voice_mode,
-            "voice-anchor-id": voice_anchor_id,
         },
         SPANS_CONSTRAINT: {
             "protected-spans-preserved": SPANS_CONSTRAINT not in failures,
@@ -427,7 +425,7 @@ def protocol_output(
         "observables": {
             "scene": [scene],
             "voice-mode": [voice_mode],
-            "voice-anchor-id": [voice_anchor_id],
+            "voice-anchor-id": [voice_anchor_id] if voice_anchor_id is not None else [],
             "protected-span-ids": span_ids,
             "score-threshold-detail": [
                 f"{key}={score_detail[key]}" for key in sorted(score_detail)

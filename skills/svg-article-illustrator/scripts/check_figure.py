@@ -10,8 +10,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from svg_motion import (Invalid, compile_svg, load_plan, parse_svg, preview,
-                        publish_svg, tag, validate, visible_content)
+from browser_helpers import measurement_page
+from svg_motion import (ANIM, URL, XLINK, Invalid, ancestors, compile_svg, load_plan,
+                        parse_svg, preview, publish_svg, tag, validate, visible_content)
 
 
 # data-cue can mark a fixed reference as well as a target. Keeping their coordinate
@@ -27,12 +28,7 @@ READ_FRAME = """async (svg, time) => {
     const rect = target.getBoundingClientRect();
     const start = new DOMPoint(rect.left, rect.top).matrixTransform(screenToCanvas);
     const end = new DOMPoint(rect.right, rect.bottom).matrixTransform(screenToCanvas);
-    let opacity = 1;
-    for (let node = target; node !== svg.parentElement; node = node.parentElement) {
-      const css = getComputedStyle(node);
-      if (css.display === 'none' || css.visibility !== 'visible') opacity = 0;
-      opacity *= Number(css.opacity);
-    }
+    const opacity = svgElementOpacity(target, svg) ?? 0;
     const layer = target.querySelector(':scope > [data-motion-layer="translate"]');
     // Only translate a world-space deficit back to the track for unscaled axes.
     let translate;
@@ -86,6 +82,68 @@ READ_FRAME = """async (svg, time) => {
   return {time: layout.time, width: layout.width, cues,
     errors: layout.errors, warnings: layout.warnings};
 }"""
+
+
+def check_fixed(compiled, names):
+    """Reject SMIL tracks affecting a named reference in this compiled scene."""
+    if not names:
+        return
+    root = parse_svg(compiled)
+    parents = {child: node for node in root.iter() for child in node}
+    cues = {e.get("data-cue"): e for e in root.iter() if e.get("data-cue")}
+    ids = {e.get("id"): e for e in root.iter() if e.get("id")}
+
+    def references(item):
+        # The compiler has already validated local hrefs and paint/clip URLs.
+        for key, value in item.attrib.items():
+            if key in ("href", f"{{{XLINK}}}href"):
+                yield ids[value[1:]]
+            elif key in ("fill", "stroke", "style", "clip-path", "mask",
+                         "marker-start", "marker-mid", "marker-end"):
+                for match in URL.finditer(value):
+                    yield ids[match.group(2)[1:]]
+
+    for name in names:
+        node = cues.get(name)
+        if node is None or not visible_content(node) or any(
+                tag(a) in {"defs", "clipPath", "mask", "marker", "symbol"}
+                for a in ancestors(node, parents)):
+            raise ValueError(f"--fixed 找不到画面中的参照 {name}，请核对 data-cue")
+
+        # A transform track can live in a compiler-created wrapper. Walk the
+        # enclosing path, but never include animations on unrelated siblings.
+        path = list(ancestors(node, parents))
+        pending = [node]
+        for parent in path[1:]:
+            pending.extend(c for c in parent if tag(c) in ANIM)
+            pending.extend(references(parent))
+        seen = set()
+        while pending:
+            item = pending.pop()
+            if item in seen:
+                continue
+            seen.add(item)
+            if tag(item) in ANIM:
+                target = next((a.get("data-cue") for a in ancestors(item, parents)
+                               if a.get("data-cue")), name)
+                raise ValueError(f"--fixed 参照 {name} 受 {target} 的 "
+                                 f"{item.get('attributeName')} 轨道影响，请把变化移到独立对象")
+            pending.extend(item)
+            pending.extend(references(item))
+
+
+def check_fixed_frames(report):
+    """Use measured cue boxes and opacity to flag missing or hidden references."""
+    names = report.get("fixed_cues")
+    if not names:
+        return
+    for frame in report["frames"]:
+        cues = {item["name"]: item for item in frame["cues"]}
+        for name in dict.fromkeys(names):
+            cue = cues.get(name)
+            # A horizontal or vertical line can have one zero dimension.
+            if not cue or cue["opacity"] <= 0.001 or not any(cue["bounds"][2:]):
+                frame["errors"].append({"kind": "fixed-cue-hidden", "id": name})
 
 
 def check_counts(source, expected):
@@ -182,40 +240,22 @@ def action_times(duration, tracks, limit=16):
 
 
 def inspect(folder, html, duration, times):
-    try:
-        from playwright.sync_api import sync_playwright, Error
-    except ImportError as exc:
-        raise RuntimeError("缺少 Python Playwright，请用本机浏览器打开 preview.html 复查") from exc
-
     frames = []
-    try:
-        with sync_playwright() as driver:
-            engine = driver.chromium
-            options = {"headless": True, "chromium_sandbox": True}
-            if not Path(engine.executable_path).is_file():
-                options["channel"] = "chrome"
-            browser = engine.launch(**options)
-            try:
-                page = browser.new_page(viewport={"width": 920, "height": 1400})
-                page.route("**/*", lambda route: route.abort())
-                page.set_content(html)
-                page.bring_to_front()
-                svg = page.locator("#stage > svg")
-                for width in (375, 800):
-                    page.locator("select#width").select_option(str(width))
-                    for at in sorted({*times, duration - 0.05, duration, duration + 0.05}):
-                        row = svg.evaluate(READ_FRAME, at)
-                        if abs(row["width"] - width) > 0.5 or abs(row["time"] - at) > 0.01:
-                            raise RuntimeError(f"未能定位到 {width}px、{at:g} 秒")
-                        if at in times:
-                            row["image"] = f"{width}-{times.index(at):02}.png"
-                            svg.screenshot(path=folder / row["image"])
-                        frames.append(row)
-                return {"browser": browser.version, "frames": frames}
-            finally:
-                browser.close()
-    except Error as exc:
-        raise RuntimeError(str(exc).splitlines()[0]) from exc
+    with measurement_page() as (page, version):
+        page.set_content(html)
+        page.bring_to_front()
+        svg = page.locator("#stage > svg")
+        for width in (375, 800):
+            page.locator("select#width").select_option(str(width))
+            for at in sorted({*times, duration - 0.05, duration, duration + 0.05}):
+                row = svg.evaluate(READ_FRAME, at)
+                if abs(row["width"] - width) > 0.5 or abs(row["time"] - at) > 0.01:
+                    raise RuntimeError(f"未能定位到 {width}px、{at:g} 秒")
+                if at in times:
+                    row["image"] = f"{width}-{times.index(at):02}.png"
+                    svg.screenshot(path=folder / row["image"])
+                frames.append(row)
+        return {"browser": version, "frames": frames}
 
 
 def source_hints(source):
@@ -297,6 +337,8 @@ def repair_note(report, source=None):
         lines.extend(["核对首帧、途中和停留位置。若出界只涉及一段平移，优先将这段的端点和停留值改到所给范围内。",
                       "若父子位移叠加导致出界，保留主要动作，把一起动的对象放在同一组。"
                       "子物件去掉独立位移。只让父组从小偏移移至 [0,0] 并停留。"])
+    if "fixed-cue-hidden" in groups:
+        lines.append("固定参照在抽帧中缺失、透明或没有尺寸。检查标记对象与外层的显示状态和尺寸。")
     if "cue-over-label" in groups:
         lines.append("标签中线有其他前景图形，检查字是否被遮。将标签移出运动经过的区域，或删去重复标注。")
     if "overlap-candidate" in groups:
@@ -346,12 +388,15 @@ def main():
     parser.add_argument("timeline", type=Path)
     parser.add_argument("-o", "--output-dir", type=Path, required=True, help="新建试画目录")
     parser.add_argument("--count", action="append", metavar="NAME=N", help="核对 data-cue 的连续编号")
+    parser.add_argument("--fixed", action="append", metavar="NAME",
+                        help="本段中不应受轨道影响的 data-cue，可重复")
     parser.add_argument("--at", type=float, nargs="+", help="另选途中和停留秒数，自动包含首帧")
     args = parser.parse_args()
     try:
         plan = load_plan(args.timeline)
         compiled = compile_svg(args.skeleton.read_text(encoding="utf-8"), plan)
         check_counts(compiled, args.count)
+        check_fixed(compiled, args.fixed)
         final = publish_svg(compiled)
         html = preview(compiled)
         duration = plan["duration"]
@@ -366,12 +411,14 @@ def main():
             (stage / "figure.svg").write_bytes(final.encode())
             (stage / "preview.html").write_bytes(html.encode())
             report = {"loop": plan.get("loop", True), "count_checks": args.count or [],
+                      "fixed_cues": args.fixed or [],
                       "svg_sha256": hashlib.sha256(final.encode()).hexdigest(),
                       "compiled_sha256": hashlib.sha256(compiled.encode()).hexdigest(),
                       "validation": validate(final)}
             try:
                 report.update(inspect(stage, html, duration, times))
                 check_instances(report)
+                check_fixed_frames(report)
                 (stage / "visual-check.txt").write_text(visual_check(report), encoding="utf-8")
                 report["repair_note"] = repair_note(report, compiled)
                 if report["repair_note"]:

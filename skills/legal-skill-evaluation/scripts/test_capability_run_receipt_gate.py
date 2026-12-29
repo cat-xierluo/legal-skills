@@ -181,8 +181,21 @@ class CapabilityRunReceiptGateTests(unittest.TestCase):
         self.assertIn("RECEIPT-028", self.error_codes(result))
 
     def test_artifact_hash_mismatch_is_rejected(self) -> None:
+        import hashlib
+
         suite, receipts = self.payloads()
         run = self.receipt_run(receipts, "missing-context-controlled")
+        artifact = run["artifacts"][1]
+        self.assertEqual(
+            artifact["sha256"], hashlib.sha256((ROOT / artifact["path"]).read_bytes()).hexdigest()
+        )
+        target_error = {
+            "constraint_id": "EVAL-RUN-RECEIPT-BINDING",
+            "code": "RECEIPT-036",
+            "message": "case[CONTRACT-DYNAMIC-MISSING-CONTEXT].artifacts[1] hash does not match file",
+        }
+        _, baseline = self.run_gate(copy.deepcopy(suite), receipts)
+        self.assertNotIn(target_error, baseline["errors"])
         run["artifacts"][1]["sha256"] = "0" * 64
         self.rebind(
             suite,
@@ -192,7 +205,7 @@ class CapabilityRunReceiptGateTests(unittest.TestCase):
         )
         code, result = self.run_gate(suite, receipts)
         self.assertEqual(3, code)
-        self.assertIn("RECEIPT-036", self.error_codes(result))
+        self.assertIn(target_error, result["errors"])
 
     def test_evidence_path_escape_is_rejected(self) -> None:
         suite, receipts = self.payloads()

@@ -12,6 +12,61 @@
 
 只有选择、展开和原页定位需要操作时，用[离线 HTML](reading-modes.md#交互与动态-svg)承载交互。一个文件也可同时嵌入本地 SVG 和普通证据链接。
 
+## 从材料判断该动哪里
+
+构图前想想读者可能怎样误读。把最小的相关事实放到一起，确认读者凭什么知道它们指向同一个对象，或属于不同状态。只有需要看清如何发生变化时才编排动作。下面的读法可以组合，也可只取其中一处。图上不必复述设计过程。
+
+### 分清来源究竟支持哪一部分
+
+同一争点下，先拆开各份材料能回答的事项，再按可核实的编号、部位、时点或原句对读。**记载一致、就同一事项有分歧、没有涉及该事项**分开表示。未能确认同一对象或口径时，保留两份记录和匹配疑点，不强行对齐。
+
+例如送装报告称整批调试通过，分机表只把部分设备列为待复测。签收单印证收到哪些设备，无法解决调试分歧。要定位分歧，固定设备编号，让两份调试记录靠拢，只在有出入的位置停下，保留各自出处和下一步查什么。待复测不能改写成不合格。纸面按编号并读就够。若换成多份证言，只能按共同涉及的具体事件对读，不能拿人数或行数表示证明力。
+
+需要追溯归属时，保留读者能凭以认出对象的原始标识。若一眼能并读，直接对齐。若跨页、重排或有多个可能落点，可让读者沿线追到对应处，或让带标识的局部靠拢。运动只带读者查证，不改变原件。去掉关键标识后，已知状态可以保留，依赖它的指向应停在缺口。只剩并列事实时可用静态稿。
+
+区分完成某个动作与动作指向的内容。比如一份记录能确认已提交，另一份能确认内部最终稿。要画“提交的就是该稿”，还需足以把提交记录与具体文本相连的依据。若问的是各端实际看到的状态，沿用文章配图工具的 `references/ui-interaction.md`，只让有依据的界面部位更新。
+
+### 看修订究竟改变了谁的义务
+
+读改字，保留原句和新增词。读分工，从约定中找谁先做什么、谁接收、何时触发后续义务。拿**同一组履行事实**分别检验两版，保持没改的期限和单位。分开标明原约定、拟议修订与已发生的事实。缺少履行记录时写明哪一步还不能确认。
+
+例如从“签收后付款”改为“卖方逐项交合格报告，买方收齐后付款”。固定签收事实和两版原句，逐项核对报告。补交时只填对应缺口，收齐才改变修订稿下的起算状态。注意提交和收齐可能分属两方，调试通过也不能充当收件记录。仅知条件满足，不能推算逾期。只有要比较相差多久且日期、口径可靠时才共用时间尺。若约定改成分批起算，各批独立判断。
+
+### 分开资金去向与计算依据
+
+问钱到了谁手里，按实际付款人、收款人、方向和金额追踪。问有多少抵本合同，先核同笔记录和用途，再把符合口径的款项带入计算。金额、单位、范围与待核依据都要能回查。需要逐笔复核时给明细表。
+
+例如买方直付卖方，另有人代付给卖方，买方后来偿还代付人。后一次还款有自己的收款人，不再累加到卖方实收。只撤去代付抵款的依据时，三笔去向、金额和实收都不动，改变的是可确认抵款的范围及其后的余额。缺依据就保留可核部分和待核项，不能把差额当成已确定的欠款。余额确定也不等于已经到期。若变的是一笔转账是否发生，才回到收付记录核实和重算。
+
+### 看缺一项究竟挡住哪一步
+
+从下游交付物倒查每项工作需要什么、谁负责、是否必须等别人。只让有依赖的工作等待。**可启动、正在做、已完成、可以汇总**各要有依据。备选材料能互相替代时，按实际约定判断，不能一律等全部齐备。若汇总要等各项成果交回，就核交回的成果。材料到齐或核完只说明准备工作的进度。
+
+例如原表足以让技术人员先核编号，代付确认书补到后，财务也能开始核用途。补件只改变对应工作，技术核对不用重来。两份核对结果都交回后才显示律师可以汇总。问当前配合就保留当前任务、客户动作和会收到的东西。待确认事项与确定要补的材料分开。若本次只有一人依次核查，改按真实交接顺序讲。
+
+### 讲解与换条件分开
+
+- 第一次讲解可以沿路径建立对应关系。移入摘录供对读时原件留在原处，移交材料时交出一方留交接记录。视觉顺序不表示业务发生顺序。
+- 切换假设时让读者能看见当前条件。固定相同的对象、尺度和仍成立的事实，只更新受影响的部分及其下游结论。依据撤回时同步撤回不再成立的结果。若基准、对象或计量口径也变了，分别标明，必要时重新构图。
+- 用一项不同条件试读，再切回。逐项核对哪些应当改变、哪些仍相同，尤其在尚未满足条件的中间时刻停看。试读不要求交付所有假设。静态稿保留选定的状态、依据和限定。需要演示多种假设时，切换由[宿主](#按载体交付)控制，重播与切换分别处理。
+
+## 按读者问题选构图
+
+下表是合成示例。根据刚才确定的关系挑选有用的做法。若同样的构图会让人读错对象、时序或结论，回到本次材料重排。对照页码、原文、主体、金额、图形位置和替代文字，重新核实动作。
+
+| 读者要解决的问题 | 图中保留什么 | 条件变化时怎么画 |
+| --- | --- | --- |
+| 哪一区还缺验收记录？ | [查看分区](../assets/examples/reading/area-records/gap.static.svg)。用同一组区域对照变更单、施工日志和验收单，标明各自能证明什么和原件页码。分区只作索引。 | [补入一页](../assets/examples/reading/area-records/listed.static.svg)后，只在有记载的区域补出处。未列明仍需补查，有记录也不等于认定履行。位置固定就能看出缺口，两种情形都用静态图。 |
+| 补件后谁现在就能做什么？ | [只交一份](../assets/examples/reading/material-handoff/partial.static.svg)。固定客户和律师的位置，移动实际交来的材料，交出一方留下已交记录。律师可先核这份，客户继续补另一份。 | [两份已收](../assets/examples/reading/material-handoff/received.static.svg)仍须核对。只有已核实达到约定条件，才画[可以启动初评](../assets/examples/reading/material-handoff/checked.static.svg)。播放到末尾不能替业务人员确认完成。 |
+| 付款期限从哪天开始？ | [起算对照](../assets/examples/reading/payment-start/later.static.svg)。同一刻度上保留原稿和修订稿，用两段等长区间说明期限不变，起点相差多少。 | [收票时验收已合格](../assets/examples/reading/payment-start/together.static.svg)就让两段对齐。若触发日期待核，改用原句与条件对照，撤掉会让人读出具体日期或间隔的刻度。 |
+| 修订究竟增加了哪几个字？ | [原句修订](../assets/examples/reading/clause-insert/later.static.svg)。保留原稿，修订行在插入处腾出空间，将新增词组放回句子，只标出变化的词。 | [起点相同](../assets/examples/reading/clause-insert/together.static.svg)时，新增条件仍然存在。需要看清原文时，时间差只作辅助。 |
+| 三行记录为什么只算两笔？ | [合并同一笔](../assets/examples/reading/payment-merge/matched.static.svg)。保留三条来源，将已核实同笔的两条归到同一计数位置，另一笔单列。 | [回单缺号](../assets/examples/reading/payment-merge/missing-id.static.svg)时断开对应关系，区分明细小计与两份材料合计待核。 |
+| 回单对应明细里的哪一行？ | [凭证对齐](../assets/examples/reading/payment-align/matched.static.svg)。保留原行顺序与页码，按可跨材料核实的交易标识对齐对应行。 | [只能看见金额](../assets/examples/reading/payment-align/missing-id.static.svg)时保持错开，静态标明待核。不能仅凭等额、同日或位置相邻认定同笔。款项用途另核。 |
+
+动图的源文件与静态稿同目录、同名前缀。例如 `material-handoff/partial.static.svg` 对应 `partial.skeleton.svg` 与 `partial.timeline.json`。在[编译与交付](#编译与交付)时选用这一对文件。印刷或不支持播放的载体直接使用配套的 `.static.svg`，不要从骨架覆盖它。没有轨道的示例只交静态稿。
+
+客户问“现在怎么配合”，只展示这次已知的交接状态和双方下一步。材料份数、先后顺序和启动条件取自本次约定。只有讲完整流程时才并列各阶段，并标明哪些是假设。若任务是逐笔核数、逐页查证或填报，保留可核的明细表。
+
 ## 动作计划
 
 - 先找图里哪一种关系值得在读者眼前建立。时间或数量先建立共尺，再沿读法逐段绘线；证据定位让来源线落回对应事实；比较区间让交集在同一刻度上形成。保留可辨认的参照和必要标签。实体移交适合移动对象，其余变化可由线段、区域、轮廓或投影承担。
@@ -36,30 +91,41 @@
 | Code Slides / HTML 演示 | 把图嵌进单张场景，由讲者在解释点触发。可以将几个关键状态交给宿主分步控制，配合讲述停住、回看和继续。提供静态讲义。 | 进入、退回与重播时检查起点、结束状态和文字可见性。翻页键与图件操作各有焦点。 |
 | 网页与产品界面 | 页面负责导航、布局、筛选和操作反馈。嵌入图承担关系和变化的解释，说明控件宜靠近对应图件。优先交付正文宽度适配和可键盘操作的播放、重播入口。 | 窄屏、键盘、触屏和减少动效模式下，可看清同一组条件、状态和来源。无脚本或资源不可用时静态稿仍可读。 |
 
-交接给宿主的内容包括动态 SVG、足以独立阅读的静态稿、替代文字、使用宽度、触发方式和需要停留的状态。图件可重复插入时，用独立图片或为内联的 SVG ID 和全部引用加实例前缀。题注沿用文档语境；播放、查证和切换使用可聚焦的控件与链接。
+交接给宿主的内容包括动态 SVG、足以独立阅读的静态稿、替代文字、使用宽度、触发方式和需要停留的状态。长文或多页演示检查入屏时机，切到后台、翻页或滚出视野不抢先播完。图件可重复插入时，用独立图片或为内联的 SVG ID 和全部引用加实例前缀。题注沿用文档语境，播放、查证和切换使用可聚焦的控件与链接。
 
 ## 编译与交付
 
 按已安装的 Skill 名查找 `svg-article-illustrator`，使用其 `references/timeline-tools.md` 中的 SVG 骨架、`data-cue` 与 JSON 秒数轨道。该工具负责编译、检查、清理和测量，图面信息、受众规则和静态交付由 Legal Visualization 确定。该工具缺失或实际载体不播放时，交静态版，并标明动效交付的验证状态。
 
-从[两段工期记录的骨架](../assets/examples/litigation/service-change.skeleton.svg)与[时间轴](../assets/examples/litigation/service-change.timeline.json)生成代表样例。两段记录横向锚定日期，在归并行对齐，显示重叠的两个日格及归并结果。将 `illustrator_dir` 指向已安装的 Skill 目录，`sample_dir` 指向样例副本。
+将 `illustrator_dir` 指向已安装的文章配图 Skill，`sample_dir` 指向本次图稿的工作副本目录。以只交一份材料为例，`sample_dir` 下应有 `partial.skeleton.svg` 与 `partial.timeline.json`。在工作目录中运行一次本地编译与试画。
 
 ```bash
-python3 "$illustrator_dir/scripts/svg_motion.py" compile \
-  "$sample_dir/service-change.skeleton.svg" "$sample_dir/service-change.timeline.json" \
-  -o "$sample_dir/service-change.motion.svg"
-python3 "$illustrator_dir/scripts/svg_motion.py" validate "$sample_dir/service-change.motion.svg"
-python3 "$illustrator_dir/scripts/svg_motion.py" publish "$sample_dir/service-change.motion.svg" \
-  -o "$sample_dir/service-change.svg"
-python3 "$illustrator_dir/scripts/svg_motion.py" publish "$sample_dir/service-change.skeleton.svg" \
-  --allow-static -o "$sample_dir/service-change.static.svg"
+sample="$sample_dir/partial"
+python3 "$illustrator_dir/scripts/check_figure.py" \
+  "$sample.skeleton.svg" "$sample.timeline.json" -o handoff-check
 ```
 
-客户分工交接可用[骨架](../assets/examples/litigation/client-handoff.skeleton.svg)和[秒数轨道](../assets/examples/litigation/client-handoff.timeline.json)。运行前述前三条命令，文件名前缀换成 `client-handoff`。[静态对照 SVG](../assets/examples/litigation/client-handoff.static.svg)单独提供，展示待补、收到后待核，以及核对后的下一动作，可直接嵌入纸稿。
+局部切换时，可针对目标状态的骨架另写一份只含变化对象的轨道。固定参照若在首播中有动作，要确认骨架本身已经给出切换时的正确位置和可见状态。使用支持 `--fixed` 的试画工具时，可为每处固定参照传入一次 `--fixed 名称`，对应 `data-cue`。该检查只找这一段内参照受到的轨道影响。两份画面的事实、尺度和位置是否一致，仍按来源和实图核实。
 
-证据覆盖关系可参考合成示例：[骨架](../assets/examples/litigation/evidence-scope.skeleton.svg)、[秒数轨道](../assets/examples/litigation/evidence-scope.timeline.json)和[静态稿](../assets/examples/litigation/evidence-scope.static.svg)。两份记录沿相同部位对齐，以范围线和投影显出差异；证据号、页码及覆盖文字始终可读，运动只用于建立关系。该构图只是示例，实际图型应由材料和阅读任务决定。前三条编译命令的文件名前缀换成 `evidence-scope`。
+输出使用新目录。`figure.svg` 用于播放，`frames.json` 记录关键帧检查结果。缺浏览器时可按上文工具文档的本地编译与校验步骤生成文件，另记播放未验。印刷直接用[本次交接的静态稿](../assets/examples/reading/material-handoff/partial.static.svg)。
 
-将[讲解页样例](../assets/examples/litigation/client-handoff-demo.html)与两份客户交接 SVG 放在一起，可试实际的播放入口。它先显示静态对照。网页可用 `picture` 在 `print` 或 `prefers-reduced-motion: reduce` 下选择静态图。Word 与 PDF 从静态副本生成。正式文件使用清理后的 SVG，保留制作骨架和时间轴供修改。用编译产物执行有标注的 DOM 测量。
+其他样例换用相应目录、文件前缀和新输出目录。客户需要看完整流程时，`client-handoff` 的[骨架](../assets/examples/litigation/client-handoff.skeleton.svg)和[秒数轨道](../assets/examples/litigation/client-handoff.timeline.json)展示条件变化。[静态对照](../assets/examples/litigation/client-handoff.static.svg)将待补、已收待核、核对后的动作并列，适合说明流程。
+
+两段工期记录的[骨架](../assets/examples/litigation/service-change.skeleton.svg)与[时间轴](../assets/examples/litigation/service-change.timeline.json)用 `service-change` 前缀。两段记录横向锚定日期，归并行显示重叠的两个日格和结果。副本在移出和归并时会与原条、结果条叠放。若检查提示重叠，逐帧核对是否只叠合对应日期，文字和原记录是否可读。这一例的骨架本身包含完整结果，按同一工具文档的“本地 SVG/HTML 片段交接”说明，用 `--allow-static` 另存副本。其他示例先查配套静态稿。
+
+证据覆盖关系可参考合成示例：[骨架](../assets/examples/litigation/evidence-scope.skeleton.svg)、[秒数轨道](../assets/examples/litigation/evidence-scope.timeline.json)和[静态稿](../assets/examples/litigation/evidence-scope.static.svg)。两份记录沿相同部位对齐，以范围线和投影显出差异；证据号、页码及覆盖文字始终可读，运动只用于建立关系。该构图只是示例，实际图型应由材料和阅读任务决定。文件名前缀换成 `evidence-scope`。
+
+将全阶段动图另存为 `client-handoff.svg`，与 `client-handoff.static.svg` 和[讲解页样例](../assets/examples/litigation/client-handoff-demo.html)放在同一目录，可试实际的播放入口。它先显示静态对照。网页可用 `picture` 在 `print` 或 `prefers-reduced-motion: reduce` 下选择静态图。Word 与 PDF 从静态副本生成。正式文件使用清理后的 SVG，保留制作骨架和时间轴供修改。用编译产物执行有标注的 DOM 测量。
+
+## 按原始记录复查成图
+
+涉及多对象或多处反馈时，先按[质量清单](quality-checklist.md#按对象逐项回查)从材料独立确定每处应读到的内容。成图用独立 `text` 显示这些内容时，可复用 `svg-article-illustrator` 1.4.4 起的 `scripts/check_states.py`，格式和边界见该工具 `references/timeline-tools.md` 的“按时点核对成图”。例子中的文件名换为本次工作副本。
+
+```sh
+python3 "$illustrator_dir/scripts/check_states.py" figure.svg expected.json --static paper.svg
+```
+
+核对时点取决于动作含义。带读者找依据时，原本就成立的事实保持可见。业务真的发生变化时，在触发前后各查一次，尤其查仍应保持原状的一方。静态稿若另行排版，独立对同一依据复核。未使用该工具、缺少浏览器或导出后文字转成路径时，逐项人工回读并区分已验与未验。
 
 ## 真实画面复核
 

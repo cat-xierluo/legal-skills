@@ -1,0 +1,9 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target": "question", "attribute": "stroke-dashoffset", "keyframes": [[0, 100], [0.32, 100], [0.85, 0], [5, 0]]},
+    {"target": "old", "attribute": "opacity", "keyframes": [[0, 0], [1.09, 0], [1.39, 1], [5, 1]]},
+    {"target": "new", "attribute": "opacity", "keyframes": [[0, 0], [1.92, 0], [2.22, 1], [5, 1]]}
+  ]
+}

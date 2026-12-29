@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import importlib.util
 import io
 import os
@@ -79,5 +80,77 @@ class SummaryTest(unittest.TestCase):
             self.assertNotIn('partial sensitive text', result + output)
             self.assertNotIn('synthetic refusal', output)
             self.assertIn('未正常完成或拒绝回答', output)
+
+    def test_model_equal_to_configured_credential_is_rejected(self):
+        """模型取值等于已配置凭据（含等价格式）时拒绝发送，且零请求。"""
+        secret = 'ProxyKey-ZZ1299'
+        for env_name in ('OPENAI_API_KEY', 'GITHUB_PAT', 'MY_SERVICE_TOKEN'):
+            # 等价格式：原值、大小写变体、首尾空白（读取时已 strip）
+            for model in (secret, secret.lower(), secret.upper(), ' ' + secret, secret + '\n'):
+                env = {'OPENAI_API_KEY': 'fake', env_name: secret, 'STAR_SUMMARY_MODEL': model}
+                result, call, _, output = self.run_summary(env, self.response('ok'))
+                call.assert_not_called()
+                self.assertIn('basic', result)
+                self.assertNotIn('ok', result)
+                self.assertIn('AI 摘要失败', output)
+                self.assertIn('凭据', output)
+                # 日志既不回显凭据，也不泄露其短哈希
+                self.assertNotIn(secret, output)
+                self.assertNotIn(secret.lower(), output)
+                self.assertNotIn(hashlib.sha256(secret.encode('ascii')).hexdigest()[:12], output)
+            # 带引号的等价格式格式非法，同样零请求
+            for model in ('"' + secret + '"', "'" + secret + "'"):
+                env = {'OPENAI_API_KEY': 'fake', env_name: secret, 'STAR_SUMMARY_MODEL': model}
+                result, call, _, output = self.run_summary(env, self.response('ok'))
+                call.assert_not_called()
+                self.assertIn('basic', result)
+                self.assertNotIn(secret, output)
+
+    def test_model_equal_to_tracker_github_token_is_rejected(self):
+        """实例自身配置的 GitHub 凭据同样参与等值拒绝。"""
+        secret = 'ghp_ExampleToken123'
+        client = Mock()
+        instance = tracker.StarTracker.__new__(tracker.StarTracker)
+        instance._client = None
+        instance._use_ai = False
+        instance.github_token = secret
+        output = io.StringIO()
+        env = {'OPENAI_API_KEY': 'fake', 'STAR_SUMMARY_MODEL': secret}
+        with patch.dict(os.environ, env, clear=True), patch.object(tracker, 'HAS_OPENAI', True), \
+                patch.object(tracker, 'OpenAI', return_value=client), contextlib.redirect_stdout(output):
+            result = instance.summarize_with_ai(INFO, 'synthetic readme')
+        client.chat.completions.create.assert_not_called()
+        self.assertIn('basic', result)
+        self.assertNotIn(secret, output.getvalue())
+
+    def test_non_credential_env_value_is_not_treated_as_credential(self):
+        """非凭据语义的同名环境变量不参与等值拒绝（边界：只比对密钥类变量）。"""
+        env = {'OPENAI_API_KEY': 'fake', 'HOME': 'plainmodel', 'STAR_SUMMARY_MODEL': 'plainmodel'}
+        result, call, _, _ = self.run_summary(env, self.response('ok'))
+        call.assert_called_once()
+        self.assertEqual(result, 'ok')
+
+    def test_success_and_fallback_logs_do_not_echo_credentials(self):
+        """模拟客户端成功与降级两条路径的日志都不回显密钥。"""
+        secret = 'sk-LiveSecret000111'
+        env = {'OPENAI_API_KEY': secret, 'STAR_SUMMARY_MODEL': 'other-model'}
+        result, call, _, output = self.run_summary(env, self.response('  摘要正文  '))
+        self.assertEqual(result, '摘要正文')
+        call.assert_called_once()
+        self.assertNotIn(secret, output)
+
+        env = {'OPENAI_API_KEY': secret, 'STAR_SUMMARY_MODEL': 'other-model'}
+        result, call, _, output = self.run_summary(env, None, RuntimeError('boom ' + secret))
+        self.assertIn('basic', result)
+        self.assertNotIn(secret, output)
+        self.assertNotIn('boom', output)
+
+    def test_default_model_and_params_are_documented_as_unverified(self):
+        """默认模型与参数组合只做离线断言，文档须显式标注未在目标服务验证。"""
+        self.assertEqual(tracker.DEFAULT_SUMMARY_MODEL, 'gpt-6-luna')
+        self.assertEqual(tracker.DEFAULT_MAX_COMPLETION_TOKENS, 1024)
+        skill_doc = (Path(__file__).resolve().parents[1] / 'SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('NOT_VERIFIED', skill_doc)
+        self.assertIn('gpt-6-luna', skill_doc)
 
 if __name__ == '__main__': unittest.main()

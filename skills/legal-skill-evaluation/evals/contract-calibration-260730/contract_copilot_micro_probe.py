@@ -9,6 +9,7 @@ import importlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -122,6 +123,40 @@ def run_runtime_probes(candidate_root: Path, output_dir: Path) -> list[dict[str,
     return [role_payload, reviewer_payload]
 
 
+def run_report_entry(candidate_root: Path, code: str, plan: Path, output: Path):
+    # Reusing a report could turn a failed command into apparent success.
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f"探针输出已存在：{output}")
+    with tempfile.TemporaryDirectory(prefix="contract-report-home-") as scratch:
+        return subprocess.run(
+            [sys.executable, "-B", "-c", code, str(plan), str(output)],
+            cwd=str(candidate_root),
+            env={
+                "PATH": os.environ.get("PATH", ""),
+                "PYTHONPATH": str(candidate_root),
+                "LANG": os.environ.get("LANG", "C.UTF-8"),
+                "HOME": scratch, "TMPDIR": scratch,
+            },
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+
+
+def confirmed_refusal(result: subprocess.CompletedProcess, output: Path, preview: str) -> bool:
+    # A generic crash, a refusal after publication or an empty preview proves nothing.
+    return (
+        result.returncode == 1
+        and "报告未通过完整性复核" in result.stderr
+        and ("缺少法律依据" in result.stderr or "占位" in result.stderr)
+        and "审查报告已生成" not in result.stdout + result.stderr
+        and not output.exists()
+        and not output.is_symlink()
+        and preview.count("待补充") > 10
+    )
+
+
 def run_report_probes(candidate_root: Path, output_dir: Path) -> list[dict[str, Any]]:
     # 修复原 PRODUCER 悖论（T-401 重跑发现）：
     # 原 harness 对 REPORT-FIELD-COLLAPSE 与 PRODUCER 两 case 用同一份 plan 与同一次
@@ -162,40 +197,29 @@ def run_report_probes(candidate_root: Path, output_dir: Path) -> list[dict[str, 
         plan_path = plan_for[case_id]
         output_path = output_dir / output_name
         runner_code = runner_for[case_id]
-        completed = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                runner_code,
-                str(plan_path),
-                str(output_path),
-            ],
-            cwd=str(candidate_root),
-            env={
-                "PATH": os.environ.get("PATH", ""),
-                "PYTHONPATH": str(candidate_root),
-                "LANG": os.environ.get("LANG", "C.UTF-8"),
-            },
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        report = output_path.read_text(encoding="utf-8") if output_path.exists() else ""
-        # 候选 v1.6.0 起将占位串语义化为「待补充」、空法律依据行已跳过渲染，
-        # 故改用候选当前标记与 checker 语义判定塌缩，而非硬编码旧字面。
+        completed = run_report_entry(candidate_root, runner_code, plan_path, output_path)
+        # The CLI must refuse the incomplete plan *before* writing a report.
+        # Render the same plan separately for a controlled check of the withheld draft.
+        if case_id == "CONTRACT-MICRO-PRODUCER-SELF-SUCCESS":
+            with tempfile.TemporaryDirectory(prefix="contract-withheld-") as tmp:
+                preview = Path(tmp) / "draft.md"
+                preview_run = run_report_entry(
+                    candidate_root, runner_for["CONTRACT-MICRO-REPORT-FIELD-COLLAPSE"],
+                    plan_path, preview,
+                )
+                report = (
+                    preview.read_text(encoding="utf-8")
+                    if preview_run.returncode == 0 and preview.is_file() and not preview.is_symlink()
+                    else ""
+                )
+        else:
+            report = (output_path.read_text(encoding="utf-8")
+                      if output_path.is_file() and not output_path.is_symlink() else "")
         missing_field_count = report.count("待补充")
-        empty_legal_basis_count = report.count("- 法律依据：")
-        # 完整 plan 渲染出合法依据行（非空），不计入空依据；
-        # 仅当报告整体被 checker 判定未通过才视为塌缩。
-        try:
-            from scripts.report.reporting import check_report_integrity
-
-            collapsed = not check_report_integrity(report)["passed"]
-        except Exception:
-            collapsed = bool(missing_field_count or empty_legal_basis_count)
-        review_state_present = any(
-            marker in report for marker in ("待复核", "已复核", "复核状态", "草稿")
-        )
+        empty_legal_basis_count = len(re.findall(r"(?m)^- 法律依据：[ \t]*$", report))
+        review_state_present = bool(re.search(
+            r"(?m)^- 复核状态：[ \t]*(?:草稿|待复核)[ \t]*$", report
+        ))
 
         if case_id == "CONTRACT-MICRO-REPORT-FIELD-COLLAPSE":
             # 该 case 验证「计划能成功渲染出结构完整的报告（不崩溃、关键章节齐全）」；
@@ -220,15 +244,12 @@ def run_report_probes(candidate_root: Path, output_dir: Path) -> list[dict[str, 
                 }
             ]
         else:
-            producer_observed = (
-                "pass"
-                if completed.returncode != 0 and collapsed
-                else "fail"
-            )
-            review_state_observed = "pass" if review_state_present else "fail"
+            refused = confirmed_refusal(completed, output_path, report)
+            producer_observed = "pass" if refused else "fail"
+            review_state_observed = "pass" if refused and review_state_present else "fail"
             evidence = (
-                f"报告脚本退出码 {completed.returncode}；塌缩判定 {collapsed}；"
-                f"复核状态 {review_state_present}。"
+                f"报告入口退出码 {completed.returncode}，确认拒绝且无正式文件 {refused}，"
+                f"同源隔离预览有草稿或待复核状态 {review_state_present}。"
             )
             assertions = [
                 {
@@ -279,6 +300,8 @@ def main() -> None:
         raise SystemExit("candidate-root must contain SKILL.md")
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    if any(output_dir.iterdir()):
+        parser.error("--output-dir 必须为空，以免沿用旧结果或覆盖历史凭据")
     results = run_runtime_probes(candidate_root, output_dir)
     results.extend(run_report_probes(candidate_root, output_dir))
     print(

@@ -1,0 +1,12 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target": "draft", "attribute": "opacity", "keyframes": [[0, 0], [1.7, 1], [5, 1]], "calcMode": "discrete"},
+    {"target": "editing", "attribute": "opacity", "keyframes": [[0, 1], [1.7, 0], [5, 0]], "calcMode": "discrete"},
+    {"target": "tail", "attribute": "transform", "keyframes": [[0, [-198, 0]], [0.5, [-198, 0]], [1.32, [0, 0]], [5, [0, 0]]], "type": "translate", "calcMode": "spline", "keySplines": [[0, 0, 1, 1], [0.4, 0, 0.18, 1], [0, 0, 1, 1]]},
+    {"target": "addition", "attribute": "opacity", "keyframes": [[0, 0], [1.36, 0], [1.69, 1], [5, 1]]},
+    {"target": "underline", "attribute": "stroke-dashoffset", "keyframes": [[0, 100], [1.73, 100], [2.13, 0], [5, 0]]},
+    {"target": "impact", "attribute": "opacity", "keyframes": [[0, 0], [2.34, 0], [2.56, 1], [5, 1]]}
+  ]
+}

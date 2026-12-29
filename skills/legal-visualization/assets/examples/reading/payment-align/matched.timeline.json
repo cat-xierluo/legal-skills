@@ -1,0 +1,12 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target": "key", "attribute": "opacity", "keyframes": [[0, 0], [0.35, 0], [0.57, 1], [5, 1]]},
+    {"target": "partner", "attribute": "opacity", "keyframes": [[0, 0], [0.67, 0], [0.89, 1], [5, 1]]},
+    {"target": "statement", "attribute": "transform", "keyframes": [[0, [0, 41]], [0.98, [0, 41]], [1.96, [0, 0]], [5, [0, 0]]], "type": "translate", "calcMode": "spline", "keySplines": [[0, 0, 1, 1], [0.4, 0, 0.18, 1], [0, 0, 1, 1]]},
+    {"target": "bridge", "attribute": "stroke-dashoffset", "keyframes": [[0, 100], [1.96, 100], [2.32, 0], [5, 0]]},
+    {"target": "caps", "attribute": "opacity", "keyframes": [[0, 0], [2.29, 0], [2.4, 1], [5, 1]]},
+    {"target": "total", "attribute": "opacity", "keyframes": [[0, 0], [2.48, 0], [2.7, 1], [5, 1]]}
+  ]
+}

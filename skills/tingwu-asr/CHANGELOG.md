@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
+## [0.4.11] - 2026-12-29
+
+### 修复
+
+- 同步和异步收尾使用独占创建保存 Markdown；默认路径已存在时编号另存，显式指定的输出已存在时拒绝覆盖。智能分析先合并再写入，避免二次覆盖。
+- 摘要注入改为后续版本核对后处理，收尾不再自动回写刚生成的文件。
+- 归档目录发生同名冲突时另建新目录；已有任务下载结果的收尾失败时保留原任务，不自动重新上传。
+
 ## [0.4.10] - 2026-12-26
 
 ### 文档完善
