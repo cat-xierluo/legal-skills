@@ -17,24 +17,9 @@ END="${3:-}"
 KW="${4:-}"
 
 # 用 python3 把窗口起止解析成绝对组件,规避 osascript 的 locale 日期解析坑
-read -r SY SM SD SH SMI SS EY EM ED EH EMI ES < <(python3 - "$START" "$END" <<'PY'
-import sys, re
-from datetime import datetime, timedelta
-def parse(s):
-    s = s.strip().replace("T", " ")
-    m = re.match(r"(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?", s)
-    if not m:
-        raise SystemExit(f"无法解析日期: {s}")
-    return datetime.fromisoformat(f"{m.group(1)} {(m.group(2) or '00:00')}")
-def parts(d): return [d.year, d.month, d.day, d.hour, d.minute, d.second]
-sd = parse(sys.argv[1])
-e = sys.argv[2].strip() if len(sys.argv) > 2 and sys.argv[2] else ""
-ed = parse(e) if e else sd + timedelta(days=1)
-if ed <= sd:
-    ed = sd + timedelta(days=1)
-print(*(parts(sd) + parts(ed)))
-PY
-)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+COMPONENTS=$(python3 "$SCRIPT_DIR/parse_time.py" find "$START" "$END")
+read -r SY SM SD SH SMI SS EY EM ED EH EMI ES <<< "$COMPONENTS"
 
 /usr/bin/osascript - "$CAL" "$KW" <<APPLESCRIPT
 on run argv

@@ -13,18 +13,10 @@ LIST="${2:?}"
 DUE="${3:?}"
 NOTES="${4:-}"
 
-# remindctl --due 需要 "YYYY-MM-DD HH:mm"
-DUE_RC=$(python3 - "$DUE" <<'PY'
-import sys, re
-s = sys.argv[1].strip().replace("T", " ")
-m = re.match(r"(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})", s)
-if m:
-    print(f"{m.group(1)} {m.group(2)}")
-else:
-    m2 = re.match(r"(\d{4}-\d{2}-\d{2})", s)
-    print(f"{m2.group(1)} 09:00" if m2 else s)
-PY
-)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+COMPONENTS=$(python3 "$SCRIPT_DIR/parse_time.py" reminder "$DUE")
+read -r RY RM RD RH RMI RS <<< "$COMPONENTS"
+printf -v DUE_RC '%04d-%02d-%02d %02d:%02d' "$RY" "$RM" "$RD" "$RH" "$RMI"
 
 if command -v remindctl >/dev/null 2>&1; then
   if [ -n "$LIST" ]; then
@@ -35,17 +27,6 @@ if command -v remindctl >/dev/null 2>&1; then
   echo "[remindctl] 已创建提醒: $TITLE @ $DUE_RC"
 else
   # 降级 osascript
-  read -r RY RM RD RH RMI RS < <(python3 - "$DUE" <<'PY'
-import sys, re
-s = sys.argv[1].strip().replace("T", " ")
-m = re.match(r"(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})", s)
-if m:
-    print(*m.groups(), "0")
-else:
-    m2 = re.match(r"(\d{4})-(\d{2})-(\d{2})", s)
-    print(*m2.groups(), "09", "00", "0")
-PY
-)
   esc() { printf '%s' "$1" | sed 's/"/\\"/g'; }
   T_E=$(esc "$TITLE"); L_E=$(esc "$LIST")
   /usr/bin/osascript <<APPLESCRIPT 2>&1
