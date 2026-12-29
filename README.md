@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.2（源码） | 按来源变化增量重算并保留原有成功记录。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.11（源码） | 按证据范围、义务、收付与工作依赖组织图件，切换假设时保留不变事实。源码待发布。 |
 | 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.3（源码） | 区分引用、审阅与实际采用，试画时可核对固定参照是否被动画带动。源码待发布。 |
 | 2026-12-28 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.2（源码） | 恢复转换入口的可执行权限。自动模式回退云端前提示，仅限本地请显式指定 `--backend rapid`。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-28 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.9（源码） | 按申请日区分 2026 历史基线与 2027 申请，逐项核实分类依据；待核行不进入可申报清单。Excel 格式化不代表分类核验或官方导入成功。源码待发布。 |
 | 2026-12-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.13（源码） | 校正固定角色审计的退出码说明，区分首行格式错误、缺定位键和定位失效。源码待发布。 |
 | 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
-| 2026-12-27 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.11（源码） | 首行过短或变短只提示回查，保留合法短答，逐块核对原话归属。源码待发布。 |
 
 </details>
 
@@ -267,9 +267,9 @@
 <td>通用·文书</td>
 <td style="word-break:break-word">从律师与客户沟通记录中提取有价值的法律问答对，生成结构化知识库内容。支持严格客户信息脱敏处理，适用于整理咨询记录、创建问答知识库、准备内容营销素材</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.1.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-qa-extractor-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.1 待发布</td>
-<td>SKILL.md 声明 v1.0.0，CHANGELOG 为 v1.1.0；源码版本声明待统一</td>
+<td style="text-align:center">v1.1.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-qa-extractor-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.2 待发布</td>
+<td>—</td>
 </tr>
 <tr>
 <td><a href="skills/trademark-assistant/"><strong>trademark-assistant</strong></a></td>
