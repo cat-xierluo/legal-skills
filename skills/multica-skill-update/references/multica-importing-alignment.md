@@ -22,7 +22,7 @@ Multica 平台内置了一个 **`multica-skill-importing`** skill（`user-invoca
     "existing_skill": {"id": "...", "name": "...", "can_overwrite": true}}
    ```
 
-   脚本 `_handle_result()` 逐一映射这五种 status，并在 `can_overwrite=false` 时把 `failed` 归类为「非本人创建」而非真实错误。旧版服务端只回 `409 + {error, existing_skill}` 或纯字符串时，回退到字符串判断。
+   脚本 `_handle_result()` 逐一映射这五种 status，其中 overwrite 权限不足的 `failed` 必须计入失败；仅显式 skip 或初始化已存在计为跳过。旧版服务端只回 `409 + {error, existing_skill}` 或纯字符串时，回退到字符串判断。
 3. **`overwrite` 的确切语义**：保留 skill ID、`created_by`、`created_at` **及 agent 绑定**，只替换 description/content/config/supporting files；且**仅原创建者可执行**。这正是"刷新同步"想要的语义，也是清单默认用 `overwrite` 的依据。
 4. **服务端硬限制**（脚本在打包后预检并告警，不阻断）：
 
