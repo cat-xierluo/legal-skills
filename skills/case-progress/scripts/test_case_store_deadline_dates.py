@@ -118,6 +118,104 @@ class DeadlineDatesTests(unittest.TestCase):
             self.assertEqual(json.loads(self.run_cli("list").stdout)[0]["待核期限"], 0)
             self.f.reset()
 
+    # ---- 旧空串占位符：只读容忍、可审计迁移、写入拒绝 ----
+
+    def test_legacy_empty_start_date_is_tolerated_on_read_with_notice(self):
+        self.seed("2026-12-21", 起算日期="")
+        before = self.f.ledger.read_bytes()
+        result = self.run_cli("validate", self.f.case_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("旧空串占位符", result.stdout)
+        self.assertIn("migrate-null-dates", result.stdout)
+        self.assertEqual(self.f.ledger.read_bytes(), before)
+
+    def test_note_only_edit_keeps_pending_deadline_visible_downstream(self):
+        self.seed("2027-02", 起算日期="")
+        result = self.f.set_fields({"上下文": {"备注": "只改备注"}})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("已合并 1 个顶层键", result.stdout)
+        self.assertIn("旧空串占位符", result.stdout)
+        data = self.f.data()
+        self.assertEqual(data["上下文"]["备注"], "只改备注")
+        self.assertEqual(data["法定期限"][0]["起算日期"], "")
+        self.assertEqual(data["法定期限"][0]["截止日期"], "2027-02")
+        self.assertEqual(data["更新历史"][-1]["动作"], "字段补充")
+        row = self.show()[0]
+        self.assertTrue(row["日期待核"])
+        self.assertIsNone(row["剩余天数"])
+        self.assertIsNone(row["告警"])
+        case = json.loads(self.run_cli("list").stdout)[0]
+        self.assertEqual(case["待核期限"], 1)
+        self.assertEqual(case["临期期限"], 0)
+
+    def test_null_dates_migration_is_auditable_and_dry_run_keeps_ledger(self):
+        self.seed("2026-12-21", 起算日期="")
+        before = self.f.ledger.read_bytes()
+        dry = self.run_cli("migrate-null-dates", self.f.case_id)
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn("起算日期 '' → null", dry.stdout)
+        self.assertIn("dry-run 未写盘", dry.stdout)
+        self.assertEqual(self.f.ledger.read_bytes(), before)
+        applied = self.run_cli("migrate-null-dates", self.f.case_id, "--apply")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertIn("已迁移 1 处", applied.stdout)
+        data = self.f.data()
+        self.assertIsNone(data["法定期限"][0]["起算日期"])
+        self.assertEqual(data["法定期限"][0]["截止日期"], "2026-12-21")
+        self.assertEqual(data["法定期限"][0]["名称"], "举证期限")
+        self.assertEqual(len(data["任务"]), 2)
+        history = data["更新历史"]
+        self.assertEqual(history[-1]["动作"], "空值迁移")
+        self.assertEqual(history[-1]["操作者"], "case_store")
+        self.assertIn("举证期限", history[-1]["细节"])
+        self.assertNotIn("旧空串占位符", self.run_cli("validate", self.f.case_id).stdout)
+        again = self.run_cli("migrate-null-dates", self.f.case_id, "--apply")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertIn("无需迁移", again.stdout)
+
+    def test_new_empty_string_is_refused_without_write(self):
+        rows = self.f.data()["法定期限"]
+        rows[0]["起算日期"] = ""
+        before = self.f.ledger.read_bytes()
+        result = self.f.set_fields({"法定期限": rows})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("不得为空串", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(self.f.ledger.read_bytes(), before)
+        end_rows = self.f.data()["法定期限"]
+        end_rows[0]["截止日期"] = ""
+        result = self.f.set_fields({"法定期限": end_rows})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("不得为空串", result.stderr)
+        self.assertEqual(self.f.ledger.read_bytes(), before)
+        added = self.add("2028-02-29", "--start", "")
+        self.assertNotEqual(added.returncode, 0)
+        self.assertIn("--start", added.stderr)
+        self.assertEqual(self.f.ledger.read_bytes(), before)
+
+    def test_invalid_calendar_date_stays_refused_next_to_legacy_tolerance(self):
+        rows = self.f.data()["法定期限"]
+        rows[0]["起算日期"] = "2027-02-29"
+        before = self.f.ledger.read_bytes()
+        result = self.f.set_fields({"法定期限": rows})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("日历日期非法", result.stderr)
+        self.assertEqual(self.f.ledger.read_bytes(), before)
+        self.seed("2027-02-29", 起算日期="")
+        result = self.run_cli("validate", self.f.case_id)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("日历日期非法", result.stdout)
+        self.assertIn("旧空串占位符", result.stdout)
+
+    def test_unquoted_invalid_date_in_ledger_reports_clean_error(self):
+        text = self.f.ledger.read_text(encoding="utf-8").replace(
+            "截止日期: 2026-12-21", "截止日期: 2027-02-29")
+        self.f.ledger.write_text(text, encoding="utf-8")
+        result = self.run_cli("validate", self.f.case_id)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("YAML 解析失败", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
