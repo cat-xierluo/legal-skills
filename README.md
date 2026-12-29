@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [handdrawn-article-illustrator](skills/handdrawn-article-illustrator/) | v1.1.2（源码） | 保留体积最小的原图并避免同文件复制。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.11（源码） | 按证据范围、义务、收付与工作依赖组织图件，切换假设时保留不变事实。源码待发布。 |
 | 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.3（源码） | 区分引用、审阅与实际采用，试画时可核对固定参照是否被动画带动。源码待发布。 |
 | 2026-12-28 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.2（源码） | 恢复转换入口的可执行权限。自动模式回退云端前提示，仅限本地请显式指定 `--backend rapid`。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-28 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.9（源码） | 按申请日区分 2026 历史基线与 2027 申请，逐项核实分类依据；待核行不进入可申报清单。Excel 格式化不代表分类核验或官方导入成功。源码待发布。 |
 | 2026-12-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.13（源码） | 校正固定角色审计的退出码说明，区分首行格式错误、缺定位键和定位失效。源码待发布。 |
 | 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
-| 2026-12-27 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.11（源码） | 首行过短或变短只提示回查，保留合法短答，逐块核对原话归属。源码待发布。 |
 
 </details>
 
@@ -558,8 +558,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">手绘风格文章配图：先理解文章写 Image Brief 和 prompt，再用内置生图能力出图；配色通过主题文件（themes/）配置，内置蓝灰/墨黑/赭石三套预设，可切换或自定义</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.1.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/handdrawn-article-illustrator-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.1 待发布</td>
+<td style="text-align:center">v1.1.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/handdrawn-article-illustrator-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.2 待发布</td>
 <td>配色可定制</td>
 </tr>
 <tr>
