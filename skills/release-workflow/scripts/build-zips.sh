@@ -9,8 +9,10 @@ set -euo pipefail
 REPO_TAG="${1:-v$(date +%Y.%m.%d)}"
 SKILLS_ROOT="${SKILLS_ROOT:-skills}"
 OUTPUT_DIR="${OUTPUT_DIR:-pack-skills}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 mkdir -p "$OUTPUT_DIR"
+OUTPUT_PATH="$(cd "$OUTPUT_DIR" && pwd -P)"
 
 # 跳过 symlink 与已归档 skill
 SKIP_SYMLINK="${SKIP_SYMLINK:-1}"
@@ -38,7 +40,7 @@ for skill_dir in "$SKILLS_ROOT"/*/; do
     fi
 
     skip_archived=false
-    for archived in "${SKIP_ARCHIVED[@]}"; do
+    for archived in "${SKIP_ARCHIVED[@]-}"; do
         # 支持精确匹配 + 通配符(如 archived/* 匹配 archived/foo)
         # 空字符串(未设置 SKIP_ARCHIVED)直接跳过
         [ -z "$archived" ] && continue
@@ -81,9 +83,9 @@ for skill_dir in "$SKILLS_ROOT"/*/; do
     # 效果:zip 内路径是 <name>/<files>,用户解压后直接得到 <name>/ 文件夹,
     # 复制到目标 skills/ 目录即可,不需要再剥一层。
     STAGING=$(mktemp -d)
-    git archive HEAD --worktree-attributes -- "$skill_dir" \
-        | tar -x -C "$STAGING" --strip-components=1
-    (cd "$STAGING" && zip -rq "$OLDPWD/$OUTPUT_DIR/$zip_name" "$skill_name")
+    git -c tar.umask=0000 archive HEAD --worktree-attributes -- "$skill_dir" \
+        | (umask 022; tar -x -C "$STAGING" --strip-components=1)
+    python3 "$SCRIPT_DIR/reproducible_zip.py" "$STAGING/$skill_name" "$OUTPUT_PATH/$zip_name"
     rm -rf "$STAGING"
     count=$((count + 1))
 done

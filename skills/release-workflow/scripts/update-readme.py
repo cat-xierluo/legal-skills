@@ -154,7 +154,13 @@ def rewrite_readme(path: Path, repo: str, url_map: dict[str, str]) -> dict[str, 
             # masquerading as this row's published asset.
             if parsed and (parsed.group(1) == slug or (known_alias and slug not in url_map)) and "/releases/download/" in old.group(0):
                 historical = old.group(0)
-        if "待发布" in cell or "待首次发布" in cell:
+        # A source-only notice after a pinned download is about the newer
+        # working version. Keep rejecting links whose own label is pending.
+        link_state = re.sub(
+            r"(</a>)\s*<br\s*/?>\s*源码 v\d+\.\d+\.\d+ 待发布(?=\s*$)",
+            r"\1", cell, flags=re.IGNORECASE,
+        )
+        if "待发布" in link_state or "待首次发布" in link_state:
             historical = None
         target = url_map.get(slug)
         if historical and target and version_tuple(asset_version(historical)) > version_tuple(asset_version(target)):
