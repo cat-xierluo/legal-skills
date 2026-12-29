@@ -2,7 +2,7 @@
 name: svg-book-illustrator
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.9.3"
+version: "1.9.4"
 license: MIT
 description: 书籍/文章 SVG 配图生成工具，专注于架构图、流程图、层次图等专业技术配图。当用户需要为书籍章节或正式文章生成配图、创建架构图/流程图/层次图，或提到"章节配图"、"书籍插图"、"架构图"、"流程图"时使用此技能。
 ---
@@ -58,8 +58,10 @@ description: 书籍/文章 SVG 配图生成工具，专注于架构图、流程�
 生成完成后，提取所有 SVG 到独立文件：
 
 ```bash
-python scripts/extract_svgs.py path/to/chapter.md --output output/figures/
+python scripts/extract_svgs.py path/to/chapter01.md path/to/chapter02.md --output output/figures/
 ```
+
+全书一起提取时传入全部章节，脚本会先检查图号和输出路径，冲突时标明来源并停止，已有输出不会覆盖。单章用法仍支持；顺次提取时，已有输出图号也参与冲突检查。重跑请使用新目录。
 
 ### 第四阶段：审查与验收（必须过四道门禁）
 
