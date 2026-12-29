@@ -43,9 +43,25 @@ content_brief.status=master_approved + approvals.master_approved=true
   → content_brief.status=publish_approved（仅律师可置）
 ```
 
+交接 manifest 的顶层 `master_version` 必须为 `v1`、`v2` 等正整数版本。`render_handoff.evidence` 必须包含相同的 `master_version` 和 `files` 对象；后者以三个规定文件名为键，值为各自文件原始字节的 64 位小写 SHA-256。摘要由准备交接的一方在材料和律师复核确定后填写，导出器只核对，不替上游生成或补齐批准。
+
+可在已授权的本地审核目录计算 `files` 对象，再由交接方填写到当前 manifest；此命令不设置任何批准：
+
+```bash
+python3 -c 'import hashlib,json,pathlib,sys; p=pathlib.Path(sys.argv[1]); names=["卡片文案与排版.md","主张台账.json","律师复核记录.md"]; print(json.dumps({n:hashlib.sha256((p/n).read_bytes()).hexdigest() for n in names},ensure_ascii=False,indent=2))' "<本地审核目录>"
+```
+
+在本技能目录运行 `python3 scripts/card_evidence.py --folder "<本机复核目录>" --master-version v1` 获取 `render_handoff.evidence` 对象。只输出版本和三份文件的摘要，不会修改源文件、清单或批准状态。替换版本号前确认所指向的母版。三份文件的版本声明和复核标记采用以下格式。
+
+- `卡片文案与排版.md` 含唯一独立行 `master_version: v1`（替换为当前版本）。
+- `主张台账.json` 为对象，含相同的 `master_version` 和非空的 `claims` 数组；每项至少含 `C-001` 形式的 `id` 和非空 `claim`，其余仍按上游主张台账契约填写。
+- `律师复核记录.md` 含唯一独立行 `master_version: v1` 和 `master_approved: true`；记录正文仍由律师逐项完成。manifest 的 `approvals.review_record` 必须为 `律师复核记录.md`。
+
+三项文件必须以 `--supporting` 显式提供，复制到本地任务目录 `02-卡片文案与审核/`。导出前检查版本、摘要和必需文件，并对复制结果复检；导出记录把当前版本与证据快照写入 `rendering`。独立验证重新读取本地材料，逐项复算摘要并比对交接和渲染快照。旧交付包缺这些记录时必须补齐当前交接材料并重新导出，不得继承旧通过状态。校验只证明所记录材料与版本的一致性，不能证明内容与 HTML 的语义一致、律师身份或签核真实性，也不能防止同时篡改所有材料和清单；这些仍须由律师和可信交接过程复核。审核目录可能含敏感信息，只保留本机受控副本，不随 PNG 分享或上传。
+
 以下任一变化都使旧 PNG 失效：
 
-- 母版版本变化；
+- 母版版本、卡片文案、主张台账、律师复核记录或其交接摘要变化；
 - HTML 内容变化；
 - 页数或页面角色变化；
 - 页面骨架、密度策略或下半屏承载物变化；
@@ -61,6 +77,7 @@ content_brief.status=master_approved + approvals.master_approved=true
 | 情况 | 行为 |
 |---|---|
 | manifest 未获律师母版签核或未准备视觉交接 | 停止正式 PNG 导出，提示补全 `律师复核记录.md` 与 `render_handoff.ready` |
+| 必需材料缺失、内容摘要或母版版本不一致 | 逐项指出问题并停止导出或独立验证；补齐并核实后重新交接 |
 | 画布不是 `3:4` 或 `9:16` | 停止导出；若写成 `16:9`，提示改为竖屏 `9:16` |
 | CLI 比例与 manifest 不一致 | 停止导出，不猜测、不拉伸、不裁切 |
 | 找不到浏览器 | 保留输入 HTML，报告“PNG 未生成”，退出非零 |
