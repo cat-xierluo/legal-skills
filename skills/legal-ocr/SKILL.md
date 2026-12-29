@@ -1,7 +1,7 @@
 ---
 name: legal-ocr
 description: 本技能应在用户需要 OCR、扫描识别、图片文字识别、文档识别，或将 PDF、图片、Office 文档、URL 转换为 Markdown 时使用。检测到法律材料时可进行保守的法律术语与文书结构优化。不要用于法律事实判断、补写缺失内容、语义改写、印章深度识别或图表实体分析。
-version: "1.6.2"
+version: "1.6.3"
 license: MIT
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -62,6 +62,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 - 不提取图片资源：印章、签名、图表不会出现在 Markdown 里。
 - Office 文档与 URL 不支持（仍走 MinerU）。
 - 渲染 DPI 默认 220，可用 `LEGAL_OCR_RAPID_DPI` 调整；置信度阈值 `LEGAL_OCR_RAPID_MIN_SCORE`（默认 0.5）。
+- 本地 PDF 的 `--pages` 使用原件从 1 开始的页码，按指定顺序选择并去重；输出页元数据保留原件页号。页间保留空行，防止硬换行整理跨页合并。PaddleOCR 批次的页号标签同样按实际提取顺序记录。OCR 结果仍需与源页核对。
 
 ## 首次配置
 

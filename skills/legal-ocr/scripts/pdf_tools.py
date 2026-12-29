@@ -58,7 +58,8 @@ def format_pages_compact(page_indices: list[int]) -> str:
     if not page_indices:
         return "none"
 
-    pages = sorted(index + 1 for index in page_indices)
+    # 标签与实际 PDF 提取顺序一致，非升序选择不能被重新排序。
+    pages = [index + 1 for index in page_indices]
     ranges: list[str] = []
     start = prev = pages[0]
 
