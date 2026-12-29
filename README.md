@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.5（源码） | 解析 YAML 元数据并按包摘要验证批量续跑回执。源码待发布。 |
 | 2026-12-29 | 更新 | [multica-skill-update](skills/multica-skill-update/) | v0.5.5（源码） | 让指定失败的更新冲突返回非零状态。源码待发布。 |
 | 2026-12-29 | 更新 | [apple-smart-schedule](skills/apple-smart-schedule/) | v0.2.2（源码） | 保留日程时区并拒绝无效时间。源码待发布。 |
 | 2026-12-29 | 更新 | [agent-email](skills/agent-email/) | v0.4.3（源码） | 拒绝发送器不支持的抄送和附件参数。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [lawyer-ip-draft](skills/lawyer-ip-draft/) | v0.3.4（源码） | 明确视觉稿交接的母版版本与三份材料摘要。源码待发布。 |
 | 2026-12-29 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.5（源码） | 对照母版验证卡片文案、主张台账和复核依据。源码待发布。 |
 | 2026-12-29 | 更新 | [handdrawn-article-illustrator](skills/handdrawn-article-illustrator/) | v1.1.2（源码） | 保留体积最小的原图并避免同文件复制。源码待发布。 |
-| 2026-12-29 | 更新 | [svg-book-illustrator](skills/svg-book-illustrator/) | v1.9.4（源码） | 避免同号同图注的插图互相覆盖。源码待发布。 |
 
 </details>
 
@@ -889,8 +889,8 @@
 <td>工具·发布</td>
 <td style="word-break:break-word">将本地 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台，支持按 Git 跟踪清单准备发布目录、平台独立白名单、增量同步与发布记录</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.7.4</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-publish-sync-1.7.2.zip">已发布 v1.7.2</a><br>源码 v1.7.4 待发布</td>
+<td style="text-align:center">v1.7.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-publish-sync-1.7.2.zip">已发布 v1.7.2</a><br>源码 v1.7.5 待发布</td>
 <td><a href="https://github.com/openclaw/clawhub/blob/main/docs/skill-format.md">ClawHub 要求 MIT-0</a>；所属套件：<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td></tr>
 <tr>
 <td><a href="skills/subtree-publish/"><strong>subtree-publish</strong></a></td>
