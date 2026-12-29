@@ -34,6 +34,48 @@ class HearingAndDateTests(unittest.TestCase):
         handler._send.assert_called_once()
         return handler._send.call_args.args
 
+    def test_runtime_error_does_not_return_empty_focus(self):
+        self.path.write_text('meta: {}\n', encoding='utf-8')
+        with patch.object(server.yaml, 'safe_load', side_effect=AttributeError('private detail')):
+            for endpoint in ('/api/v1/focus', '/api/v1/cases', '/api/v1/case/260101'):
+                status, body = self.request(endpoint)
+                self.assertEqual(status, 503)
+                self.assertIn('PyYAML', body['error'])
+                self.assertNotIn('private detail', body['error'])
+        self.assertIsNone(server._CASE_CACHE)
+        self.assertEqual(self.request('/api/v1/cases')[0], 200)
+        self.assertEqual(len(server.get_all_cases()), 1)
+
+    def test_broken_yaml_never_silently_excludes_one_case(self):
+        self.write('meta: {}\n')
+        second = self.root / '260102 另一卷' / self.path.parent.name / self.path.name
+        second.parent.mkdir(parents=True)
+        second.write_text('meta: [confidential\n', encoding='utf-8')
+        server.invalidate_case_cache()
+        status, data = self.request('/api/v1/focus')
+        self.assertEqual(status, 422)
+        self.assertIn('260102', data['error'])
+        self.assertNotIn('confidential', data['error'])
+        self.assertIsNone(server._CASE_CACHE)
+        second.write_text('meta: {}\n', encoding='utf-8')
+        self.assertEqual(len(server.get_all_cases()), 2)
+
+    def test_index_failure_stops_before_calendar_or_server(self):
+        self.path.write_text('meta: {}\n', encoding='utf-8')
+        with patch.object(server, 'load_case', side_effect=RuntimeError('private detail')), \
+             patch.object(server, 'find_case_store', return_value=None), \
+             patch.object(server.sys, 'argv', ['dashboard', '--root', str(self.root)]), \
+             patch.object(server.sys, 'stderr') as errors, \
+             patch.object(server.threading, 'Thread') as thread, \
+             patch.object(server, 'ThreadingHTTPServer') as http:
+            with self.assertRaises(SystemExit) as caught:
+                server.main()
+            self.assertEqual(caught.exception.code, 1)
+            self.assertIn('260101', str(errors.write.call_args_list))
+            self.assertNotIn('private detail', str(errors.write.call_args_list))
+            thread.assert_not_called()
+            http.assert_not_called()
+
     def test_hearing_status_views_and_history(self):
         day = (dt.date.today() + dt.timedelta(days=3)).isoformat()
         self.write(f'''meta: {{模板版本: "4.0", 案件短码: "260101"}}

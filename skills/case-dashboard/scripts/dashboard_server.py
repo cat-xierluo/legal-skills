@@ -192,7 +192,17 @@ def base_case(case_id, case_dir, display_name=None):
     }
 
 
-class InvalidCaseDate(ValueError):
+class CaseReadError(ValueError):
+    """A recognized case must not disappear when its ledger cannot be read."""
+
+    http_status = 422
+
+
+class LedgerRuntimeError(CaseReadError):
+    http_status = 503
+
+
+class InvalidCaseDate(CaseReadError):
     """A date used by the dashboard cannot be interpreted safely."""
 
 
@@ -347,10 +357,12 @@ def load_case(case_dir, today=None):
             ledger = os.fstat(stream.fileno())
             text = stream.read()
         data = yaml.safe_load(text)
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        raise CaseReadError("无法读取台账，请检查文件权限、编码和 YAML 格式") from exc
     except ValueError as exc:
         raise InvalidCaseDate("台账中存在无效日期") from exc
-    except (OSError, UnicodeError, yaml.YAMLError):
-        return case
+    except (AttributeError, ImportError) as exc:
+        raise LedgerRuntimeError("PyYAML 无法解析台账，请检查当前 Python 与 PyYAML 的兼容性") from exc
     if detect_yaml_schema(data) == "V":
         identity = (str(yaml_path.absolute()), directory.st_dev, directory.st_ino,
                     ledger.st_dev, ledger.st_ino, ledger.st_ctime_ns)
@@ -384,10 +396,12 @@ def get_all_cases(force=False, today=None):
                 if entry.is_dir() and CASE_DIR_RE.match(entry.name):
                     try:
                         cases.append(load_case(entry, today))
-                    except InvalidCaseDate as exc:
-                        raise InvalidCaseDate(f"案件 {CASE_DIR_RE.match(entry.name).group(1)}：{exc}") from exc
-                    except Exception:  # noqa: BLE001
-                        continue
+                    except CaseReadError as exc:
+                        raise type(exc)(f"案件 {CASE_DIR_RE.match(entry.name).group(1)}：{exc}") from exc
+                    except Exception as exc:
+                        # Never replace a complete index with a successful but partial one.
+                        code = CASE_DIR_RE.match(entry.name).group(1)
+                        raise LedgerRuntimeError(f"案件 {code} 加载失败，请检查台账结构与运行环境") from exc
             _CASE_CACHE, _CACHE_TS, _CACHE_DAY = cases, now, today
         return _CASE_CACHE
 
@@ -834,8 +848,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             self._do_get()
-        except InvalidCaseDate as exc:
-            self._send(422, {"error": str(exc)})
+        except CaseReadError as exc:
+            self._send(exc.http_status, {"error": str(exc)})
 
     def _do_get(self):
         path = urlparse(self.path).path
@@ -947,8 +961,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             self._do_post()
-        except InvalidCaseDate as exc:
-            self._send(422, {"ok": False, "message": str(exc)})
+        except CaseReadError as exc:
+            self._send(exc.http_status, {"ok": False, "message": str(exc)})
 
     def _do_post(self):
         path = urlparse(self.path).path
@@ -1016,8 +1030,8 @@ def main():
     # 启动自检
     try:
         cases = get_all_cases(force=True)
-    except InvalidCaseDate as exc:
-        print(f"台账日期错误：{exc}", file=sys.stderr)
+    except CaseReadError as exc:
+        print(f"台账扫描失败：{exc}", file=sys.stderr)
         sys.exit(1)
     print(f"✅ 项目根: {ROOT}")
     print(f"✅ 写入引擎: {CASE_STORE or '未找到（V 案件将无法写回）'}")
