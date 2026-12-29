@@ -41,13 +41,13 @@
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-29 | 更新 | [lawyer-ip-draft](skills/lawyer-ip-draft/) | v0.3.4（源码） | 明确视觉稿交接的母版版本与三份材料摘要。源码待发布。 |
-| 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.11（源码） | 按证据范围、义务、收付与工作依赖组织图件，切换假设时保留不变事实。源码待发布。 |
-| 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.3（源码） | 区分引用、审阅与实际采用，试画时可核对固定参照是否被动画带动。源码待发布。 |
-| 2026-12-28 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.2（源码） | 恢复转换入口的可执行权限。自动模式回退云端前提示，仅限本地请显式指定 `--backend rapid`。源码待发布。 |
-| 2026-12-28 | 更新 | [git-workflow](skills/git-workflow/) | v1.29.0（源码） | Rust/Tauri 多工作树复用编译依赖，增加跨树程序核对与隔离示例。源码待发布。 |
-| 2026-12-28 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.9（源码） | 按申请日区分 2026 历史基线与 2027 申请，逐项核实分类依据；待核行不进入可申报清单。Excel 格式化不代表分类核验或官方导入成功。源码待发布。 |
-| 2026-12-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.13（源码） | 校正固定角色审计的退出码说明，区分首行格式错误、缺定位键和定位失效。源码待发布。 |
-| 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
+| 2026-12-29 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.5（源码） | 对照母版验证卡片文案、主张台账和复核依据。源码待发布。 |
+| 2026-12-29 | 更新 | [handdrawn-article-illustrator](skills/handdrawn-article-illustrator/) | v1.1.2（源码） | 保留体积最小的原图并避免同文件复制。源码待发布。 |
+| 2026-12-29 | 更新 | [svg-book-illustrator](skills/svg-book-illustrator/) | v1.9.4（源码） | 避免同号同图注的插图互相覆盖。源码待发布。 |
+| 2026-12-29 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.6（源码） | 读取静音检测诊断并核对后台剪切完成状态。源码待发布。 |
+| 2026-12-29 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.2（源码） | 按来源变化增量重算并保留原有成功记录。源码待发布。 |
+| 2026-12-29 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.3（源码） | 恢复移回材料的身份并复查可读成果与约束。源码待发布。 |
+| 2026-12-29 | 更新 | [md2word](skills/md2word/) | v1.3.10（源码） | 在 Word 列表项中保留脚注和尾注。源码待发布。 |
 
 </details>
 
@@ -159,7 +159,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v1.0.1</td>
 <td style="text-align:center">暂无 ZIP<br>源码 v1.0.1 待发布</td>
-<td>源码 v1.0.0 待发布</td>
+<td>—</td>
 </tr>
 <tr>
 <td><a href="skills/legal-research/"><strong>legal-research</strong></a></td>
@@ -168,7 +168,7 @@
 <td style="text-align:center">MIT</td>
 <td style="text-align:center">v2.1.1</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip">已发布 v1.10.1</a><br>源码 v2.1.1 待发布</td>
-<td>旧名历史包 v1.10.1；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；原名 yuandian-law-search；源码 v2.1.0 待发布</td>
+<td>旧名历史包 v1.10.1；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；原名 yuandian-law-search</td>
 </tr>
 <tr>
 <td><a href="skills/court-sms/"><strong>court-sms</strong></a></td>
@@ -208,8 +208,8 @@
 <td>通用·合同</td>
 <td style="word-break:break-word">合同起草与审查助手，基于分层分析与四步流程，输出可执行的风险清单、起草骨架、修改建议、推荐措辞和审查意见书，支持批注与修订两种文档处理方式</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.6.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/contract-copilot-1.6.3.zip">已发布 v1.6.3</a><br>源码 v1.6.5 待发布</td>
+<td style="text-align:center">v1.6.6</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/contract-copilot-1.6.3.zip">已发布 v1.6.3</a><br>源码 v1.6.6 待发布</td>
 <td><a href="https://github.com/cat-xierluo/contract-copilot.skill">独立仓库</a>；所属套件：<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/legal-case-analysis/"><strong>legal-case-analysis</strong></a></td>
@@ -218,7 +218,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v1.4.1</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.1 待发布</td>
-<td>源码 v1.4.0 待发布；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
+<td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/express-tracking/"><strong>express-tracking</strong></a></td>
 <td>通用·案件管理</td>
@@ -267,9 +267,9 @@
 <td>通用·文书</td>
 <td style="word-break:break-word">从律师与客户沟通记录中提取有价值的法律问答对，生成结构化知识库内容。支持严格客户信息脱敏处理，适用于整理咨询记录、创建问答知识库、准备内容营销素材</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.1.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-qa-extractor-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.1 待发布</td>
-<td>SKILL.md 声明 v1.0.0，CHANGELOG 为 v1.1.0；源码版本声明待统一</td>
+<td style="text-align:center">v1.1.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-qa-extractor-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.2 待发布</td>
+<td>—</td>
 </tr>
 <tr>
 <td><a href="skills/trademark-assistant/"><strong>trademark-assistant</strong></a></td>
@@ -343,9 +343,9 @@
 <td>专业·案件管理</td>
 <td style="word-break:break-word">律师案件看板：本地零依赖看板服务（案件总览、任务三态看板、期限预警、进度写回）＋周研判分析</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.9.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-dashboard-0.9.0.zip">已发布 v0.9.0</a><br>源码 v0.9.1 待发布</td>
-<td>SKILL.md 声明 v0.1.0，CHANGELOG 为 v0.9.0；源码版本声明待统一</td>
+<td style="text-align:center">v0.9.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-dashboard-0.9.0.zip">已发布 v0.9.0</a><br>源码 v0.9.2 待发布</td>
+<td>—</td>
 </tr>
 <tr>
 <td><a href="skills/case-progress/"><strong>case-progress</strong></a></td>
@@ -398,8 +398,8 @@
 <td>工具·材料整理</td>
 <td style="word-break:break-word">作为单个文件、目录、压缩包、聊天导出件和外链等新材料的第一入口，完成下载、预处理分流、归类命名和路径回写；不直接形成案情结论</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.17.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-material-organizer-0.17.0.zip">已发布 v0.17.0</a><br>源码 v0.17.2 待发布</td>
+<td style="text-align:center">v0.17.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-material-organizer-0.17.0.zip">已发布 v0.17.0</a><br>源码 v0.17.3 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a>。</td>
 </tr>
 <tr>
@@ -486,8 +486,8 @@
 <td>工具·PDF排版</td>
 <td style="word-break:break-word">将图片或 PDF 页面编排为 A4 PDF；文书滚动截图先视觉确认原文页，再裁掉手机界面及上下邻页，一页一图。保留连续长图模式与 1/2/3/4 张每页布局。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.3.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/img2pdf-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.3.2 待发布</td>
+<td style="text-align:center">v1.3.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/img2pdf-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.3.3 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -558,8 +558,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">手绘风格文章配图：先理解文章写 Image Brief 和 prompt，再用内置生图能力出图；配色通过主题文件（themes/）配置，内置蓝灰/墨黑/赭石三套预设，可切换或自定义</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.1.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/handdrawn-article-illustrator-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.1 待发布</td>
+<td style="text-align:center">v1.1.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/handdrawn-article-illustrator-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.2 待发布</td>
 <td>配色可定制</td>
 </tr>
 <tr>
@@ -567,8 +567,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">书籍/文章 SVG 配图生成工具，专注于架构图、流程图、层次图等专业技术配图，针对印刷出版场景优化，字号间距按物理尺寸反推</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.9.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-book-illustrator-1.9.2.zip">已发布 v1.9.2</a><br>源码 v1.9.3 待发布</td>
+<td style="text-align:center">v1.9.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-book-illustrator-1.9.2.zip">已发布 v1.9.2</a><br>源码 v1.9.4 待发布</td>
 <td></td>
 </tr>
 <tr>
@@ -585,8 +585,8 @@
 <td>工具·格式转换</td>
 <td style="word-break:break-word">将 Markdown 文档转换为专业格式 Word 文档，支持法律文书标准，自动应用字体、字号、行距和段落格式</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.3.9</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/md2word-1.3.8.zip">已发布 v1.3.8</a><br>源码 v1.3.9 待发布</td>
+<td style="text-align:center">v1.3.10</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/md2word-1.3.8.zip">已发布 v1.3.8</a><br>源码 v1.3.10 待发布</td>
 <td><a href="https://github.com/cat-xierluo/md2word.skill">独立仓库</a>；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td></tr>
 <tr>
 <td><a href="skills/de-ai-polish/"><strong>de-ai-polish</strong></a></td>
@@ -602,8 +602,8 @@
 <td>工具·格式转换</td>
 <td style="word-break:break-word">视频压缩与静默片段剪切工具，使用 FFmpeg CRF 模式压缩视频，自动检测硬件选择最优编码方案（Apple Silicon VideoToolbox 硬件加速），支持检测并去除静默静止片段</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.5.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a><br>源码 v1.5.5 待发布</td>
+<td style="text-align:center">v1.5.6</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-compressor-1.5.3.zip">已发布 v1.5.3</a><br>源码 v1.5.6 待发布</td>
 <td></td>
 </tr>
 </tbody>
@@ -657,8 +657,8 @@
 <td>工具·卡片渲染</td>
 <td style="word-break:break-word">把已审定卡片方案渲染为单文件 HTML、3:4 或 9:16 竖屏 PNG、渲染 manifest 与视觉质检报告。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.7.4</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a><br>源码 v0.7.4 待发布</td>
+<td style="text-align:center">v0.7.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-render-0.7.1.zip">已发布 v0.7.1</a><br>源码 v0.7.5 待发布</td>
 <td>需要本机 Chrome / Chromium / Edge；所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>

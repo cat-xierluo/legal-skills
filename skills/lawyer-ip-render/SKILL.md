@@ -3,7 +3,7 @@ name: lawyer-ip-render
 description: 律师 IP 图文分发套件的静态卡片渲染节点。应在 lawyer-ip-draft 已完成平台视觉文案、律师已签核母版及发布姓名/专业标签后，将卡片方案生成带逐页页眉标签和页脚姓名的单文件 HTML、3:4 或 9:16 竖屏 PNG、渲染 manifest 与视觉质检报告。不要用于：起草或改写法律观点（用 lawyer-ip-draft）、代替律师作事实法源、保密或身份展示审核、横屏 16:9、Live Photo、视频或自动发布平台。
 license: CC-BY-NC
 metadata:
-  version: "0.7.4"
+  version: "0.7.5"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -34,6 +34,9 @@ metadata:
 - 对外稿 `卡片_manifest.json.approvals.master_approved=true` 且 `publisher_identity_approved=true`
 - `主张台账.json`
 - `律师复核记录.md`
+- 当前 `master_version` 及三项材料在交接 manifest 中的 SHA-256；材料须声明相同版本，具体格式见 `references/card-render-contract.md` §4。
+
+旧版 Draft 未提供版本、材料声明或摘要时，先按 [旧版交接补齐步骤](references/card-render-contract.md#旧版-draft-交接补齐) 交回上游补齐并重新确认；缺项不得渲染，旧就绪标志不能代替本次核对。
 
 可选：用户指定输出目录、项目目录、主题名和八个视觉预设之一（完整 token 与选择表见 `references/visual-system.md` §4）：
 
@@ -128,6 +131,8 @@ python3 scripts/export_card_delivery.py \
   --supporting /绝对路径/律师复核记录.md
 ```
 
+三项 `--supporting` 均为必需；缺项、版本或摘要不符时在启动浏览器前停止。审核材料保留在本机受控任务目录，不随发布图片上传；不要分享整个包含台账的交付目录。
+
 `--ratio` 可省略；省略时以 manifest 为准，填写时必须与 manifest 一致。没有项目目录时省略 `--project-dir`，脚本自动写入桌面。脚本不覆盖已有非空任务目录；重跑时生成新时间戳目录或显式指定新的 `--output-dir`。
 
 ### Step 5 · 独立验证
@@ -151,6 +156,8 @@ python3 scripts/verify_card_delivery.py /绝对路径/任务目录
 
 <!-- skill-lint:constraint IDENTITY-EVERY-PAGE -->
 独立验证必须确认每页可见专业标签和律师姓名分别与 manifest 完全一致；任一页缺失、重复、漂移或被裁切均失败。
+
+独立验证器重新检查三项本地材料、版本、内容摘要与渲染快照；旧包缺少证据时不能沿用旧验证状态。此检查不证明法律内容正确、律师身份真实或防止全部记录被同时改写。
 
 验证成功后脚本更新 manifest 为 `verified_needs_publish_approval`、生成 `视觉质检报告.md` 并打开输出目录。该状态不等于律师已经批准发布。
 
