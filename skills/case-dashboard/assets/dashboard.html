@@ -908,7 +908,7 @@
       const r = await fetch(API + path, opts);
       if (!r.ok) {
         const err = await r.json().catch(() => ({}));
-        throw new Error(err.message || ('HTTP ' + r.status));
+        throw new Error(err.message || err.error || ('HTTP ' + r.status));
       }
       return r.json();
     }
@@ -1054,6 +1054,8 @@
 
     function pad2(n) { return String(n).padStart(2, '0'); }
 
+    function hearingStatus(status) { return ({todo: '已排期', done: '已进行', cancelled: '已取消'})[status] || '状态待核'; }
+
     function renderCal() {
       if (!CAL || !CAL.days) return;
       document.getElementById('cal-title').textContent = `${calY} 年 ${calM} 月`;
@@ -1077,7 +1079,7 @@
           }
           const fb = ev.file ? ` <span title="${escapeHtml(ev.file)}" onclick="event.stopPropagation();openFile('${ev.case_id}', ${JSON.stringify(ev.file).replace(/"/g, '&quot;')})" style="cursor:pointer">📄</span>` : '';
           if (ev.kind === 'hearing') {
-            return `<span class="cal-ev hearing" title="点击预览" onclick="openEv('${ev.case_id}','${key}',${i})">⚖ ${escapeHtml(ev.name)}${fb}</span>`;
+            return `<span class="cal-ev hearing" title="点击预览" onclick="openEv('${ev.case_id}','${key}',${i})">⚖ ${escapeHtml(ev.name)}${ev.status === 'cancelled' ? ' · 已取消' : ev.status === 'done' ? ' · 已进行' : ''}${fb}</span>`;
           }
           const dl = ev.days_left;
           const txt = dl < 0 ? `逾期${-dl}天` : dl === 0 ? '今天' : `${dl}天`;
@@ -1119,7 +1121,7 @@
             time = ev.all_day ? '全天' : ev.time;
             src = ev.case_short;
           } else if (ev.kind === 'hearing') {
-            ico = '⚖'; cls = 'hearing'; time = ev.name.includes('09:30') ? '' : '';
+            ico = '⚖'; cls = 'hearing'; time = hearingStatus(ev.status);
             src = ev.case_short;
           } else {
             const dl = ev.days_left;
@@ -1161,7 +1163,7 @@
       const dl = ev.days_left;
       let left;
       if (isApple) left = ev.all_day ? '全天' : ev.time;
-      else if (ev.kind === 'hearing' || ev.type) left = (dl === 0 ? '今天' : dl + ' 天后');
+      else if (ev.kind === 'hearing' || ev.type) left = ev.status === 'cancelled' || ev.status === 'done' ? hearingStatus(ev.status) : (dl === 0 ? '今天' : dl == null ? '日期待核' : dl < 0 ? '已过 ' + (-dl) + ' 天' : dl + ' 天后');
       else left = (dl < 0 ? `逾期 ${-dl} 天` : dl === 0 ? '今天到期' : `剩 ${dl} 天`);
       document.getElementById('ev-meta').innerHTML =
         `<span>📅 ${escapeHtml(ev.date || '')}（${escapeHtml(left)}）</span>` +
@@ -1405,9 +1407,17 @@
       const hearingTable = hs.length ? `<div class="d-card" style="margin-top:12px"><h4>开庭与听证</h4><table class="d-table">
         <tr><th>日期</th><th>类型</th><th>事项</th><th>地点</th><th>状态</th><th>文书</th></tr>
         ${hs.map(h => `<tr><td><b>${escapeHtml(h.date)}</b></td><td>${escapeHtml(h.type)}</td><td>${escapeHtml(h.subject)}</td>
-          <td>${escapeHtml(h.place || '—')}</td><td>${h.status === 'done' ? '已进行' : '<b style="color:var(--accent-secondary)">已排期</b>'}</td>
+          <td>${escapeHtml(h.place || '—')}</td><td>${escapeHtml(hearingStatus(h.status))}</td>
           <td>${h.file ? `<span class="tf-file" title="${escapeHtml(h.file)}" onclick="openFile('${id}', ${JSON.stringify(h.file).replace(/"/g, '&quot;')})">📄</span>` : '—'}</td></tr>`).join('')}
       </table></div>` : '';
+
+      const hearingHistory = hs.flatMap(h => (h.history || []).map(change => ({change, h})));
+      const hearingHistoryHtml = hearingHistory.length ? `<div class="d-card" style="margin-top:12px"><h4>庭期变更历史</h4>${hearingHistory.map(({change, h}) => {
+        const prev = change.previous || {};
+        const oldFile = prev['来源文件'];
+        const action = ({reschedule: '改期', cancel: '取消', add: '另排'})[change.action] || '变更';
+        return `<div>${escapeHtml(action)} · ${escapeHtml(prev['日期'] || h.date || '')}${oldFile ? ` <span class="tf-file" title="${escapeHtml(oldFile)}" onclick="openFile('${id}', ${JSON.stringify(oldFile).replace(/"/g, '&quot;')})">原通知 📄</span>` : ''}</div>`;
+      }).join('')}</div>` : '';
 
       const tlSorted = [...tl].sort((a, b) => String(b.date).localeCompare(String(a.date)));
       const tlHtml = tlSorted.length ? `<div class="d-tl">${tlSorted.map(e2 => `
@@ -1443,7 +1453,7 @@
         </div>
         <div class="d-sec on" id="d-sec-ov">${ovHtml}</div>
         <div class="d-sec" id="d-sec-task">${taskHtml}</div>
-        <div class="d-sec" id="d-sec-dl">${dlHtml}${hearingTable}</div>
+        <div class="d-sec" id="d-sec-dl">${dlHtml}${hearingTable}${hearingHistoryHtml}</div>
         <div class="d-sec" id="d-sec-tl">${tlHtml}</div>
         <div class="d-sec" id="d-sec-pe">${partyHtml}${evHtml || '<div class="empty-hint">无证据索引</div>'}</div>`;
       document.querySelectorAll('#d-tabs button').forEach(b => {

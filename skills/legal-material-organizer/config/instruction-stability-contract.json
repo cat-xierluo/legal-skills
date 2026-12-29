@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-material-organizer",
-    "version": "0.17.1"
+    "version": "0.17.3"
   },
   "producer": {
     "id": "material-manifest-producer",
@@ -313,6 +313,17 @@
           "PROCESSING-CLOSURE"
         ],
         "comparison": "set_equal",
+        "required": true,
+        "tolerance": null
+      },
+      {
+        "id": "files-checked",
+        "checker_id": "material-manifest-check",
+        "constraint_ids": [
+          "TRACEABILITY-INTEGRITY",
+          "PROCESSING-CLOSURE"
+        ],
+        "comparison": "exact",
         "required": true,
         "tolerance": null
       }

@@ -16,6 +16,112 @@ SCRIPT_PATH = Path(__file__).resolve().parent / "scan_materials.py"
 
 
 class ScanMaterialsTest(unittest.TestCase):
+    def test_not_readable_rescan_preserves_closed_review_and_creates_current_route(self) -> None:
+        for closed_status in ("dismissed", "cancelled", "completed"):
+            with self.subTest(status=closed_status), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                source, archive = root / "case", root / "archive"
+                source.mkdir()
+                (source / "a.pdf").write_bytes(b"%PDF synthetic")
+                self.run_scan(source, archive)
+                path = self.latest_archive(archive) / "materials_manifest.json"
+                data = json.loads(path.read_text(encoding="utf-8"))
+                material = data["materials"][0]
+                material.update(readability_status="not_readable", processing_need="none",
+                                needs_human_review=False, review_reasons=["材料当前不可读，需人工复核"])
+                closed = {"candidate_id": "follow_M_000001_human_review", "material_id": "M-000001",
+                          "candidate_type": "human_review", "status": closed_status,
+                          "reason": "材料当前不可读，需人工复核", "extra_json": {"historical": True}}
+                data["follow_up_candidates"] = [closed]
+                path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+                self.run_scan(source, archive)
+                result = self.read_manifest(self.latest_archive(archive))
+                reviews = [c for c in result["follow_up_candidates"] if c.get("candidate_type") == "human_review"]
+                self.assertIn(closed, reviews)
+                if closed_status == "completed":
+                    self.assertEqual(len(reviews), 1)
+                    self.assertEqual(result["materials"][0]["processing_need"], "need_ocr_or_visual")
+                else:
+                    self.assertTrue(result["materials"][0]["needs_human_review"])
+                    self.assertEqual(result["materials"][0]["processing_need"], "need_ocr_or_visual")
+                    self.assertTrue(any(c["status"] == "candidate" and c["candidate_id"] != closed["candidate_id"]
+                                        for c in reviews))
+                    self.run_scan(source, archive)
+                    again = self.read_manifest(self.latest_archive(archive))
+                    active = [c for c in again["follow_up_candidates"]
+                              if c.get("candidate_type") == "human_review" and c.get("status") == "candidate"]
+                    self.assertEqual(len(active), 1)
+
+    def test_missing_restores_original_identity_and_reserves_display_code(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source, archive = root / "case", root / "archive"
+            source.mkdir()
+            first, second = source / "a.txt", source / "b.txt"
+            first.write_text("original", encoding="utf-8")
+            second.write_text("other", encoding="utf-8")
+            self.run_scan(source, archive)
+            path = self.latest_archive(archive) / "materials_manifest.json"
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            original = manifest["materials"][0]
+            original["needs_human_review"] = True
+            original["review_reasons"] = ["已有复核事项"]
+            manifest["follow_up_candidates"].append({"candidate_id": "manual_review_1", "material_id": "M-000001",
+                                                      "candidate_type": "human_review", "status": "candidate"})
+            path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+            first.unlink()
+            self.run_scan(source, archive)
+            missing = self.read_manifest(self.latest_archive(archive))
+            by_id = {m["material_id"]: m for m in missing["materials"]}
+            self.assertEqual(by_id["M-000001"]["lifecycle_status"], "missing")
+            self.assertEqual(by_id["M-000001"]["display_code"], "D001")
+            self.assertEqual(by_id["M-000002"]["display_code"], "D002")
+            self.assertTrue(any(c["candidate_id"] == "manual_review_1" for c in missing["follow_up_candidates"]))
+
+            first.write_text("original", encoding="utf-8")
+            self.run_scan(source, archive)
+            restored = self.read_manifest(self.latest_archive(archive))
+            by_id = {m["material_id"]: m for m in restored["materials"]}
+            self.assertEqual(set(by_id), {"M-000001", "M-000002"})
+            self.assertEqual(by_id["M-000001"]["lifecycle_status"], "active")
+            self.assertEqual(by_id["M-000001"]["display_code"], "D001")
+            self.assertEqual(by_id["M-000001"]["review_reasons"], ["已有复核事项"])
+            self.assertTrue(by_id["M-000001"]["needs_human_review"])
+            self.assertTrue(any(c["candidate_id"] == "manual_review_1" and c["material_id"] == "M-000001"
+                                for c in restored["follow_up_candidates"]))
+            self.assertTrue(any(c["material_id"] == "M-000001" and c["candidate_type"] == "human_review"
+                                and "已有复核事项" in c["reason"] for c in restored["follow_up_candidates"]))
+
+            first.write_text("different content", encoding="utf-8")
+            self.run_scan(source, archive)
+            changed = self.read_manifest(self.latest_archive(archive))
+            by_id = {m["material_id"]: m for m in changed["materials"]}
+            self.assertEqual(by_id["M-000001"]["lifecycle_status"], "missing")
+            self.assertEqual(by_id["M-000003"]["lifecycle_status"], "active")
+            self.assertTrue(by_id["M-000003"]["needs_human_review"])
+            self.assertEqual(len({m["display_code"] for m in changed["materials"]}), 3)
+
+    def test_ambiguous_exact_history_never_reuses_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source, archive = root / "case", root / "archive"
+            source.mkdir()
+            (source / "a.txt").write_text("same", encoding="utf-8")
+            self.run_scan(source, archive)
+            path = self.latest_archive(archive) / "materials_manifest.json"
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            duplicate = dict(manifest["materials"][0])
+            duplicate.update(material_id="M-000002", display_code="D002", lifecycle_status="missing")
+            manifest["materials"].append(duplicate)
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            self.run_scan(source, archive)
+            result = self.read_manifest(self.latest_archive(archive))
+            active = [m for m in result["materials"] if m["lifecycle_status"] == "active"]
+            self.assertEqual(active[0]["material_id"], "M-000003")
+            self.assertTrue(active[0]["needs_human_review"])
+            self.assertEqual(len({m["display_code"] for m in result["materials"]}), 3)
+
     def run_scan(self, source: Path, archive_root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
