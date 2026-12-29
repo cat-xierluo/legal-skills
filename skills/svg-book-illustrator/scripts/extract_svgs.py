@@ -2,13 +2,12 @@
 """从 Markdown 文件中提取内联 SVG 并保存为独立文件。
 
 用法：
-    python extract_svgs.py <markdown_file> [--output <output_dir>]
+    python extract_svgs.py <markdown_file> [<markdown_file> ...] [--output <output_dir>]
 
 示例：
     python extract_svgs.py manuscript/方法篇/ch06.md --output manuscript/方法篇/figures/
 """
 import argparse
-import os
 import re
 import sys
 from pathlib import Path
@@ -54,53 +53,73 @@ def slugify(text, max_len=40):
     return text[:max_len]
 
 
-def extract(source_path, output_dir, dry_run=False):
-    content = Path(source_path).read_text(encoding='utf-8')
-    blocks = find_svgs(content)
-
-    if not blocks:
+def extract_many(source_paths, output_dir, dry_run=False):
+    """先对全部输入检查图号与目标路径，再创建任何输出。"""
+    output = Path(output_dir)
+    planned = []
+    numbers = {}
+    paths = {}
+    if output.exists() and not output.is_dir():
+        raise ValueError(f'输出路径不是目录: {output}')
+    if output.is_dir():
+        for existing in output.iterdir():
+            paths[existing.name.casefold()] = f'已有输出 {existing}'
+            match = re.fullmatch(r'ch(\d+)-fig(\d+)-.*\.svg', existing.name, re.I)
+            if match:
+                numbers[(int(match.group(1)), int(match.group(2)))] = f'已有输出 {existing}'
+    for source_path in source_paths:
+        source = Path(source_path)
+        content = source.read_text(encoding='utf-8')
+        for idx, (start, end, svg_code) in enumerate(find_svgs(content), 1):
+            location = f'{source}:{content.count(chr(10), 0, start) + 1}'
+            cap = find_caption(content, end)
+            if cap:
+                ch, num, title = cap
+                key = (int(ch), int(num))
+                if key in numbers:
+                    raise ValueError(f'图号 {ch}-{num} 冲突: {numbers[key]} 与 {location}')
+                numbers[key] = location
+                filename = f'ch{ch}-fig{num}-{slugify(title)}.svg'
+            else:
+                filename = f'{source.stem}-fig{idx:02d}.svg'
+            path_key = filename.casefold()
+            if path_key in paths:
+                raise ValueError(f'输出路径冲突 {filename}: {paths[path_key]} 与 {location}')
+            paths[path_key] = location
+            planned.append((output / filename, svg_code, location))
+    if not planned:
         print('未找到 SVG 块。')
         return []
-
-    os.makedirs(output_dir, exist_ok=True)
+    if not dry_run:
+        output.mkdir(parents=True, exist_ok=True)
     results = []
-
-    for idx, (start, end, svg_code) in enumerate(blocks, 1):
-        cap = find_caption(content, end)
-        if cap:
-            ch, num, title = cap
-            filename = f'ch{ch}-fig{num}-{slugify(title)}.svg'
-        else:
-            stem = Path(source_path).stem
-            filename = f'{stem}-fig{idx:02d}.svg'
-
-        out_path = os.path.join(output_dir, filename)
-
+    for out_path, svg_code, location in planned:
         if dry_run:
-            print(f'  [{idx}] → {out_path} ({len(svg_code)} chars)')
+            print(f'  {location} → {out_path} ({len(svg_code)} chars)')
         else:
-            with open(out_path, 'w', encoding='utf-8') as f:
-                f.write(svg_code)
-                f.write('\n')
+            with out_path.open('x', encoding='utf-8') as f:
+                f.write(svg_code + '\n')
             print(f'  ✓ {out_path}')
-
-        results.append(out_path)
-
+        results.append(str(out_path))
     return results
+
+
+def extract(source_path, output_dir, dry_run=False):
+    return extract_many([source_path], output_dir, dry_run)
 
 
 def main():
     parser = argparse.ArgumentParser(description='从 Markdown 提取 SVG 到独立文件')
-    parser.add_argument('source', help='Markdown 文件路径')
+    parser.add_argument('source', nargs='+', help='全书 Markdown 文件路径，可指定多个')
     parser.add_argument('--output', '-o', default='.', help='输出目录（默认当前目录）')
     parser.add_argument('--dry-run', action='store_true', help='只显示将提取的文件，不实际写入')
     args = parser.parse_args()
 
-    if not os.path.isfile(args.source):
-        print(f'文件不存在: {args.source}', file=sys.stderr)
+    try:
+        results = extract_many(args.source, args.output, args.dry_run)
+    except (OSError, ValueError) as exc:
+        print(f'提取失败: {exc}', file=sys.stderr)
         sys.exit(1)
-
-    results = extract(args.source, args.output, args.dry_run)
     print(f'\n共提取 {len(results)} 个 SVG 文件到 {args.output}/')
 
 

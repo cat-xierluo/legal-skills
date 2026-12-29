@@ -18,6 +18,7 @@ import zlib
 
 SCRIPTS = Path(os.environ.get('CARD_SCRIPTS_UNDER_TEST', Path(__file__).parent)).resolve()
 sys.path.insert(0, str(SCRIPTS))
+import card_evidence
 import export_card_delivery as exporter
 import verify_card_delivery as verifier
 from test_card_contract import approved_manifest
@@ -42,6 +43,24 @@ def png_bytes():
     return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1080, 1440, 8, 2, 0, 0, 0))
             + chunk(b'IDAT', zlib.compress(row * 1440)) + chunk(b'IEND', b''))
 
+def make_evidence(manifest, review_dir):
+    """Create synthetic local evidence and an explicit upstream digest snapshot."""
+    review_dir.mkdir(parents=True, exist_ok=True)
+    contents = {
+        card_evidence.COPY: 'master_version: v1\n\n合成卡片排版。\n',
+        card_evidence.LEDGER: json.dumps({'master_version': 'v1', 'claims': [{'id': 'C-001', 'claim': '合成主张'}]}, ensure_ascii=False),
+        card_evidence.REVIEW: 'master_version: v1\nmaster_approved: true\n\n合成复核记录。\n',
+    }
+    for name, content in contents.items():
+        (review_dir / name).write_text(content, encoding='utf-8')
+    manifest['master_version'] = 'v1'
+    evidence = {'master_version': 'v1', 'files': {
+        name: verifier.sha256_file(review_dir / name) for name in card_evidence.REQUIRED_FILES
+    }}
+    if isinstance(manifest.get('render_handoff'), dict):
+        manifest['render_handoff']['evidence'] = evidence
+    return evidence
+
 
 class ApprovalGates(unittest.TestCase):
     @classmethod
@@ -60,22 +79,25 @@ class ApprovalGates(unittest.TestCase):
             exporter.validate_publisher_profile(loaded, self.cards)
             exporter.validate_handoff(loaded, self.cards)
 
-    def verify_package(self, manifest):
+    def verify_package(self, manifest, mutation=None, details=False):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             html = root / '00-整套卡片预览.html'
             html.write_text(exporter.set_default_ratio(self.source, '3:4'), encoding='utf-8')
             png_dir = root / '01-可直接发布PNG'; png_dir.mkdir()
             records = root / '03-生成记录'; records.mkdir()
-            rendering = {'canvas': {'ratio': '3:4', 'width': 1080, 'height': 1440},
+            manifest = copy.deepcopy(manifest)
+            evidence = make_evidence(manifest, root / '02-卡片文案与审核')
+            rendering = {'master_version': 'v1', 'evidence': evidence, 'canvas': {'ratio': '3:4', 'width': 1080, 'height': 1440},
                          'png_scale': 1, 'publisher_profile': manifest.get('publisher_profile'),
                          'html': {'sha256': verifier.sha256_file(html)}, 'cards': []}
             for card in self.cards:
                 png = png_dir / f"xhs-{card['index']:02d}-{card['role']}.png"
                 png.write_bytes(self.png)
                 rendering['cards'].append({**card, 'sha256': verifier.sha256_file(png)})
-            manifest = copy.deepcopy(manifest)
             manifest['rendering'] = rendering
+            if mutation:
+                mutation(root, manifest)
             path = records / '卡片_manifest.json'
             path.write_text(json.dumps(manifest), encoding='utf-8')
             audit = {'ok': True, 'ratio': '3:4', 'canvas': rendering['canvas'], 'densityMetrics': []}
@@ -86,7 +108,8 @@ class ApprovalGates(unittest.TestCase):
                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 code = verifier.main()
             result = json.loads(path.read_text())
-            return code, result['rendering']['status']
+            outcome = (code, result['rendering']['status'])
+            return (*outcome, result['rendering'].get('verification_errors', [])) if details else outcome
 
     def test_true_and_existing_publish_state(self):
         for status in ['master_approved', 'publish_approved']:

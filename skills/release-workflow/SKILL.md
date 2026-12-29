@@ -1,7 +1,7 @@
 ---
 name: release-workflow
 description: 本技能应在 GitHub 项目发布新版本时使用，覆盖版本号管理、CHANGELOG 同步、Release Notes 撰写、tag 创建、CI 构建监控、发布验证和历史清理全流程。适用于桌面应用、CLI 工具、Web 应用、库/SDK 等任何基于 GitHub 的软件项目。当用户提到"发布"、"release"、"打 tag"、"新版本"、"更新版本号"、"写 release notes"、"发布失败了"、"CI 挂了"、"Actions 配额告急"、"短时间内多次发版"、"monorepo"、"批量打包"、"多 skill 发布"、"skill zip"、"专家套件 zip"时触发。也用于拒绝把 release 当作 CI 验证机制（"打 tag 看一下"）的反模式场景。不要用于非 GitHub 项目（如纯 GitLab / Gitea 项目）或无需 CI 的手动发布场景。
-version: "1.6.9"
+version: "1.6.10"
 license: MIT
 ---
 
@@ -178,10 +178,10 @@ publish job 失败：
 **核心流程**(详见 `references/monorepo-release.md`):
 
 1. 读 `projects.yaml` 的 `<project-key>` 条目,获取 `skills_root`、`expert_suites_root`、`output_dir`、`exclude_globs`
-2. 跑 `build-zips.sh <tag>` 生成单 Skill ZIP；存在专家套件时，再跑静态校验与 `build-suite-zips.sh <tag>`
+2. 跑 `build-zips.sh <tag>` 生成单 Skill ZIP；存在专家套件时，再跑静态校验与 `build-suite-zips.sh <tag>`。两者使用固定 ZIP 元数据和无压缩条目，详情及体积影响见 monorepo SOP。
 3. 打 tag、推 tag
 4. GitHub Actions(release.yml)自动:上传单 Skill ZIP + 专家套件 ZIP + 生成 Release Notes(含「专家套件」清单节) + **内嵌 README 回写**(checkout main → 调 `scripts/update-readme.py` 同步根 README 与 `expert-suites/*/README.md` 的下载链接 → commit + push)
-5. 验证 release 页 assets 数量 = 单 Skill ZIP 数 + 套件 ZIP 数;Release Notes 里的 skill 总数取自产物目录但排除 `suite-*` 前缀,套件数用 `{suites}` 单独渲染
+5. 用发行前冻结的本次 ZIP 文件名、大小和 SHA-256 对照远端 assets，名称集合须完全一致，顺序无关；可比较的大小或摘要不一致即失败，缺少可比较的大小或摘要则标记 `NOT_VERIFIED`。保留现有 Release 状态，不因核验失败自动修改已发布资产。Release Notes 里的 skill 总数排除 `suite-*`，套件数用 `{suites}` 单独渲染。
 
 > README 回写不依赖 `on: release` 事件——GITHUB_TOKEN 创建的 Release 受 GitHub 防递归机制限制,不会级联触发其他 workflow(实际从未生效过)。`update-readme.yml` 以 `workflow_run`(Release workflow 成功后)+ `workflow_dispatch` 作兜底,与 release.yml 调用同一份 `scripts/update-readme.py`,不存在第二份逻辑;workflow_run 触发时 checkout 显式 `ref: main`(默认会 checkout 到 tag SHA 的 detached HEAD,push 失败)。
 

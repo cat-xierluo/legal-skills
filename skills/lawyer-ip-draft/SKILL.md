@@ -3,7 +3,7 @@ name: lawyer-ip-draft
 description: 律师 IP 图文分发套件的成稿节点。应在本目录的 lawyer-ip-planner 已交付 v2 content_brief 后使用：先起草可审阅母版和主张台账，等待律师人工复核，再派生小红书/朋友圈卡片、公众号长文或海报文案。不要用于定位、主题或素材规划（用本套件的 lawyer-ip-position / lawyer-ip-planner）、律师专业复核与发布决定（由律师完成）、图片渲染（用 lawyer-ip-render）或回流拆卡（用 lawyer-ip-reflux）。
 license: CC-BY-NC
 metadata:
-  version: "0.3.3"
+  version: "0.3.4"
   homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
@@ -73,6 +73,36 @@ metadata:
 
 仅视觉稿按 [Render 输入门槛](../lawyer-ip-render/SKILL.md#二输入门槛) 核对 `卡片_manifest.json`。先核来源，最后判断 `render_handoff.ready`。所有开关用 JSON 布尔值，字符串 `"true"` 无效。
 
+将母版的 `master_version` 写入清单顶层，版本为 `v1`、`v2` 等正整数版本。台账用含相同 `master_version` 和非空 `claims` 数组的对象，每项含不重复的 `C-001` 格式编号 `id` 和非空 `claim`，其余字段仍遵守 Planner 台账契约。文案和复核记录均须有正文及唯一独立行 `master_version: v1`，版本取当前母版。只有律师实际完成复核后，记录中才能出现唯一的 `master_approved: true`，并附复核正文；`approvals.review_record` 填 `律师复核记录.md`。三份材料均为 UTF-8 普通文件，不使用符号链接。
+
+Render 已提供 `card_evidence.py` 时，从 Draft 目录运行以下命令，将输出的对象填入 `render_handoff.evidence`。命令检查材料格式、生成版本和摘要，不设置批准或就绪。材料改变需重核，旧摘要不能沿用。
+
+```sh
+python3 ../lawyer-ip-render/scripts/card_evidence.py --folder "<本机复核目录>" --master-version v1
+```
+
+若安装的 Render 尚无该脚本，可在本机对三份已核材料执行下列命令，替换目录和版本；输出仍填入 `render_handoff.evidence`。此备用命令只计算摘要，**不检查材料内容或批准**，须先逐项完成上述人工核对；文件缺失、版本或复核无法确认时停止交接。
+
+```sh
+python3 - "<本机复核目录>" v1 <<'PY'
+import hashlib, json, re, sys
+from pathlib import Path
+
+folder, version = Path(sys.argv[1]), sys.argv[2]
+if folder.is_symlink() or not re.fullmatch(r'v[1-9][0-9]*', version):
+    raise SystemExit('目录或母版版本无效')
+files = {}
+for name in ('卡片文案与排版.md', '主张台账.json', '律师复核记录.md'):
+    path = folder / name
+    if path.is_symlink() or not path.is_file():
+        raise SystemExit(f'缺少或不允许符号链接的材料：{name}')
+    files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+print(json.dumps({'master_version': version, 'files': files}, ensure_ascii=False, indent=2))
+PY
+```
+
+旧版 Render 可能不核验这些证据，交接方仍须完成上述核对；如需 Render 自动阻断缺项或漂移，须使用带证据校验的版本。脚本和摘要均不代替律师复核，也不授予发布许可。
+
 | 字段 | 来源与交接条件 |
 |---|---|
 | `status`、`approvals` | 按当前母版的律师签核填写，`review_record` 指向随附的复核记录。须有 `master_approved: true`，状态为 `master_approved` 或律师另行确认的 `publish_approved`。未获发布批准时 `approvals.publish_approved` 保持 `false`。 |
@@ -86,6 +116,7 @@ metadata:
 ```json
 {
   "status": "master_approved",
+  "master_version": "v1",
   "approvals": {
     "master_approved": true,
     "publisher_identity_approved": false,
@@ -95,6 +126,7 @@ metadata:
   "publisher_profile": {"display_name": "演练甲组", "professional_tag": "文本核对", "share_scope": "external"},
   "render_handoff": {
     "ready": false,
+    "evidence": null,
     "card_count": 4,
     "roles": ["cover", "context", "ledger", "closing"],
     "html_required": true,

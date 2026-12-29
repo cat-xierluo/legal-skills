@@ -234,39 +234,31 @@ if [ "$PLATFORM" = "skillhub" ] || [ "$PLATFORM" = "lenovo" ]; then
     INJECT_CONFIG="$CONFIG_PATH" \
     INJECT_SKILL_MD="$SKILL_MD" \
     python3 - <<'PYEOF'
-import os, re, sys
+import json, os, re, sys
+try:
+    import yaml
+    if yaml.safe_load('name: probe') != {'name': 'probe'}:
+        raise ValueError('YAML 解析结果异常')
+except Exception as exc:
+    print(f'错误: 当前 python3 的 PyYAML 缺失或不兼容 ({exc})；请在该解释器环境安装兼容版 PyYAML，例如 python3 -m pip install "PyYAML>=6.0"', file=sys.stderr)
+    sys.exit(1)
 
 skill = os.environ['INJECT_SKILL']
 config = os.environ['INJECT_CONFIG']
 skill_md = os.environ['INJECT_SKILL_MD']
-
-# 1) 从平台特定白名单(allowlist-{clawhub,skillhub,lenovo}.yaml)解析目标 skill 的 display_name / slug
-# v1.7.1 三份独立列表架构:每份文件只列该平台的 skill,无 platforms 字段
-meta = {}
-in_block = False
-top_re = re.compile(r'^([A-Za-z0-9_.\-]+):\s*(?:#.*)?$')
-field_re = re.compile(r'^\s+(display_name|slug)\s*:\s*["\']?(.*?)["\']?\s*(?:#.*)?$')
-with open(config, encoding='utf-8') as f:
-    for line in f:
-        if not in_block:
-            m = top_re.match(line)
-            if m and m.group(1) == skill:
-                in_block = True
-            continue
-        if line.strip() == '' or line.lstrip().startswith('#'):
-            continue
-        if not (line.startswith(' ') or line.startswith('\t')):
-            break  # 离开当前 skill 块
-        fm = field_re.match(line)
-        if fm:
-            meta[fm.group(1)] = fm.group(2).strip()
-
-if 'display_name' not in meta:
-    print(f'错误: {config} 中 {skill} 缺少 display_name(发布必填,中文名)', file=sys.stderr)
+try:
+    with open(config, encoding='utf-8') as f:
+        entries = yaml.safe_load(f)
+    meta = entries.get(skill) if isinstance(entries, dict) else None
+    if not isinstance(meta, dict) or not isinstance(meta.get('display_name'), str) or not meta['display_name'].strip():
+        raise ValueError(f'{skill} 缺少 display_name')
+    slug = meta.get('slug', skill)
+    if not isinstance(slug, str) or not re.fullmatch(r'[a-z][a-z0-9_-]*', slug):
+        raise ValueError(f'{skill} 的 slug 无效')
+    display_name = meta['display_name']
+except (OSError, ValueError, yaml.YAMLError) as exc:
+    print(f'错误: 无法解析白名单: {exc}', file=sys.stderr)
     sys.exit(1)
-
-slug = meta.get('slug', skill)
-display_name = meta['display_name'].replace('"', '\\"')
 
 # 2) 幂等注入到 SKILL.md frontmatter(先删已有 slug/displayName,再在闭合 --- 前插入)
 with open(skill_md, encoding='utf-8') as f:
@@ -279,8 +271,8 @@ for line in lines:
     if line.strip() == '---':
         fm_count += 1
         if fm_count == 2 and not injected:
-            out.append(f'slug: {slug}')
-            out.append(f'displayName: "{display_name}"')
+            out.append(f'slug: {json.dumps(slug, ensure_ascii=False)}')
+            out.append(f'displayName: {json.dumps(display_name, ensure_ascii=False)}')
             injected = True
         out.append(line)
         continue

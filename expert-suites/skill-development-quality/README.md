@@ -27,7 +27,7 @@
 | [git-workflow](../../skills/git-workflow/) | 管理分支、Worktree、PR、合并和安全回退；源码 v1.29.0 待发布 | [已发布 v1.27.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-workflow-1.27.3.zip) |
 | [multi-agent-orca](../../skills/multi-agent-orca/) | 编排两个以上边界独立的本地 Worker；源码 v3.1.2 待发布 | [已发布 v3.1.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/multi-agent-orca-3.1.1.zip) |
 | [cross-agent-coordination](../../skills/cross-agent-coordination/) | 协调不同 Agent 平台的归属、路由和交接；源码 v1.0.2 待发布 | [已发布 v1.0.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/cross-agent-coordination-1.0.0.zip) |
-| [agent-email](../../skills/agent-email/) | 为 Agent 提供统一邮件收发和任务分发通道；源码 v0.4.2 待发布 | [已发布 v0.4.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/agent-email-0.4.1.zip) |
+| [agent-email](../../skills/agent-email/) | 为 Agent 提供统一邮件收发和任务分发通道；源码 v0.4.3 待发布 | [已发布 v0.4.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/agent-email-0.4.1.zip) |
 
 旧名历史包：[已发布 v2.30.5](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/multi-agent-orchestration-2.30.5.zip)。新名称 multi-agent-orca 的已发布版本见上方成员表，旧包不随源码变化。
 

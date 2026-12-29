@@ -102,6 +102,7 @@ _imported_created = 0
 _imported_updated = 0
 _conflict_existed = 0
 _skipped_not_creator = 0
+_skipped_policy = 0
 _skipped_disabled = 0
 _failed = 0
 
@@ -295,7 +296,7 @@ def _check_connection(ctx: CliContext) -> bool:
     return True
 
 
-def _import_one(item: dict[str, Any], ctx: CliContext, dry_run: bool) -> None:
+def _import_one(item: dict[str, Any], ctx: CliContext, dry_run: bool, mode: str = "update") -> None:
     """对单条 enabled 技能执行 import（或 plan/dry-run 预览）。"""
     global _imported_created, _imported_updated, _conflict_existed
     global _skipped_not_creator, _skipped_disabled, _failed
@@ -362,10 +363,10 @@ def _import_one(item: dict[str, Any], ctx: CliContext, dry_run: bool) -> None:
     if dry_run:
         return
 
-    _handle_result(name, strategy, code, out)
+    _handle_result(name, strategy, code, out, mode)
 
 
-def _handle_result(name: str, strategy: str, code: int, out: str) -> None:
+def _handle_result(name: str, strategy: str, code: int, out: str, mode: str = "update") -> None:
     """按 Multica 结构化导入结果信封判定，而非猜测 exit code / 字符串。
 
     信封（见内置 multica-skill-importing 技能）：
@@ -376,7 +377,7 @@ def _handle_result(name: str, strategy: str, code: int, out: str) -> None:
     status=conflict；再旧的只回纯字符串，这里兜底按字符串判断。
     """
     global _imported_created, _imported_updated, _conflict_existed
-    global _skipped_not_creator, _skipped_disabled, _failed
+    global _skipped_not_creator, _skipped_disabled, _skipped_policy, _failed
 
     envelope = _parse_envelope(out)
     status = envelope.get("status") if envelope else None
@@ -389,44 +390,43 @@ def _handle_result(name: str, strategy: str, code: int, out: str) -> None:
     if isinstance(files, list):
         detail += f" files={len(files)}"
 
-    if status == "created":
-        _imported_created += 1
-        print(f"    ✅ created{detail}")
+    if status in ("created", "updated") and code == 0:
+        if status == "created":
+            _imported_created += 1
+        else:
+            _imported_updated += 1
+        print(f"    ✅ {status}{detail}")
         return
-    if status == "updated":
-        _imported_updated += 1
-        print(f"    🔄 updated{detail}（保留 ID 与 agent 绑定）")
-        return
-    if status == "skipped":
-        _skipped_not_creator += 1
-        print(f"    ⏭️  skipped：已存在，策略 skip{detail}")
-        return
-    if status == "conflict":
-        _conflict_existed += 1
-        can = existing.get("can_overwrite")
-        hint = "，可改用 on_conflict=overwrite" if can else "，非本人创建，无法 overwrite"
-        print(f"    ⚠️  conflict：同名已存在{detail}{hint}")
+    if status in ("conflict", "skipped"):
+        if mode == "init":
+            _conflict_existed += 1
+            print(f"    ⏭️ 初始化时已存在{detail}")
+        elif strategy == "skip":
+            _skipped_policy += 1
+            print(f"    ⏭️ 按 skip 策略跳过{detail}")
+        else:
+            _failed += 1
+            print(f"    ❌ 冲突（策略 {strategy}）：{reason or out.strip()[:160]}")
         return
     if status == "failed":
         _failed += 1
-        # overwrite 对非创建者会返回 failed，属预期内的权限限制
-        if strategy == "overwrite" and existing and not existing.get("can_overwrite", True):
-            _failed -= 1
-            _skipped_not_creator += 1
-            print(f"    ⏭️  overwrite 被拒：非本人创建的技能{detail}")
-            return
         print(f"    ❌ failed：{reason or out.strip()[:160]}")
         return
-
-    # 无结构化信封：回退到 exit code + 字符串
-    if code == 0:
+    if code == 0 and not status:
         _imported_created += 1
-        print(f"    ✅ imported（无结构化 status，按 exit=0 计）")
+        print("    ✅ imported（无结构化 status，按 exit=0 计）")
         return
     low = out.lower()
-    if "already exists" in low or "conflict" in low or "existing" in low:
-        _conflict_existed += 1
-        print(f"    ⚠️  同名已存在（旧版服务端响应）")
+    if not status and ("already exists" in low or "conflict" in low or "existing" in low):
+        if mode == "init":
+            _conflict_existed += 1
+            print("    ⏭️ 初始化时已存在（旧版服务端响应）")
+        elif strategy == "skip":
+            _skipped_policy += 1
+            print("    ⏭️ 按 skip 策略跳过（旧版服务端响应）")
+        else:
+            _failed += 1
+            print(f"    ❌ 冲突（策略 {strategy}）：{out.strip()[:160]}")
         return
     _failed += 1
     print(f"    ❌ 失败（exit={code}）: {out.strip()[:200]}")
@@ -456,12 +456,16 @@ def _report() -> None:
     print(f"imported: {_imported_created + _imported_updated} "
           f"(created {_imported_created}, updated {_imported_updated})")
     print(f"conflict(existed): {_conflict_existed}")
-    print(f"skipped: {_skipped_not_creator + _skipped_disabled} "
-          f"(not creator {_skipped_not_creator}, disabled {_skipped_disabled})")
+    print(f"skipped: {_skipped_policy + _skipped_not_creator + _skipped_disabled} "
+          f"(policy {_skipped_policy}, not creator {_skipped_not_creator}, disabled {_skipped_disabled})")
     print(f"failed: {_failed}")
 
 
 def main(argv: list[str] | None = None) -> int:
+    global _imported_created, _imported_updated, _conflict_existed
+    global _skipped_not_creator, _skipped_policy, _skipped_disabled, _failed
+    _imported_created = _imported_updated = _conflict_existed = 0
+    _skipped_not_creator = _skipped_policy = _skipped_disabled = _failed = 0
     parser = argparse.ArgumentParser(prog="sync_skills.py", description="Multica Skill 同步工具")
     parser.add_argument("--manifest", default=None,
                         help="清单路径（默认 <skill根>/scripts/manifest.local.json）")
@@ -513,7 +517,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     for item in items:
-        _import_one(item, ctx, dry_run)
+        _import_one(item, ctx, dry_run, args.mode)
 
     if args.mode == "plan":
         print("\n（plan 结束，未执行任何 import）")
