@@ -21,7 +21,7 @@
 | Skill | 在本套件中的作用 | 单独下载 |
 | :--- | :--- | :--- |
 | [project-init](../../skills/project-init/) | 初始化项目上下文和最小协作指令；源码 v1.2.8 待发布 | [已发布 v1.2.6](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/project-init-1.2.6.zip) |
-| [legal-harness-init](../../skills/legal-harness-init/) | 法律 AI 上下文初始化：列明个人、团队和事项规则的来源、维护人和保存位置；源码 v0.5.5 待发布 | [已发布 v0.5.4](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-harness-init-0.5.4.zip) |
+| [legal-harness-init](../../skills/legal-harness-init/) | 法律 AI 上下文初始化：列明个人、团队和事项规则的来源、维护人和保存位置；源码 v0.5.6 待发布 | [已发布 v0.5.4](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-harness-init-0.5.4.zip) |
 | [skill-lint](../../skills/skill-lint/) | 审查 Skill 结构、指令稳定性、安全和发布质量；源码 v2.9.5 待发布 | [已发布 v2.9.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-lint-2.9.3.zip) |
 | [verification-gate](../../skills/verification-gate/) | 运行分层验证并记录可复查证据；源码 v1.3.1 待发布 | [已发布 v1.3.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/verification-gate-1.3.0.zip) |
 | [git-workflow](../../skills/git-workflow/) | 管理分支、Worktree、PR、合并和安全回退；源码 v1.29.0 待发布 | [已发布 v1.27.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-workflow-1.27.3.zip) |
