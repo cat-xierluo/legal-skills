@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [agent-email](skills/agent-email/) | v0.4.3（源码） | 拒绝发送器不支持的抄送和附件参数。源码待发布。 |
 | 2026-12-29 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.11（源码） | 转录收尾时保护同名人工稿。源码待发布。 |
 | 2026-12-29 | 更新 | [lawyer-ip-draft](skills/lawyer-ip-draft/) | v0.3.4（源码） | 明确视觉稿交接的母版版本与三份材料摘要。源码待发布。 |
 | 2026-12-29 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.5（源码） | 对照母版验证卡片文案、主张台账和复核依据。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [svg-book-illustrator](skills/svg-book-illustrator/) | v1.9.4（源码） | 避免同号同图注的插图互相覆盖。源码待发布。 |
 | 2026-12-29 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.6（源码） | 读取静音检测诊断并核对后台剪切完成状态。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.2（源码） | 按来源变化增量重算并保留原有成功记录。源码待发布。 |
-| 2026-12-29 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.3（源码） | 恢复移回材料的身份并复查可读成果与约束。源码待发布。 |
 
 </details>
 
@@ -758,9 +758,9 @@
 <td>工具·邮件</td>
 <td style="word-break:break-word">Agent 专用邮箱服务，支持网易 ClawEmail 和腾讯 Agent Mail。两种后端的邮件、附件和文件夹操作范围见技能说明。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.4.2</td>
+<td style="text-align:center">v0.4.3</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/agent-email-0.4.1.zip">已发布 v0.4.1</a></td>
-<td>源码 v0.4.2 待发布。所属套件为<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a>。</td>
+<td>源码 v0.4.3 待发布。所属套件为<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a>。</td>
 </tr>
 <tr>
 <td><a href="skills/project-init/"><strong>project-init</strong></a></td>
