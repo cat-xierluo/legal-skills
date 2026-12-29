@@ -1,4 +1,17 @@
 /* Browser-only measurement helper. Embedded in preview HTML, never in published SVG. */
+// visibility is inherited and can be overridden. display:none on an ancestor
+// suppresses the entire subtree, and opacity is composited at every level.
+function svgElementOpacity(element, svg) {
+  if (getComputedStyle(element).visibility !== 'visible') return null;
+  let opacity = 1;
+  for (let node = element; node && node !== svg.parentNode; node = node.parentNode) {
+    const css = getComputedStyle(node);
+    if (css.display === 'none') return null;
+    opacity *= Number(css.opacity);
+  }
+  return opacity;
+}
+
 async function measureSvgLayout(svg, options = {}) {
   const waitMs = options.waitTimeoutMs ?? 2000;
   if(!Number.isFinite(waitMs) || waitMs <= 0 || waitMs > 2000) throw Error('NOT_VERIFIED: waitTimeoutMs must be within (0,2000]');
@@ -34,12 +47,8 @@ async function measureSvgLayout(svg, options = {}) {
   const contains = (a,b) => a.x <= b.x+tolerance && a.y <= b.y+tolerance && a.right >= b.right-tolerance && a.bottom >= b.bottom-tolerance;
   const overlap = (a,b) => Math.min(a.right,b.right)-Math.max(a.x,b.x)>tolerance && Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>tolerance;
   const visibility = e => {
-    let opacity = 1;
-    for(let p=e;p && p!==svg.parentElement;p=p.parentElement){
-      const s=getComputedStyle(p);
-      if(s.display==='none' || s.visibility==='hidden' || s.visibility==='collapse') return {visible:false,opacity:0,reason:'display/visibility'};
-      opacity *= Number(s.opacity);
-    }
+    const opacity = svgElementOpacity(e, svg);
+    if(opacity === null) return {visible:false,opacity:0,reason:'display/visibility'};
     return {visible:opacity>threshold,opacity,reason:opacity>threshold?'paint candidate':'computed opacity'};
   };
   const nodes = [...svg.querySelectorAll('text,[data-layout-id]')];

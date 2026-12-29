@@ -22,6 +22,10 @@
 
 例如送装报告称整批调试通过，分机表只把部分设备列为待复测。签收单印证收到哪些设备，无法解决调试分歧。要定位分歧，固定设备编号，让两份调试记录靠拢，只在有出入的位置停下，保留各自出处和下一步查什么。待复测不能改写成不合格。纸面按编号并读就够。若换成多份证言，只能按共同涉及的具体事件对读，不能拿人数或行数表示证明力。
 
+需要追溯归属时，保留读者能凭以认出对象的原始标识。若一眼能并读，直接对齐。若跨页、重排或有多个可能落点，可让读者沿线追到对应处，或让带标识的局部靠拢。运动只带读者查证，不改变原件。去掉关键标识后，已知状态可以保留，依赖它的指向应停在缺口。只剩并列事实时可用静态稿。
+
+区分完成某个动作与动作指向的内容。比如一份记录能确认已提交，另一份能确认内部最终稿。要画“提交的就是该稿”，还需足以把提交记录与具体文本相连的依据。若问的是各端实际看到的状态，沿用文章配图工具的 `references/ui-interaction.md`，只让有依据的界面部位更新。
+
 ### 看修订究竟改变了谁的义务
 
 读改字，保留原句和新增词。读分工，从约定中找谁先做什么、谁接收、何时触发后续义务。拿**同一组履行事实**分别检验两版，保持没改的期限和单位。分开标明原约定、拟议修订与已发生的事实。缺少履行记录时写明哪一步还不能确认。
@@ -112,6 +116,16 @@ python3 "$illustrator_dir/scripts/check_figure.py" \
 证据覆盖关系可参考合成示例：[骨架](../assets/examples/litigation/evidence-scope.skeleton.svg)、[秒数轨道](../assets/examples/litigation/evidence-scope.timeline.json)和[静态稿](../assets/examples/litigation/evidence-scope.static.svg)。两份记录沿相同部位对齐，以范围线和投影显出差异；证据号、页码及覆盖文字始终可读，运动只用于建立关系。该构图只是示例，实际图型应由材料和阅读任务决定。文件名前缀换成 `evidence-scope`。
 
 将全阶段动图另存为 `client-handoff.svg`，与 `client-handoff.static.svg` 和[讲解页样例](../assets/examples/litigation/client-handoff-demo.html)放在同一目录，可试实际的播放入口。它先显示静态对照。网页可用 `picture` 在 `print` 或 `prefers-reduced-motion: reduce` 下选择静态图。Word 与 PDF 从静态副本生成。正式文件使用清理后的 SVG，保留制作骨架和时间轴供修改。用编译产物执行有标注的 DOM 测量。
+
+## 按原始记录复查成图
+
+涉及多对象或多处反馈时，先按[质量清单](quality-checklist.md#按对象逐项回查)从材料独立确定每处应读到的内容。成图用独立 `text` 显示这些内容时，可复用 `svg-article-illustrator` 1.4.4 起的 `scripts/check_states.py`，格式和边界见该工具 `references/timeline-tools.md` 的“按时点核对成图”。例子中的文件名换为本次工作副本。
+
+```sh
+python3 "$illustrator_dir/scripts/check_states.py" figure.svg expected.json --static paper.svg
+```
+
+核对时点取决于动作含义。带读者找依据时，原本就成立的事实保持可见。业务真的发生变化时，在触发前后各查一次，尤其查仍应保持原状的一方。静态稿若另行排版，独立对同一依据复核。未使用该工具、缺少浏览器或导出后文字转成路径时，逐项人工回读并区分已验与未验。
 
 ## 真实画面复核
 
