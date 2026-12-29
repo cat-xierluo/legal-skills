@@ -2,14 +2,14 @@
 name: case-progress
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.11.2"
+version: "0.11.4"
 license: CC-BY-NC
 description: 案件进度与状态台账管理。案件 case.yaml 的唯一写入引擎（新增任务、推进任务、登记期限、更新案件阶段、校验、存量迁移），Agent 会话的进度加载与写回契约，以及案件进度监控对账。当用户或 Agent 需要"更新案件进度/推进任务/登记期限/更新案件阶段/同步案件状态/校验或迁移案件数据/查看案件结构化状态"时使用。不要用于：看板展示与周研判（用 case-dashboard）、案件建档初始化（用 new-case）。
 ---
 
 # case-progress - 案件进度与状态管理（办案进度台账）
 
-> **v0.11.2，材料导入与人确认完成任务接口已接入，通用写入保护人工行和更新历史**。设计真值见消费项目 SuitAgent `docs/case-dashboard与数据真值方案.md`（v1.5，决策 #045/#046）。
+> **v0.11.4，旧台账日期空串占位符只读容忍并可审计迁为 null，新写入一律拒绝空串**。设计真值见消费项目 SuitAgent `docs/case-dashboard与数据真值方案.md`（v1.5，决策 #045/#046）。
 
 
 宿主可在用户确认一条材料待办后调用 `case_store.py import-material-task --root <案库>`。接口从标准输入读取 JSON，核对案卷、台账版本和原件摘要后在同一台账写入，并回读任务 ID。重试沿用相同导入键和内容。[材料任务字段](references/schema.md)
@@ -30,10 +30,10 @@ description: 案件进度与状态台账管理。案件 case.yaml 的唯一写�
 
 | 功能 | 形式 |
 | --- | --- |
-| 状态写入 | `scripts/case_store.py` CLI：show / list / add-task / set-status / **complete-task / change-hearing / review-hearing-task / update-task-details / save-excerpt / note-excerpt / save-fact / link-fact / add-excerpt-task / add-deadline / add-mailing / set-mailing** / set-stage / set-fields / validate / migrate / render（audit / report 留 M6） |
+| 状态写入 | `scripts/case_store.py` CLI：show / list / add-task / set-status / **complete-task / change-hearing / review-hearing-task / update-task-details / save-excerpt / note-excerpt / save-fact / link-fact / add-excerpt-task / add-deadline / add-mailing / set-mailing** / set-stage / set-fields / validate / migrate / **migrate-null-dates** / render（audit / report 留 M6） |
 | 视图渲染 | `render <短码>`：生成 `案件视图.md` + `案件视图.html`（00 目录，一页纸派生视图，勿手改）；**每次写入自动刷新已存在的视图文件**——无需 hooks 即保持新鲜 |
 | 会话契约 | `references/contract.md`：Agent 会话开始 `show` 加载状态 + 按 context 指针读叙事文档；结束经 CLI 写回，**禁止手改 yaml** |
-| **读取范围（show）** | `show` 返回任务、开庭与听证、审级记录的完整列表。法定期限只返回展示字段，案件时间线、证据索引和更新历史不返回。缺少某个键不代表该表为空。 |
+| **读取范围（show）** | `show` 返回任务、开庭与听证、审级记录的完整列表。法定期限只返回展示字段，活动期限的截止日未核实（缺具体日或无法按日历解析）时 `日期待核=true`、`告警=null`，不得理解为正常或无期限；`list` 单列 `待核期限`。案件时间线、证据索引和更新历史不返回。缺少某个键不代表该表为空。 |
 | **列表写入（set-fields）** | 可写列表按整表替换。新增任务优先用 `add-task`，修改状态用 `set-status`。无法取得完整原表时不要替换。替换时保留所有应留记录，写后复核条数和关键 ID。遗漏的 AI 记录仍可能丢失。 |
 | **更新历史** | `ai` 和 `user` 都须从 `set-fields` 补丁中省略顶层 `更新历史`，即使传空表或原样回传也会整笔拒绝。写入成功后，引擎在旧历史末尾追加一条操作记录。 |
 | **人工记录与锁定状态** | AI 提交的任务、庭期、期限、时间线、证据索引和审级记录列表必须逐条保留原有 `source=user` 行，包括重复行。不得改动锁定阶段、解锁或更改结案标记。任一项不符会整笔拒绝。被拒后核对原始记录与用户授权，不得自行切换到 `--actor user`。 |
@@ -80,6 +80,16 @@ references/   schema.md（v4.0 字段字典）、contract.md（会话契约）�
 ## 路线图
 
 M2 写入引擎 → M3a v4.0 数据模型 → M3b 轻量写回入口 → M4 存量迁移 → M6 hooks 监控（远期）。详见 TASKS.md 与消费项目方案。
+
+## 法定期限日期回归
+
+`add-deadline` 新登记截止日、可选起算日必须为有效 `YYYY-MM-DD`。已有月级日期保留并警告待核，不猜具体日；无效日历日期的 `validate` 不通过。上述校验只核对日期形态与日历合法性，不计算法定期限，不替代依据与起算事实人工核验。运行 `python3 -B scripts/test_case_store_deadline_dates.py` 使用合成案件验证写入和回读。
+
+## 旧空串占位符与空值迁移
+
+旧台账把日期占位符写成空串（`起算日期: ""`）。空串是待补占位符，不是日期：只读时容忍并告警，`validate` 通过、`set-fields` 只改备注等写入照常可用；写入路径一律拒绝新空串（占位符写 `null`）。非法日历日期（如 `2027-02-29`）仍按非法拒绝，不因容忍旧空串而放宽。
+
+`migrate-null-dates <案件短码>` 默认 dry-run，`--apply` 才落盘：把法定期限 `起算日期` 的旧空串迁为 `null`，只改占位符、不动其他值，并在 `更新历史` 留一条 `动作=空值迁移` 的审计记录。`截止日期` 是必填字段，空串不自动迁移，命令会列出待人工补录的行。迁移后仍有校验错误则不写盘。
 
 ## 邮寄接口回归
 

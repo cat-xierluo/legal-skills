@@ -18,6 +18,7 @@
     set-mailing <短码> <单号> [--status S] [--latest S] [--signed D] [--file F]
     set-stage <短码> <阶段> [--lock] [--unlock]
     validate <短码>                          schema 校验
+    migrate-null-dates <短码> [--apply]      旧空串占位符迁移（起算日期 '' → null，默认 dry-run）
 
 通用参数：
     --root <路径>     项目根（默认：SUITAGENT_ROOT 环境变量，或从 cwd 向上发现
@@ -130,7 +131,7 @@ def case_yaml_path(root, case_id):
 def load_case(path):
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except yaml.YAMLError as e:
+    except (yaml.YAMLError, ValueError) as e:
         die(f"YAML 解析失败 {path}: {e}")
     if not isinstance(data, dict):
         die(f"{path} 内容不是映射，请检查")
@@ -188,6 +189,24 @@ def _walk_strings(node):
         yield node
 
 
+def _deadline_date_kind(value):
+    """Return day/month for a real calendar date, otherwise None."""
+    value = str(value) if value is not None else ""
+    if not DATE_RE.fullmatch(value):
+        return None
+    month_only = len(value) == 7
+    try:
+        datetime.date.fromisoformat(value + "-01" if month_only else value)
+    except ValueError:
+        return None
+    return "month" if month_only else "day"
+
+
+def _is_legacy_empty_date(value):
+    """旧台账用空串冒充日期占位符（schema §4：占位符统一 null）。"""
+    return isinstance(value, str) and value.strip() == ""
+
+
 def validate_data(data, case_id):
     errs, warns = [], []
     for sec in REQUIRED_SECTIONS:
@@ -236,8 +255,19 @@ def validate_data(data, case_id):
         if t.get("截止日期") and not DATE_RE.match(str(t["截止日期"])):
             errs.append(f"任务 {t.get('id')} 截止日期格式非法: {t['截止日期']}")
     for d in data.get("法定期限") or []:
-        if not d.get("截止日期") or not DATE_RE.match(str(d["截止日期"])):
-            errs.append(f"法定期限 [{d.get('名称')}] 截止日期缺失或格式非法")
+        for field in ("截止日期", "起算日期"):
+            value = d.get(field)
+            if field == "起算日期" and value is None:
+                continue
+            if field == "起算日期" and _is_legacy_empty_date(value):
+                warns.append(f"法定期限 [{d.get('名称')}] {field}是旧空串占位符：只读容忍，"
+                             f"请执行 migrate-null-dates {case_id} --apply 迁为 null")
+                continue
+            kind = _deadline_date_kind(value)
+            if kind is None:
+                errs.append(f"法定期限 [{d.get('名称')}] {field}缺失或日历日期非法")
+            elif kind == "month":
+                warns.append(f"法定期限 [{d.get('名称')}] {field}只有月份，须核对具体日期")
     for row in data.get("案件时间线") or []:
         if not DATE_RE.match(str(row.get("日期") or "")):
             errs.append(f"时间线行日期非法: {row.get('日期')}")
@@ -341,10 +371,11 @@ def resolve_stage(data):
 def deadline_display(d):
     dl = days_left(d.get("截止日期"))
     cancelled = bool(d.get("抵消标记"))
+    pending_date = not cancelled and d.get("状态") != "done" and dl is None
     return {"类型": d.get("类型"), "名称": d.get("名称"), "截止日期": d.get("截止日期"),
             "状态": d.get("状态"), "法律依据": d.get("法律依据"),
-            "抵消": cancelled, "剩余天数": dl,
-            "告警": None if cancelled or d.get("状态") == "done" else
+            "抵消": cancelled, "剩余天数": dl, "日期待核": pending_date,
+            "告警": None if cancelled or d.get("状态") == "done" or pending_date else
                     ("red" if dl is not None and dl <= 7 else
                      "orange" if dl is not None and dl <= 30 else "normal")}
 
@@ -1783,14 +1814,15 @@ def cmd_list(root, *_a, **_k):
             continue
         data = load_case(matches[0])
         stage, _ = resolve_stage(data)
-        dl = [x for x in (deadline_display(d2) for d2 in data.get("法定期限") or [])
-              if x["告警"] not in (None, "normal")]
+        deadline_rows = [deadline_display(d2) for d2 in data.get("法定期限") or []]
+        dl = [x for x in deadline_rows if x["告警"] not in (None, "normal")]
         out.append({
             "案件": cid, "名称": (data.get("案件基本信息") or {}).get("案件名称"),
             "生命周期": (data.get("案件基本信息") or {}).get("生命周期状态"),
             "阶段": stage,
             "任务": {s: sum(1 for t in data.get("任务") or [] if t.get("状态") == s) for s in TRI_STATE},
             "临期期限": len(dl),
+            "待核期限": sum(1 for row in deadline_rows if row["日期待核"]),
         })
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
@@ -1835,15 +1867,15 @@ def cmd_add_deadline(root, case_id, args):
     path = case_yaml_path(root, case_id)
     with case_lock(path):
         data = load_case(path)
-        if not args.end or not DATE_RE.match(args.end):
-            die("--end 必填且须 YYYY-MM-DD")
+        if _deadline_date_kind(args.end) != "day":
+            die("--end 必填且须为有效 YYYY-MM-DD 日期")
         dtype = args.type
         if not dtype:
             dtype = next((t for t in DL_TYPE if t in args.name), "其他")
         if dtype not in DL_TYPE:
             die(f"--type 枚举非法（{DL_TYPE}）")
-        if args.start and not DATE_RE.match(args.start):
-            die("--start 须 YYYY-MM-DD")
+        if args.start is not None and _deadline_date_kind(args.start) != "day":
+            die("--start 须为有效 YYYY-MM-DD 日期")
         row = {"类型": dtype, "名称": args.name, "天数": args.days, "起算日期": args.start,
                "截止日期": args.end, "状态": "todo", "法律依据": args.basis,
                "抵消标记": None, "source": args.actor}
@@ -3489,6 +3521,18 @@ def _guard_patch_shape(patch):
             die(f"{section} 行须为映射")
 
 
+def _guard_patch_placeholder_dates(patch):
+    """写入路径拒绝空串占位符：旧空串只读容忍并可迁移，新写入一律写 null 或真实日期。"""
+    for row in patch.get("法定期限") or []:
+        if not isinstance(row, dict):
+            continue
+        if _is_legacy_empty_date(row.get("起算日期")):
+            die(f"法定期限 [{row.get('名称')}] 起算日期 不得为空串（占位符写 null）；"
+                f"旧台账空串请先执行 migrate-null-dates 迁为 null")
+        if _is_legacy_empty_date(row.get("截止日期")):
+            die(f"法定期限 [{row.get('名称')}] 截止日期 不得为空串（必填，须写真实日期或 null）")
+
+
 def _guard_manual_rows(data, patch, actor):
     """通用写入的行级人工保护：source=user 行不得被整表替换删除或改写。
 
@@ -3557,6 +3601,7 @@ def cmd_set_fields(root, case_id, args):
         if "开庭与听证" in patch and any(row.get(HEARING_HISTORY) for row in data.get("开庭与听证") or []):
             die("已有庭期变更历史，请用 change-hearing，禁止整表替换")
         _guard_patch_shape(patch)
+        _guard_patch_placeholder_dates(patch)
         _guard_manual_rows(data, patch, args.actor)
         _guard_locked_fields(data, patch, args.actor)
         _deep_merge(data, patch)
@@ -3642,6 +3687,42 @@ def cmd_migrate(root, case_id, args):
     if skipped:
         tail += " | 跳过: " + ", ".join(skipped)
     print(tail)
+
+
+def cmd_migrate_null_dates(root, case_id, args):
+    """旧空串占位符迁移：法定期限 起算日期 '' → null（只改占位符，更新历史留痕）。
+
+    默认 dry-run；--apply 才落盘。只迁移可空字段（起算日期）的旧空串：
+    截止日期为必填，空串不自动迁移，报出待人工补录。写入前照常过校验，
+    迁移后仍报错则不写盘。
+    """
+    path = case_yaml_path(root, case_id)
+    with case_lock(path):
+        data = load_case(path)
+        targets, manual = [], []
+        for row in data.get("法定期限") or []:
+            if not isinstance(row, dict):
+                continue
+            if _is_legacy_empty_date(row.get("起算日期")):
+                targets.append(row)
+            if _is_legacy_empty_date(row.get("截止日期")):
+                manual.append(row)
+        for row in targets:
+            print(f"· 法定期限 [{row.get('名称')}] 起算日期 '' → null")
+        for row in manual:
+            print(f"· 法定期限 [{row.get('名称')}] 截止日期 为空串：必填字段不自动迁移，须人工补录")
+        if not targets:
+            print(f"✅ 案件 {case_id} 无旧空串占位符，无需迁移")
+            return
+        if not args.apply:
+            print(f"（dry-run 未写盘：待迁移 {len(targets)} 处，加 --apply 落盘）")
+            return
+        for row in targets:
+            row["起算日期"] = None
+        detail = ("法定期限 起算日期 空串→null：" +
+                  "、".join(str(r.get("名称")) for r in targets) + f"（{len(targets)} 处）")
+        commit_write(path, data, "ai", "空值迁移", detail)
+        print(f"✅ 已迁移 {len(targets)} 处旧空串为 null（更新历史已留痕）")
 
 
 # ---------------------------------------------------------------------------
@@ -3744,6 +3825,9 @@ def main():
     sp.add_argument("case_id", nargs="?", default=None, metavar="案件短码（缺省=全部）")
     sp.add_argument("--apply", action="store_true", help="真正写盘（默认只演练）")
     sp.add_argument("--enrich", default=None, help="补充字段 JSON（@文件路径 或内联），深合并进生成结果")
+    sp = sub.add_parser("migrate-null-dates", help="旧空串占位符迁移（默认 dry-run，--apply 落盘）")
+    sp.add_argument("case_id", metavar="案件短码")
+    sp.add_argument("--apply", action="store_true", help="真正写盘（默认只演练）")
 
     for name in ("show", "add-task", "set-status", "add-deadline", "add-mailing",
                  "set-mailing", "set-stage", "validate", "set-fields", "log-work"):
@@ -3776,6 +3860,7 @@ def main():
              "set-status": cmd_set_status, "add-deadline": cmd_add_deadline,
              "add-mailing": cmd_add_mailing, "set-mailing": cmd_set_mailing,
              "set-stage": cmd_set_stage, "validate": cmd_validate, "migrate": cmd_migrate,
+             "migrate-null-dates": cmd_migrate_null_dates,
              "set-fields": cmd_set_fields, "render": cmd_render, "report": cmd_report,
              "log-work": cmd_log_work, "backfill-work": cmd_backfill_work, "scan": cmd_scan, "extract": cmd_extract}
     if args.cmd == "list":
