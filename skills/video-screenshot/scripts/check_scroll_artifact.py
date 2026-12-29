@@ -60,6 +60,7 @@ def main():
                                 BOUNDED:{'bounded-local-passed':BOUNDED not in failures}}}
         if failures:
             report['failed_constraint_ids']=failures
+            report['measurements']={key: report['measurements'][key] for key in failures}
         else:
             report['passed_constraint_ids']=[CONSERVE,BOUNDED]
             report['observables']={'scroll-source-observation-set':sorted(x['id'] for x in data['observations']),
