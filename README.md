@@ -159,7 +159,7 @@
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v1.0.1</td>
 <td style="text-align:center">暂无 ZIP<br>源码 v1.0.1 待发布</td>
-<td>源码 v1.0.0 待发布</td>
+<td>—</td>
 </tr>
 <tr>
 <td><a href="skills/legal-research/"><strong>legal-research</strong></a></td>
