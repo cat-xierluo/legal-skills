@@ -11,7 +11,7 @@ import tempfile
 import zipfile
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, NoReturn
 
 try:
     from defusedxml import minidom
@@ -25,13 +25,28 @@ if __package__ in (None, ""):
         sys.path.insert(0, str(skill_root))
 
 try:
-    from .action_executor import apply_finding
+    from .action_executor import apply_finding, build_comment_text
     from .archive_service import (
         DEFAULT_ARCHIVE_DIR,
         archive_run,
         create_archive_run_dir,
     )
     from ..docx.pack import pack_document
+    from ..docx.utilities import NodeLookupError
+    from ..docx.document import FindingRollbackError
+    from .delivery_gate import (
+        REFERENCE_NOTE,
+        delivered_plan,
+        gate_enabled,
+        gated_findings,
+        plan_fingerprint,
+        log_summary,
+        record_results,
+        reference_ids,
+        resolve_reference_mode,
+        sort_for_delivery,
+        word_items,
+    )
     from .plan_loader import (
         enrich_plan,
         get_findings,
@@ -50,9 +65,11 @@ try:
     )
     from ..docx.reviewer import ContractReviewer
 except ImportError:
-    from action_executor import apply_finding
+    from action_executor import apply_finding, build_comment_text
     from archive_service import DEFAULT_ARCHIVE_DIR, archive_run, create_archive_run_dir
     from scripts.docx.pack import pack_document
+    from scripts.docx.utilities import NodeLookupError
+    from scripts.docx.document import FindingRollbackError
     from plan_loader import (
         enrich_plan,
         get_findings,
@@ -63,6 +80,19 @@ except ImportError:
     from scripts.report.report_docx import write_review_report_docx
     from scripts.report.integrity import check_delivery_integrity, format_integrity_failure
     from scripts.report.reporting import render_review_report
+    from delivery_gate import (
+        REFERENCE_NOTE,
+        delivered_plan,
+        gate_enabled,
+        gated_findings,
+        plan_fingerprint,
+        log_summary,
+        record_results,
+        reference_ids,
+        resolve_reference_mode,
+        sort_for_delivery,
+        word_items,
+    )
     from review_runtime import (
         ReviewTimeline,
         build_comment_author_display,
@@ -135,13 +165,15 @@ def build_execution_summary(
     output_docx: Path,
     report_path: Path,
     report_docx_path: Path,
+    delivery: dict[str, Any] | None = None,
+    delivery_results: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     applied = sum(1 for item in applied_results if item["status"] == "applied")
     failed = sum(1 for item in applied_results if item["status"] == "failed")
     skipped = sum(1 for item in applied_results if item["status"] == "skipped")
     report_only = sum(1 for item in applied_results if item["status"] == "report_only")
 
-    return {
+    summary = {
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "source_docx": str(source_docx),
         "plan_path": str(plan_path),
@@ -158,6 +190,9 @@ def build_execution_summary(
         "report_only": report_only,
         "results": applied_results,
     }
+    if delivery is not None:
+        summary["delivery"] = log_summary(delivery, delivery_results)
+    return summary
 
 
 def main() -> None:
@@ -194,6 +229,11 @@ def main() -> None:
     parser.add_argument(
         "--review-intensity",
         help="审查口径：克制 / 常规 / 强势（影响风险识别与表达强度，不直接决定正文落痕）",
+    )
+    parser.add_argument(
+        "--reference-mode",
+        choices=["comment", "list"],
+        help="启用交付分拣时，备查清单怎么交付：comment 每条在 Word 原文批注（默认）；list 只列示、不批注",
     )
     parser.add_argument(
         "--no-validate",
@@ -239,9 +279,26 @@ def main() -> None:
         args.edit_policy or plan_meta.get("edit_policy") or review_context.get("edit_policy"),
         default=str(review_context.get("edit_policy") or "revise-first"),
     )
+    def reject(exc: ValueError) -> NoReturn:
+        print(f"交付分拣未通过，没有生成交付物：{exc}", file=sys.stderr)
+        raise SystemExit(2)
+
+    try:
+        enabled = gate_enabled(plan)
+        if enabled:
+            fingerprint = plan_fingerprint(plan)
+            # 先核对写计划的人交来的原始审查项，再做任何补全或分流；不合格就停在这里，不生成交付物
+            sort_for_delivery(
+                plan,
+                gated_findings(plan),
+                intensity=str(review_context["review_intensity"] or ""),
+                reference_mode=resolve_reference_mode(args.reference_mode, plan_meta.get("reference_mode")),
+            )
+    except ValueError as exc:
+        reject(exc)
     if not args.no_enrich_plan:
         plan = enrich_plan(plan, edit_policy=edit_policy)
-    findings = get_findings(plan)
+    findings = gated_findings(plan) if enabled else get_findings(plan)
     plan_meta = get_plan_meta(plan)
     plan_meta["client_name"] = review_context["client_name"]
     plan_meta["party_role"] = review_context["party_role"]
@@ -264,6 +321,32 @@ def main() -> None:
         reviewer_profile.get("department") or ""
     )
     plan["meta"] = plan_meta
+    # 启用交付分拣时先分堆：只有正文条目、备查（批注）条目和带更正动作的形式问题会写进 Word，报告渲染用同一份分拣结果
+    delivery = None
+    commented_ids: set[str] = set()
+    correction_ids: set[str] = set()
+    if enabled:
+        try:
+            # 补全后的条目再分拣一次，供执行和报告使用；备查清单的交付方式到这里才看本地审查人配置
+            reference_mode = resolve_reference_mode(
+                args.reference_mode,
+                plan_meta.get("reference_mode"),
+                reviewer_profile.get("reference_mode"),
+            )
+            delivery = sort_for_delivery(
+                plan,
+                findings,
+                intensity=str(review_context["review_intensity"] or ""),
+                reference_mode=reference_mode,
+            )
+        except ValueError as exc:
+            reject(exc)
+    if delivery is not None:
+        delivery["plan_fingerprint"] = fingerprint
+        commented_ids = reference_ids(delivery)
+        correction_ids = set(delivery["formal_edits"])
+        plan_meta["delivery"] = log_summary(delivery)
+    to_apply = word_items(delivery) if delivery else findings
     archive_path = None
     if not args.no_archive:
         archive_path = create_archive_run_dir(
@@ -305,6 +388,10 @@ def main() -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     applied_results: list[dict[str, Any]] = []
+    # 备查条目的原件：批注文字要用它里面保留的推荐措辞，执行器拿到的则是去掉改文字段的副本
+    originals = (
+        {str(item["id"]): item for group in delivery["groups"].values() for item in group} if delivery else {}
+    )
 
     with tempfile.TemporaryDirectory(prefix="contract-review-") as temp_dir:
         unpacked_path = Path(temp_dir) / "unpacked"
@@ -316,7 +403,7 @@ def main() -> None:
             initials=initials,
         )
 
-        for index, finding in enumerate(findings, start=1):
+        for index, finding in enumerate(to_apply, start=1):
             if not isinstance(finding, dict):
                 applied_results.append(
                     {
@@ -329,22 +416,72 @@ def main() -> None:
                 continue
 
             finding = dict(finding)
-            finding.setdefault("id", f"R{index:03d}")
+            if delivery is None:
+                # 旧流程：没有 id 的审查项按顺序补一个。计划里自带的 reference_note 等内部字段一律不读
+                finding.setdefault("id", f"R{index:03d}")
+            item_id = str(finding.get("id"))
+            is_reference = item_id in commented_ids
+            is_correction = item_id in correction_ids
+            if is_reference:
+                # 备查条目只批注：写明它是备查建议。推荐措辞只进批注文字，不作为改文内容
+                original = originals.get(item_id) or finding
+                body = str(original.get("comment") or "").strip() or build_comment_text(original)
+                finding["comment"] = REFERENCE_NOTE + "\n" + body
 
             try:
                 reviewer.set_operation_timestamp(review_timeline.start_finding())
-                result = apply_finding(reviewer, finding, edit_policy=edit_policy)
+                if enabled:
+                    with reviewer.doc.atomic_finding():
+                        result = apply_finding(reviewer, finding, edit_policy=edit_policy)
+                else:
+                    result = apply_finding(reviewer, finding, edit_policy=edit_policy)
+            except FindingRollbackError:
+                raise  # 无法保证文档状态时，不能继续交付
+            except NodeLookupError as exc:
+                if is_reference:
+                    # 只有定位失败是安全的：出错时文档还没动。这条仍在意见书的备查清单里，只是不在 Word 留痕
+                    result = {
+                        "id": item_id,
+                        "action": "comment",
+                        "status": "report_only",
+                        "message": f"备查条目未能在原文批注（{exc}），仅列入意见书备查清单",
+                        "downgraded": True,
+                        "downgrade_reason": "原文位置没找到，改为只列示",
+                    }
+                elif is_correction:
+                    # 形式问题的更正定位不到原文：同样是文档还没动的时候出的错。这一处留在合并项里，
+                    # 标明没有更正、请手工更正，不算失败项
+                    result = {
+                        "id": item_id,
+                        "action": finding.get("action"),
+                        "status": "report_only",
+                        "message": f"形式问题的更正没有在原文定位到（{exc}），未在 Word 里更正，请手工更正",
+                        "downgraded": True,
+                        "downgrade_reason": "原文位置没找到，没有更正",
+                    }
+                else:
+                    result = {
+                        "id": item_id,
+                        "action": finding.get("action"),
+                        "status": "failed",
+                        "message": str(exc),
+                    }
             except Exception as exc:
+                # 写入过程中出的错不能当作安全降级：这一条按失败处理，文档由写入方回滚
                 result = {
-                    "id": finding.get("id"),
+                    "id": item_id,
                     "action": finding.get("action"),
                     "status": "failed",
-                    "message": str(exc),
+                    "message": f"{type(exc).__name__}: {exc}",
                 }
             finally:
                 reviewer.clear_operation_timestamp()
                 review_timeline.complete_finding()
             applied_results.append(result)
+
+        if delivery is not None:
+            record_results(delivery, applied_results)
+            plan_meta["delivery"] = log_summary(delivery, applied_results)
 
         execution_summary = build_execution_summary(
             applied_results=applied_results,
@@ -356,9 +493,15 @@ def main() -> None:
             output_docx=output_docx,
             report_path=report_path,
             report_docx_path=report_docx_path,
+            delivery=delivery,
+            delivery_results=applied_results if delivery is not None else None,
         )
-        report_content = render_review_report(plan=plan, execution=execution_summary)
-        integrity = check_delivery_integrity(plan, report_content)
+        report_content = render_review_report(plan=plan, execution=execution_summary, delivery=delivery)
+        # 启用交付分拣时只核对进了正文的条目
+        integrity = check_delivery_integrity(
+            delivered_plan(plan, delivery) if delivery else plan,
+            report_content,
+        )
         if not integrity["passed"]:
             print(format_integrity_failure(integrity), file=sys.stderr)
             raise SystemExit(1)
@@ -421,6 +564,30 @@ def main() -> None:
         f"跳过={execution_summary['skipped']}，"
         f"仅意见书={execution_summary['report_only']}"
     )
+    if delivery:
+        counts = execution_summary["delivery"]["counts"]
+        signals = delivery["signals"]
+        print(
+            "交付分拣: "
+            f"正文={counts['body']}，备查={counts['reference_comment'] + counts['reference_list']}"
+            f"（其中批注={counts['reference_comment']}），待补材料={counts['materials']}，"
+            f"形式问题合并={counts['formal_merged']}，未交付={counts['withheld']}"
+        )
+        if signals["need_miss_recheck"]:
+            print(
+                f"漏报复核: 正文条数低于预计区间下限（{signals['expected_low']} 条），"
+                "已按 meta.miss_recheck 记录的复核结论放行"
+            )
+        if signals["high_density"]:
+            print(
+                f"密度提示: 正文条数高于预计区间上限（{signals['expected_high']} 条），"
+                "本合同的问题多于同类；未删减任何条目"
+            )
+        if signals["own_template_adverse_terms"]:
+            print(
+                "模板提示: 本合同是我方模板，正文里有 "
+                f"{signals['own_template_adverse_terms']} 条对我方不利的条款，请复核是否确属问题"
+            )
     if execution_summary["failed"] > 0:
         if archive_path:
             print("存在失败项，请检查归档目录中的执行日志与审查报告。", file=sys.stderr)

@@ -8,8 +8,10 @@ from typing import Any
 
 try:
     from ..docx.reviewer import ContractReviewer
+    from ..docx.utilities import NodeLookupError
 except ImportError:
     from scripts.docx.reviewer import ContractReviewer
+    from scripts.docx.utilities import NodeLookupError
 
 
 DEFAULT_TAG_BY_ACTION = {
@@ -457,6 +459,16 @@ def resolve_occurrence(finding: dict[str, Any]) -> int | None:
 
 
 def resolve_node(reviewer: ContractReviewer, finding: dict[str, Any], action: str):
+    """找到审查项要落的节点。定位失败统一抛 NodeLookupError：这时文档还没有被改动。"""
+    try:
+        return _locate_node(reviewer, finding, action)
+    except ValueError as exc:
+        if isinstance(exc, NodeLookupError):
+            raise
+        raise NodeLookupError(str(exc)) from exc
+
+
+def _locate_node(reviewer: ContractReviewer, finding: dict[str, Any], action: str):
     selector = finding.get("selector")
     occurrence = resolve_occurrence(finding)
     if isinstance(selector, dict):

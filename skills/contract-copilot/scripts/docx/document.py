@@ -30,6 +30,7 @@ import html
 import random
 import shutil
 import tempfile
+from contextlib import contextmanager
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -100,6 +101,14 @@ _TPL_COMMENTS_EXTENSIBLE = (
     '>\n'
     '</w16cex:commentsExtensible>'
 )
+
+
+class FindingRollbackError(RuntimeError):
+    """审查动作回滚失败，不得生成可能包含部分改动的交付物。"""
+
+
+class CommentWriteError(RuntimeError):
+    """批注写到一半失败。抛出前已经把这一条批注加进各部件的节点全部撤掉，文档回到写入之前的状态。"""
 
 
 class DocxXMLEditor(XMLEditor):
@@ -860,9 +869,50 @@ class Document:
         """Get formatted local timestamp for the current operation."""
         return self._format_local_timestamp(self._resolve_timestamp_value())
 
+    @contextmanager
+    def atomic_finding(self):
+        """启用分拣时一条审查动作的事务：修订和关联批注一起提交或撤回。
+
+        DOM 快照保留原行号定位信息；文件仅在首次创建批注部件时写入，
+        其余编辑保存在 editor 中，直到 save 才落盘。
+        """
+        snapshots = {}
+        for name, editor in self._editors.items():
+            clone = editor.dom.cloneNode(deep=True)
+            for original, copied in zip(editor.dom.getElementsByTagName("*"), clone.getElementsByTagName("*")):
+                if hasattr(original, "parse_position"):
+                    copied.parse_position = original.parse_position
+            snapshots[name] = (editor, clone)
+        comment_parts = (self.comments_path, self.comments_extended_path,
+                         self.comments_ids_path, self.comments_extensible_path)
+        absent = [path for path in comment_parts if not path.exists()]
+        next_id = self.next_comment_id
+        existing = self.existing_comments.copy()
+        try:
+            yield
+        except Exception:
+            try:
+                for name in list(self._editors):
+                    if name not in snapshots:
+                        del self._editors[name]
+                for name, (editor, clone) in snapshots.items():
+                    editor.dom = clone
+                    self._editors[name] = editor
+                for path in absent:
+                    if path.exists():
+                        path.unlink()
+                self.next_comment_id = next_id
+                self.existing_comments = existing
+            except Exception as exc:
+                raise FindingRollbackError("审查动作回滚失败，停止交付") from exc
+            raise
+
     def add_comment(self, start, end, text: str) -> int:
         """
         Add a comment spanning from one element to another.
+
+        写入是原子的：任何一步出错，都会把这一条批注在各个部件里加过的节点全部撤掉，
+        文档回到写入之前的状态，再抛出 CommentWriteError。
 
         Args:
             start: DOM element for the starting point
@@ -871,6 +921,9 @@ class Document:
 
         Returns:
             The comment ID that was created
+
+        Raises:
+            CommentWriteError: 写到一半失败；抛出前已撤回这一条批注的全部改动
 
         Example:
             start_node = cm.get_document_node(tag="w:del", id="1")
@@ -881,36 +934,79 @@ class Document:
         para_id = _generate_hex_id()
         durable_id = _generate_hex_id()
         timestamp, timestamp_utc = self._resolve_timestamps()
-
-        # Add comment ranges to document.xml immediately
-        self._document.insert_before(start, self._comment_range_start_xml(comment_id))
-
-        # If end node is a paragraph, append comment markup inside it
-        # Otherwise insert after it (for run-level anchors)
-        if end.tagName == "w:p":
-            self._document.append_to(end, self._comment_range_end_xml(comment_id))
-        else:
-            self._document.insert_after(end, self._comment_range_end_xml(comment_id))
-
-        # Add to comments.xml immediately
-        self._add_to_comments_xml(
-            comment_id, para_id, text, self.author, self.initials, timestamp
+        comment_parts = (
+            self.comments_path,
+            self.comments_extended_path,
+            self.comments_ids_path,
+            self.comments_extensible_path,
         )
+        created = [path for path in comment_parts if not path.exists()]
 
-        # Add to commentsExtended.xml immediately
-        self._add_to_comments_extended_xml(para_id, parent_para_id=None)
+        try:
+            # Add comment ranges to document.xml immediately
+            self._document.insert_before(start, self._comment_range_start_xml(comment_id))
 
-        # Add to commentsIds.xml immediately
-        self._add_to_comments_ids_xml(para_id, durable_id)
+            # If end node is a paragraph, append comment markup inside it
+            # Otherwise insert after it (for run-level anchors)
+            if end.tagName == "w:p":
+                self._document.append_to(end, self._comment_range_end_xml(comment_id))
+            else:
+                self._document.insert_after(end, self._comment_range_end_xml(comment_id))
 
-        # Add to commentsExtensible.xml immediately
-        self._add_to_comments_extensible_xml(durable_id, timestamp_utc)
+            # Add to comments.xml immediately
+            self._add_to_comments_xml(
+                comment_id, para_id, text, self.author, self.initials, timestamp
+            )
+
+            # Add to commentsExtended.xml immediately
+            self._add_to_comments_extended_xml(para_id, parent_para_id=None)
+
+            # Add to commentsIds.xml immediately
+            self._add_to_comments_ids_xml(para_id, durable_id)
+
+            # Add to commentsExtensible.xml immediately
+            self._add_to_comments_extensible_xml(durable_id, timestamp_utc)
+        except Exception as exc:
+            self._remove_comment_traces(comment_id, para_id, durable_id, created)
+            raise CommentWriteError(
+                f"批注（id={comment_id}）写入失败，已撤回这一条批注的全部改动：{exc}"
+            ) from exc
 
         # Update existing_comments so replies work
         self.existing_comments[comment_id] = {"para_id": para_id}
 
         self.next_comment_id += 1
         return comment_id
+
+    def _remove_comment_traces(self, comment_id, para_id, durable_id, created) -> None:
+        """撤掉一条批注加过的全部节点；本次调用新建的批注部件整个删掉。"""
+        document = self._document.dom
+        marker = str(comment_id)
+        for tag in ("w:commentRangeStart", "w:commentRangeEnd"):
+            for elem in list(document.getElementsByTagName(tag)):
+                if elem.getAttribute("w:id") == marker:
+                    elem.parentNode.removeChild(elem)
+        for reference in list(document.getElementsByTagName("w:commentReference")):
+            if reference.getAttribute("w:id") == marker:
+                run = reference.parentNode
+                run.parentNode.removeChild(run)
+        parts = (
+            (self.comments_path, "w:comment", "w:id", marker),
+            (self.comments_extended_path, "w15:commentEx", "w15:paraId", para_id),
+            (self.comments_ids_path, "w16cid:commentId", "w16cid:paraId", para_id),
+            (self.comments_extensible_path, "w16cex:commentExtensible", "w16cex:durableId", durable_id),
+        )
+        for path, tag, attribute, value in parts:
+            if path not in created and path.exists():
+                editor = self._editors.get(path.relative_to(self.unpacked_path).as_posix())
+                if editor is not None:
+                    for elem in list(editor.dom.getElementsByTagName(tag)):
+                        if elem.getAttribute(attribute) == value:
+                            elem.parentNode.removeChild(elem)
+        for path in reversed(created):
+            self._editors.pop(path.relative_to(self.unpacked_path).as_posix(), None)
+            if path.exists():
+                path.unlink()
 
     def reply_to_comment(
         self,

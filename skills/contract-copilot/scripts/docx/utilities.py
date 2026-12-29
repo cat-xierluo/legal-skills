@@ -43,6 +43,10 @@ except ImportError:
     raise SystemExit(1)
 
 
+class NodeLookupError(ValueError):
+    """定位失败：找不到节点、匹配到多处或序号越界。抛出时文档还没有被改动，调用方可以安全地改走别的路径。"""
+
+
 class XMLEditor:
     """
     Editor for manipulating OOXML XML files with line-number-based node finding.
@@ -105,7 +109,7 @@ class XMLEditor:
             defusedxml.minidom.Element: The matching DOM element
 
         Raises:
-            ValueError: If node not found or multiple matches found
+            NodeLookupError: (ValueError 的子类) 未找到匹配节点或找到多个匹配
 
         Example:
             elem = editor.get_node(tag="w:r", line_number=519)
@@ -182,16 +186,16 @@ class XMLEditor:
             else:
                 hint = "Try adding filters (attrs, line_number, or contains)."
 
-            raise ValueError(f"{base_msg}. {hint}")
+            raise NodeLookupError(f"{base_msg}. {hint}")
         if occurrence is not None:
             idx = occurrence - 1
             if idx < 0 or idx >= len(matches):
-                raise ValueError(
+                raise NodeLookupError(
                     f"Occurrence {occurrence} out of range. Found {len(matches)} matches for <{tag}>."
                 )
             return matches[idx]
         if len(matches) > 1:
-            raise ValueError(
+            raise NodeLookupError(
                 f"Multiple nodes found: <{tag}>. "
                 f"Add more filters (attrs, line_number, or contains) to narrow the search."
             )

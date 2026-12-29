@@ -28,6 +28,7 @@ scripts/
     plan_loader.py         审查计划加载与校验
     action_executor.py     动作分发与节点定位
     enrich_review_plan.py  计划字段自动补全
+    delivery_gate.py        交付分拣（可选启用）
     review_runtime.py      审查人配置与上下文记忆
     archive_service.py     归档服务
   report/              报告生成
@@ -251,6 +252,44 @@ python scripts/review/enrich_review_plan.py \
 - 执行 `apply_review_plan.py`（默认自动补全，可用 `--no-enrich-plan` 关闭）
 - 执行 `enrich_review_plan.py`（用于生成阶段提前固化补全结果）
 
+### 交付分拣（可选启用）
+
+计划顶层写 `"review_gate_version": 1` 时启用，`review/delivery_gate.py` 先核对并分好堆，再分别写入 Word 和意见书。不写时一切照旧；字段写错（包括写成 `null`）会直接报错，不悄悄按旧流程走。
+
+写计划时先按技能文档决定报哪些（`references/revision-strategy.md` 第二节第 5 点），再给报出来的条目标 `kind` 和 `issue_class`；被筛下的条目不进计划。
+
+启用后计划里要多写三样：
+
+1. 每条审查项的 `id`（非空、唯一，不能以 `R-` 开头）、`kind`、`issue_class` 和 `risk_level`。`kind` 取值：`text_defect`（文本里的确定性错误）/ `adverse_term`（对我方实质不利的条款）/ `mechanism_suggestion`（建议补入某种机制或调整轻重）/ `negotiation_ask`（单边谈判诉求）/ `material_gap`（材料缺口）/ `formal`（形式问题）/ `commercial`（商务口径）。`text_defect` 必须带 `evidence_quote` 或 `target_text`；`material_gap` 写 `missing`（缺什么）和 `check`（要核对什么），不写 `issue_class`；`formal` 写 `clause` 和 `title`，标了必须处理或实质不利、或定了 P0 / P1 的形式问题会进正文，还要像正文条目一样写全 `risk` 和 `suggestion`。`risk_level` 写 P0 / P1 / P2，也可以写“高 / 中 / 低”（或“高风险”这样的写法）；“中高”这类含糊的写法会被拒绝。
+2. `meta.preassessment`：`contract_category`（`references/contract-routing.md` 第二节 12 类之一，名称逐字一致）、`party_role`、`review_stage`、`template_origin`、`complexity`（可选，默认“中”）、`chars`（可选）、`expected_items`（`{"low": …, "high": …, "basis": "…"}`，预计的正文条数区间和依据）。脚本不计算区间，只校验格式。
+3. 正文条数低于区间下限时，`meta.miss_recheck`：`{"done": true, "note": "复核情况和结论"}`，`note` 不少于 10 个字。
+
+启用分拣时，顶层必须且只能提供 `findings` 或 `risks` 之一，数组可为空。脚本会拒绝自相矛盾的计划，并说明怎么改：`kind` 与 `issue_class` 对不上（必须处理、实质不利的条目标成了机制建议、谈判诉求或材料缺口）；`mechanism_suggestion`、`negotiation_ask`、`commercial` 定了 P0 / P1；`material_gap` 定了 P0 / P1；摘要里的总体风险等级、签署结论与正文条目明摆着矛盾；有待补材料时签署结论却写成无条件的“可签”。被拒绝时不产生任何交付物，退出码为 2。
+
+去向只看 `kind` 和审查口径，不看等级：
+
+| kind | 克制 | 常规 | 强势 |
+|:---|:---|:---|:---|
+| `text_defect` | 正文 | 正文 | 正文 |
+| `adverse_term` | 正文 | 正文 | 正文 |
+| `mechanism_suggestion` | 备查，只列示 | 备查，并批注 | 备查，并批注 |
+| `negotiation_ask` | 不交付 | 不交付 | 备查，并批注 |
+| `material_gap` | 待补材料，不算条目 | 同左 | 同左 |
+| `formal` | 合并成一条，只进意见书 | 同左 | 同左 |
+| `commercial` | 不交付 | 不交付 | 不交付 |
+
+启用后的输出：
+
+- 意见书：首页的重点事项和重要风险提示只取正文里的 P0/P1，不设条数上限；正文条目按 P0、P1、P2 排列；末尾新增“附件一、备查清单”和“附件二、待补材料”（为空时不出现），其余各节编号不变。正文为空而附件有内容时，写明“本轮没有需要正式提出的正文审查项”，不写成“没有风险”。
+- Word：正文条目按原动作执行；“备查，并批注”的条目一律只加一条批注，标明“备查建议”，不改动正文，条目自带的替换文本、删除、强制改文等字段都不会被执行，推荐措辞只进批注文字。带 `replace` / `insert` / `delete` 动作的形式问题按原动作直接更正，通常不加批注；意见书里对这处更正的标注以实际执行为准，共七种：计划在 Word 里直接更正，尚未执行 / 已在 Word 里直接更正 / 未直接更正，已在原文批注 / 没有在 Word 里定位到原文，未更正，请手工更正 / 更正失败，请手工更正 / 未在 Word 里更正，仅列示 / 执行日志无法核验更正结果。
+- 备查条目和形式问题的更正找不到原文位置（定位失败，这时文档还没被改动）：不算失败，意见书里分别标成“仅列示”“没有更正，请手工更正”并写明原因。批注写入过程中出错：撤回该审查动作的全部改动（包括已执行的修订与关联批注），该条按失败项处理；若回滚本身失败则停止交付，脚本以非零退出码结束。更正时目标段落或文本块已有修订痕迹、执行器不改写的，同样按失败项处理。正文的条目定位失败也按失败项处理。
+- 执行日志：`delivery` 字段记录各去向的条数、预计区间、复核信号、逐条的最终去向和执行结果、未交付的条目、待补材料和合并项的来源 `id`。每条的 `in_word` 说的是实际上在 Word 里留了什么痕（`as_planned` 按计划留痕 / `comment` / `correction` / `none`），还没执行时为空，不按计划推断；`formal.corrected_in_word` 只列真正改成了的那几处，`formal.corrections` 记每一处的结果。
+- 完整性校验只核对进了意见书正文的条目，而且是机械核对（占位、逐项法律依据覆盖、条目数及标准编号连续性），不核对法律依据本身；备查、待补材料和未交付的条目不在这项核对范围内。
+
+备查清单的交付方式可以选：默认每条批注；`apply_review_plan.py --reference-mode list` 只列示、不批注。也可以写在自己的 `config/reviewer_profile.json`（`"reference_mode": "list"`）或计划的 `meta.reference_mode` 里，命令行优先，其次计划，再次本地配置。
+
+示例见 `templates/review-plan-gated.example.json`。
+
 可选 `selector` 支持 `tag`、`attrs`、`line_number`、`contains`、`occurrence` 组合定位。
 顶层也支持 `occurrence`，用于在重复文本场景下指定第几处命中。
 `replace` 的标签优先级为：`selector.tag > finding.tag > action 默认值`。
@@ -282,6 +321,8 @@ python scripts/report/reporting.py \
   --output /path/to/审查报告.md \
   --output-docx /path/to/审查报告.docx
 ```
+
+不带 `--execution` 时，启用交付分拣的计划里“计划在原文批注”的备查条目和“计划在 Word 里直接更正”的形式问题都标为“尚未执行”，不会写成已批注、已更正；带上执行日志时，先核对日志的 `delivery.plan_fingerprint`（原始 JSON 计划的 SHA-256 摘要）；匹配后只依据唯一、自洽的逐条执行记录标注最终结果。日志缺失、旧版日志无摘要、摘要不匹配或记录矛盾时，标为无法核验，不推定成功。启用交付分拣的计划在这里接受与批量执行相同的校验（同样先核对原始审查项数组），不通过时不出报告、退出码为 2。备查清单只想列示时加 `--reference-mode list`。
 
 ## 回归测试
 
