@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.25（源码） | 校正稳定性配置并区分明确拒绝与缺失产物。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-harness-init](skills/legal-harness-init/) | v0.5.6（源码） | 对齐初始化技能的稳定性配置与版本校验。源码待发布。 |
 | 2026-12-29 | 更新 | [de-ai-polish](skills/de-ai-polish/) | v3.2.9（源码） | 校正稳定性配置并加强图文交付检查。源码待发布。 |
 | 2026-12-29 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.10（源码） | 逐项核验远端资产并固定归档元数据。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [multica-skill-update](skills/multica-skill-update/) | v0.5.5（源码） | 让指定失败的更新冲突返回非零状态。源码待发布。 |
 | 2026-12-29 | 更新 | [apple-smart-schedule](skills/apple-smart-schedule/) | v0.2.2（源码） | 保留日程时区并拒绝无效时间。源码待发布。 |
 | 2026-12-29 | 更新 | [agent-email](skills/agent-email/) | v0.4.3（源码） | 拒绝发送器不支持的抄送和附件参数。源码待发布。 |
-| 2026-12-29 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.11（源码） | 转录收尾时保护同名人工稿。源码待发布。 |
 
 </details>
 
@@ -335,8 +335,8 @@
 <td>专业·Skill开发</td>
 <td style="word-break:break-word">法律 Skill 分层质量评测：消费 skill-lint 通用质量结论，再用三份测试材料、通用六维度、场景微调与律师 taste 评估法律产出并定位最小修复单元；按用途约定交付，并在评测包中将可用用途绑定到运行案例和实际产物</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.24</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a><br>源码 v0.8.24 待发布</td>
+<td style="text-align:center">v0.8.25</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a><br>源码 v0.8.25 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-skill-design-evaluation/">法律 Skill 对齐与评测</a></td></tr>
 <tr>
 <td><a href="skills/case-dashboard/"><strong>case-dashboard</strong></a></td>

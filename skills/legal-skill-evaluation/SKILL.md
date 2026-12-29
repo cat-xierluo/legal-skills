@@ -1,7 +1,7 @@
 ---
 name: legal-skill-evaluation
 description: 法律 Skill 分层质量评测工具。消费 skill-lint 的通用质量结论，再用三份测试材料、通用六维度、场景微调和律师 taste 评估法律产出，并定位最小修复单元。本技能应在审查、回归验证或发布验收法律 Skill 时使用。不要用于代替通用 Skill lint、正式法律意见或跨场景排名。
-version: "0.8.24"
+version: "0.8.25"
 license: CC-BY-NC
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -88,7 +88,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 被测 Skill 的形态决定评测入口，先判定再开工：
 
-- **命令式 Skill**：暴露可被子进程确定性调用的 Python 入口（如 `scripts/report/reporting.main`、`scripts/review/review_runtime`）。走 micro-probe 路线——写 `*_micro_probe.py` 直接 import 候选函数，构造 fixture 调入口、判返回码与产物结构。参考 `evals/contract-calibration-260730/contract_copilot_micro_probe.py`。
+- **命令式 Skill**：暴露可被子进程确定性调用的 Python 入口（如 `scripts/report/reporting.main`、`scripts/review/review_runtime`）。走 micro-probe 路线——写 `*_micro_probe.py` 直接 import 候选函数，构造 fixture 调入口、判返回码与产物结构。参考 `evals/contract-calibration-260730/contract_copilot_micro_probe.py`。每轮传入独立空输出目录，不能复用历史凭据目录。
 - **指令型 Skill**：纯提示词/指令驱动，无 scripts 可执行入口（如 `legal-case-analysis`）。走「材料 + LLM 真实运行 + 语义门禁」路线——三份材料交候选真实运行，产出存 `runs/`，受控语义 case 存 `semantic-cases/`。micro-probe 路线对其**不适用**。
 
 两类 bundle 共用本框架的通用门禁（evaluation_package_gate / capability_suite_gate / semantic_micro_case_gate）。指令型 bundle 当前受 capability_suite_gate 的合约硬编码约束（见 T-903），需框架侧补 instruction-type suite 子类后方可全绿；快速模式可先以 evaluation_package_gate 闭环。首个指令型实例见 `evals/case-analysis-20260808/`。
