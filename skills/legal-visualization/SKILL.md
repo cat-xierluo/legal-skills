@@ -1,7 +1,7 @@
 ---
 name: legal-visualization
 description: Legal Visualization。将已整理的案件、合同、交易与合规信息转成关系图、流程图、时间轴、证据链或风险图。适用于内部首轮阅卷、庭前证据对照、客户方案配图及法院附件，支持静态 SVG、具有阅读用途的动态 SVG、离线 HTML 交互及 draw.io 正式图件。按读者要完成的动作选图与验收。业务 Skill 负责核验事实和作出法律判断。
-version: "0.8.9"
+version: "0.8.10"
 license: CC-BY-NC
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -23,7 +23,7 @@ homepage: https://github.com/cat-xierluo/legal-skills
 
 先写出读者看图后要理解、核对或决定什么。如果一句话或原表更清楚，沿用它。需要图件时，按[场景路由规则](references/scene-routing-guide.md)选场景，再按[编排规则](references/visual-composition-rules.md)组织关系与证据。
 
-同一争点下各份证据分别证明什么，优先让读者[一次看全](references/reading-modes.md#庭前证据汇聚与客户材料交接)。需要解释两份记录覆盖到哪里、哪部分仍缺依据时，可沿[共同基准逐步对照](references/explanatory-svg.md#编译与交付)。用户要求动态时，优先改进表达变化的图形和动作，保留可独立阅读的静态副本。
+同一争点下各份证据分别证明什么，优先让读者[一次看全](references/reading-modes.md#庭前证据汇聚与客户材料交接)。涉及分区缺项、材料交接、条款修订或入账查重时，[按读者问题选构图](references/explanatory-svg.md#按读者问题选构图)。例如问“改了哪几个字”放大原句，问“起算晚了几天”对齐同一把时间尺。需要动态时让发生变化的对象自己说明差别，另附能独立阅读的静态稿。
 
 可直接交付小型关系图和双线策略图，见[生成与适配](references/reading-modes.md#生成与适配)。确需比较日期或区间时才选[时间轴](#实现提示)。两类脚本都可加 `--screen` 输出电子稿，`--embedded` 省略可见题头，`--monochrome` 优先输出白底黑白稿。密集或需要逐项核数的材料，按实际阅读宽度重排、拆图或另附明细。
 

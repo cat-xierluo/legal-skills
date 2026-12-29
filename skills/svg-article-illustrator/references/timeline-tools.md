@@ -27,6 +27,17 @@ python3 scripts/check_figure.py 01.skeleton.svg 01.timeline.json -o result-01 --
 - 分镜或前后对比允许同一对象在两个画面各画一次。这种情形按画面分别编号、分别核对，避免把两次状态当成两件实物。
 - 也可分步使用原有命令。运行条件只允许文字输出时，提供不含动画的骨架和秒数时间轴，由可执行环境编译和验收。
 
+### 从静态结果重建动效
+
+在 `assets/examples/reading/` 中，`.static.svg` 是可单独阅读的结果。要查看同一构图怎样到达结果，取同名前缀的骨架和轨道。例如从讨论页定位改字，用下列命令复查按下、换页和标词。
+
+```sh
+sample=assets/examples/reading/review-page/discussion
+python3 scripts/check_figure.py "$sample.skeleton.svg" "$sample.timeline.json" -o review-trial --at 1.5 1.8 3.2
+```
+
+比较输出的 `figure.svg` 与原目录的 `discussion.static.svg`。替换正文时同时核对两个文件里的文字、位置、含义和无障碍描述。这里的单次播放样例停在结果，循环稿另核复位是否会被看作撤销。
+
 ## JSON 契约
 
 ```json

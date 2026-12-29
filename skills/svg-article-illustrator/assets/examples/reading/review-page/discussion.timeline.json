@@ -1,0 +1,16 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target": "conversation", "attribute": "opacity", "keyframes": [[0, 1], [1.8, 0], [5, 0]], "calcMode": "discrete"},
+    {"target": "changes", "attribute": "opacity", "keyframes": [[0, 0], [1.8, 1], [5, 1]], "calcMode": "discrete"},
+    {"target": "talk-tab", "attribute": "opacity", "keyframes": [[0, 1], [1.8, 0], [5, 0]], "calcMode": "discrete"},
+    {"target": "files-tab", "attribute": "opacity", "keyframes": [[0, 0], [1.8, 1], [5, 1]], "calcMode": "discrete"},
+    {"target": "hover", "attribute": "opacity", "keyframes": [[0, 0], [0.8, 0], [1, 1], [1.75, 1], [1.8, 0], [5, 0]]},
+    {"target": "control", "attribute": "transform", "keyframes": [[0, [0, 0]], [1.35, [0, 0]], [1.5, [0, 3]], [1.65, [0, 3]], [1.78, [0, 0]], [5, [0, 0]]], "type": "translate"},
+    {"target": "pointer", "attribute": "opacity", "keyframes": [[0, 0], [0.25, 1], [1.95, 1], [2.2, 0], [5, 0]]},
+    {"target": "pointer", "attribute": "transform", "keyframes": [[0, [-55, 200]], [0.3, [-55, 200]], [1, [0, 0]], [1.9, [0, 0]], [2.2, [12, 25]], [5, [12, 25]]], "type": "translate"},
+    {"target": "deleted", "attribute": "opacity", "keyframes": [[0, 0], [2.13, 0], [2.35, 1], [5, 1]]},
+    {"target": "inserted", "attribute": "opacity", "keyframes": [[0, 0], [2.82, 0], [3.06, 1], [5, 1]]}
+  ]
+}

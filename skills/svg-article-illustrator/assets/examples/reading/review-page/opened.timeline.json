@@ -1,0 +1,8 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target": "deleted", "attribute": "opacity", "keyframes": [[0, 0], [0.45, 0], [0.75, 1], [5, 1]]},
+    {"target": "inserted", "attribute": "opacity", "keyframes": [[0, 0], [1.28, 0], [1.6, 1], [5, 1]]}
+  ]
+}

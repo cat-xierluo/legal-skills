@@ -2,7 +2,7 @@
 name: svg-article-illustrator
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.4.1"
+version: "1.4.2"
 license: MIT
 description: 根据文章内容创作动态 SVG 文章配图，以构图、图形关系和状态变化解释内容；默认输出3–5秒原生SMIL动画，静态图仅作为明确例外。支持时间轴编译、布局检查与PNG导出；不用于完整视频制作或自动发布。
 ---
@@ -14,7 +14,7 @@ description: 根据文章内容创作动态 SVG 文章配图，以构图、图�
 
 校准画面精致度时，只看[仓库审阅和两层错峰](references/visual-design.md#审美参照)。其余样例供查动作与信息关系。新图按自己的内容构图，不必套用网页或时间轴。
 
-同一个仓库页面可以教人找到入口，也可以让人核对删改。前者保留[界面操作和反馈](references/ui-interaction.md)，后者把改动前后的关键词留在同一视野。真实界面保留可辨识的产品细节，示意界面标明示意。法律主题文章可用本技能讲机制。实际办案、方案或庭审需要核对事实状态和出处时，交给 `legal-visualization` 组织图件，按需复用这里的动画工具。
+讲跨页内容如何读完整，或示范仓库审阅时，先看[分组回读、整页操作和逐字审阅](references/visual-design.md#同题怎样选构图)。要教操作就保留[入口和反馈](references/ui-interaction.md)，要读改字就放大原句。保留能辨认真实产品的细节，虚构页面标明示意。法律主题文章可用本技能讲机制。实际办案、方案或庭审需要核对事实状态和出处时，交给 `legal-visualization` 组织图件，按需复用这里的动画工具。
 
 ## 从正文到画面
 
