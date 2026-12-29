@@ -40,7 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.4（源码） | 兜底抽取保留明确事实及真实计息/支付周期，未知项留空；拒绝无效日期和缺单位利率发布。源码待发布。 |
+| 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.5（源码） | 兜底抽取保真；05 财产归属、抚养费遇否定、待核或冲突时省略肯定事实并提示复核。源码待发布。 |
 | 2026-12-29 | 更新 | [github-star-manager](skills/github-star-manager/) | v0.18.2（源码） | 更新项目 AI 摘要模型并支持覆盖配置；拒绝与已配置凭据相等的模型值，异常或不完整响应回退基础摘要。默认模型与参数组合未在目标服务验证。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.12（源码） | 按对象回查证据、版本和图面落点，缺少归属依据时保留待核项。源码待发布。 |
 | 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.4（源码） | 区分界面操作和各处实际反馈，可按时点核对成图字段与静态稿。源码待发布。 |
@@ -362,7 +362,7 @@
 <td style="word-break:break-word">把律师已写好的常规起诉状（md/docx）或对话描述转换为最高法 67 类官方要素式示范文本形态的 Word 文书</td>
 <td style="text-align:center">MIT</td>
 <td style="text-align:center">v0.16.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a><br>源码 v0.16.4 待发布</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a><br>源码 v0.16.5 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td>
 </tr>
 </tbody>

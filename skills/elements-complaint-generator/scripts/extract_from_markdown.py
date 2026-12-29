@@ -384,6 +384,27 @@ def extract_02_mediation(text: str) -> dict:
 # 05 离婚专属抽取（兜底；主路径为 Agent 按 05-divorce.md Schema 抽取）
 # ---------------------------------------------------------------------------
 
+_UNCERTAIN_CLAUSE = re.compile(r"待核|待确认|待查|未确认|尚未确认|待核实|不确定|疑似")
+
+
+def _statement_clauses(text: str) -> list[str]:
+    """拆分明确陈述，保留数字分组逗号及紧邻的待核限定。"""
+    clauses = []
+    for raw in re.split(r"[。；;，\n]|(?<!\d),|,(?!\d)", text):
+        clause = re.sub(r"^\s*(?:(?:[0-9]+|[一二三四五六七八九十]+)[.、)）]\s*|[-*+]\s+)", "", raw).strip()
+        if not clause:
+            continue
+        if clauses and re.fullmatch(r"[（(]?\s*(?:该数额|该金额|上述金额|该归属|此归属|该项|此项)?\s*(?:待核|待确认|待查|未确认|尚未确认|待核实|不确定|疑似)\s*[）)]?", clause):
+            clauses[-1] += f"（{clause}）"
+        else:
+            clauses.append(clause)
+    return clauses
+
+
+def _review_warning(field: str) -> None:
+    print(f"⚠️ {field} 存在否定、不明确或冲突记载，未填写肯定要素，须回源稿待核。", file=sys.stderr)
+
+
 def extract_05_divorce(sections: dict[str, str]) -> dict:
     elements: dict = {"当事人": {}, "诉讼请求": {}, "诉前保全": {}, "事实与理由": {}, "对纠纷解决方式的意愿": {}}
     elements["当事人"]["原告"] = extract_party(sections.get("原告", ""), "原告")
@@ -402,21 +423,43 @@ def extract_05_divorce(sections: dict[str, str]) -> dict:
 
     # 财产、债务及子女事项的缺失不是“无”的事实，保留明确陈述。
     combined = sr + "\n" + fr
+    clauses = _statement_clauses(combined)
 
-    def attribution(kw_pattern):
-        m = re.search(r"(?:%s)[^，,。]*?归(原告|被告)" % kw_pattern, combined)
-        return m.group(1) if m else ""
+    def attribution(field, kw_pattern):
+        owners = set()
+        unresolved = False
+        for clause in clauses:
+            if not re.search(kw_pattern, clause):
+                continue
+            m = re.fullmatch(rf"(?:{kw_pattern})\s*归\s*(原告|被告)\s*(?:所有)?", clause)
+            if m:
+                owners.add(m.group(1))
+            elif "归" in clause or _UNCERTAIN_CLAUSE.search(clause):
+                # The schema has one owner per category; it cannot represent
+                # a negative, disputed owner or conflicting entries as a fact.
+                unresolved = True
+        if unresolved or len(owners) > 1:
+            _review_warning(f"夫妻共同财产.{field}.归属")
+            return ""
+        return next(iter(owners)) if owners else ""
 
     property_fields = {}
     for key, kw in (("房屋", r"房屋|房产"), ("汽车", r"汽车|车辆"), ("存款", r"存款")):
-        if owner := attribution(kw):
+        if owner := attribution(key, kw):
             property_fields[key] = {"归属": owner}
-    property_status = _explicit_boolean(combined, "是否有夫妻共同财产",
-                                         ("请求分割夫妻共同财产", "有夫妻共同财产"),
-                                         ("无共同财产", "无夫妻共同财产"))
-    if property_status is False and not property_fields:
+    property_statuses = set()
+    for clause in clauses:
+        status = _explicit_boolean(clause, "是否有夫妻共同财产",
+                                   ("请求分割夫妻共同财产", "有夫妻共同财产"),
+                                   ("无共同财产", "无夫妻共同财产"))
+        if status is not None:
+            property_statuses.add(status)
+    property_scope_uncertain = any("共同财产" in clause and _UNCERTAIN_CLAUSE.search(clause) for clause in clauses)
+    if property_scope_uncertain or len(property_statuses) > 1 or (False in property_statuses and property_fields):
+        _review_warning("夫妻共同财产")
+    elif property_statuses == {False}:
         elements["诉讼请求"]["夫妻共同财产"] = {"勾选": "无财产"}
-    elif property_status is True or (property_status is None and property_fields):
+    elif property_statuses == {True} or property_fields:
         elements["诉讼请求"]["夫妻共同财产"] = {"勾选": "有财产", **property_fields}
     if (debt_status := _explicit_boolean(combined, "是否有夫妻共同债务",
                                          ("有夫妻共同债务",), ("无共同债务", "无夫妻共同债务"))) is not None:
@@ -431,15 +474,30 @@ def extract_05_divorce(sections: dict[str, str]) -> dict:
     elif _explicit_boolean(combined, "是否有子女直接抚养问题", (), ("无子女直接抚养问题",)) is False:
         elements["诉讼请求"]["子女直接抚养"] = {"勾选": "无此问题"}
 
-    # 不把未写支付周期或一次性金额改成每月金额。
-    m = re.search(rf"(原告|被告)\s*(?:应|须|需)?\s*(每月|按月|一次性)?\s*支付抚养费\s*(?:为|[：:])?\s*({_MONEY})\s*元", combined)
-    if m:
-        payer, period, amount = m.groups()
-        description = f"{period + ' ' if period else ''}{amount.replace(',', '')} 元"
+    # 不把未写支付周期或一次性金额改成每月金额；只允许完整的明确陈述。
+    payments = set()
+    unresolved_payment = False
+    payment_statuses = set()
+    for clause in clauses:
+        status = _explicit_boolean(clause, "是否有子女抚养费问题", (), ("无子女抚养费问题",))
+        if status is not None:
+            payment_statuses.add(status)
+            continue
+        m = re.fullmatch(rf"(原告|被告)\s*(?:应|须|需)?\s*(每月|按月|一次性)?\s*支付抚养费\s*(?:为|[：:])?\s*({_MONEY})\s*元", clause)
+        if m:
+            payer, period, amount = m.groups()
+            payments.add((payer, period, amount.replace(",", "")))
+        elif "支付抚养费" in clause or ("抚养费" in clause and _UNCERTAIN_CLAUSE.search(clause)):
+            unresolved_payment = True
+    if unresolved_payment or len(payments) > 1 or len(payment_statuses) > 1 or (payments and False in payment_statuses):
+        _review_warning("子女抚养费")
+    elif payments:
+        payer, period, amount = next(iter(payments))
+        description = f"{period + ' ' if period else ''}{amount} 元"
         elements["诉讼请求"]["子女抚养费"] = {
             "勾选": "有此问题", "承担主体": payer, "金额及明细": description,
         }
-    elif _explicit_boolean(combined, "是否有子女抚养费问题", (), ("无子女抚养费问题",)) is False:
+    elif payment_statuses == {False}:
         elements["诉讼请求"]["子女抚养费"] = {"勾选": "无此问题"}
 
     m = re.search(r"(原告|被告)\s*(?:每月|按月)\s*探望", combined)
