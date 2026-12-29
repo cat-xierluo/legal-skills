@@ -601,8 +601,9 @@ def _materials_section(delivery: dict[str, Any]) -> list[str]:
     ]
     for entry in delivery["materials"]:
         text = f"- {entry['missing']}"
-        if entry.get("check"):
-            text += f"（需核对：{entry['check']}）"
+        checks = entry.get("checks") or ([entry["check"]] if entry.get("check") else [])
+        if checks:
+            text += f"（需核对：{'；'.join(checks)}）"
         lines.append(text)
     lines.append("")
     return lines

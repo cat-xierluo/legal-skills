@@ -1,5 +1,5 @@
 {
-  "_comment": "启用交付分拣的审查计划示例（review_gate_version: 1）。条款为虚构内容，需配合同名原文才能在 Word 中定位批注；字段说明见 scripts/README.md“交付分拣”。脚本会用 scripts/tests/test_delivery_gate.py 校验这份示例，改字段时两处一起改。",
+  "_comment": "启用交付分拣的审查计划示例（review_gate_version: 1）。条款为虚构内容，需配合同名原文才能在 Word 中定位批注；字段说明见 scripts/README.md“交付分拣”。脚本会用 scripts/tests/test_delivery_gate.py 校验这份示例，改字段时两处一起改。R001 的金额尚未核对，所以只批注、不直接替换。",
   "review_gate_version": 1,
   "meta": {
     "contract_name": "测试设备采购合同",
@@ -45,10 +45,8 @@
       "risk": "总价与大写金额不一致",
       "suggestion": "核对后统一",
       "legal_basis": "《民法典》第四百七十条",
-      "action": "replace",
-      "tag": "w:r",
-      "target_text": "壹拾万元",
-      "replacement_text": "玖万伍仟元"
+      "action": "comment",
+      "target_text": "壹拾万元"
     },
     {
       "id": "R002",

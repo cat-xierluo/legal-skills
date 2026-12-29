@@ -834,6 +834,9 @@ class ReportTests(unittest.TestCase):
             example = json.load(handle)
         delivery = sort_for_delivery(example, example["findings"], intensity=example["meta"]["review_intensity"])
         self.assertEqual(["R001", "R002"], [item["id"] for item in delivery["groups"][BODY]])
+        r001 = next(item for item in delivery["groups"][BODY] if item["id"] == "R001")
+        self.assertEqual(("comment", "壹拾万元"), (r001["action"], r001["target_text"]))
+        self.assertNotIn("replacement_text", r001)
         self.assertEqual({"R003"}, reference_ids(delivery))
         self.assertEqual(["R005", "R006", "R007"], delivery["formal"]["source_ids"])
         self.assertEqual(["R007"], delivery["formal_edits"])
@@ -841,6 +844,42 @@ class ReportTests(unittest.TestCase):
         report = render_review_report(example)
         self.assertIn("## 附件一、备查清单", report)
         self.assertEqual([], check_delivery_integrity(delivered_plan(example, delivery), report)["problems"])
+
+    def test_material_gaps_with_the_same_missing_merge_checks_in_order(self) -> None:
+        plan = gated_plan(
+            [
+                finding("R001", "text_defect", "P0"),
+                {"id": "R004", "kind": "material_gap", "missing": "附件一设备清单", "check": "型号、数量与总价是否对应"},
+                {"id": "R009", "kind": "material_gap", "missing": "附件一设备清单", "check": "核对附件版本和签署页"},
+            ]
+        )
+        delivery = sort(plan)
+        self.assertEqual(1, len(delivery["materials"]))
+        entry = delivery["materials"][0]
+        self.assertEqual(["R004", "R009"], entry["source_ids"])
+        self.assertEqual(["型号、数量与总价是否对应", "核对附件版本和签署页"], entry["checks"])
+        self.assertEqual("型号、数量与总价是否对应；核对附件版本和签署页", entry["check"])
+        report = render_review_report(plan)
+        self.assertIn(
+            "附件一设备清单（需核对：型号、数量与总价是否对应；核对附件版本和签署页）",
+            section(report, "附件二、待补材料"),
+        )
+        summary = log_summary(delivery)
+        self.assertEqual(["R004", "R009"], summary["materials"][0]["source_ids"])
+        self.assertEqual(["型号、数量与总价是否对应", "核对附件版本和签署页"], summary["materials"][0]["checks"])
+
+    def test_identical_material_gap_checks_are_listed_once(self) -> None:
+        plan = gated_plan(
+            [
+                finding("R001", "text_defect", "P0"),
+                {"id": "R004", "kind": "material_gap", "missing": "附件一设备清单", "check": "型号"},
+                {"id": "R009", "kind": "material_gap", "missing": "附件一设备清单", "check": "型号"},
+            ]
+        )
+        delivery = sort(plan)
+        self.assertEqual(["R004", "R009"], delivery["materials"][0]["source_ids"])
+        self.assertEqual(["型号"], delivery["materials"][0]["checks"])
+        self.assertEqual("型号", delivery["materials"][0]["check"])
 
 
 GATED_PLAN = {
@@ -1041,6 +1080,28 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
             result = self._run(root, GATED_PLAN, validate=True)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertTrue((root / "revised.docx").exists())
+
+    def test_shipped_example_comments_on_unverified_amount_and_keeps_gap_visible(self) -> None:
+        with open(SKILL_ROOT / "templates" / "review-plan-gated.example.json", encoding="utf-8") as handle:
+            example = json.load(handle)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = self._run(root, example, validate=True)
+            self.assertEqual(0, result.returncode, result.stderr)
+            parts = docx_parts(root / "revised.docx")
+            text = visible_text(parts["word/document.xml"])
+            self.assertIn("第二条 合同总价：人民币壹拾万元，明细合计玖万伍仟元。", text)
+            self.assertNotIn("合同总价：人民币玖万伍仟元", text)
+            self.assertNotIn("<w:delText>壹拾万元</w:delText>", parts["word/document.xml"])
+            self.assertIn("核对后统一", parts["word/comments.xml"])
+            report = (root / "report.md").read_text(encoding="utf-8")
+            self.assertIn("### 1. 合同总价与明细合计不一致", report)
+            self.assertIn("附件一设备清单（需核对：型号、数量与总价是否对应）", report)
+            log = self._load(root / "execution.json")
+            logged = {item["id"]: item for item in log["delivery"]["items"]}
+            self.assertEqual(("comment", "applied"), (logged["R001"]["action"], logged["R001"]["status"]))
+            self.assertEqual("material_gap", logged["R004"]["destination"])
+            self.assertEqual(["R004"], log["delivery"]["materials"][0]["source_ids"])
 
     def test_reference_list_can_be_listed_only_at_run_time(self) -> None:
         with TemporaryDirectory() as tmp:

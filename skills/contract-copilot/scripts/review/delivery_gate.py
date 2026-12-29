@@ -519,11 +519,12 @@ def sort_for_delivery(
             check = pick_text(current, "check", "suggestion")
             existing = next((entry for entry in materials if entry["missing"] == missing), None)
             if existing is None:
-                materials.append({"missing": missing, "check": check, "source_ids": [label]})
+                materials.append({"missing": missing, "check": check, "checks": [check] if check else [], "source_ids": [label]})
             else:
                 existing["source_ids"].append(label)
-                if check and not existing["check"]:
-                    existing["check"] = check
+                if check and check not in existing["checks"]:
+                    existing["checks"].append(check)
+                    existing["check"] = "；".join(existing["checks"])
             continue
 
         if kind == "formal":
@@ -876,7 +877,13 @@ def log_summary(delivery: dict[str, Any], results: list[dict[str, Any]] | None =
             for item in groups[WITHHELD]
         ],
         "materials": [
-            {"missing": entry["missing"], "check": entry["check"], "source_ids": list(entry["source_ids"])} for entry in delivery["materials"]
+            {
+                "missing": entry["missing"],
+                "check": entry["check"],
+                "checks": list(entry["checks"]),
+                "source_ids": list(entry["source_ids"]),
+            }
+            for entry in delivery["materials"]
         ],
         "formal": (
             {
