@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.6.6（源码） | 跨文本片段修订时保留链接、样式和批注锚点。源码待发布。 |
 | 2026-12-29 | 更新 | [case-dashboard](skills/case-dashboard/) | v0.9.2（源码） | 按生效庭期和当天日期刷新提醒，显式报告台账异常。源码待发布。 |
 | 2026-12-29 | 更新 | [img2pdf](skills/img2pdf/) | v1.3.3（源码） | 隔离同名图片切片并保护输入和已有输出。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.11（源码） | 按证据范围、义务、收付与工作依赖组织图件，切换假设时保留不变事实。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-28 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.2（源码） | 恢复转换入口的可执行权限。自动模式回退云端前提示，仅限本地请显式指定 `--backend rapid`。源码待发布。 |
 | 2026-12-28 | 更新 | [git-workflow](skills/git-workflow/) | v1.29.0（源码） | Rust/Tauri 多工作树复用编译依赖，增加跨树程序核对与隔离示例。源码待发布。 |
 | 2026-12-28 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.9（源码） | 按申请日区分 2026 历史基线与 2027 申请，逐项核实分类依据；待核行不进入可申报清单。Excel 格式化不代表分类核验或官方导入成功。源码待发布。 |
-| 2026-12-27 | 更新 | [moot-court](skills/moot-court/) | v1.2.13（源码） | 校正固定角色审计的退出码说明，区分首行格式错误、缺定位键和定位失效。源码待发布。 |
 
 </details>
 
@@ -208,8 +208,8 @@
 <td>通用·合同</td>
 <td style="word-break:break-word">合同起草与审查助手，基于分层分析与四步流程，输出可执行的风险清单、起草骨架、修改建议、推荐措辞和审查意见书，支持批注与修订两种文档处理方式</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.6.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/contract-copilot-1.6.3.zip">已发布 v1.6.3</a><br>源码 v1.6.5 待发布</td>
+<td style="text-align:center">v1.6.6</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/contract-copilot-1.6.3.zip">已发布 v1.6.3</a><br>源码 v1.6.6 待发布</td>
 <td><a href="https://github.com/cat-xierluo/contract-copilot.skill">独立仓库</a>；所属套件：<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/legal-case-analysis/"><strong>legal-case-analysis</strong></a></td>
