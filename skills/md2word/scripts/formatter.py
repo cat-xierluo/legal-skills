@@ -147,13 +147,32 @@ def convert_quotes_to_chinese(text):
     return text
 
 
-def _add_plain_text(paragraph, text, title_level, is_quote):
-    """按行内格式规则写入一段普通文本（含加粗/斜体等）。"""
-    text_parts = parse_formatted_text(text, INLINE_FORMAT_PATTERNS)
-    for part_text, formats in text_parts:
-        if part_text:  # 只有非空文本才创建run
-            run = paragraph.add_run(part_text)
-            set_run_format_with_styles(run, formats, title_level=title_level, is_quote=is_quote)
+def _add_plain_text(paragraph, text, title_level, is_quote, note_manager=None):
+    """先确定行内样式，再在同一样式内插入注释，避免割裂成对的格式标记。"""
+    for part_text, formats in parse_formatted_text(text, INLINE_FORMAT_PATTERNS):
+        def write(chunk):
+            if chunk:
+                run = paragraph.add_run(chunk)
+                set_run_format_with_styles(run, formats, title_level=title_level, is_quote=is_quote)
+
+        if note_manager is None or formats.get('code') or '[^' not in part_text:
+            write(part_text)
+            continue
+        from footnote_handler import NOTE_REF_RE
+        last = 0
+        previous_reference = False
+        for marker in NOTE_REF_RE.finditer(part_text):
+            note_id = marker.group(1)
+            if not note_manager.defs.get(note_id):
+                # 悬空引用原样保留，不能无声删掉用户的核对线索。
+                continue
+            write(part_text[last:marker.start()])
+            if previous_reference and marker.start() == last and note_manager.mode == 'footnote':
+                note_manager.add_adjacent_reference_separator(paragraph)
+            note_manager.add_reference(paragraph, note_id)
+            previous_reference = True
+            last = marker.end()
+        write(part_text[last:])
 
 
 def add_hyperlink(paragraph, text, url, title_level=0, is_quote=False):
@@ -198,7 +217,7 @@ def add_hyperlink(paragraph, text, url, title_level=0, is_quote=False):
     return hyperlink
 
 
-def parse_text_formatting(paragraph, text, title_level=0, is_quote=False):
+def parse_text_formatting(paragraph, text, title_level=0, is_quote=False, note_manager=None):
     """解析文本格式（支持加粗、斜体、下划线、超链接，转换引号为中文）"""
 
     # 转换英文引号为中文引号
@@ -211,7 +230,7 @@ def parse_text_formatting(paragraph, text, title_level=0, is_quote=False):
         pos = 0
         for match in LINK_PATTERN.finditer(segment):
             if match.start() > pos:
-                _add_plain_text(paragraph, segment[pos:match.start()], title_level, is_quote)
+                _add_plain_text(paragraph, segment[pos:match.start()], title_level, is_quote, note_manager)
             label, url = match.group(1), match.group(2)
             add_hyperlink(paragraph, label, url, title_level=title_level, is_quote=is_quote)
             # 泛化标签（"来源页面"/"md" 等）本身不带出处，补记 URL 便于打印稿引用
@@ -220,7 +239,7 @@ def parse_text_formatting(paragraph, text, title_level=0, is_quote=False):
                 set_run_format_with_styles(run, {}, title_level=title_level, is_quote=is_quote)
             pos = match.end()
         if pos < len(segment):
-            _add_plain_text(paragraph, segment[pos:], title_level, is_quote)
+            _add_plain_text(paragraph, segment[pos:], title_level, is_quote, note_manager)
         if idx < len(segments) - 1:
             paragraph.add_run().add_break()
 

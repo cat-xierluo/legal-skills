@@ -5,7 +5,7 @@ description: 检测并修订中文文章正文中的模板腔、姿态腔、隐�
 metadata:
   author: 杨卫薪律师（微信ywxlaw）
   homepage: https://github.com/cat-xierluo/legal-skills
-  version: "3.2.8"
+  version: "3.2.9"
 ---
 
 # De AI Polish

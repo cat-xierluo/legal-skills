@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from html_safety import validate_card_html
+from card_evidence import REQUIRED_FILES, evidence_errors
 
 
 CANVASES = {
@@ -327,6 +328,16 @@ def main() -> int:
             raise ValueError("manifest 必须是 JSON 对象。")
         errors.extend(approval_errors(manifest))
         rendering = manifest.get("rendering") or {}
+        review_dir = task_dir / "02-卡片文案与审核"
+        issues = evidence_errors(manifest, {name: review_dir / name for name in REQUIRED_FILES})
+        errors.extend(issues)
+        handoff_evidence = (manifest.get("render_handoff") or {}).get("evidence") if isinstance(manifest.get("render_handoff"), dict) else None
+        if rendering.get("master_version") != manifest.get("master_version"):
+            errors.append("rendering.master_version 与当前母版版本不一致。")
+        if not isinstance(handoff_evidence, dict) or rendering.get("evidence") != handoff_evidence:
+            errors.append("rendering.evidence 与当前交接证据不一致。")
+        if not issues and rendering.get("evidence") == handoff_evidence:
+            checks.append("三项本地支持材料及版本、内容摘要与渲染快照一致")
         profile = resolve_canvas(rendering)
         raw_png_scale = rendering.get("png_scale", 1)
         try:

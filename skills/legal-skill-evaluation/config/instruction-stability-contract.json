@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-skill-evaluation",
-    "version": "0.8.22"
+    "version": "0.8.25"
   },
   "producer": {
     "id": "legal-evaluation-workflow",
@@ -11,9 +11,11 @@
       "config/capability-run-receipts.example.json",
       "config/evaluation-package-v1.5.example.json",
       "references/plan-run-evidence.md",
+      "references/contract-scenario-rubric.md",
       "references/scenario-tuning-notes.md",
       "references/universal-dimensions.md",
       "scripts/evaluation_run_ledger.py",
+      "scripts/semantic_micro_case_gate.py",
       "templates/skill-evaluation-report.md"
     ]
   },

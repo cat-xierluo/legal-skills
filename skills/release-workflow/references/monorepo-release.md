@@ -41,7 +41,7 @@ bash <path-to-release-workflow>/scripts/release-monorepo.sh <YYYY.MM.DD-tag>
 3. 完成 Release 五问后，仅从与 `origin/main` 完全一致的干净 `main` 创建 annotated tag，并核验 tagger 与目标 commit
 4. 把已核验的不可变 tag object 精确推送到目标 ref，触发 `.github/workflows/release.yml`
 5. Actions 构建两类 zip,用 `softprops/action-gh-release` 上传 `<output_dir>/*.zip`,并生成含「专家套件」清单节的 Release Notes
-6. `gh run watch --exit-status` 等 Actions 完成并核对资产总数 = 单 Skill ZIP 数 + 套件 ZIP 数
+6. `gh run watch --exit-status` 等 Actions 完成；以发行前冻结的本批文件名、大小和 SHA-256 为基准，核对远端 assets 的完整名称集合、各文件大小和可比较摘要。顺序不影响判断；名称、大小或摘要不符为失败，大小或摘要缺失为 `NOT_VERIFIED`，保留已发布资产，不作通过结论。
 7. **README 回写(三层,均调同一份 `scripts/update-readme.py`,幂等)**:
    - `release.yml` 末尾内嵌步骤:checkout main → 同步根 README 与 `expert-suites/*/README.md` 下载链接 → commit + push(主路径,CI 发版)
    - `update-readme.yml` 在 release workflow 成功后通过 `workflow_run` 触发兜底(也可 `workflow_dispatch` 手动补跑);checkout 显式 `ref: main`
@@ -119,6 +119,8 @@ bash <path-to-release-workflow>/scripts/release-monorepo.sh <YYYY.MM.DD-tag>
 ### 4. 发布后(每次)
 
 - 检查 release page:`https://github.com/<owner>/<repo>/releases/tag/<tag>`
+- 若远端 API 不提供可比较的 SHA-256，不把数量或大小相同当作完整验证；按已有授权取得可核验摘要后再复核，不自动替换或删除资产。本地与 CI 分别构建时需能复现相同的资产字节，否则应先确认构建差异与候选身份。
+- 单技能包和套件包共用 `reproducible_zip.py`：按 UTF-8 字节排序条目，统一 ZIP 时间、目录/文件权限并保留可执行位。压缩方式为 ZIP_STORED，避免不同压缩库产生不同字节，体积可能高于压缩包。保留 Git archive 的 `export-ignore`；套件继续拒绝符号链接，单技能包仅跟随包内非循环链接，越界、循环或缺失目标会失败。相同候选、归档属性、套件成员和 tag 才可比较哈希；环境差异或元数据不可用时仍须调查，不能放宽摘要门禁。
 - 抽查 1-2 个 zip:`curl -L -o /tmp/test.zip <URL>; unzip -l /tmp/test.zip | head -20`
 - 检查 README「下载(latest)」列点击能否下载
 - **README 结构性同步核查**:`python3 skills/release-workflow/scripts/check-readme-coverage.py <owner>/<repo>`

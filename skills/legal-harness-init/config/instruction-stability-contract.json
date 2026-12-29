@@ -2,21 +2,20 @@
   "schema_version": 1,
   "skill": {
     "name": "legal-harness-init",
-    "version": "0.5.4"
+    "version": "0.5.6"
   },
   "producer": {
     "id": "legal-harness-init-workflow",
     "implementation_paths": [
       "SKILL.md",
       "references/20-team-layering.md",
+      "references/22-initialization-environment.md",
       "scripts/detect.sh",
       "scripts/validate-content.sh",
       "scripts/write.sh",
       "scripts/verify.sh",
       "scripts/record-init-env.sh",
       "scripts/probe-session-model.sh",
-      "scripts/check-baseline.py",
-      "scripts/test.sh",
       "scripts/lib_safety.sh",
       "scripts/lib_platforms.sh",
       "scripts/session-model.py"
