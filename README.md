@@ -168,7 +168,7 @@
 <td style="text-align:center">MIT</td>
 <td style="text-align:center">v2.1.1</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip">已发布 v1.10.1</a><br>源码 v2.1.1 待发布</td>
-<td>旧名历史包 v1.10.1；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；原名 yuandian-law-search；源码 v2.1.0 待发布</td>
+<td>旧名历史包 v1.10.1；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；原名 yuandian-law-search</td>
 </tr>
 <tr>
 <td><a href="skills/court-sms/"><strong>court-sms</strong></a></td>
