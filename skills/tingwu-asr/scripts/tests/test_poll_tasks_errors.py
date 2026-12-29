@@ -60,7 +60,8 @@ class CheckOnceErrorRecognitionTest(unittest.TestCase):
         buf = io.StringIO()
         with redirect_stdout(buf):
             with patch.object(poll_tasks, "PENDING_PATH", self.pending_path), \
-                 patch.object(poll_tasks, "COMPLETED_PATH", self.completed_path):
+                 patch.object(poll_tasks, "COMPLETED_PATH", self.completed_path), \
+                 patch.object(poll_tasks, "LOCK_PATH", Path(self.tmpdir.name) / "pending.lock"):
                 client = _FakeTingwuClient(trans_responses)
                 poll_tasks.check_once(client, task_id_filter=task_id_filter)
 
