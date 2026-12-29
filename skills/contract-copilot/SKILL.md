@@ -1,6 +1,6 @@
 ---
 name: contract-copilot
-version: "1.6.5"
+version: "1.6.6"
 description: 合同起草与审查助手。基于分层分析与四步流程，输出可执行的风险清单、起草骨架、修改建议、推荐措辞和审查意见书，支持批注与修订两种文档处理方式。用户通过飞书或其他 IM 对话发送合同文件并要求审查或起草时，也应使用本 skill，并优先沿原会话回传修订版和审查报告。
 license: CC-BY-NC
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -209,6 +209,8 @@ author: 杨卫薪律师（微信ywxlaw）
 直接运行 `scripts/*.py` 或 `scripts/run_apply_review_plan.ps1` 前，先确认 `references/setup-dependencies.md` 中的运行前提已经满足。最小要求是：本机 Python 已按 `scripts/requirements.txt` 安装固定版本的 `defusedxml`。OOXML 打包、解包和校验功能已内嵌在 `scripts/docx/` 中，无需额外 Office 解析包。
 
 ### 8.1 处理流程
+
+文本修订仅修改可安全定位的原有文本片段，保留其他链接、书签、批注锚点及样式。目标跨越复杂结构时转批注并标明未自动修改；已有修订、无法定位或匹配不唯一时停止该项，不能整段重写或报作修订成功。
 
 1. 一体化执行（推荐）：
 

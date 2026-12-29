@@ -105,6 +105,12 @@ on run argv
       end considering
     end if
 
+    -- 在写入任何字段前，用原值和传入值共同确定最终区间。
+    set oldStart to start date of e
+    set oldEnd to end date of e
+    if oldEnd is less than or equal to oldStart then error "INVALID_EXISTING_EVENT_INTERVAL"
+    set sd to oldStart
+    set ed to oldEnd
     -- ⚠️ 组件顺序：先 day=1，再 year/month/day，最后 hours/minutes/seconds（避免月份溢出）
     -- ⚠️ 禁止用减法跨天：要「9 日 17:00」就直接设 day=9, hours=17；
     --    写成 day=9, hours=0 再减 7 小时会跨天回退成 8 日 17:00，把两天行程压进一天。
@@ -117,7 +123,6 @@ on run argv
       set hours of sd to $SH
       set minutes of sd to $SMI
       set seconds of sd to $SS
-      set start date of e to sd
     end if
 
     if endSet is 1 then
@@ -129,7 +134,18 @@ on run argv
       set hours of ed to $EH
       set minutes of ed to $EMI
       set seconds of ed to $ES
+    end if
+
+    if ed is less than or equal to sd then error "INVALID_EVENT_INTERVAL: 结束时间必须晚于开始时间"
+
+    -- 若新开始不早于旧结束，必须先扩展结束；否则先写开始。
+    -- 两端的目标都已验证，任何一步出错立即向调用者传播。
+    if startSet is 1 and endSet is 1 and sd is greater than or equal to oldEnd then
       set end date of e to ed
+      set start date of e to sd
+    else
+      if startSet is 1 then set start date of e to sd
+      if endSet is 1 then set end date of e to ed
     end if
 
     if titleSet is 1 then set summary of e to titleStr

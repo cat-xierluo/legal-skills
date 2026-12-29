@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import hashlib
+import importlib.util
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -17,6 +19,96 @@ ASSETS = SKILL_ROOT / "assets"
 
 
 class MaterialManifestCheckerTest(unittest.TestCase):
+    def test_not_readable_requires_current_route_and_preserves_completed_review(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manifest.json"
+            data = json.loads((ASSETS / "stability-manifest-valid.json").read_text(encoding="utf-8"))
+            material = data["materials"][0]
+            material.update(readability_status="not_readable", processing_need="none",
+                            needs_human_review=False, review_reasons=["不可读待核"])
+            data["follow_up_candidates"] = []
+
+            def check(expected: int) -> dict:
+                path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+                result, payload = self.run_checker_args("--input", str(path))
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                return payload
+
+            self.assertIn("UNCERTAINTY-ROUTING", check(3)["failed_constraint_ids"])
+            review = {"candidate_id": "review", "material_id": "M-000001", "candidate_type": "human_review",
+                      "status": "candidate", "reason": "不可读待核"}
+            data["follow_up_candidates"] = [review]
+            check(0)
+            for status in ("dismissed", "cancelled"):
+                with self.subTest(status=status):
+                    review["status"] = status
+                    material["needs_human_review"] = True
+                    self.assertIn("UNCERTAINTY-ROUTING", check(3)["failed_constraint_ids"])
+                    data["follow_up_candidates"].append({"candidate_id": "finished-preprocess", "material_id": "M-000001",
+                                                         "candidate_type": "preprocess_material", "status": "needs_review"})
+                    self.assertIn("UNCERTAINTY-ROUTING", check(3)["failed_constraint_ids"])
+                    data["follow_up_candidates"].pop()
+            review["status"] = "completed"
+            material["needs_human_review"] = False
+            check(0)
+            review["reason"] = "历史不同事项"
+            self.assertIn("UNCERTAINTY-ROUTING", check(3)["failed_constraint_ids"])
+            data["follow_up_candidates"] = []
+            material["needs_human_review"] = True
+            check(0)  # An explicit review flag without any stale candidate remains supported.
+
+    def test_work_path_traversal_and_directory_links_do_not_read_external_output(self) -> None:
+        spec = importlib.util.spec_from_file_location("review_manifest_checker", CHECKER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            manifest, output = self._writeback_fixture(root)
+            original = json.loads(manifest.read_text(encoding="utf-8"))
+            outside = root / "outside.md"
+            outside.write_bytes(output.read_bytes())
+            alias = root / "alias-work"
+            alias.symlink_to(output.parent, target_is_directory=True)
+            linked = output.parent / "external-link"
+            linked.symlink_to(root, target_is_directory=True)
+            real_sha = module._sha256
+
+            def guarded_sha(path: Path) -> str:
+                self.assertNotEqual(path.resolve(), outside.resolve(), "不得读取越界文件")
+                return real_sha(path)
+
+            for suspect in (output.parent / ".." / outside.name, linked / outside.name):
+                with self.subTest(path=str(suspect)):
+                    data = json.loads(json.dumps(original))
+                    variant = next(v for v in data["variants"] if v["variant_kind"] == "clean_markdown")
+                    variant["file_path"] = str(suspect)
+                    data["processing_runs"][0]["output_path"] = str(suspect)
+                    violations, _ = module.validate_manifest(data)
+                    self.assertTrue(violations["STORAGE-SEPARATION"])
+                    with patch.object(module, "_sha256", side_effect=guarded_sha):
+                        module.verify_recorded_files(data, violations)
+                    manifest.write_text(json.dumps(data), encoding="utf-8")
+                    result, payload = self.run_checker_args("--input", str(manifest), "--verify-files")
+                    self.assertEqual(result.returncode, 3)
+                    self.assertIn("STORAGE-SEPARATION", payload["failed_constraint_ids"])
+
+            data = json.loads(json.dumps(original))
+            variant = next(v for v in data["variants"] if v["variant_kind"] == "clean_markdown")
+            variant["file_path"] = str(alias / output.name)
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            result, _ = self.run_checker_args("--input", str(manifest), "--verify-files")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_tmp_alias_and_resolved_work_path_are_equivalent(self) -> None:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            root = Path(tmp)
+            manifest, _ = self._writeback_fixture(root)
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["work_dir"] = str(root / "work")
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            result, _ = self.run_checker_args("--input", str(manifest), "--verify-files")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def run_checker(self, fixture: str) -> tuple[subprocess.CompletedProcess[str], dict]:
         result = subprocess.run(
             ["python3", str(CHECKER), "--input", str(ASSETS / fixture)],
@@ -27,6 +119,26 @@ class MaterialManifestCheckerTest(unittest.TestCase):
         )
         payload = json.loads(result.stdout.strip().splitlines()[-1])
         return result, payload
+
+    def test_contract_and_success_payload_have_the_same_observables(self) -> None:
+        import re
+
+        contract = json.loads((SKILL_ROOT / "config/instruction-stability-contract.json").read_text())
+        header = (SKILL_ROOT / "SKILL.md").read_text().split("---", 2)[1]
+        version = re.search(r'(?m)^\s*version:\s*["\x27]?([\d.]+)', header)
+        self.assertIsNotNone(version)
+        self.assertEqual(contract["skill"], {"name": SKILL_ROOT.name, "version": version[1]})
+        fields = {item["id"] for item in contract["stability"]["observables"]}
+        self.assertIn("files-checked", fields)
+        for case in contract["cases"]:
+            if case["expected_exit_code"] == 0:
+                with self.subTest(case=case["id"]):
+                    fixture = SKILL_ROOT / case["artifacts"][0]["path"]
+                    result, payload = self.run_checker_args("--input", str(fixture))
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(set(payload["observables"]), fields)
+                    self.assertEqual(payload["observables"]["files-checked"], 0)
+                    self.assertIn("files-unverified", result.stdout)
 
     def test_valid_fixture_passes_all_constraints(self) -> None:
         result, payload = self.run_checker("stability-manifest-valid.json")
