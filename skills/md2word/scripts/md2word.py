@@ -48,7 +48,7 @@ from table_handler import (
 from chart_handler import create_mermaid_chart
 from svg_handler import render_inline_svg
 from footnote_handler import (
-    FootnoteManager, extract_footnote_defs, NOTE_REF_RE,
+    FootnoteManager, extract_footnote_defs,
     set_footnote_restart_per_section,
 )
 
@@ -76,27 +76,8 @@ def parse_text_with_footnotes(paragraph, text, title_level=0, is_quote=False):
 
     无激活的 FootnoteManager 时（脚注未启用），fallback 到 parse_text_formatting。
     """
-    if _active_fn_manager is None:
-        parse_text_formatting(paragraph, text, title_level=title_level, is_quote=is_quote)
-        return
-    # 遍历 [^id] 引用：引用之间的普通文本走 parse_text_formatting，引用处插入脚注引用 run
-    last = 0
-    previous_reference_rendered = False
-    for m in NOTE_REF_RE.finditer(text):
-        if m.start() > last:
-            parse_text_formatting(paragraph, text[last:m.start()],
-                                  title_level=title_level, is_quote=is_quote)
-        note_id = m.group(1)
-        current_reference_rendered = bool(_active_fn_manager.defs.get(note_id, ''))
-        if (previous_reference_rendered and current_reference_rendered
-                and m.start() == last and _active_fn_manager.mode == 'footnote'):
-            _active_fn_manager.add_adjacent_reference_separator(paragraph)
-        _active_fn_manager.add_reference(paragraph, note_id)
-        previous_reference_rendered = current_reference_rendered
-        last = m.end()
-    if last < len(text):
-        parse_text_formatting(paragraph, text[last:],
-                              title_level=title_level, is_quote=is_quote)
+    parse_text_formatting(paragraph, text, title_level=title_level, is_quote=is_quote,
+                          note_manager=_active_fn_manager)
 
 
 # ============================================================================
@@ -272,7 +253,7 @@ def add_task_list(doc, line):
     unchecked_mark = task_config.get('unchecked', '☐')
     checkbox_run = p.add_run(f'{checked_mark} ' if is_checked else f'{unchecked_mark} ')
     set_run_format_with_styles(checkbox_run, {}, title_level=0)
-    parse_text_formatting(p, text)
+    parse_text_with_footnotes(p, text)
     set_paragraph_format(p)
 
 
@@ -287,14 +268,14 @@ def add_bullet_list(doc, line):
     marker = bullet_config.get('marker', '•')
     bullet_run = p.add_run(f'{marker} ')
     set_run_format_with_styles(bullet_run, {}, title_level=0)
-    parse_text_formatting(p, text)
+    parse_text_with_footnotes(p, text)
     set_paragraph_format(p)
 
 
 def add_numbered_list(doc, line):
     """添加有序列表"""
     p = doc.add_paragraph()
-    parse_text_formatting(p, line)
+    parse_text_with_footnotes(p, line)
     set_paragraph_format(p)
 
 
