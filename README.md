@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [apple-smart-schedule](skills/apple-smart-schedule/) | v0.2.2（源码） | 保留日程时区并拒绝无效时间。源码待发布。 |
 | 2026-12-29 | 更新 | [agent-email](skills/agent-email/) | v0.4.3（源码） | 拒绝发送器不支持的抄送和附件参数。源码待发布。 |
 | 2026-12-29 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.11（源码） | 转录收尾时保护同名人工稿。源码待发布。 |
 | 2026-12-29 | 更新 | [lawyer-ip-draft](skills/lawyer-ip-draft/) | v0.3.4（源码） | 明确视觉稿交接的母版版本与三份材料摘要。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [handdrawn-article-illustrator](skills/handdrawn-article-illustrator/) | v1.1.2（源码） | 保留体积最小的原图并避免同文件复制。源码待发布。 |
 | 2026-12-29 | 更新 | [svg-book-illustrator](skills/svg-book-illustrator/) | v1.9.4（源码） | 避免同号同图注的插图互相覆盖。源码待发布。 |
 | 2026-12-29 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.6（源码） | 读取静音检测诊断并核对后台剪切完成状态。源码待发布。 |
-| 2026-12-29 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.2（源码） | 按来源变化增量重算并保留原有成功记录。源码待发布。 |
 
 </details>
 
@@ -694,8 +694,8 @@
 <td>工具·日程</td>
 <td style="word-break:break-word">把自然语言(机票/高铁/开庭/会议/截止/聚会等)或票据截图，自动变成苹果日历事件 + 按事件类型智能提前的提醒事项；仅 macOS，经 iCloud 同步到 iPhone/iPad</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.2.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/apple-smart-schedule-0.2.0.zip">已发布 v0.2.0</a><br>源码 v0.2.1 待发布</td>
+<td style="text-align:center">v0.2.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/apple-smart-schedule-0.2.0.zip">已发布 v0.2.0</a><br>源码 v0.2.2 待发布</td>
 <td>仅 macOS</td>
 </tr>
 <tr>
