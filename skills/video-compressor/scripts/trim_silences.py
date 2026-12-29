@@ -87,43 +87,35 @@ def get_duration(video_path: Path) -> float:
 def detect_silent_segments(
     video_path: Path, noise_db: float, min_duration: float
 ) -> list[Segment]:
-    """使用 ffmpeg silencedetect 检测人声频段静默片段。
-
-    策略：
-    1. 用 highpass/lowpass 滤波器将音频限制在人声频段（300~3000Hz）
-    2. 用较短的检测窗口（30s）捕获静默，避免被短暂噪音打断
-    3. 合并相邻静默片段（间距<60s），形成连续的"无人声"区间
-    4. 过滤掉总时长不足 min_duration 的片段
-    """
-    detect_window = 30.0  # 静默检测窗口（秒），比最终要求短很多
-    merge_gap = 60.0      # 相邻静默片段间距<60s就合并
-
-    output = run_cmd([
-        find_ffmpeg("ffmpeg") or "ffmpeg",
-        "-i", str(video_path),
-        "-af", f"highpass=f=300,lowpass=f=3000,silencedetect=noise={noise_db}dB:d={detect_window}",
+    """Read silencedetect diagnostics; never bridge an audible interval."""
+    detect_window = min(30.0, min_duration)
+    if not isfinite(detect_window) or detect_window <= 0:
+        raise ValueError("最短时长必须大于零")
+    result = subprocess.run([
+        find_ffmpeg("ffmpeg") or "ffmpeg", "-i", str(video_path),
+        "-af", f"silencedetect=noise={noise_db}dB:d={detect_window}",
         "-f", "null", "-",
-    ])
-
-    raw_segments: list[Segment] = []
-    starts = [float(m.group(1)) for m in re.finditer(r"silence_start:\s*([\d.]+)", output)]
-    ends = [float(m.group(1)) for m in re.finditer(r"silence_end:\s*([\d.]+)", output)]
-    for s, e in zip(starts, ends):
-        raw_segments.append(Segment(s, e))
-
-    if not raw_segments:
-        return []
-
-    # 合并相邻静默片段
-    merged = [raw_segments[0]]
-    for seg in raw_segments[1:]:
-        if seg.start <= merged[-1].end + merge_gap:
-            merged[-1].end = max(merged[-1].end, seg.end)
+    ], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"静音检测失败（退出码 {result.returncode}）：{result.stderr[-500:]}")
+    events = re.finditer(r"silence_(start|end):\s*(-?[\d.]+)", result.stderr)
+    start = None
+    segments = []
+    for event in events:
+        kind, value = event.group(1), float(event.group(2))
+        if kind == "start":
+            if start is not None:
+                raise RuntimeError("静音检测结果存在未配对的起点")
+            start = max(0.0, value)
         else:
-            merged.append(seg)
-
-    # 过滤总时长
-    return [s for s in merged if _meets_min_duration(s.start, s.end, min_duration)]
+            if start is None or value < start:
+                raise RuntimeError("静音检测结果存在未配对的终点")
+            if _meets_min_duration(start, value, min_duration):
+                segments.append(Segment(start, value))
+            start = None
+    if start is not None:
+        raise RuntimeError("静音检测结果缺少终点")
+    return segments
 
 
 def detect_static_segments(
@@ -139,8 +131,7 @@ def detect_static_segments(
     """
     duration = get_duration(video_path)
     if duration <= 0:
-        print("  警告：无法获取视频时长，跳过静态片段检测")
-        return []
+        raise RuntimeError("无法获取视频时长，静态检测失败")
 
     sample_interval = 2.0  # 每隔 N 秒采一帧
     frame_size = 4 * 4 * 3  # 4x4 RGB
@@ -157,15 +148,13 @@ def detect_static_segments(
     result = subprocess.run(cmd, capture_output=True)
 
     if result.returncode != 0 or not result.stdout:
-        print("  警告：帧采样失败，跳过静态片段检测")
-        return []
+        raise RuntimeError("帧采样失败，静态检测失败")
 
     raw = result.stdout
     n_frames = len(raw) // frame_size
 
     if n_frames < 2:
-        print("  警告：采样帧数不足，跳过静态片段检测")
-        return []
+        raise RuntimeError("采样帧数不足，静态检测失败")
 
     # 计算每帧的指纹：4 个 2x2 区域的 RGB 平均值（共 12 维）
     def fingerprint(data: bytes) -> tuple:
@@ -272,7 +261,7 @@ def select_segments(
         candidates = static
     else:
         raise ValueError(f"未知检测模式: {mode}")
-    return [s for s in merge_segments(candidates)
+    return [s for s in merge_segments(candidates, gap=0 if mode in ("both", "silence") else 0.5)
             if _meets_min_duration(s.start, s.end, min_duration)]
 
 
@@ -283,17 +272,16 @@ def cut_segments(
     encode_args: list[str],
     detach: bool = False,
 ) -> tuple[bool, str]:
-    """根据片段列表剪切视频，保留所有非静态区间。
-
-    detach=True 时启动 ffmpeg 后立即返回 "PID=<pid> 日志=<path>"，
-    父进程被杀不影响编码。"""
+    """同步剪切到暂存路径；后台任务由 start_background 启动完整流程。"""
     ffmpeg = find_ffmpeg("ffmpeg") or "ffmpeg"
+    if detach:
+        return False, "后台模式应由入口启动完整工作进程"
     if not segments:
-        cmd = [ffmpeg, "-y", "-i", str(video_path)] + encode_args + [str(output_path)]
-        if detach:
-            return _detach_popen(cmd, video_path), ""
-        subprocess.run(cmd, capture_output=True)
-        return True, "无片段需剪切，直接复制"
+        cmd = [ffmpeg, "-n", "-i", str(video_path)] + encode_args + [str(output_path)]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            return False, f"编码失败（退出码 {result.returncode}），日志={_save_failure_log(video_path, result.stderr)}"
+        return True, "无片段需剪切，已转码"
 
     duration = get_duration(video_path)
 
@@ -310,8 +298,7 @@ def cut_segments(
         keep_segments.append(Segment(last_end, duration))
 
     if not keep_segments:
-        print("  警告：所有区间均被判定为静态，视频将保留开头")
-        keep_segments = [Segment(0, min(1.0, duration))]
+        return False, "所有区间均被判定为待剪，已停止，请人工复核"
 
     # 用 concat 拼接保留区间
     seg_parts = "".join(
@@ -323,45 +310,46 @@ def cut_segments(
     filter_complex = seg_parts + f"{''.join(f'[v{i}][a{i}]' for i in range(n))}concat=n={n}:v=1:a=1[outv][outa]"
 
     cmd = [
-        ffmpeg, "-y", "-i", str(video_path),
+        ffmpeg, "-n", "-i", str(video_path),
         "-filter_complex", filter_complex,
         "-map", "[outv]", "-map", "[outa]",
     ] + encode_args + [str(output_path)]
-    if detach:
-        return _detach_popen(cmd, video_path), ""
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         log_path = _save_failure_log(video_path, result.stderr)
-        return False, f"日志={log_path}"
+        return False, f"编码失败（退出码 {result.returncode}），日志={log_path}"
     return True, "成功"
 
 
-def _detach_popen(cmd: list[str], video_path: Path) -> str:
-    """启动 ffmpeg 并脱离父进程会话组，返回 "PID=<pid> 日志=<path>" 信息。"""
-    from datetime import datetime
-    log_path = Path(f"/tmp/ffmpeg_{video_path.stem}_{datetime.now():%Y%m%d_%H%M%S}.log")
-    log_fh = open(log_path, "w")
+def _write_job_status(job_dir: Path, state: dict) -> None:
+    temp = job_dir / "status.tmp"
+    temp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(temp, job_dir / "status.json")
+
+
+def start_background(argv: list[str]) -> dict:
+    """Start an independent worker which owns encoding and final reporting."""
+    job_dir = Path(tempfile.mkdtemp(prefix="video-trim-job-"))
+    log = job_dir / "worker.log"
+    _write_job_status(job_dir, {"status": "starting"})
+    cmd = [sys.executable, str(Path(__file__).absolute()), *argv, "--_job-dir", str(job_dir)]
     try:
-        proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.DEVNULL,
-            stdout=log_fh,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-    except Exception as e:
-        log_fh.close()
-        log_path.write_text(f"Popen failed: {e}\n")
-        return f"Popen 失败，日志={log_path}"
-    return f"PID={proc.pid} 日志={log_path}"
+        with log.open("w", encoding="utf-8") as stream:
+            proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=stream,
+                                    stderr=subprocess.STDOUT, start_new_session=True)
+    except OSError as exc:
+        state = {"status": "start_failed", "exit_code": 1, "error": str(exc), "log": str(log)}
+        _write_job_status(job_dir, state)
+        return {**state, "job_dir": str(job_dir)}
+    return {"status": "started", "pid": proc.pid, "log": str(log), "job_dir": str(job_dir)}
 
 
 def _save_failure_log(video_path: Path, stderr: str) -> Path:
-    """保存完整 stderr 到 /tmp，避免截断 500 字符丢失关键诊断。"""
-    from datetime import datetime
-    log_path = Path(f"/tmp/ffmpeg_{video_path.stem}_{datetime.now():%Y%m%d_%H%M%S}.log")
-    log_path.write_text(stderr)
-    return log_path
+    """保存完整诊断；独占创建，避免覆盖其他任务日志。"""
+    fd, name = tempfile.mkstemp(prefix=f"ffmpeg_{video_path.stem}_", suffix=".log")
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write(stderr)
+    return Path(name)
 
 
 def save_removed_clips(
@@ -377,14 +365,15 @@ def save_removed_clips(
         clip_path = output_dir / f"{video_path.stem}_cut_{i + 1}_{sec_to_time(seg.start).replace(':', '')}.mp4"
         cmd = [
             find_ffmpeg("ffmpeg") or "ffmpeg",
-            "-y",
+            "-n",
             "-i", str(video_path),
             "-ss", str(seg.start),
             "-t", str(seg.duration()),
         ] + encode_args + [str(clip_path)]
-        subprocess.run(cmd, capture_output=True)
-        if clip_path.exists():
-            saved.append(clip_path)
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0 or not clip_path.is_file() or clip_path.stat().st_size == 0:
+            raise RuntimeError(f"复查片段生成失败：{i + 1}，退出码 {result.returncode}")
+        saved.append(clip_path)
     return saved
 
 
@@ -399,7 +388,9 @@ def fmt_segs(segs: list[Segment]) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description="视频静默/静态片段检测与剪切")
-    parser.add_argument("-i", "--input", required=True, help="输入视频文件路径")
+    parser.add_argument("-i", "--input", help="输入视频文件路径")
+    parser.add_argument("--job-status", help="读取后台任务目录中的状态")
+    parser.add_argument("--_job-dir", help=argparse.SUPPRESS)
     parser.add_argument("--noise-db", type=float, default=-30.0, help="静默检测分贝阈值 (默认 -30dB)")
     parser.add_argument("--min-duration", type=float, default=DEFAULT_MIN_DURATION,
                         help="合并后的最短剪切时长（秒），默认 %(default)s 秒")
@@ -422,14 +413,33 @@ def main():
                              "父进程被杀也不影响编码，适合长视频")
     args = parser.parse_args()
 
+    if args.job_status:
+        try:
+            state = json.loads((Path(args.job_status) / "status.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"无法读取后台状态: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(state, ensure_ascii=False))
+        return 1 if state.get("status") in ("failed", "start_failed") else 0
+    if not args.input:
+        parser.error("必须提供 --input 或 --job-status")
+    if not isfinite(args.min_duration) or args.min_duration <= 0:
+        parser.error("--min-duration 必须大于零")
     video_path = Path(args.input).resolve()
     if not video_path.exists():
         print(f"文件不存在: {video_path}")
-        sys.exit(1)
+        raise RuntimeError(f"文件不存在: {video_path}")
 
     if not find_ffmpeg("ffmpeg"):
         print("错误：未找到 ffmpeg，请先安装: brew install ffmpeg")
-        sys.exit(1)
+        raise RuntimeError("未找到 ffmpeg")
+
+    # Detached worker runs the entire pipeline, not just FFmpeg.
+    if args.detach and not args._job_dir:
+        worker_args = [arg for arg in sys.argv[1:] if arg != "--detach"]
+        result = start_background(worker_args)
+        print(json.dumps(result, ensure_ascii=False))
+        return 1 if result["status"] == "start_failed" else 0
 
     # 硬件检测与编码配置（探测源码率，录屏/低码率源自动避开硬件路径）
     hw = detect_hardware()
@@ -452,12 +462,12 @@ def main():
 
     # 1. 检测静音片段
     print("\n[1/3] 检测音频静默片段...")
-    silent_segs = detect_silent_segments(video_path, args.noise_db, args.min_duration)
+    silent_segs = detect_silent_segments(video_path, args.noise_db, args.min_duration) if args.mode != "static" else []
     print(f"  找到 {len(silent_segs)} 个静音片段")
 
     # 2. 检测画面静止片段
     print("\n[2/3] 检测画面静止片段（批量采样中...）...")
-    static_segs = detect_static_segments(video_path, args.scene_threshold, args.min_duration)
+    static_segs = detect_static_segments(video_path, args.scene_threshold, args.min_duration) if args.mode != "silence" else []
     print(f"  找到 {len(static_segs)} 个静止片段")
 
     # 3. 按最终剪切区间复核时长，避免长区间之间的短交集被剪掉。
@@ -466,67 +476,88 @@ def main():
     total_removed = sum(s.duration() for s in target_segs)
     print(f"  合并后片段数: {len(target_segs)}, 总时长: {total_removed:.1f}s")
 
-    # 4. 输出精剪版
-    output_path = video_path.parent / f"{video_path.stem}{args.output_suffix}.mp4"
-    cut_dir = video_path.parent / f"{video_path.stem}{args.cut_dir_name}"
+    # Refuse paths that could target the source. Choose a new output and stage
+    # all encoding in an owned temporary directory before publishing.
+    if not args.output_suffix or any(c in args.output_suffix for c in ("/", "\\")):
+        raise ValueError("输出后缀不得为空或包含路径分隔符")
+    if not args.cut_dir_name or any(c in args.cut_dir_name for c in ("/", "\\")):
+        raise ValueError("片段目录后缀不得为空或包含路径分隔符")
+    stem = video_path.stem
+    index = 1
+    while True:
+        suffix = "" if index == 1 else f"_{index}"
+        output_path = video_path.parent / f"{stem}{args.output_suffix}{suffix}.mp4"
+        cut_dir = video_path.parent / f"{stem}{args.cut_dir_name}{suffix}"
+        report_path = (cut_dir / "_report.json" if target_segs else
+                       video_path.parent / f"{stem}_no_cuts_report{suffix}.json")
+        if output_path == video_path:
+            raise ValueError("输出路径与输入相同")
+        if not output_path.exists() and not output_path.is_symlink() and not cut_dir.exists() and not cut_dir.is_symlink() and not report_path.exists() and not report_path.is_symlink():
+            break
+        index += 1
 
-    print(f"\n正在生成精剪版...")
-    ok, msg = cut_segments(
-        video_path, target_segs, output_path, encode_args, detach=args.detach,
-    )
+    with tempfile.TemporaryDirectory(prefix=".video-trim-", dir=video_path.parent) as tmp:
+        staged = Path(tmp) / "output.mp4"
+        ok, msg = cut_segments(video_path, target_segs, staged, encode_args)
+        if not ok:
+            raise RuntimeError(f"剪切失败: {msg}")
+        if not staged.is_file() or staged.stat().st_size == 0:
+            raise RuntimeError("编码未生成有效输出文件")
+        staged_clips = Path(tmp) / "clips"
+        if target_segs:
+            saved = save_removed_clips(video_path, target_segs, staged_clips, encode_args)
+            if len(saved) != len(target_segs):
+                raise RuntimeError("复查片段不完整")
+        original_size = video_path.stat().st_size
+        trimmed_size = staged.stat().st_size
+        report = {
+            "original": str(video_path), "trimmed": str(output_path),
+            "removed_segments": [{"start": seg.start, "end": seg.end, "duration": seg.duration()} for seg in target_segs],
+            "removed_summary": fmt_segs(target_segs), "original_size": original_size,
+            "trimmed_size": trimmed_size,
+        }
+        staged_report = Path(tmp) / "report.json"
+        staged_report.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        if target_segs:
+            cut_dir.mkdir()  # exclusive: no overwrite of an existing review directory
+            for clip in saved:
+                os.link(clip, cut_dir / clip.name)
+        os.link(staged, output_path)  # atomic, fails instead of overwriting
+        os.link(staged_report, report_path)
 
-    if not ok:
-        print(f"剪切失败: {msg}")
-        sys.exit(1)
+    print(f"精剪完成: {output_path}")
+    print(f"报告已保存: {report_path}")
+    return {"output": str(output_path), "report": str(report_path),
+            "clips_dir": str(cut_dir) if target_segs else None}
 
-    if args.detach and msg.startswith("PID="):
-        print(f"  已启动后台 ffmpeg: {msg}")
-        print(f"  跟进方式: tail -f /tmp/ffmpeg_{video_path.stem}_*.log")
 
-    original_size = video_path.stat().st_size
-    trimmed_size = output_path.stat().st_size
-
-    # 5. 保存被剪片段
-    if target_segs:
-        print(f"正在保存被剪片段到: {cut_dir}/")
-        saved = save_removed_clips(
-            video_path, target_segs, cut_dir, encode_args,
-        )
-        print(f"  已保存 {len(saved)} 个片段")
-
-    # 6. 报告
-    print(f"\n{'═' * 60}")
-    print(f"  原始文件: {video_path.name}  {human_size(original_size)}")
-    print(f"  精剪版:   {output_path.name}  {human_size(trimmed_size)}")
-    if target_segs:
-        ratio = (1 - trimmed_size / original_size) * 100 if original_size else 0
-        print(f"  节省:     {ratio:.1f}%")
-        print(f"  被剪片段汇总: {fmt_segs(target_segs)}")
-    else:
-        print(f"  被剪片段: 无")
-    print(f"{'═' * 60}")
-
-    # 7. 保存报告
-    if target_segs:
-        cut_dir.mkdir(parents=True, exist_ok=True)
-        report_path = cut_dir / "_report.json"
-    else:
-        report_path = video_path.parent / f"{video_path.stem}_no_cuts_report.json"
-
-    report = {
-        "original": str(video_path),
-        "trimmed": str(output_path),
-        "removed_segments": [
-            {"start": s.start, "end": s.end, "duration": s.duration()}
-            for s in target_segs
-        ],
-        "removed_summary": fmt_segs(target_segs),
-        "original_size": original_size,
-        "trimmed_size": trimmed_size,
-    }
-    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False))
-    print(f"\n报告已保存: {report_path}")
+def execute_worker(job_dir: Path, worker=main) -> int:
+    """Persist final status after the entire pipeline has exited."""
+    log = str(job_dir / "worker.log")
+    _write_job_status(job_dir, {"status": "running", "pid": os.getpid(), "log": log})
+    try:
+        result = worker()
+        code = result if isinstance(result, int) else 0
+        state = {"status": "completed" if code == 0 else "failed", "exit_code": code,
+                 "pid": os.getpid(), "log": log}
+        if isinstance(result, dict):
+            state.update(result)
+    except BaseException as exc:
+        code = 1
+        print(f"处理失败: {exc}", file=sys.stderr)
+        state = {"status": "failed", "exit_code": code, "pid": os.getpid(),
+                 "error": str(exc), "log": log}
+    _write_job_status(job_dir, state)
+    return code
 
 
 if __name__ == "__main__":
-    main()
+    if "--_job-dir" in sys.argv:
+        pos = sys.argv.index("--_job-dir")
+        sys.exit(execute_worker(Path(sys.argv[pos + 1])))
+    try:
+        result = main()
+        sys.exit(result if isinstance(result, int) else 0)
+    except Exception as exc:
+        print(f"处理失败: {exc}", file=sys.stderr)
+        sys.exit(1)

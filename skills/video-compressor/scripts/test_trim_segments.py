@@ -62,27 +62,14 @@ class TrimSegmentsTests(unittest.TestCase):
         for second_start, end, keep in ((6.7, 8.2, True), (6.701, 8.2, False), (6.7, 8.199, False)):
             with self.subTest(second_start=second_start, end=end):
                 silent = [Segment(second_start, 10), Segment(0, 6.2)]
-                expected = [Segment(5.2, end)] if keep else []
+                expected = []  # 不跨有声间隙合并
                 self.assertEqual(expected, select_segments(silent, [Segment(5.2, end)], "both", 3))
 
-    def test_half_second_gap_after_translation(self):
-        self.assertEqual([Segment(80.2, 200.2)], select_segments(
-            [Segment(0, 127.5), Segment(128, 260)], [Segment(80.2, 200.2)], "both"
-        ))
-        for start, merge in ((128.019999, True), (128.02, True), (128.020001, False)):
-            with self.subTest(start=start):
-                expected = [Segment(80.22, 200.22)] if merge else []
-                self.assertEqual(expected, select_segments(
-                    [Segment(0.02, 127.52), Segment(start, 260.02)], [Segment(80.22, 200.22)], "both"
-                ))
-
-    def test_gap_just_over_half_second(self):
-        for start, merge in ((8.001, True), (8.001000000000001, False), (8.001000000000003, False)):
-            with self.subTest(start=start):
-                expected = [Segment(5.2, 8.2)] if merge else []
-                self.assertEqual(expected, select_segments(
-                    [Segment(0, 7.501), Segment(start, 12)], [Segment(5.2, 8.2)], "both", 3
-                ))
+    def test_short_speech_gap_never_merged(self):
+        for mode in ("both", "silence"):
+            silent = [Segment(0, 130), Segment(130.1, 260.1)]
+            result = select_segments(silent, [Segment(0, 270)], mode)
+            self.assertEqual(result, silent)
 
     def test_custom_decimal_gap(self):
         for end, start, merge in ((0.7, 0.8, True), (0.2, 0.30000000000000004, False)):
