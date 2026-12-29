@@ -21,13 +21,13 @@
 | Skill | 在本套件中的作用 | 单独下载 |
 | :--- | :--- | :--- |
 | [project-init](../../skills/project-init/) | 初始化项目上下文和最小协作指令；源码 v1.2.8 待发布 | [已发布 v1.2.6](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/project-init-1.2.6.zip) |
-| [legal-harness-init](../../skills/legal-harness-init/) | 法律 AI 上下文初始化：列明个人、团队和事项规则的来源、维护人和保存位置；源码 v0.5.5 待发布 | [已发布 v0.5.4](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-harness-init-0.5.4.zip) |
+| [legal-harness-init](../../skills/legal-harness-init/) | 法律 AI 上下文初始化：列明个人、团队和事项规则的来源、维护人和保存位置；源码 v0.5.6 待发布 | [已发布 v0.5.4](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-harness-init-0.5.4.zip) |
 | [skill-lint](../../skills/skill-lint/) | 审查 Skill 结构、指令稳定性、安全和发布质量；源码 v2.9.5 待发布 | [已发布 v2.9.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/skill-lint-2.9.3.zip) |
 | [verification-gate](../../skills/verification-gate/) | 运行分层验证并记录可复查证据；源码 v1.3.1 待发布 | [已发布 v1.3.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/verification-gate-1.3.0.zip) |
 | [git-workflow](../../skills/git-workflow/) | 管理分支、Worktree、PR、合并和安全回退；源码 v1.29.0 待发布 | [已发布 v1.27.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-workflow-1.27.3.zip) |
 | [multi-agent-orca](../../skills/multi-agent-orca/) | 编排两个以上边界独立的本地 Worker；源码 v3.1.2 待发布 | [已发布 v3.1.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/multi-agent-orca-3.1.1.zip) |
 | [cross-agent-coordination](../../skills/cross-agent-coordination/) | 协调不同 Agent 平台的归属、路由和交接；源码 v1.0.2 待发布 | [已发布 v1.0.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/cross-agent-coordination-1.0.0.zip) |
-| [agent-email](../../skills/agent-email/) | 为 Agent 提供统一邮件收发和任务分发通道；源码 v0.4.2 待发布 | [已发布 v0.4.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/agent-email-0.4.1.zip) |
+| [agent-email](../../skills/agent-email/) | 为 Agent 提供统一邮件收发和任务分发通道；源码 v0.4.3 待发布 | [已发布 v0.4.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/agent-email-0.4.1.zip) |
 
 旧名历史包：[已发布 v2.30.5](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.09.30/multi-agent-orchestration-2.30.5.zip)。新名称 multi-agent-orca 的已发布版本见上方成员表，旧包不随源码变化。
 
