@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [video-screenshot](skills/video-screenshot/) | v1.2.2（源码） | 对齐截图约束并复核滚动截图的交付依据。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.25（源码） | 校正稳定性配置并区分明确拒绝与缺失产物。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-harness-init](skills/legal-harness-init/) | v0.5.6（源码） | 对齐初始化技能的稳定性配置与版本校验。源码待发布。 |
 | 2026-12-29 | 更新 | [de-ai-polish](skills/de-ai-polish/) | v3.2.9（源码） | 校正稳定性配置并加强图文交付检查。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.5（源码） | 解析 YAML 元数据并按包摘要验证批量续跑回执。源码待发布。 |
 | 2026-12-29 | 更新 | [multica-skill-update](skills/multica-skill-update/) | v0.5.5（源码） | 让指定失败的更新冲突返回非零状态。源码待发布。 |
 | 2026-12-29 | 更新 | [apple-smart-schedule](skills/apple-smart-schedule/) | v0.2.2（源码） | 保留日程时区并拒绝无效时间。源码待发布。 |
-| 2026-12-29 | 更新 | [agent-email](skills/agent-email/) | v0.4.3（源码） | 拒绝发送器不支持的抄送和附件参数。源码待发布。 |
 
 </details>
 
@@ -531,8 +531,8 @@
 <td>工具·视频处理</td>
 <td style="word-break:break-word">从录屏视频中以有界高召回抽取证据截图并过滤切换中间态；可用本地 OCR 多锚点与无文字图像主体生成不保存原文的证据线索包，再为普通或较弱多模态模型提供封闭分类/概括及只做减法的去重审计</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-screenshot-1.2.0.zip">已发布 v1.2.0</a><br>源码 v1.2.1 待发布</td>
+<td style="text-align:center">v1.2.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-screenshot-1.2.0.zip">已发布 v1.2.0</a><br>源码 v1.2.2 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
