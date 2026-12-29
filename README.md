@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [svg-book-illustrator](skills/svg-book-illustrator/) | v1.9.4（源码） | 避免同号同图注的插图互相覆盖。源码待发布。 |
 | 2026-12-29 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.6（源码） | 读取静音检测诊断并核对后台剪切完成状态。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.2（源码） | 按来源变化增量重算并保留原有成功记录。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.3（源码） | 恢复移回材料的身份并复查可读成果与约束。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.6.6（源码） | 跨文本片段修订时保留链接、样式和批注锚点。源码待发布。 |
 | 2026-12-29 | 更新 | [case-dashboard](skills/case-dashboard/) | v0.9.2（源码） | 按生效庭期和当天日期刷新提醒，显式报告台账异常。源码待发布。 |
 | 2026-12-29 | 更新 | [img2pdf](skills/img2pdf/) | v1.3.3（源码） | 隔离同名图片切片并保护输入和已有输出。源码待发布。 |
-| 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.11（源码） | 按证据范围、义务、收付与工作依赖组织图件，切换假设时保留不变事实。源码待发布。 |
 
 </details>
 
@@ -567,8 +567,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">书籍/文章 SVG 配图生成工具，专注于架构图、流程图、层次图等专业技术配图，针对印刷出版场景优化，字号间距按物理尺寸反推</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.9.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-book-illustrator-1.9.2.zip">已发布 v1.9.2</a><br>源码 v1.9.3 待发布</td>
+<td style="text-align:center">v1.9.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-book-illustrator-1.9.2.zip">已发布 v1.9.2</a><br>源码 v1.9.4 待发布</td>
 <td></td>
 </tr>
 <tr>
