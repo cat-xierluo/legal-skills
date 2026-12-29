@@ -7,9 +7,9 @@ import re
 from typing import Any
 
 try:
-    from ..docx.reviewer import ContractReviewer
+    from ..docx.reviewer import ContractReviewer, UnsafeRevisionStructure
 except ImportError:
-    from scripts.docx.reviewer import ContractReviewer
+    from scripts.docx.reviewer import ContractReviewer, UnsafeRevisionStructure
 
 
 DEFAULT_TAG_BY_ACTION = {
@@ -597,12 +597,16 @@ def apply_finding(
         )
         target_text = finding.get("target_text") or finding.get("search")
         if target_text:
-            delete_result = reviewer.delete_text(
-                target_text=str(target_text),
-                tag=tag,
-                comment_text=comment,
-                occurrence=resolve_occurrence(finding),
-            )
+            try:
+                delete_result = reviewer.delete_text(
+                    target_text=str(target_text), tag=tag, comment_text=comment,
+                    occurrence=resolve_occurrence(finding),
+                )
+            except UnsafeRevisionStructure as exc:
+                reviewer.add_comment(exc.paragraph, (comment or build_comment_text(finding)) +
+                                     "\n自动删除未执行，目标结构需人工处理。")
+                result.update(status="failed", action="comment", message=f"已改批注，未执行删除：{exc}")
+                return result
             fallback = delete_result.get("fallback")
             if fallback == "paragraph_rewrite":
                 result["message"] = "已按段落级重写删除文本"
@@ -652,13 +656,16 @@ def apply_finding(
             requested_action=requested_action,
         )
         if target_text:
-            replace_result = reviewer.replace_text(
-                old_text=str(target_text),
-                new_text=str(replacement_text),
-                tag=tag,
-                comment_text=comment,
-                occurrence=occurrence,
-            )
+            try:
+                replace_result = reviewer.replace_text(
+                    old_text=str(target_text), new_text=str(replacement_text), tag=tag,
+                    comment_text=comment, occurrence=occurrence,
+                )
+            except UnsafeRevisionStructure as exc:
+                reviewer.add_comment(exc.paragraph, (comment or build_comment_text(finding)) +
+                                     f"\n自动替换未执行，建议人工处理：{replacement_text}")
+                result.update(status="failed", action="comment", message=f"已改批注，未执行替换：{exc}")
+                return result
             fallback = replace_result.get("fallback") if isinstance(replace_result, dict) else None
             if fallback == "paragraph_rewrite":
                 result["message"] = "已按段落级重写替换文本"
