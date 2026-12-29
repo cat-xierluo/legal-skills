@@ -74,10 +74,10 @@ for suite_dir in "$EXPERT_SUITES_ROOT"/*; do
     stage_suite="$stage_parent/$suite_id"
     mkdir -p "$export_dir" "$stage_suite/skills"
 
-    git archive "$SOURCE_REF" --worktree-attributes -- \
+    git -c tar.umask=0000 archive "$SOURCE_REF" --worktree-attributes -- \
         "$suite_dir/README.md" \
         "$suite_dir/CHANGELOG.md" \
-        | tar -x -C "$export_dir"
+        | (umask 022; tar -x -C "$export_dir")
     for outer_file in README.md CHANGELOG.md; do
         mv "$export_dir/$suite_dir/$outer_file" "$stage_suite/$outer_file"
     done
@@ -91,8 +91,8 @@ for suite_dir in "$EXPERT_SUITES_ROOT"/*; do
         skill_id="$(basename "$member_link")"
         member_export="$BATCH_DIR/member-$suite_id-$skill_id"
         mkdir -p "$member_export"
-        git archive "$SOURCE_REF" --worktree-attributes -- "skills/$skill_id" \
-            | tar -x -C "$member_export"
+        git -c tar.umask=0000 archive "$SOURCE_REF" --worktree-attributes -- "skills/$skill_id" \
+            | (umask 022; tar -x -C "$member_export")
         [ -d "$member_export/skills/$skill_id" ] || {
             echo "ERROR: $SOURCE_REF 不含 skills/$skill_id" >&2
             exit 1
@@ -126,7 +126,7 @@ for suite_dir in "$EXPERT_SUITES_ROOT"/*; do
     fi
 
     tmp_zip="$BATCH_DIR/final/$zip_name"
-    (cd "$stage_parent" && zip -rq "$tmp_zip" "$suite_id")
+    python3 skills/release-workflow/scripts/reproducible_zip.py "$stage_suite" "$tmp_zip"
     unzip -tq "$tmp_zip" >/dev/null
 
     skill_dirs="$(find "$stage_suite/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"

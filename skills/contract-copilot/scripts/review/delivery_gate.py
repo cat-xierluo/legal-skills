@@ -20,12 +20,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 from typing import Any
 
 try:
     from .plan_loader import ACTION_ALIAS
+    from .review_runtime import infer_client_name, normalize_party_role
 except ImportError:  # 作为独立模块加载时
     from plan_loader import ACTION_ALIAS
+    from review_runtime import infer_client_name, normalize_party_role
 
 GATE_VERSION = 1
 
@@ -111,11 +114,22 @@ CORRECTION_MARKS = {
     CORRECTION_NONE: "（未在 Word 里更正，仅列示）",
     CORRECTION_UNVERIFIED: "（执行日志无法核验更正结果，请检查 Word 和执行日志）",
 }
-# 签署结论里出现这些词，说明结论是附条件的或是否定的；其余带“可签 / 建议签”的算无条件的肯定结论
-CONDITIONAL_WORDS = ("有条件", "不建议", "不予", "待定")
-POSITIVE_WORDS = ("可签", "建议签")
-# “不可签”“暂不宜签”这类否定结论里含有“可签”，不能当成无条件的肯定
-NEGATIVE_WORDS = ("不可签", "不宜签", "不能签", "不予签", "不签")
+SIGNING_LABELS = {
+    "可签": "可签",
+    "有条件可签": "有条件可签",
+    "不建议签": "不建议签",
+    "结论待定": "结论待定——信息补齐前不作签署判断",
+}
+SIGNING_ALIASES = {
+    **{value: key for key, value in SIGNING_LABELS.items()},
+    "建议签": "可签",
+    "不可签": "不建议签",
+    "暂不可签": "不建议签",
+    "不宜签": "不建议签",
+    "暂不宜签署": "不建议签",
+    "不能签": "不建议签",
+    "暂缓签署，待定": "结论待定",
+}
 REFERENCE_NOTE = "【备查建议，供参考】"
 # 脚本内部用的标记。计划里出现同名字段一律忽略，免得写计划的人无意中改变了交付方式。
 INTERNAL_KEYS = ("reference_note", "commented", "downgraded")
@@ -152,6 +166,14 @@ def plan_fingerprint(plan: dict[str, Any]) -> str:
     """仅对原始 JSON 计划计算摘要，避免把另一份计划的执行日志当作本次执行证据。"""
     payload = json.dumps(plan, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def revised_docx_fingerprint(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def text_of(value: Any) -> str:
@@ -201,6 +223,36 @@ def resolve_intensity(*candidates: Any) -> str:
             return value.strip()
         raise ValueError(f"审查口径必须是 {' / '.join(INTENSITIES)}；收到 {value!r}。请改正 meta.review_intensity 或 --review-intensity")
     return DEFAULT_NONINTERACTIVE_INTENSITY
+
+
+def explicit_intensity(meta: dict[str, Any], override: Any = None) -> str | None:
+    planned = meta.get("review_intensity")
+    for value in (planned, override):
+        if value is not None and (not isinstance(value, str) or value.strip() not in INTENSITIES):
+            raise ValueError(f"审查口径必须是 {' / '.join(INTENSITIES)}；收到 {value!r}。请改正 meta.review_intensity 或 --review-intensity")
+    return resolve_intensity(override, planned) if override is not None or planned is not None else None
+
+
+def review_identity(
+    plan: dict[str, Any], *, party_role: Any = None, client_name: Any = None
+) -> dict[str, str]:
+    meta = plan.get("meta") if isinstance(plan.get("meta"), dict) else {}
+    summary = plan.get("summary") if isinstance(plan.get("summary"), dict) else {}
+    preassessment = meta.get("preassessment")
+    planned_role = preassessment.get("party_role") if isinstance(preassessment, dict) else None
+    role = normalize_party_role(planned_role)
+    if not role:
+        raise ValueError("meta.preassessment.party_role 必须明确为甲方 / 乙方 / 中立 / 其他")
+    for field, value in (("meta.party_role", meta.get("party_role")), ("meta.role", meta.get("role")),
+                         ("执行立场", party_role)):
+        if value is not None and normalize_party_role(value) != role:
+            raise ValueError(f"{field}（{value!r}）与预判审查立场（{role}）不一致；更换立场须重写审查计划")
+
+    planned_client = pick_text(meta, "client_name") or text_of(infer_client_name(summary, meta, role))
+    supplied_client = text_of(client_name)
+    if supplied_client and planned_client and supplied_client != planned_client:
+        raise ValueError("执行客户名称与审查计划的委托方不一致；更换委托方须重写审查计划")
+    return {"party_role": role, "client_name": planned_client or supplied_client}
 
 
 def resolve_reference_mode(*candidates: Any) -> str:
@@ -362,11 +414,10 @@ def _check_edit_payload(finding: dict[str, Any], label: str, action: str) -> Non
         raise ValueError(f"{label} 要在 Word 里更正，必须用 target_text（逐字连续的原文片段）或 selector 指明位置")
 
 
-def _check_summary(plan: dict[str, Any], body_items: list[dict[str, Any]], materials: list[dict[str, Any]]) -> None:
+def _check_summary(plan: dict[str, Any], body_items: list[dict[str, Any]], materials: list[dict[str, Any]]) -> tuple[str, list[str]]:
     """综合意见里的总体风险等级和签署结论，不能和正文条目、待补材料明摆着矛盾。"""
     summary = plan.get("summary") if isinstance(plan.get("summary"), dict) else {}
     overall = str(summary.get("overall_risk") or summary.get("risk_level") or "").strip()
-    conclusion = str(summary.get("core_conclusion") or summary.get("conclusion") or "").strip()
     levels = {item["risk_level"] for item in body_items}
     if "P0" in levels and "低" in overall:
         raise ValueError(
@@ -378,20 +429,35 @@ def _check_summary(plan: dict[str, Any], body_items: list[dict[str, Any]], mater
             "summary.overall_risk 写的是高风险，但正文里没有 P0 或 P1 条目。请核对后统一："
             "确有重大风险的，检查是否被归进了备查或材料缺口；没有的，把总体风险等级改成与正文一致"
         )
-    conditional = any(word in conclusion for word in CONDITIONAL_WORDS)
-    negative = any(word in conclusion for word in NEGATIVE_WORDS)
-    positive = any(word in conclusion for word in POSITIVE_WORDS) and not negative
-    if "P0" in levels and positive and not conditional:
+    codes = set()
+    for field in ("core_conclusion", "conclusion"):
+        if field not in summary:
+            continue
+        value = text_of(summary[field])
+        code = SIGNING_ALIASES.get(value, value)
+        if code not in SIGNING_LABELS:
+            raise ValueError(f"签署结论 summary.{field} 必须单独填写：{' / '.join(SIGNING_LABELS)}；解释和条件不得写进该字段")
+        codes.add(code)
+    if len(codes) != 1:
+        raise ValueError("签署结论必须在 summary.core_conclusion 中明确填写，不得缺失或与 summary.conclusion 矛盾")
+    conclusion = codes.pop()
+    if "P0" in levels and conclusion == "可签":
         raise ValueError(
-            f"summary.core_conclusion 写的是“{conclusion}”，但正文里有 P0 条目。"
+            "summary.core_conclusion 写的是“可签”，但正文里有 P0 条目。"
             "签署结论应与正文一致，例如改为“有条件可签”并列明先决事项"
         )
-    if materials and positive and not conditional:
+    if materials and conclusion == "可签":
         raise ValueError(
-            f"summary.core_conclusion 写的是“{conclusion}”，但本轮有 {len(materials)} 项待补材料。"
+            f"summary.core_conclusion 写的是“可签”，但本轮有 {len(materials)} 项待补材料。"
             "材料不影响实质判断的，写“有条件可签”并把补齐材料列为签署前要先办的事项；"
             "关键材料缺失、无法实质判断的，按 SKILL.md 第 4.3 节写“结论待定——信息补齐前不作签署判断”，并列明缺口和补齐路径"
         )
+    preconditions = summary.get("signing_preconditions", [])
+    if not isinstance(preconditions, list) or any(not meaningful(item) for item in preconditions):
+        raise ValueError("summary.signing_preconditions 必须为逐条写明具体事项的文字数组")
+    if conclusion == "有条件可签" and not preconditions:
+        raise ValueError("签署结论为“有条件可签”时必须填写 summary.signing_preconditions（签署前须完成的事项）")
+    return SIGNING_LABELS[conclusion], [item.strip() for item in preconditions]
 
 
 def sort_for_delivery(
@@ -408,6 +474,7 @@ def sort_for_delivery(
         raise ValueError("findings 必须是数组")
     meta = plan.get("meta") if isinstance(plan.get("meta"), dict) else {}
     pre = _preassessment(meta)
+    identity = review_identity(plan)
     expected = expected_range(pre)
 
     groups: dict[str, list[dict[str, Any]]] = {name: [] for name in GROUPS}
@@ -501,6 +568,7 @@ def sort_for_delivery(
         groups[where].append(current)
 
     delivery = {
+        "identity": identity,
         "intensity": intensity,
         "reference_mode": reference_mode,
         "contract_category": pre["contract_category"],
@@ -537,7 +605,7 @@ def sort_for_delivery(
                 "（P0 必查项、签署前必检清单、对方改动处逐条），再把复核情况和结论写进 "
                 f'meta.miss_recheck（{{"done": true, "note": "复核了什么、结论是什么，不少于 {MIN_RECHECK_NOTE} 个字"}}）后重新生成交付物'
             )
-    _check_summary(plan, groups[BODY], materials)
+    delivery["conclusion"], delivery["signing_preconditions"] = _check_summary(plan, groups[BODY], materials)
     delivery["signals"] = signals
     delivery["formal"] = merged_formal(delivery)
     return delivery

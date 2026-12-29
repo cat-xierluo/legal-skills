@@ -101,7 +101,7 @@ python scripts/review/apply_review_plan.py \
 - 默认交付模式下，用户目录只保留审核修订版 DOCX 与 Word 报告；Markdown 报告、执行日志和审查计划副本默认进入 `archive/`。
 - 命中质量、失败项和其他执行统计默认只保留在 `*_执行日志.json`，不写入对外报告。
 - 默认自动分流策略为更克制的 `revise-first`：即便存在明确改文载荷，也会先判断该问题是否值得直接落文；纯优化型、程序型和说明型条款可自动退出 Word 页面，仅保留在意见书。
-- 修订执行层已支持“多段最小差异修订 + 审查密度收敛”：同一 run 内优先做局部短语替换/删除；跨 run 时优先做段落内片段修订；若同一条款内存在多处变化，会尽量拆成多组局部 `w:del / w:ins`，但当某个条款会炸出过多单字级/标点级碎修订时，执行器会自动把相邻微小差异并成更少的核心修订块，只有命不中或已有跟踪修改干扰时才退到更粗颗粒 fallback。
+- 修订执行层已支持“多段最小差异修订 + 审查密度收敛”：同一 run 内优先做局部短语替换/删除；跨 run 时优先做段落内片段修订；若同一条款内存在多处变化，会尽量拆成多组局部 `w:del / w:ins`，但当某个条款会炸出过多单字级/标点级碎修订时，执行器会自动把相邻微小差异并成更少的核心修订块，命中复杂结构时转批注并标明未修订，已有跟踪修改或定位不唯一时停止该项，不整段重写。
 - 若留空/占位项被上游计划误写成 `replace`，执行器会自动降为 `comment`，避免把负责人、联系方式、附件等待填信息直接代填进正文。
 - 若本地不存在审查人配置、缺少姓名/机构，或当前环境尚未确认过该身份配置，脚本会先读取 `config/reviewer_profile.example.json`，再在交互模式下询问或确认审查人姓名、律所/公司名称和可选部门，并保存到 `config/reviewer_profile.json`；若是非交互环境，则要求显式传入 `--author` 与 `--organization`。
 - 该配置只保存在当前本地 skill 的 `config/` 目录，不会自动上传；后续可直接通过自然语言让助手帮你修改。
@@ -266,6 +266,9 @@ python scripts/review/enrich_review_plan.py \
 
 启用分拣时，顶层必须且只能提供 `findings` 或 `risks` 之一，数组可为空。脚本会拒绝自相矛盾的计划，并说明怎么改：`kind` 与 `issue_class` 对不上（必须处理、实质不利的条目标成了机制建议、谈判诉求或材料缺口）；`mechanism_suggestion`、`negotiation_ask`、`commercial` 定了 P0 / P1；`material_gap` 定了 P0 / P1；摘要里的总体风险等级、签署结论与正文条目明摆着矛盾；有待补材料时签署结论却写成无条件的“可签”。被拒绝时不产生任何交付物，退出码为 2。
 
+- `meta.preassessment.party_role` 写“甲方 / 乙方 / 中立 / 其他”，与 `meta.party_role`、`--party-role` 一致；已在计划写明或可由合同主体确定的委托方不得在执行阶段用 `--client-name` 改写。需要换边或换委托方时先重做对应审查计划。显式口径必须是“克制 / 常规 / 强势”，无效值不回退为缺省口径。
+- `summary.core_conclusion` 只选“可签 / 有条件可签 / 不建议签 / 结论待定”。“有条件可签”须另填 `summary.signing_preconditions` 文字数组。启用分拣时正文中的结论与综合意见均从校验过的结论生成，不用自由文字覆盖。
+
 去向只看 `kind` 和审查口径，不看等级：
 
 | kind | 克制 | 常规 | 强势 |
@@ -315,14 +318,15 @@ reviewer.save()
 ## 独立报告渲染
 
 ```bash
-python scripts/report/reporting.py \
+python -m scripts.report.reporting \
   --plan /path/to/review-plan.json \
   --execution /path/to/执行日志.json \
+  --revised-docx /path/to/审核修订版.docx \
   --output /path/to/审查报告.md \
   --output-docx /path/to/审查报告.docx
 ```
 
-不带 `--execution` 时，启用交付分拣的计划里“计划在原文批注”的备查条目和“计划在 Word 里直接更正”的形式问题都标为“尚未执行”，不会写成已批注、已更正；带上执行日志时，先核对日志的 `delivery.plan_fingerprint`（原始 JSON 计划的 SHA-256 摘要）；匹配后只依据唯一、自洽的逐条执行记录标注最终结果。日志缺失、旧版日志无摘要、摘要不匹配或记录矛盾时，标为无法核验，不推定成功。启用交付分拣的计划在这里接受与批量执行相同的校验（同样先核对原始审查项数组），不通过时不出报告、退出码为 2。备查清单只想列示时加 `--reference-mode list`。
+在技能目录运行上述命令。不带 `--execution` 时，计划中的批注或更正标为“尚未执行”。带执行日志时，必须同时提供本轮生成的 `--revised-docx`（也可以用归档的副本），同时核对原始计划摘要 `delivery.plan_fingerprint` 和修订稿摘要 `delivery.revised_docx_sha256`。两者都匹配才采用日志中的审查口径、交付方式及唯一、自洽的逐条执行记录。缺修订稿、旧版日志缺摘要、摘要不符或记录矛盾时，不确认执行成功；不自动读取日志里记录的文件路径。启用分拣时两个入口用同一套计划校验，不通过时退出码为 2。备查清单只想列示时加 `--reference-mode list`。
 
 ## 回归测试
 

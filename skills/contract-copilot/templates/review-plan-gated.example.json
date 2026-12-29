@@ -28,7 +28,11 @@
       "party_b": "乙公司"
     },
     "overall_risk": "中风险",
-    "core_conclusion": "有条件可签"
+    "core_conclusion": "有条件可签",
+    "signing_preconditions": [
+      "核对设备清单、明细合计与大写金额并统一合同总价",
+      "约定未交付时的解除及限期退款机制"
+    ]
   },
   "findings": [
     {

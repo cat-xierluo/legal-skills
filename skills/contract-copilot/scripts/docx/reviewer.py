@@ -53,6 +53,14 @@ MERGEABLE_EQUAL_SEGMENT_PATTERN = re.compile(
 )
 
 
+class UnsafeRevisionStructure(ValueError):
+    """A unique target exists, but its structure requires a comment instead."""
+
+    def __init__(self, paragraph, reason):
+        super().__init__(reason)
+        self.paragraph = paragraph
+
+
 class ContractReviewer:
     """合同审查操作封装类
 
@@ -596,31 +604,46 @@ class ContractReviewer:
         }
 
     def _locate_text_occurrences_in_paragraphs(self, text):
+        if not isinstance(text, str) or not text:
+            raise ValueError("target text must not be empty")
         matches = []
         for paragraph in self.get_paragraphs():
-            paragraph_text = self._get_document_text(paragraph)
+            # Only Word text is searchable. Preserve whitespace inside w:t.
+            paragraph_text = "".join(
+                "".join(child.data for child in node.childNodes
+                        if child.nodeType in (child.TEXT_NODE, child.CDATA_SECTION_NODE))
+                for node in paragraph.getElementsByTagName("w:t")
+            )
             start = 0
             while True:
                 index = paragraph_text.find(text, start)
                 if index < 0:
                     break
-                matches.append(
-                    {
-                        "paragraph": paragraph,
-                        "paragraph_text": paragraph_text,
-                        "start": index,
-                    }
-                )
-                start = index + len(text)
+                matches.append({"paragraph": paragraph, "paragraph_text": paragraph_text, "start": index})
+                start = index + 1
         return matches
 
-    def replace_text_via_paragraph_rewrite(
-        self,
-        old_text,
-        new_text,
-        occurrence=None,
-        comment_text=None,
-    ):
+    def _clone_text_run_xml(self, run, text, *, deleted=False):
+        if not text:
+            return ""
+        clone = run.cloneNode(True)
+        old_node = next(child for child in clone.childNodes
+                        if getattr(child, "tagName", None) == "w:t")
+        new_node = clone.ownerDocument.createElement("w:delText" if deleted else "w:t")
+        for index in range(old_node.attributes.length):
+            attr = old_node.attributes.item(index)
+            new_node.setAttribute(attr.name, attr.value)
+        if text[:1].isspace() or text[-1:].isspace():
+            new_node.setAttribute("xml:space", "preserve")
+        new_node.appendChild(clone.ownerDocument.createTextNode(text))
+        clone.replaceChild(new_node, old_node)
+        return clone.toxml()
+
+    def replace_text_via_paragraph_rewrite(self, old_text, new_text, occurrence=None, comment_text=None):
+        # Whole-paragraph rewriting loses unrelated Word structures.
+        return self.replace_text_via_paragraph(old_text, new_text, occurrence, comment_text)
+
+    def replace_text_via_paragraph(self, old_text, new_text, occurrence=None, comment_text=None):
         # 下面几处都是定位阶段的失败：抛出时文档还没有被改动
         matches = self._locate_text_occurrences_in_paragraphs(old_text)
         if not matches:
@@ -643,86 +666,84 @@ class ContractReviewer:
 
         match = matches[index - 1]
         paragraph = match["paragraph"]
-        paragraph_text = match["paragraph_text"]
-        start = match["start"]
-        updated_text = (
-            paragraph_text[:start]
-            + new_text
-            + paragraph_text[start + len(old_text) :]
-        )
-        replacement_xml = self._build_paragraph_xml(paragraph, updated_text)
-        deleted = self.suggest_deletion(paragraph)
-        inserted = self.suggest_insertion(deleted, replacement_xml)
-
-        if comment_text and inserted:
-            self.add_comment(inserted[0], comment_text)
-
-        return {
-            "deleted": deleted,
-            "inserted": inserted,
-            "fallback": "paragraph_rewrite",
-        }
-
-    def replace_text_via_paragraph(
-        self,
-        old_text,
-        new_text,
-        occurrence=None,
-        comment_text=None,
-    ):
-        # 下面几处都是定位阶段的失败：抛出时文档还没有被改动
-        matches = self._locate_text_occurrences_in_paragraphs(old_text)
-        if not matches:
-            raise NodeLookupError(
-                f"Node not found: <w:p> containing '{old_text}'. "
-                "Text may be split across elements or use different wording."
-            )
-        if occurrence is None and len(matches) > 1:
-            raise NodeLookupError(
-                "Multiple paragraph matches found for spanning text. "
-                "Add occurrence or selector to narrow the search."
-            )
-
-        index = 1 if occurrence is None else int(occurrence)
-        if index < 1 or index > len(matches):
-            raise NodeLookupError(
-                f"Occurrence {index} out of range for spanning text. "
-                f"Only {len(matches)} match(es) found."
-            )
-
-        match = matches[index - 1]
-        paragraph = match["paragraph"]
-        if self._has_tracked_changes(paragraph):
-            return self.replace_text_via_paragraph_rewrite(
-                old_text=old_text,
-                new_text=new_text,
-                occurrence=occurrence,
-                comment_text=comment_text,
-            )
-
-        paragraph_text = match["paragraph_text"]
-        start = match["start"]
-        revision_segments = self._build_revision_segments(old_text, new_text)
-        template_run = self._get_first_text_run(paragraph)
-        replacement_xml = self._build_fragment_paragraph_xml(
-            paragraph,
-            segments=self._surround_revision_segments(
-                revision_segments,
-                before_text=paragraph_text[:start],
-                after_text=paragraph_text[start + len(old_text) :],
-            ),
-            template_run=template_run,
-        )
-        nodes = self.doc["word/document.xml"].replace_node(paragraph, replacement_xml)
+        current = paragraph
+        while current is not None:
+            if getattr(current, "tagName", None) in {"w:ins", "w:del", "w:moveFrom", "w:moveTo"}:
+                raise ValueError("existing tracked changes prevent safe revision")
+            current = getattr(current, "parentNode", None)
+        if (self._has_tracked_changes(paragraph) or
+                paragraph.getElementsByTagName("w:moveFrom") or paragraph.getElementsByTagName("w:moveTo")):
+            raise ValueError("existing tracked changes prevent safe revision")
+        start, end = match["start"], match["start"] + len(old_text)
+        position = 0
+        affected = []
+        for text_node in paragraph.getElementsByTagName("w:t"):
+            value = "".join(child.data for child in text_node.childNodes
+                            if child.nodeType in (child.TEXT_NODE, child.CDATA_SECTION_NODE))
+            left, right = position, position + len(value)
+            position = right
+            if left >= end or right <= start:
+                continue
+            run = text_node.parentNode
+            if getattr(run, "tagName", None) != "w:r" or run.parentNode is not paragraph:
+                raise UnsafeRevisionStructure(paragraph, "目标涉及链接或嵌套结构，需批注处理")
+            elements = [child for child in run.childNodes if child.nodeType == child.ELEMENT_NODE]
+            if (sum(child.tagName == "w:t" for child in elements) != 1 or
+                    any(child.tagName not in {"w:rPr", "w:t"} for child in elements)):
+                raise UnsafeRevisionStructure(paragraph, "目标文本片段含复杂内容，需批注处理")
+            affected.append((run, value, max(start-left, 0), min(end-left, len(value))))
+        if not affected:
+            raise ValueError("target text cannot be mapped to Word runs")
+        children = [child for child in paragraph.childNodes if child.nodeType == child.ELEMENT_NODE]
+        first, last = children.index(affected[0][0]), children.index(affected[-1][0])
+        if any(child not in [item[0] for item in affected] for child in children[first:last + 1]):
+            raise UnsafeRevisionStructure(paragraph, "目标跨越书签、批注或其他结构，需批注处理")
+        if old_text == new_text:
+            raise ValueError("replacement is identical to target text")
+        # Distribute minimal differences across original styled runs.
+        pieces = [[] for _ in affected]
+        lengths = [right - left for _, _, left, right in affected]
+        run_index = 0
+        offset = 0
+        for kind, text in self._build_revision_segments(old_text, new_text):
+            if kind == "insert":
+                owner = min(run_index, len(affected) - 1)
+                if run_index < len(affected) and offset == 0 and owner > 0:
+                    owner -= 1
+                pieces[owner].append((kind, text))
+                continue
+            remaining = text
+            while remaining:
+                while run_index < len(lengths) and offset == lengths[run_index]:
+                    run_index += 1
+                    offset = 0
+                if run_index >= len(lengths):
+                    raise ValueError("revision segments do not match target runs")
+                take = min(len(remaining), lengths[run_index] - offset)
+                pieces[run_index].append((kind, remaining[:take]))
+                remaining = remaining[take:]
+                offset += take
+        fragments = []
+        for (run, value, left, right), run_pieces in zip(affected, pieces):
+            if all(kind == "equal" for kind, _ in run_pieces):
+                continue
+            xml = self._clone_text_run_xml(run, value[:left])
+            for kind, text in run_pieces:
+                if kind == "equal":
+                    xml += self._clone_text_run_xml(run, text)
+                elif kind == "delete":
+                    xml += "<w:del>" + self._clone_text_run_xml(run, text, deleted=True) + "</w:del>"
+                elif kind == "insert":
+                    xml += "<w:ins>" + self._clone_text_run_xml(run, text) + "</w:ins>"
+            xml += self._clone_text_run_xml(run, value[right:])
+            fragments.append((run, xml))
+        nodes = []
+        for run, xml in fragments:
+            nodes.extend(self.doc["word/document.xml"].replace_node(run, xml))
         anchor = self._find_first_change_node(nodes)
         if comment_text and anchor is not None:
             self.add_comment(anchor, comment_text)
-
-        return {
-            "deleted": anchor,
-            "inserted": nodes,
-            "fallback": "paragraph_fragment",
-        }
+        return {"deleted": anchor, "inserted": nodes, "fallback": "paragraph_fragment"}
 
     def replace_text(
         self,
@@ -744,78 +765,14 @@ class ContractReviewer:
         Returns:
             dict: {"deleted": 删除节点, "inserted": 插入节点列表}
         """
-        try:
-            target = self.find_text(old_text, tag=tag, occurrence=occurrence)
-            if tag == "w:r":
-                return self._replace_within_run(
-                    target,
-                    old_text=old_text,
-                    new_text=new_text,
-                    comment_text=comment_text,
-                )
-            if tag == "w:p":
-                return self.replace_text_via_paragraph(
-                    old_text=old_text,
-                    new_text=new_text,
-                    occurrence=occurrence,
-                    comment_text=comment_text,
-                )
-        except ValueError as exc:
-            if tag == "w:r":
-                return self.replace_text_via_paragraph(
-                    old_text=old_text,
-                    new_text=new_text,
-                    occurrence=occurrence,
-                    comment_text=comment_text,
-                )
-            raise exc
-        deleted = self.suggest_deletion(target)
-
-        anchor = deleted
-        if (
-            tag == "w:r"
-            and getattr(deleted, "parentNode", None) is not None
-            and getattr(deleted.parentNode, "tagName", "") == "w:del"
-        ):
-            anchor = deleted.parentNode
-
-        inserted = self.insert_text_after(anchor, new_text, as_paragraph=(tag == "w:p"))
-
-        if comment_text and inserted:
-            self.add_comment(inserted[0], comment_text)
-
-        return {"deleted": deleted, "inserted": inserted}
+        if tag in {"w:r", "w:p"}:
+            return self.replace_text_via_paragraph(old_text, new_text, occurrence, comment_text)
+        raise ValueError("text replacement supports only Word runs or paragraphs")
 
     def delete_text(self, target_text, tag="w:r", comment_text=None, occurrence=None):
-        try:
-            node = self.find_text(target_text, tag=tag, occurrence=occurrence)
-            if tag == "w:r":
-                return self._replace_within_run(
-                    node,
-                    old_text=target_text,
-                    new_text="",
-                    comment_text=comment_text,
-                )
-            if tag == "w:p":
-                return self.replace_text_via_paragraph(
-                    old_text=target_text,
-                    new_text="",
-                    occurrence=occurrence,
-                    comment_text=comment_text,
-                )
-            deleted = self.suggest_deletion(node)
-            if comment_text:
-                self.add_comment(node, comment_text)
-            return {"deleted": deleted, "fallback": None}
-        except ValueError as exc:
-            if tag == "w:r":
-                return self.replace_text_via_paragraph(
-                    old_text=target_text,
-                    new_text="",
-                    occurrence=occurrence,
-                    comment_text=comment_text,
-                )
-            raise exc
+        if tag in {"w:r", "w:p"}:
+            return self.replace_text_via_paragraph(target_text, "", occurrence, comment_text)
+        raise ValueError("text deletion supports only Word runs or paragraphs")
 
     def replace_node(self, node, new_text, tag="w:r", comment_text=None):
         """

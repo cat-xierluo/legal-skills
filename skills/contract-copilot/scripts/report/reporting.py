@@ -23,12 +23,15 @@ try:
         REFERENCE_LIST,
         apply_recorded_results,
         delivered_plan,
+        explicit_intensity,
         gate_enabled,
         gated_findings,
         plan_fingerprint,
         report_items,
         resolve_intensity,
         resolve_reference_mode,
+        review_identity,
+        revised_docx_fingerprint,
         sort_for_delivery,
     )
 except ImportError:
@@ -44,12 +47,15 @@ except ImportError:
         REFERENCE_LIST,
         apply_recorded_results,
         delivered_plan,
+        explicit_intensity,
         gate_enabled,
         gated_findings,
         plan_fingerprint,
         report_items,
         resolve_intensity,
         resolve_reference_mode,
+        review_identity,
+        revised_docx_fingerprint,
         sort_for_delivery,
     )
 
@@ -499,6 +505,7 @@ def resolve_delivery(
     execution: dict[str, Any] | None = None,
     *,
     reference_mode: str | None = None,
+    revised_docx: Path | None = None,
 ) -> dict[str, Any] | None:
     """计划启用交付分拣时把审查项分好堆；渲染和完整性校验都用这一份。没启用时返回 None。
 
@@ -507,24 +514,34 @@ def resolve_delivery(
     """
     if not gate_enabled(plan):
         return None
-    meta = _merge_report_meta(_plan_meta(plan), execution)
+    meta = _plan_meta(plan)
+    planned_intensity = explicit_intensity(meta)
     recorded = execution.get("delivery") if isinstance(execution, dict) else None
     recorded = recorded if isinstance(recorded, dict) else {}
-    # 带着执行日志重新生成时，口径和备查清单的交付方式以日志里记下的实际值为准：Word 文件是按它们做的
-    logged = bool(recorded) and recorded.get("plan_fingerprint") == plan_fingerprint(plan)
-    if execution is not None and not logged:
-        meta = _plan_meta(plan)
+    fingerprint = plan_fingerprint(plan)
+    logged = False
+    if revised_docx is not None and recorded.get("plan_fingerprint") == fingerprint and recorded.get("revised_docx_sha256"):
+        try:
+            logged = recorded["revised_docx_sha256"] == revised_docx_fingerprint(revised_docx)
+        except OSError:
+            pass
     delivery = sort_for_delivery(
         plan,
         gated_findings(plan),
-        intensity=resolve_intensity(recorded.get("intensity") if logged else None, meta.get("review_intensity")),
+        intensity=resolve_intensity(recorded.get("intensity") if logged else None, planned_intensity),
         reference_mode=resolve_reference_mode(
             recorded.get("reference_mode") if logged else None,
             reference_mode,
-            _plan_meta(plan).get("reference_mode"),
+            meta.get("reference_mode"),
         ),
     )
-    delivery["plan_fingerprint"] = plan_fingerprint(plan)
+    delivery["plan_fingerprint"] = fingerprint
+    delivery["execution_verified"] = logged
+    context = execution.get("review_context") if logged and isinstance(execution, dict) else None
+    if isinstance(context, dict):
+        delivery["identity"] = review_identity(
+            plan, party_role=context.get("party_role"), client_name=context.get("client_name"),
+        )
     if execution is not None:
         records = recorded.get("items")
         apply_recorded_results(delivery, records if logged and isinstance(records, list) else [])
@@ -598,20 +615,16 @@ def render_review_report(
     *,
     delivery: dict[str, Any] | object = _UNSET,
     reference_mode: str | None = None,
+    revised_docx: Path | None = None,
 ) -> str:
     plan_meta = _plan_meta(plan)
-    meta = _merge_report_meta(plan_meta, execution)
     summary = plan.get("summary") if isinstance(plan.get("summary"), dict) else {}
     if delivery is _UNSET:
-        delivery = resolve_delivery(plan, execution, reference_mode=reference_mode)
+        delivery = resolve_delivery(plan, execution, reference_mode=reference_mode, revised_docx=revised_docx)
     gated = delivery is not None
-    if gated and execution is not None:
-        recorded = execution.get("delivery") if isinstance(execution, dict) else None
-        # 批量执行传入自己的分拣结果；独立报告只使用与原始计划绑定的日志元数据。
-        expected = delivery.get("plan_fingerprint") or plan_fingerprint(plan)
-        if not isinstance(recorded, dict) or recorded.get("plan_fingerprint") != expected:
-            meta = plan_meta
+    meta = _merge_report_meta(plan_meta, execution if not gated or delivery.get("execution_verified") else None)
     if gated:
+        meta.update(delivery["identity"])
         findings = report_items(delivery)     # 意见书正文只放进了正文的条目
     else:
         findings = collect_findings(plan)
@@ -651,9 +664,9 @@ def render_review_report(
     rights_obligations = _resolve_rights_obligations(summary, meta)
     key_milestones = _resolve_key_milestones(summary, meta)
     overall = _safe_line(summary.get("overall_risk") or summary.get("risk_level"))
-    conclusion = _safe_line(summary.get("core_conclusion") or summary.get("conclusion"))
+    conclusion = delivery["conclusion"] if gated else _safe_line(summary.get("core_conclusion") or summary.get("conclusion"))
     overall_opinion = _resolve_overall_opinion(
-        summary=summary,
+        summary={} if gated else summary,
         findings=findings,
         overall=overall,
         conclusion=conclusion,
@@ -729,6 +742,9 @@ def render_review_report(
         ]
     )
 
+    if gated and delivery["signing_preconditions"]:
+        lines.append("- 签署前先决事项：")
+        lines.extend(f"  - {item}" for item in delivery["signing_preconditions"])
     if key_recommendations:
         lines.append("- 重点处理事项：")
         for recommendation in key_recommendations:
@@ -824,8 +840,9 @@ def main() -> None:
     parser.add_argument("--output-docx", help="可选，输出 Word 报告路径")
     parser.add_argument(
         "--execution",
-        help="可选，执行日志 JSON 文件路径（补充本地审查人配置；启用交付分拣时按日志里记下的实际去向标注备查条目）",
+        help="可选，执行日志 JSON 文件路径；启用分拣时须搭配 --revised-docx 核验执行结果",
     )
+    parser.add_argument("--revised-docx", type=Path, help="执行日志对应的修订稿 DOCX，用于核对文件摘要")
     parser.add_argument(
         "--reference-mode",
         choices=["comment", "list"],
@@ -845,7 +862,7 @@ def main() -> None:
     plan = load_json(args.plan)
     execution = load_json(args.execution) if args.execution else None
     try:
-        delivery = resolve_delivery(plan, execution, reference_mode=args.reference_mode)
+        delivery = resolve_delivery(plan, execution, reference_mode=args.reference_mode, revised_docx=args.revised_docx)
     except ValueError as exc:
         # 和批量执行入口一样：计划不合格就不出报告，而不是跳过有问题的条目继续交付
         print(f"交付分拣未通过，没有生成报告：{exc}", file=sys.stderr)

@@ -36,6 +36,7 @@ from scripts.review.delivery_gate import (  # noqa: E402
     report_items,
     resolve_intensity,
     resolve_reference_mode,
+    revised_docx_fingerprint,
     sort_for_delivery,
     word_items,
 )
@@ -107,6 +108,7 @@ def gated_plan(findings: list, *, intensity: str = "常规", pre: dict | None = 
             "parties": {"party_a": "甲公司", "party_b": "乙公司"},
             "overall_risk": "中风险",
             "core_conclusion": "有条件可签",
+            "signing_preconditions": ["核对总价和明细并统一合同金额"],
         },
         "findings": findings,
     }
@@ -462,7 +464,7 @@ class GateValidationTests(unittest.TestCase):
 
     def test_conclusion_cannot_be_unconditional_while_materials_are_missing(self) -> None:
         gap = {"id": "R004", "kind": "material_gap", "missing": "附件二设备清单", "check": "型号与总价是否对应"}
-        for conclusion in ("可签", "建议签", "风险可控，可以签署，建议签"):
+        for conclusion in ("可签", "建议签"):
             with self.subTest(conclusion=conclusion):
                 plan = gated_plan([finding("R001", "text_defect", "P2"), gap])
                 plan["summary"].update({"overall_risk": "低风险", "core_conclusion": conclusion})
@@ -477,6 +479,30 @@ class GateValidationTests(unittest.TestCase):
         plan = gated_plan([finding("R001", "text_defect", "P2")])          # 没有待补材料时不受限
         plan["summary"].update({"overall_risk": "低风险", "core_conclusion": "可签"})
         self.assertEqual(1, len(sort(plan)["groups"][BODY]))
+
+    def test_signing_requires_a_fixed_conclusion_and_explicit_conditions(self) -> None:
+        plan = gated_plan([finding("R001", "text_defect", "P0")])
+        for conclusion in ("建议直接签署", "有条件可签，但无需满足任何条件", None, []):
+            with self.subTest(conclusion=conclusion):
+                plan["summary"]["core_conclusion"] = conclusion
+                with self.assertRaisesRegex(ValueError, "签署结论"):
+                    sort(plan)
+        plan["summary"]["core_conclusion"] = "有条件可签"
+        plan["summary"]["conclusion"] = "可签"
+        with self.assertRaisesRegex(ValueError, "签署结论.*矛盾"):
+            sort(plan)
+        del plan["summary"]["conclusion"]
+        for preconditions in ([], ["待补充"], "签前更正金额"):
+            with self.subTest(preconditions=preconditions):
+                plan["summary"]["signing_preconditions"] = preconditions
+                with self.assertRaisesRegex(ValueError, "signing_preconditions"):
+                    sort(plan)
+        plan["summary"]["signing_preconditions"] = ["签前更正金额"]
+        plan["summary"]["overall_opinion"] = "建议直接签署，不需要满足条件"
+        report = render_review_report(plan)
+        self.assertIn("- 核心结论：有条件可签", report)
+        self.assertIn("- 签署前先决事项：\n  - 签前更正金额", report)
+        self.assertNotIn("建议直接签署", report)
 
     def test_reference_item_never_edits_whatever_flags_it_carries(self) -> None:
         loaded = finding(
@@ -595,6 +621,13 @@ class GateValidationTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.revised_docx = Path(directory.name) / "revised.docx"
+        docx_fixture(self.revised_docx)
+        self.revised_digest = revised_docx_fingerprint(self.revised_docx)
+
     def test_report_puts_only_body_items_in_the_main_sections(self) -> None:
         findings = [
             finding("R001", "text_defect", "P0"),
@@ -647,6 +680,7 @@ class ReportTests(unittest.TestCase):
             "review_context": {"review_intensity": "常规"},
             "delivery": {
                 "plan_fingerprint": plan_fingerprint(plan),
+                "revised_docx_sha256": self.revised_digest,
                 "reference_mode": "comment",
                 "items": [
                     {"id": "R002", "destination": "reference_list", "commented": False, "status": "report_only", "in_word": "none", "action": "comment", "downgrade_reason": "原文位置没找到，改为只列示"},
@@ -654,12 +688,12 @@ class ReportTests(unittest.TestCase):
                 ],
             },
         }
-        report = render_review_report(plan, execution)
+        report = render_review_report(plan, execution, revised_docx=self.revised_docx)
         annex = section(report, "附件一、备查清单")
         self.assertEqual(0, annex.count("- 处理：已在原文批注"))
         self.assertEqual(1, annex.count("- 处理：仅列示（原文位置没找到，改为只列示）"))
         execution["delivery"]["items"][0] = {"id": "R002", "destination": "reference_comment", "commented": True, "status": "applied", "in_word": "comment", "action": "comment"}
-        report = render_review_report(plan, execution)
+        report = render_review_report(plan, execution, revised_docx=self.revised_docx)
         annex = section(report, "附件一、备查清单")
         self.assertEqual(1, annex.count("- 处理：已在原文批注"))
         self.assertEqual(0, annex.count("- 处理：尚未执行"))
@@ -679,7 +713,8 @@ class ReportTests(unittest.TestCase):
         ]:
             with self.subTest(digest=digest, records=records):
                 report = render_review_report(plan, {"delivery": {
-                    "plan_fingerprint": digest, "items": records}})
+                    "plan_fingerprint": digest, "revised_docx_sha256": self.revised_digest,
+                    "items": records}}, revised_docx=self.revised_docx)
                 self.assertNotIn("- 处理：已在原文批注", report)
                 self.assertIn("执行日志缺少可核验的批注记录", report)
                 self.assertIn("执行日志无法核验更正结果", report)
@@ -696,7 +731,9 @@ class ReportTests(unittest.TestCase):
                 delivery["plan_fingerprint"] = plan_fingerprint(plan)
                 results = [{"id": "R007", "status": status, "action": action, "downgraded": downgraded}]
                 record_results(delivery, results)
-                regenerated = resolve_delivery(plan, {"delivery": log_summary(delivery, results)})
+                recorded = log_summary(delivery, results)
+                recorded["revised_docx_sha256"] = self.revised_digest
+                regenerated = resolve_delivery(plan, {"delivery": recorded}, revised_docx=self.revised_docx)
                 self.assertEqual(delivery["formal"]["risk"], regenerated["formal"]["risk"])
 
     def test_regeneration_with_a_log_uses_the_intensity_and_mode_that_were_actually_used(self) -> None:
@@ -710,6 +747,7 @@ class ReportTests(unittest.TestCase):
         execution = {
             "delivery": {
                 "plan_fingerprint": plan_fingerprint(plan),
+                "revised_docx_sha256": self.revised_digest,
                 "intensity": "强势",
                 "reference_mode": "list",
                 "items": [
@@ -718,7 +756,7 @@ class ReportTests(unittest.TestCase):
                 ],
             }
         }
-        report = render_review_report(plan, execution)
+        report = render_review_report(plan, execution, revised_docx=self.revised_docx)
         self.assertIn("- 审查口径：强势", report)
         self.assertIn("- 备查清单：仅列示，不在原文批注", report)
         annex = section(report, "附件一、备查清单")
@@ -828,6 +866,7 @@ GATED_PLAN = {
         "parties": {"party_a": "甲公司", "party_b": "乙公司"},
         "overall_risk": "中风险",
         "core_conclusion": "有条件可签",
+        "signing_preconditions": ["统一合同金额", "补齐并核对设备清单"],
         "key_recommendations": ["把税率改为 9%"],
     },
     "findings": [
@@ -885,7 +924,8 @@ GATED_PLAN = {
 
 
 class DeliveryGateEndToEndTests(unittest.TestCase):
-    def _run(self, root: Path, plan: dict, *extra: str, validate: bool = False, extra_files: dict | None = None) -> subprocess.CompletedProcess:
+    def _run(self, root: Path, plan: dict, *extra: str, validate: bool = False, extra_files: dict | None = None,
+             with_context: bool = True) -> subprocess.CompletedProcess:
         input_docx = root / "input.docx"
         plan_path = root / "plan.json"
         docx_fixture(input_docx, extra_files)
@@ -908,9 +948,7 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
                 "--log", str(root / "execution.json"),
                 "--author", "测试律师",
                 "--organization", "测试机构",
-                "--client-name", "甲公司",
-                "--party-role", "甲方",
-                "--review-intensity", "常规",
+                *(["--client-name", "甲公司", "--party-role", "甲方", "--review-intensity", "常规"] if with_context else []),
                 "--no-archive",
                 *([] if validate else ["--no-validate"]),
                 *extra,
@@ -966,7 +1004,15 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
             # 能直接更正的文字错误仍在 Word 里改掉了（执行器按最小差异只改“直”→“址”）
             self.assertIn("<w:delText>直</w:delText>", parts["word/document.xml"])
             self.assertIn("<w:t>址</w:t>", parts["word/document.xml"])
-            self.assertIn("第四条交货地址：乙方仓库。", visible_text(parts["word/document.xml"]))
+            from xml.etree import ElementTree
+
+            namespace = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+            document = ElementTree.fromstring(parts["word/document.xml"])
+            paragraphs = [
+                "".join(text.text or "" for text in paragraph.iter(namespace + "t"))
+                for paragraph in document.iter(namespace + "p")
+            ]
+            self.assertIn("第四条 交货地址：乙方仓库。", paragraphs)
             self.assertNotIn("税率口径", report)
             self.assertIn("## 附件一、备查清单", report)
             self.assertIn("- 处理：已在原文批注", report)
@@ -1137,7 +1183,7 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
                 self.assertEqual(["0", "1", "2"], comment_anchors(parts["word/document.xml"]))
                 report = (root / "report.md").read_text(encoding="utf-8")
                 self.assertIn("更正失败，没有改动 Word", report)
-                self.assertIn("更正失败，没有改动 Word", render_review_report(plan, log))
+                self.assertIn("更正失败，没有改动 Word", render_review_report(plan, log, revised_docx=root / "revised.docx"))
 
     def test_both_entrypoints_reject_ambiguous_or_invalid_arrays(self) -> None:
         for arrays in ({"findings": [], "risks": [dict(TYPO_FIX)]},
@@ -1161,7 +1207,8 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
             plan["risks"] = plan.pop("findings")
             batch = self._run(root, plan, validate=True)
             self.assertEqual(0, batch.returncode, batch.stderr)
-            report = self._report(root, "--execution", str(root / "execution.json"))
+            report = self._report(root, "--execution", str(root / "execution.json"),
+                                  "--revised-docx", str(root / "revised.docx"))
             self.assertEqual(0, report.returncode, report.stderr)
             self.assertIn("已在 Word 里直接更正", (root / "report-standalone.md").read_text(encoding="utf-8"))
 
@@ -1281,7 +1328,8 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
             batch = self._run(batch_dir, plan)
             self.assertEqual(0, batch.returncode, batch.stderr)
             # 独立入口读的是同一份计划，执行日志来自批量入口
-            rerun = self._report(root, "--execution", str(batch_dir / "execution.json"))
+            rerun = self._report(root, "--execution", str(batch_dir / "execution.json"),
+                                 "--revised-docx", str(batch_dir / "revised.docx"))
             self.assertEqual(0, rerun.returncode, rerun.stderr)
             report = (root / "report-standalone.md").read_text(encoding="utf-8")
             self.assertIn("- 处理：仅列示（原文位置没找到，改为只列示）", report)
@@ -1297,6 +1345,111 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
             self.assertEqual(2, result.returncode)
             self.assertIn("交付分拣未通过，没有生成报告", result.stderr)
             self.assertFalse((root / "report-standalone.md").exists())
+
+    def test_gated_identity_cannot_be_overridden_at_execution(self) -> None:
+        cases = [
+            (("--party-role", "乙方", "--client-name", "乙公司"), "审查立场"),
+            (("--client-name", "乙公司"), "委托方"),
+        ]
+        for arguments, message in cases:
+            with self.subTest(arguments=arguments), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                result = self._run(root, GATED_PLAN, *arguments)
+                self.assertEqual(2, result.returncode, result.stderr)
+                self.assertIn(message, result.stderr)
+                self.assertFalse((root / "revised.docx").exists())
+                self.assertFalse((root / "config" / "review_memory.json").exists())
+        plan = json.loads(json.dumps(GATED_PLAN))
+        plan["meta"]["party_role"] = "乙方"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            batch = self._run(root, plan, with_context=False)
+            report = self._report(root)
+            self.assertEqual((2, 2), (batch.returncode, report.returncode))
+            self.assertIn("审查立场", report.stderr)
+            self.assertFalse((root / "report-standalone.md").exists())
+
+    def test_both_reports_share_the_plan_identity(self) -> None:
+        plan = json.loads(json.dumps(GATED_PLAN))
+        del plan["meta"]["party_role"]
+        del plan["meta"]["client_name"]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            batch = self._run(root, plan, "--party-role", "party_a", with_context=False)
+            self.assertEqual(0, batch.returncode, batch.stderr)
+            report = self._report(root, "--execution", str(root / "execution.json"),
+                                  "--revised-docx", str(root / "revised.docx"))
+            self.assertEqual(0, report.returncode, report.stderr)
+            for filename in ("report.md", "report-standalone.md"):
+                content = (root / filename).read_text(encoding="utf-8")
+                self.assertIn("致：甲公司", content)
+                self.assertIn("- 审查立场：甲方", content)
+                self.assertIn("- 客户名称：甲公司", content)
+
+    def test_invalid_explicit_intensity_does_not_fall_back_to_strong(self) -> None:
+        plan = json.loads(json.dumps(GATED_PLAN))
+        plan["meta"]["review_intensity"] = "常規"
+        for arguments, with_context in (((), False), ((), True), (("--review-intensity", "随便"), False)):
+            with self.subTest(arguments=arguments, with_context=with_context), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                selected_plan = GATED_PLAN if arguments else plan
+                batch = self._run(root, selected_plan, *arguments, with_context=with_context)
+                self.assertEqual(2, batch.returncode, batch.stderr)
+                self.assertIn("审查口径", batch.stderr)
+                self.assertFalse((root / "revised.docx").exists())
+                self.assertFalse((root / "config" / "review_memory.json").exists())
+                if not arguments:
+                    report = self._report(root)
+                    self.assertEqual(2, report.returncode, report.stderr)
+                    self.assertIn("审查口径", report.stderr)
+
+    def test_freeform_signing_conclusion_blocks_both_outputs(self) -> None:
+        plan = json.loads(json.dumps(GATED_PLAN))
+        plan["summary"]["core_conclusion"] = "建议直接签署"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            batch = self._run(root, plan)
+            report = self._report(root)
+            for result in (batch, report):
+                self.assertEqual(2, result.returncode, result.stderr)
+                self.assertIn("签署结论", result.stderr)
+            for filename in ("revised.docx", "report.docx", "report-standalone.md", "execution.json"):
+                self.assertFalse((root / filename).exists())
+
+    def test_same_plan_log_cannot_verify_a_different_revised_docx(self) -> None:
+        plan = json.loads(json.dumps(GATED_PLAN))
+        plan["findings"][2]["target_text"] = "乙方向甲方提供设备一批"
+        with TemporaryDirectory() as tmp:
+            first = Path(tmp) / "first"
+            second = Path(tmp) / "second"
+            first.mkdir()
+            second.mkdir()
+            initial = self._run(first, plan, validate=True)
+            self.assertEqual(0, initial.returncode, initial.stderr)
+            document_part = "word/document.xml"
+            with zipfile.ZipFile(first / "input.docx") as archive:
+                changed = archive.read(document_part).decode().replace("提供设备一批", "供应设备一批").replace("地直", "地址")
+            revision = self._run(second, plan, validate=True, extra_files={document_part: changed})
+            self.assertEqual(0, revision.returncode, revision.stderr)
+            first_log = self._load(first / "execution.json")["delivery"]
+            second_log = self._load(second / "execution.json")["delivery"]
+            self.assertEqual(first_log["plan_fingerprint"], second_log["plan_fingerprint"])
+            self.assertNotEqual(first_log["revised_docx_sha256"], second_log["revised_docx_sha256"])
+
+            for use_docx in (None, second / "revised.docx", first / "revised.docx"):
+                with self.subTest(use_docx=use_docx):
+                    options = ["--revised-docx", str(use_docx)] if use_docx else []
+                    run = self._report(second, "--execution", str(first / "execution.json"), *options)
+                    self.assertEqual(0, run.returncode, run.stderr)
+                    content = (second / "report-standalone.md").read_text(encoding="utf-8")
+                    if use_docx == first / "revised.docx":
+                        self.assertIn("- 处理：已在原文批注", content)
+                        self.assertIn("（已在 Word 里直接更正）", content)
+                    else:
+                        self.assertNotIn("- 处理：已在原文批注", content)
+                        self.assertNotIn("（已在 Word 里直接更正）", content)
+                        self.assertIn("缺少可核验的批注记录", content)
+                        self.assertIn("执行日志无法核验更正结果", content)
 
 
 if __name__ == "__main__":

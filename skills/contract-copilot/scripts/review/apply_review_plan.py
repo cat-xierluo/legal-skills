@@ -37,6 +37,7 @@ try:
     from .delivery_gate import (
         REFERENCE_NOTE,
         delivered_plan,
+        explicit_intensity,
         gate_enabled,
         gated_findings,
         plan_fingerprint,
@@ -44,6 +45,8 @@ try:
         record_results,
         reference_ids,
         resolve_reference_mode,
+        review_identity,
+        revised_docx_fingerprint,
         sort_for_delivery,
         word_items,
     )
@@ -83,6 +86,7 @@ except ImportError:
     from delivery_gate import (
         REFERENCE_NOTE,
         delivered_plan,
+        explicit_intensity,
         gate_enabled,
         gated_findings,
         plan_fingerprint,
@@ -90,6 +94,8 @@ except ImportError:
         record_results,
         reference_ids,
         resolve_reference_mode,
+        review_identity,
+        revised_docx_fingerprint,
         sort_for_delivery,
         word_items,
     )
@@ -266,25 +272,33 @@ def main() -> None:
     plan = load_plan(plan_path)
     plan_meta = get_plan_meta(plan)
     summary = plan.get("summary") if isinstance(plan.get("summary"), dict) else {}
+    def reject(exc: ValueError) -> NoReturn:
+        print(f"交付分拣未通过，没有生成交付物：{exc}", file=sys.stderr)
+        raise SystemExit(2)
+
+    identity = None
+    intensity = args.review_intensity
+    try:
+        enabled = gate_enabled(plan)
+        if enabled:
+            identity = review_identity(plan, party_role=args.party_role, client_name=args.client_name)
+            intensity = explicit_intensity(plan_meta, args.review_intensity)
+    except ValueError as exc:
+        reject(exc)
     review_context = resolve_review_context(
         input_docx=input_docx,
         plan_meta=plan_meta,
         summary=summary,
-        client_name=args.client_name,
-        party_role=args.party_role,
-        review_intensity=args.review_intensity,
+        client_name=(identity["client_name"] or "未提及/待补充") if identity else args.client_name,
+        party_role=identity["party_role"] if identity else args.party_role,
+        review_intensity=intensity,
         edit_policy=args.edit_policy,
     )
     edit_policy = normalize_edit_policy(
         args.edit_policy or plan_meta.get("edit_policy") or review_context.get("edit_policy"),
         default=str(review_context.get("edit_policy") or "revise-first"),
     )
-    def reject(exc: ValueError) -> NoReturn:
-        print(f"交付分拣未通过，没有生成交付物：{exc}", file=sys.stderr)
-        raise SystemExit(2)
-
     try:
-        enabled = gate_enabled(plan)
         if enabled:
             fingerprint = plan_fingerprint(plan)
             # 先核对写计划的人交来的原始审查项，再做任何补全或分流；不合格就停在这里，不生成交付物
@@ -510,6 +524,8 @@ def main() -> None:
         packed = pack_document(unpacked_path, output_docx, validate=not args.no_validate)
         if not packed:
             raise ValueError("DOCX 打包校验失败，请检查计划中的 XML 变更")
+        if delivery is not None:
+            execution_summary["delivery"]["revised_docx_sha256"] = revised_docx_fingerprint(output_docx)
 
     report_path.write_text(report_content, encoding="utf-8")
     write_review_report_docx(
