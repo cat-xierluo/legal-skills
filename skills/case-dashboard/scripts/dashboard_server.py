@@ -85,7 +85,6 @@ def find_case_store(root):
             return c
     return None
 
-TODAY = datetime.date.today()
 
 
 # ---------------------------------------------------------------------------
@@ -111,11 +110,11 @@ def parse_date(s):
         return None
 
 
-def days_left(end_date_str):
+def days_left(end_date_str, today=None):
     d = parse_date(end_date_str)
     if not d:
         return None
-    return (d - TODAY).days
+    return (d - (today or datetime.date.today())).days
 
 
 def deadline_level(days, status=None):
@@ -193,8 +192,54 @@ def base_case(case_id, case_dir, display_name=None):
     }
 
 
-def adapt_yaml_v4(data, case, revision):
+class InvalidCaseDate(ValueError):
+    """A date used by the dashboard cannot be interpreted safely."""
+
+
+def normalize_yaml_dates(value):
+    """Convert YAML date objects throughout the model, including history."""
+    if isinstance(value, (datetime.datetime, datetime.date)):
+        return value.isoformat()
+    if isinstance(value, list):
+        return [normalize_yaml_dates(item) for item in value]
+    if isinstance(value, dict):
+        return {key: normalize_yaml_dates(item) for key, item in value.items()}
+    return value
+
+
+def validate_dashboard_dates(data):
+    # Month-only task and timeline dates are permitted by the case-store contract.
+    for section, field, allow_month in (("法定期限", "截止日期", False),
+                                         ("开庭与听证", "日期", False),
+                                         ("任务", "截止日期", True),
+                                         ("案件时间线", "日期", True)):
+        for index, row in enumerate(data.get(section) or [], 1):
+            value = row.get(field)
+            if value is None or value == "":
+                continue
+            if not isinstance(value, str):
+                raise InvalidCaseDate(f"{section}第{index}项的{field}不是有效日期")
+            try:
+                if allow_month and re.fullmatch(r"\d{4}-\d{2}", value):
+                    datetime.date.fromisoformat(value + "-01")
+                elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                    datetime.date.fromisoformat(value)
+                else:
+                    raise ValueError
+            except ValueError:
+                raise InvalidCaseDate(f"{section}第{index}项的{field}不是有效日期") from None
+
+
+def active_hearing(hearing):
+    # Missing status is retained for compatibility with older ledgers.
+    return hearing.get("status") in ("todo", "", None)
+
+
+def adapt_yaml_v4(data, case, revision, today=None):
     """来源 V：case.yaml v4.0（canonical，case-progress 契约）。写回经 case_store CLI。"""
+    data = normalize_yaml_dates(data)
+    validate_dashboard_dates(data)
+    today = today or datetime.date.today()
     case["source_type"] = "V"
     meta = data.get("meta") or {}
     info = data.get("案件基本信息") or {}
@@ -238,7 +283,7 @@ def adapt_yaml_v4(data, case, revision):
             "writable": valid_case and isinstance(task_id, str) and bool(task_id.strip()),
         })
     for d in data.get("法定期限") or []:
-        dl = days_left(d.get("截止日期"))
+        dl = days_left(d.get("截止日期"), today)
         lvl = "none" if d.get("抵消标记") else deadline_level(dl, d.get("状态"))
         case["deadlines"].append({
             "name": d.get("名称", ""),
@@ -256,13 +301,14 @@ def adapt_yaml_v4(data, case, revision):
         case["timeline"].append({"date": e.get("日期", ""), "event": e.get("事项", ""),
                                  "type": e.get("事件类型", ""), "file": e.get("来源文件") or ""})
     for h in data.get("开庭与听证") or []:
-        dl = days_left(h.get("日期"))
+        dl = days_left(h.get("日期"), today)
         case["hearings"].append({
             "date": h.get("日期", ""), "type": h.get("类型", ""), "subject": h.get("事项", ""),
             "place": " / ".join(str(x) for x in (h.get("地点"), h.get("法庭")) if x),
             "status": h.get("状态", ""), "days_left": dl,
             "file": h.get("来源文件") or "",
-            "level": "none" if h.get("状态") == "done" else deadline_level(dl, h.get("状态")),
+            "level": deadline_level(dl) if active_hearing({"status": h.get("状态")}) else "none",
+            "history": h.get("变更历史") or [],
         })
     case["data_quality"] = "full"
     return case
@@ -284,7 +330,7 @@ def detect_yaml_schema(data):
 
 
 
-def load_case(case_dir):
+def load_case(case_dir, today=None):
     """加载案件：case.yaml v4.0 → canonical 模型；无档案 → 最小骨架（none）。"""
     case_dir = Path(case_dir)
     m = CASE_DIR_RE.match(case_dir.name)
@@ -301,13 +347,15 @@ def load_case(case_dir):
             ledger = os.fstat(stream.fileno())
             text = stream.read()
         data = yaml.safe_load(text)
+    except ValueError as exc:
+        raise InvalidCaseDate("台账中存在无效日期") from exc
     except (OSError, UnicodeError, yaml.YAMLError):
         return case
     if detect_yaml_schema(data) == "V":
         identity = (str(yaml_path.absolute()), directory.st_dev, directory.st_ino,
                     ledger.st_dev, ledger.st_ino, ledger.st_ctime_ns)
         revision = hashlib.sha256((repr(identity) + text).encode()).hexdigest()
-        adapt_yaml_v4(data, case, revision)
+        adapt_yaml_v4(data, case, revision, today)
         case["yaml_path"] = str(yaml_path)
     if case["display_name"] == case["dir_name"]:
         case["display_name"] = re.sub(r"^\d{6}(?:-[A-Za-z0-9]+)?\s*", "", case["dir_name"])
@@ -320,27 +368,39 @@ def load_case(case_dir):
 # ---------------------------------------------------------------------------
 _CASE_CACHE = None
 _CACHE_TS = 0
+_CACHE_DAY = None
+_CACHE_LOCK = threading.Lock()
 _CACHE_TTL = 5  # 秒，文件频繁变动，缓存很短
 
 
-def get_all_cases(force=False):
-    global _CASE_CACHE, _CACHE_TS
+def get_all_cases(force=False, today=None):
+    global _CASE_CACHE, _CACHE_TS, _CACHE_DAY
+    today = today or datetime.date.today()
     now = datetime.datetime.now().timestamp()
-    if force or _CASE_CACHE is None or (now - _CACHE_TS) > _CACHE_TTL:
-        cases = []
-        for entry in sorted(ROOT.iterdir()):
-            if entry.is_dir() and CASE_DIR_RE.match(entry.name):
-                try:
-                    cases.append(load_case(entry))
-                except Exception:  # noqa: BLE001
-                    continue
-        _CASE_CACHE = cases
-        _CACHE_TS = now
-    return _CASE_CACHE
+    with _CACHE_LOCK:
+        if force or _CASE_CACHE is None or _CACHE_DAY != today or (now - _CACHE_TS) > _CACHE_TTL:
+            cases = []
+            for entry in sorted(ROOT.iterdir()):
+                if entry.is_dir() and CASE_DIR_RE.match(entry.name):
+                    try:
+                        cases.append(load_case(entry, today))
+                    except InvalidCaseDate as exc:
+                        raise InvalidCaseDate(f"案件 {CASE_DIR_RE.match(entry.name).group(1)}：{exc}") from exc
+                    except Exception:  # noqa: BLE001
+                        continue
+            _CASE_CACHE, _CACHE_TS, _CACHE_DAY = cases, now, today
+        return _CASE_CACHE
 
 
-def find_case_by_id(case_id):
-    matches = [c for c in get_all_cases() if c["id"] == case_id]
+def invalidate_case_cache():
+    global _CASE_CACHE, _CACHE_DAY
+    with _CACHE_LOCK:
+        _CASE_CACHE = None
+        _CACHE_DAY = None
+
+
+def find_case_by_id(case_id, today=None):
+    matches = [c for c in get_all_cases(today=today) if c["id"] == case_id]
     return matches[0] if len(matches) == 1 else None
 
 
@@ -408,8 +468,9 @@ def toggle_task(case_id, source_ref, target_status):
 # ---------------------------------------------------------------------------
 def build_focus():
     """今日焦点：红期限 / 60 天内开庭 / 停滞案件（已结案不参与）。"""
+    today = datetime.date.today()
     red, hearings, stale = [], [], []
-    for c in get_all_cases():
+    for c in get_all_cases(today=today):
         if c.get("lifecycle") == "已结案":
             continue
         for d in c["deadlines"]:
@@ -417,7 +478,7 @@ def build_focus():
                 red.append({**d, "case_id": c["id"], "case_short": c["display_short"]})
         for h in c.get("hearings") or []:
             n = h.get("days_left")
-            if h.get("status") != "done" and n is not None and 0 <= n <= 60:
+            if active_hearing(h) and n is not None and 0 <= n <= 60:
                 hearings.append({**h, "case_id": c["id"], "case_short": c["display_short"]})
         todo = sum(1 for t in c["tasks"] if t["status"] == "todo")
         inprog = sum(1 for t in c["tasks"] if t["status"] == "in_progress")
@@ -426,7 +487,7 @@ def build_focus():
                           "todo": todo, "data_stale": c.get("stale", False)})
     red.sort(key=lambda x: x.get("days_left") if x.get("days_left") is not None else 0)
     hearings.sort(key=lambda x: x.get("days_left") or 0)
-    return {"today": TODAY.isoformat(), "red_deadlines": red, "hearings_upcoming": hearings, "stale_cases": stale}
+    return {"today": today.isoformat(), "red_deadlines": red, "hearings_upcoming": hearings, "stale_cases": stale}
 
 
 # ---------------------------------------------------------------------------
@@ -587,8 +648,9 @@ def fetch_apple_events():
 
 def build_calendar():
     """月历数据：期限（不含已抵消/已完成）+ 开庭，按日期分组。"""
+    today = datetime.date.today()
     days = {}
-    for c in get_all_cases():
+    for c in get_all_cases(today=today):
         for d in c["deadlines"]:
             if not d.get("end_date") or d.get("level") in ("none", None):
                 continue
@@ -602,14 +664,15 @@ def build_calendar():
             days.setdefault(h["date"], []).append({
                 "kind": "hearing", "case_id": c["id"], "case_short": c["display_short"],
                 "name": f"{h.get('type')}·{h.get('subject')}", "place": h.get("place"),
-                "status": h.get("status"), "file": h.get("file", "")})
+                "status": h.get("status"), "file": h.get("file", ""),
+                "date": h.get("date"), "days_left": h.get("days_left")})
     apple, apple_err, apple_pending = fetch_apple_events()
     for a in apple:
         days.setdefault(a["date"], []).append({
             "kind": "apple", "case_id": None, "case_short": a["cal"],
             "name": a["title"], "place": a["loc"],
             "time": a["time"], "all_day": a["allDay"]})
-    payload = {"today": TODAY.isoformat(), "days": days,
+    payload = {"today": today.isoformat(), "days": days,
                "apple_ok": not apple_err and not apple_pending}
     if apple_err:
         payload["apple_error"] = apple_err
@@ -621,7 +684,8 @@ def build_calendar():
 
 
 def build_overview():
-    cases = get_all_cases()
+    today = datetime.date.today()
+    cases = get_all_cases(today=today)
     all_tasks = []
     deadlines = []
     for c in cases:
@@ -636,7 +700,7 @@ def build_overview():
 
     deadlines.sort(key=lambda x: (x.get("days_left") is None, x.get("days_left") if x.get("days_left") is not None else 0))
     return {
-        "today": TODAY.isoformat(),
+        "today": today.isoformat(),
         "totals": {
             "cases": len(cases),
             "todo": len(bucket("todo")),
@@ -653,8 +717,9 @@ def build_overview():
 
 
 def build_cases():
+    today = datetime.date.today()
     out = []
-    for c in get_all_cases():
+    for c in get_all_cases(today=today):
         counts = {"todo": 0, "in_progress": 0, "done": 0}
         for t in c["tasks"]:
             counts[t["status"]] = counts.get(t["status"], 0) + 1
@@ -666,7 +731,7 @@ def build_cases():
         next_hearing = None
         for h in c.get("hearings") or []:
             n = h.get("days_left")
-            if h.get("status") != "done" and n is not None and n >= 0:
+            if active_hearing(h) and n is not None and n >= 0:
                 if next_hearing is None or n < (next_hearing["days_left"] or 0):
                     next_hearing = h
         out.append({
@@ -767,6 +832,12 @@ class Handler(BaseHTTPRequestHandler):
             return {}
 
     def do_GET(self):
+        try:
+            self._do_get()
+        except InvalidCaseDate as exc:
+            self._send(422, {"error": str(exc)})
+
+    def _do_get(self):
         path = urlparse(self.path).path
         if path == "/" or path == "/index.html":
             text, err = safe_read_text(DASHBOARD_HTML)
@@ -874,6 +945,12 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found", "path": path})
 
     def do_POST(self):
+        try:
+            self._do_post()
+        except InvalidCaseDate as exc:
+            self._send(422, {"ok": False, "message": str(exc)})
+
+    def _do_post(self):
         path = urlparse(self.path).path
         body = self._read_body()
         if path == "/api/v1/task/toggle":
@@ -888,7 +965,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, {"ok": False, "message": "参数缺失或状态无效"})
                 return
             ok, msg = toggle_task(case_id, source_ref, target)
-            get_all_cases(force=True)  # 失效缓存
+            invalidate_case_cache()  # 写回结果不依赖其他案卷是否可读
             self._send(200 if ok else 409, {"ok": ok, "message": msg})
             return
         if path == "/api/v1/open":
@@ -937,7 +1014,11 @@ def main():
         print(f"⚠️  未找到 {DASHBOARD_HTML}", file=sys.stderr)
 
     # 启动自检
-    cases = get_all_cases(force=True)
+    try:
+        cases = get_all_cases(force=True)
+    except InvalidCaseDate as exc:
+        print(f"台账日期错误：{exc}", file=sys.stderr)
+        sys.exit(1)
     print(f"✅ 项目根: {ROOT}")
     print(f"✅ 写入引擎: {CASE_STORE or '未找到（V 案件将无法写回）'}")
     print(f"✅ 扫描到 {len(cases)} 个案件:")
