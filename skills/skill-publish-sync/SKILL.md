@@ -2,7 +2,7 @@
 name: skill-publish-sync
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.4"
+version: "1.7.5"
 license: MIT
 description: 将本地开发的 Skills 同步到 ClawHub、腾讯 SkillHub 与联想开放平台。支持按 Git 跟踪清单准备发布目录、平台独立白名单、增量与单个 skill 同步。本技能应在用户需要将本地 skills 发布到上述平台、批量同步技能或检查发布状态时使用。
 ---
@@ -25,8 +25,9 @@ description: 将本地开发的 Skills 同步到 ClawHub、腾讯 SkillHub 与�
 |------|------|----------|
 | `rsync` | 复制独立非 Git 目录中的文件 | macOS 自带；Linux: `sudo apt-get install rsync` |
 | `git` | `prepare-publish.sh` 用 `git ls-files` 精确匹配追踪文件 | macOS 自带；Linux: `sudo apt-get install git` |
-| Python 3 | 运行腾讯 SkillHub CLI（Python 脚本） | macOS 自带；Linux: `sudo apt-get install python3` |
+| Python 3 + PyYAML | 解析平台白名单、frontmatter 和联想批量配置 | 在当前环境安装 PyYAML |
 | Node.js（≥ 18）+ `npm` | 运行联想 `lenovoskill` CLI（`npx @lenovo-open/skill-cli` 走 Node.js 运行时） | macOS 自带或 `brew install node`；Linux: `sudo apt-get install -y nodejs npm` |
+| `expect` | 联想批量交互式 push | 按系统包管理器安装 |
 
 ### CLI 工具（按目标平台按需安装）
 
@@ -561,6 +562,14 @@ lenovoskill push
 | `lenovoskill init` | 在当前目录初始化 .skill-config.json |
 | `lenovoskill package` | 将当前目录打包成 zip |
 | `lenovoskill push` | 上传 zip 到联想开放平台 |
+
+### 联想批量续跑
+
+`bash scripts/push-lenovo-batch.sh` 仅处理非空联想白名单，不回退其他平台列表。每项先准备安全副本，再用 YAML 读取顶层或 `metadata.version` 并以 JSON 序列化配置；版本字段冲突、缺项或打包异常计入失败。按实际上传 zip 的 SHA-256 与平台、技能和版本定位最近回执，仅该候选的有效成功回执可跳过。旧版文本记录不参与跳过判断。
+
+本地 JSONL 回执默认写到 `/tmp/lenovo-batch-results.jsonl`，可用 `--results-file` 指定受控路径。执行上传前先记录结果待核；超时、非零或无法确认回执时停止该候选的自动重传，先核对平台实际结果。批量末尾显示成功、跳过和失败数量，有失败返回非零；空名单返回非零且不调用发布。
+
+同一内容若被打包器写入不同的 ZIP 元数据，摘要也会不同，不能据此判定为同一包。CLI 实际交互和平台回执仍须在获授权的真实发布流程中核实。批量进程会先获取准备根目录锁和回执文件锁，冲突时退出并报告资源占用；锁文件保留用于后续运行，不要在运行中删除。锁只协调使用本脚本的进程。上传前的待核回执须同步写盘，失败即停止；落盘后重新计算包摘要，变化时不上传。
 
 ### 失败处理
 
