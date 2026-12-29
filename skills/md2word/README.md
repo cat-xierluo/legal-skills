@@ -70,6 +70,7 @@ python scripts/md2word.py input.md output.docx --preset legal
 # 使用自定义配置
 python scripts/md2word.py input.md output.docx --config my-config.yaml
 
+# 合并显式选定的多章；任何所选章缺失/不可读取即失败，不覆盖 Word
 # 合并多章；每章的本地相对图片仍按该章文件所在目录解析
 python scripts/md2word.py --book ch01.md ch02.md -o book.docx --preset book-publish
 ```

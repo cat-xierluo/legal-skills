@@ -2,7 +2,7 @@
 name: md2word
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.3.12"
+version: "1.3.13"
 license: MIT
 description: Markdown转Word文档技能。将Markdown文档转换为符合中文排版标准的专业格式Word文档，支持多种预设格式。适用于正式文档、论文、报告等需要规范排版的文档转换。
 ---
@@ -52,6 +52,8 @@ python scripts/md2word.py input.md --notes=endnote
 # 全书合并：多章 md → 单 docx（目录+按输入文件分章+页眉，配合 -o 指定输出）
 python scripts/md2word.py --book ch01.md ch02.md ch03.md -o book.docx --preset=book-publish
 ```
+
+> `--book` 只合并明确列出的章节，不扫描目录或推断缺章。任何所选文件缺失或不可读取（包括 UTF-8/GBK 均无法解码）时，列出问题章节、返回非零退出码，不生成或覆盖输出；有意选章仍可只列所需文件。
 
 > `--book` 只把相邻输入文件的边界转换为新 section。章节正文里的 Markdown 水平线 `---`、`***`、`___` 在单章和全书模式下都会保留为水平线，不承担分页或分章语义。1.3.8 起水平线默认以 Word 原生段落底边框渲染（空段落 + `w:pBdr/w:bottom` 单线），宽度自适应正文栏，不再因字体回退把 55 个 `─` 字符撑到折行；`horizontal_rule.style: character` 可回退旧行为。
 
@@ -153,7 +155,7 @@ cp assets/config-template.yaml my-config.yaml
 
 ## 错误处理
 
-- **命令行状态**：配置或预设加载失败、找不到输入、转换失败、全书无可用章节、自动模式未全部成功时返回非零退出码；成功转换和列出预设返回 0。调用方仍须核对本次输出文件及正文内容，不能把已有同名文件当作新产物。
+- **命令行状态**：配置或预设加载失败、找不到输入、转换失败、全书任何显式所选章节缺失或不可读取、全书无可用章节、自动模式未全部成功时返回非零退出码；成功转换和列出预设返回 0。调用方仍须核对本次输出文件及正文内容，不能把已有同名文件当作新产物。
 - **文件编码**：自动检测 UTF-8 和 GBK
 - **模板找不到**：使用默认格式创建新文档
 - **Mermaid 失败**：降级为文本描述

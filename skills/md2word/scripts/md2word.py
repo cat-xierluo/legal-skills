@@ -809,20 +809,28 @@ def create_book(md_files, output_path, config, notes_mode='footnote'):
     """
     print(f"📚 全书合并 {len(md_files)} 个文件 → {output_path}")
     merged = []
+    failed = False
     for ch_idx, f in enumerate(md_files, 1):
-        if not os.path.exists(f):
-            print(f"⚠️  跳过不存在的文件: {f}")
-            continue
         try:
-            with open(f, 'r', encoding='utf-8') as fh:
-                content = fh.read()
-        except UnicodeDecodeError:
-            with open(f, 'r', encoding='gbk') as fh:
-                content = fh.read()
+            if not os.path.isfile(f):
+                raise OSError("不是可读取的章文件（不存在或不是普通文件）")
+            try:
+                with open(f, 'r', encoding='utf-8') as fh:
+                    content = fh.read()
+            except UnicodeDecodeError:
+                with open(f, 'r', encoding='gbk') as fh:
+                    content = fh.read()
+        except (OSError, UnicodeError) as exc:
+            print(f"❌ 无法读取所选章节: {f} ({exc})")
+            failed = True
+            continue
         content = _rewrite_book_local_image_paths(content, f)
         content = rename_footnote_ids(content, ch_idx)
         merged.append(content)
         print(f"  第 {ch_idx} 章: {os.path.basename(f)}")
+    if failed:
+        print("❌ 所选章节未全部读取，未生成或覆盖 Word 文档")
+        return False
     if not merged:
         print("❌ 无可合并的章节")
         return False
