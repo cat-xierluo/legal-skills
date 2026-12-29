@@ -359,6 +359,29 @@ class SourceAwareRefreshTest(unittest.TestCase):
         self.assertIn(self.new_url, self.readme.read_text())
         self.assertNotIn(newer_old, self.readme.read_text())
 
+    def test_pending_source_annotation_does_not_erase_a_published_archive(self) -> None:
+        for slug, note in (("alpha-skill", ""), ("old-name", "旧名历史包 v1.2.2；")):
+            with self.subTest(slug=slug):
+                url = self.base + slug + "-1.2.2.zip"
+                cell = f'<a href="{url}">已发布 v1.2.2</a><br>源码 v1.4.0 待发布'
+                row = self.root_row(cell).replace("配置说明", note + "配置说明")
+                self.readme.write_text(row)
+                MODULE.rewrite_readme(self.readme, self.repo, {slug: url} if note else {})
+                once = self.readme.read_text()
+                self.assertIn(url, once)
+                self.assertEqual(once.count("源码 v1.4.0 待发布"), 1)
+                self.assertNotIn("源码 v1.0.0 待发布", once)
+                MODULE.rewrite_readme(self.readme, self.repo, {})
+                self.assertEqual(once, self.readme.read_text())
+
+    def test_pinned_pending_placeholder_still_requires_release_evidence(self) -> None:
+        future = self.base + "alpha-skill-1.4.0.zip"
+        self.readme.write_text(self.root_row(
+            f'<a href="{future}">待发布</a><br>源码 v1.4.0 待发布'
+        ))
+        MODULE.rewrite_readme(self.readme, self.repo, {})
+        self.assertNotIn(future, self.readme.read_text())
+
     def test_unobserved_latest_placeholder_is_not_claimed_as_published(self) -> None:
         future = self.new_url.replace("download/v2026.10.27", "latest/download")
         self.readme.write_text(self.root_row(f'<a href="{future}">待发布</a>'))
