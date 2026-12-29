@@ -188,6 +188,19 @@ def _walk_strings(node):
         yield node
 
 
+def _deadline_date_kind(value):
+    """Return day/month for a real calendar date, otherwise None."""
+    value = str(value) if value is not None else ""
+    if not DATE_RE.fullmatch(value):
+        return None
+    month_only = len(value) == 7
+    try:
+        datetime.date.fromisoformat(value + "-01" if month_only else value)
+    except ValueError:
+        return None
+    return "month" if month_only else "day"
+
+
 def validate_data(data, case_id):
     errs, warns = [], []
     for sec in REQUIRED_SECTIONS:
@@ -236,8 +249,15 @@ def validate_data(data, case_id):
         if t.get("截止日期") and not DATE_RE.match(str(t["截止日期"])):
             errs.append(f"任务 {t.get('id')} 截止日期格式非法: {t['截止日期']}")
     for d in data.get("法定期限") or []:
-        if not d.get("截止日期") or not DATE_RE.match(str(d["截止日期"])):
-            errs.append(f"法定期限 [{d.get('名称')}] 截止日期缺失或格式非法")
+        for field in ("截止日期", "起算日期"):
+            value = d.get(field)
+            if field == "起算日期" and value is None:
+                continue
+            kind = _deadline_date_kind(value)
+            if kind is None:
+                errs.append(f"法定期限 [{d.get('名称')}] {field}缺失或日历日期非法")
+            elif kind == "month":
+                warns.append(f"法定期限 [{d.get('名称')}] {field}只有月份，须核对具体日期")
     for row in data.get("案件时间线") or []:
         if not DATE_RE.match(str(row.get("日期") or "")):
             errs.append(f"时间线行日期非法: {row.get('日期')}")
@@ -341,10 +361,11 @@ def resolve_stage(data):
 def deadline_display(d):
     dl = days_left(d.get("截止日期"))
     cancelled = bool(d.get("抵消标记"))
+    pending_date = not cancelled and d.get("状态") != "done" and dl is None
     return {"类型": d.get("类型"), "名称": d.get("名称"), "截止日期": d.get("截止日期"),
             "状态": d.get("状态"), "法律依据": d.get("法律依据"),
-            "抵消": cancelled, "剩余天数": dl,
-            "告警": None if cancelled or d.get("状态") == "done" else
+            "抵消": cancelled, "剩余天数": dl, "日期待核": pending_date,
+            "告警": None if cancelled or d.get("状态") == "done" or pending_date else
                     ("red" if dl is not None and dl <= 7 else
                      "orange" if dl is not None and dl <= 30 else "normal")}
 
@@ -1783,14 +1804,15 @@ def cmd_list(root, *_a, **_k):
             continue
         data = load_case(matches[0])
         stage, _ = resolve_stage(data)
-        dl = [x for x in (deadline_display(d2) for d2 in data.get("法定期限") or [])
-              if x["告警"] not in (None, "normal")]
+        deadline_rows = [deadline_display(d2) for d2 in data.get("法定期限") or []]
+        dl = [x for x in deadline_rows if x["告警"] not in (None, "normal")]
         out.append({
             "案件": cid, "名称": (data.get("案件基本信息") or {}).get("案件名称"),
             "生命周期": (data.get("案件基本信息") or {}).get("生命周期状态"),
             "阶段": stage,
             "任务": {s: sum(1 for t in data.get("任务") or [] if t.get("状态") == s) for s in TRI_STATE},
             "临期期限": len(dl),
+            "待核期限": sum(1 for row in deadline_rows if row["日期待核"]),
         })
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
@@ -1835,15 +1857,15 @@ def cmd_add_deadline(root, case_id, args):
     path = case_yaml_path(root, case_id)
     with case_lock(path):
         data = load_case(path)
-        if not args.end or not DATE_RE.match(args.end):
-            die("--end 必填且须 YYYY-MM-DD")
+        if _deadline_date_kind(args.end) != "day":
+            die("--end 必填且须为有效 YYYY-MM-DD 日期")
         dtype = args.type
         if not dtype:
             dtype = next((t for t in DL_TYPE if t in args.name), "其他")
         if dtype not in DL_TYPE:
             die(f"--type 枚举非法（{DL_TYPE}）")
-        if args.start and not DATE_RE.match(args.start):
-            die("--start 须 YYYY-MM-DD")
+        if args.start is not None and _deadline_date_kind(args.start) != "day":
+            die("--start 须为有效 YYYY-MM-DD 日期")
         row = {"类型": dtype, "名称": args.name, "天数": args.days, "起算日期": args.start,
                "截止日期": args.end, "状态": "todo", "法律依据": args.basis,
                "抵消标记": None, "source": args.actor}

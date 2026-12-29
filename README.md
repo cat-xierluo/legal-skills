@@ -352,9 +352,9 @@
 <td>专业·案件管理</td>
 <td style="word-break:break-word">案件进度与状态台账管理：案件 case.yaml 的唯一写入引擎（新增/推进/确认完成任务、登记期限、更新案件阶段、校验、存量迁移）</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.11.2</td>
+<td style="text-align:center">v0.11.3</td>
 <td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-progress-0.9.0.zip">已发布 v0.9.0</a></td>
-<td>源码 v0.11.2 待发布</td>
+<td>源码 v0.11.3 待发布</td>
 </tr>
 <tr>
 <td><a href="skills/elements-complaint-generator/"><strong>elements-complaint-generator</strong></a></td>
