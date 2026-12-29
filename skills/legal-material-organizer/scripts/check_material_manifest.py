@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import ntpath
 import re
 from pathlib import Path
 from typing import Any
@@ -48,12 +49,21 @@ def _sha256(path: Path) -> str:
 def _normalized_path(value: Any) -> str:
     if not isinstance(value, str):
         return ""
-    normalized = value.strip().replace("\\", "/").rstrip("/")
-    return normalized.casefold()
+    raw = value.strip().replace("\\", "/")
+    if not raw:
+        return ""
+    # Windows drive paths in a portable manifest are compared lexically on
+    # non-Windows hosts. Native paths are resolved without requiring existence.
+    if re.match(r"^[A-Za-z]:/", raw) and Path(raw).drive == "":
+        return ntpath.normcase(ntpath.normpath(raw)).replace("\\", "/")
+    try:
+        return str(Path(raw).expanduser().resolve(strict=False)).replace("\\", "/").rstrip("/") or "/"
+    except (OSError, RuntimeError, ValueError):
+        return ""
 
 
 def _is_within(child: str, parent: str) -> bool:
-    return bool(child and parent and (child == parent or child.startswith(parent + "/")))
+    return bool(child and parent and (child == parent or child.startswith(parent.rstrip("/") + "/")))
 
 
 def _list(value: Any) -> list[dict[str, Any]]:
@@ -72,6 +82,9 @@ def verify_recorded_files(data: dict[str, Any], violations: dict[str, list[str]]
         for item in _list(data.get("processing_runs"))
         if str(item.get("status", "")) == "completed"
     }
+    extracted_material_ids = {str(item.get("material_id", "")) for item in _list(data.get("materials"))
+                              if item.get("extracted_from_archive")}
+    work_dir = _normalized_path(data.get("work_dir"))
     checked = 0
     for variant in _list(data.get("variants")):
         variant_id = str(variant.get("variant_id", ""))
@@ -88,7 +101,16 @@ def verify_recorded_files(data: dict[str, Any], violations: dict[str, list[str]]
             violations[bucket].append(f"无法回查变体文件，清单缺少路径或 SHA-256: {variant_id}")
             continue
         path = Path(raw_path)
-        if path.is_symlink() or not path.is_file():
+        if path.is_symlink():
+            violations[bucket].append(f"变体文件不存在或不是普通文件: {variant_id}")
+            continue
+        should_be_work = (variant.get("variant_kind") != "original"
+                          or variant_id in completed_output_ids
+                          or str(variant.get("material_id", "")) in extracted_material_ids)
+        if should_be_work and not _is_within(_normalized_path(raw_path), work_dir):
+            violations["STORAGE-SEPARATION"].append(f"处理或解压产物不在 work: {variant_id}")
+            continue
+        if not path.is_file():
             violations[bucket].append(f"变体文件不存在或不是普通文件: {variant_id}")
             continue
         checked += 1
@@ -132,13 +154,14 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
     elif _is_within(archive_dir, work_dir) or _is_within(work_dir, archive_dir):
         storage.append("archive_dir 与 work_dir 相同或互相包含")
 
-    material_paths: list[tuple[str, str, bool]] = []
+    material_paths: list[tuple[str, str, bool, bool]] = []
     for item in materials:
         material_paths.append(
             (
                 str(item.get("material_id", "")),
                 _normalized_path(item.get("absolute_path")),
                 bool(item.get("extracted_from_archive", False)),
+                bool(item.get("absolute_path")),
             )
         )
     for item in variants:
@@ -147,13 +170,19 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
                 str(item.get("variant_id", "")),
                 _normalized_path(item.get("file_path")),
                 str(item.get("variant_kind", "")) != "original",
+                bool(item.get("file_path")),
             )
         )
     for item in processing_runs:
         output_path = _normalized_path(item.get("output_path"))
         if output_path:
-            material_paths.append((str(item.get("run_id", "")), output_path, True))
-    for item_id, path, should_be_work in material_paths:
+            material_paths.append((str(item.get("run_id", "")), output_path, True, True))
+        elif item.get("output_path"):
+            storage.append(f"无法解析处理产物路径: {item.get('run_id', '')}")
+    for item_id, path, should_be_work, had_path in material_paths:
+        if had_path and not path:
+            storage.append(f"无法解析材料或产物路径: {item_id}")
+            continue
         if path and _is_within(path, archive_dir):
             storage.append(f"真实材料路径进入 archive: {item_id}")
         if path and should_be_work and not _is_within(path, work_dir):
@@ -232,11 +261,30 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
         trace.append("total_record_count 与 materials 数量不一致")
 
     uncertainty = violations["UNCERTAINTY-ROUTING"]
-    routed_ids = {
-        str(item.get("material_id", ""))
-        for item in follow_ups
-        if str(item.get("status", "candidate")) not in {"dismissed", "cancelled"}
-    }
+    material_by_id = {str(item.get("material_id", "")): item for item in materials}
+
+    def usable_route(item: dict[str, Any]) -> bool:
+        status = str(item.get("status", "candidate"))
+        if status in {"dismissed", "cancelled"}:
+            return False
+        if (item.get("candidate_type") == "preprocess_material" and
+                status not in {"candidate", "pending", "retry", "in_progress"}):
+            return False
+        if item.get("candidate_type") == "human_review" and status == "completed":
+            material = material_by_id.get(str(item.get("material_id", "")), {})
+            reasons = material.get("review_reasons")
+            reason = item.get("reason")
+            return (isinstance(reasons, list) and all(isinstance(r, str) for r in reasons)
+                    and isinstance(reason, str) and bool(reason.strip())
+                    and (reason in reasons or reason == "；".join(reasons)))
+        return status in {"candidate", "pending", "retry", "in_progress", "needs_review"}
+
+    routed_ids = {str(item.get("material_id", "")) for item in follow_ups if usable_route(item)}
+    human_review_ids = {str(item.get("material_id", "")) for item in follow_ups
+                        if item.get("candidate_type") == "human_review"}
+    usable_review_ids = {str(item.get("material_id", "")) for item in follow_ups
+                         if item.get("candidate_type") == "human_review"
+                         and usable_route(item)}
     uncertainty_routes: list[str] = []
     for item in materials:
         if str(item.get("lifecycle_status", "active")) == "missing":
@@ -244,8 +292,10 @@ def validate_manifest(data: Any) -> tuple[dict[str, list[str]], dict[str, Any]]:
         material_id = str(item.get("material_id", ""))
         readability = str(item.get("readability_status", "unknown"))
         processing_need = str(item.get("processing_need", "none"))
-        requires_route = readability in {"", "unknown", "partial", "unreadable", "failed"} or processing_need != "none"
-        routed = material_id in routed_ids or bool(item.get("needs_human_review", False))
+        requires_route = readability in {"", "unknown", "partial", "unreadable", "not_readable", "failed"} or processing_need != "none"
+        flagged_review = (item.get("needs_human_review") is True and
+                          (material_id not in human_review_ids or material_id in usable_review_ids))
+        routed = material_id in routed_ids or flagged_review
         if requires_route and not routed:
             uncertainty.append(f"不确定材料缺后续候选或人工复核: {material_id}")
         if requires_route:
@@ -392,11 +442,27 @@ def validate_processing_history(
             # 历史输出仍核对上述归属和判定，只有当前主变体的来源运行决定材料现态。
             if is_current and source_id == run_id:
                 confirmed_primary.add(material_id)
-                if readability != material.get("readability_status"):
+                material_extra = material.get("extra_json")
+                integrity = material_extra.get("readable_integrity") if isinstance(material_extra, dict) else None
+                drift = isinstance(integrity, dict) and integrity.get("variant_id") == output_variant_id
+                routed = any(c.get("candidate_type") == "human_review"
+                             and c.get("material_id") == material_id
+                             and c.get("status", "candidate") in {"candidate", "pending", "retry", "in_progress", "completed"}
+                             and isinstance(c.get("extra_json"), dict)
+                             and c["extra_json"].get("variant_id") == output_variant_id
+                             for c in follow_ups)
+                if drift and (material.get("readability_status") != "unknown"
+                              or material.get("processing_need") != "need_review"
+                              or material.get("content_status") != "needs_review"
+                              or material.get("needs_human_review") is not True
+                              or not routed
+                              or "主可读变体缺失、内容变化或无法核验，需人工复核" not in (material.get("review_reasons") or [])):
+                    closure.append(f"可读产物完整性异常未正确转复核: {material_id}")
+                if not drift and readability != material.get("readability_status"):
                     closure.append(f"主可读变体与材料的可读性不一致: {run_id}")
-                if readability == "readable" and material.get("processing_need") != "none":
+                if not drift and readability == "readable" and material.get("processing_need") != "none":
                     closure.append(f"可读结果仍保留待处理动作: {material_id}")
-                if readability == "partial" and material.get("processing_need") != "need_review":
+                if not drift and readability == "partial" and material.get("processing_need") != "need_review":
                     closure.append(f"部分可读结果缺少待处理动作 need_review: {material_id}")
             processing_closures.append(f"{material_id}:{candidate_id}:{status}:{output_variant_id}")
         elif status in {"failed", "needs_review"}:
@@ -424,6 +490,7 @@ def validate_processing_history(
 
     # 一项复核可复用。每次原因都须留存，单项展示须与其来源运行对应。
     linked_reviews: set[str] = set()
+    completed_review_reasons: dict[str, set[str]] = {}
     for review in follow_ups:
         material_id = str(review.get("material_id", ""))
         if material_id not in review_reasons_by_run or review.get("candidate_type") != "human_review":
@@ -439,6 +506,10 @@ def validate_processing_history(
         merged = isinstance(reasons, list) and all(isinstance(r, str) for r in reasons) and reason == "；".join(reasons)
         if expected_reason and (reason == expected_reason or merged):
             linked_reviews.add(material_id)
+            if review.get("status") == "completed":
+                completed_review_reasons.setdefault(material_id, set()).update(
+                    review_reasons_by_run[material_id].values() if merged else [expected_reason]
+                )
         else:
             closure.append(f"人工复核来源与展示原因不匹配: {material_id}")
     for material_id, expected in review_reasons_by_run.items():
@@ -450,7 +521,11 @@ def validate_processing_history(
             closure.append(f"人工复核原因未完整保留: {material_id}")
         if material_id not in linked_reviews:
             closure.append(f"处理结果未转人工复核或复核来源无效: {material_id}")
-        if material_by_id[material_id].get("needs_human_review") is not True:
+        material = material_by_id[material_id]
+        historically_reviewed = (material.get("readability_status") == "readable"
+                                 and material.get("processing_need") == "none"
+                                 and set(expected.values()).issubset(completed_review_reasons.get(material_id, set())))
+        if material.get("needs_human_review") is not True and not historically_reviewed:
             closure.append(f"处理结果缺少人工复核标记: {material_id}")
 
     for candidate in follow_ups:

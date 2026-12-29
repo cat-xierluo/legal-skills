@@ -2,7 +2,7 @@
 name: tingwu-asr
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.4.10"
+version: "0.4.11"
 license: MIT
 description: 使用阿里云通义听悟进行云端音频/视频转录。本技能应在用户需要云端语音转文字、长音频转录、本地 ASR 不可用或需要更高精度时使用。不适用于无网络环境或需要完全离线的场景。
 ---
@@ -114,6 +114,7 @@ python3 skills/tingwu-asr/scripts/transcribe.py /path/to/audio1.mp3 /path/to/aud
 - `--json` 机器可读模式：stdout 只输出一个 JSON 数组，进度与上传日志全部走 stderr；该模式下不落盘 Markdown。数组每个元素对应一个输入文件，`status` 为 `completed`（含 `result`）、`failed`（含 `error`）、`skipped`（已有结果或正在转录）或 `submitted`（异步）。文件不存在、URL 下载失败和单文件转录失败也记为 `failed`，不再抛出未捕获异常。任一文件失败时进程退出码为 1。初始化失败（如 Cookie 缺失）时退出码同为 1，错误在 stderr，stdout 为空。`--json` 与 `--check-auth` 互斥。
 - `--no-archive` 不保存归档
 - `--no-lab` 不获取智能分析（关键词/议程/重点等）
+- `--no-summary` 不输出摘要待处理提示；收尾默认不自动回写摘要
 - `--ppt` 下载 PPT 幻灯片图片并嵌入 Markdown（仅视频有效）
 
 **关于「给链接转写」与说话人分离（重要设计取舍）**：传入链接时，skill 走「yt-dlp 下载 → 本地上传」路径，以保证说话人分离生效。听悟网页端的「播客链接转写」(底层 net_source 网络源通道)虽能省本地带宽，但实测其「区分发言人」选项不生效（提交时 roleSplitNum 被强制为 0，不做分离）。此外经实测，听悟 roleSplitNum **仅 `2` 为有效分离值（分 2 人）**，`0/1/3/4` 均不分离（原 skill 注释"4=多人"为误注，已更正）。故 skill 默认 `--speakers 2` 走本地上传通道，换取可靠的 2 人分离，代价是下载+上传的带宽。如只需纯文字稿不在乎分离，可自行调用听悟网页端播客链接转写。
@@ -124,6 +125,8 @@ python3 skills/tingwu-asr/scripts/transcribe.py /path/to/audio1.mp3 /path/to/aud
 1. **源文件所在目录**：例如 `/path/to/audio.mp3` → `/path/to/audio.md`
 2. **archive 归档目录**：`archive/YYYYMMDD_HHMMSS_audio/audio.md`
 
+源目录同名稿已存在时，默认使用递增后缀另存；显式 `--output` 已存在时停止，不覆盖。同步及异步收尾先合并智能分析再独占创建文件，实际路径以返回值为准。
+
 这样做的好处是：
 - 源文件目录方便直接访问
 - archive 目录便于集中管理和备份
@@ -132,7 +135,7 @@ python3 skills/tingwu-asr/scripts/transcribe.py /path/to/audio1.mp3 /path/to/aud
 
 ### 3. 生成 AI 总结（复用 local-asr）
 
-转录完成后，复用 local-asr 的 summary 模块:
+收尾不自动回写摘要。转录完成后如需复用 local-asr 的 summary 模块，先核对目标稿件当前版本与预期版本，避免覆盖人工修改；不一致时另存并复核：
 ```bash
 python3 skills/local-asr/scripts/summary.py inject transcript.md summary.json
 python3 skills/local-asr/scripts/summary.py verify transcript.md

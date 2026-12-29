@@ -28,9 +28,15 @@ class BoundaryContractTest(unittest.TestCase):
         workflow = REPOSITORY_ROOT / "legal-case-analysis" / "references" / "workflow.md"
         if not skill.is_file() or not workflow.is_file():
             self.skipTest("cross-skill sources are not installed")
-        self.assertIn("不得因已在对话中出现而直接成为证据来源", skill.read_text(encoding="utf-8"))
-        self.assertIn("实质性事实/证据片段", workflow.read_text(encoding="utf-8"))
-        self.assertNotIn("用户直接提供的可读文本", workflow.read_text(encoding="utf-8"))
+        entry = skill.read_text(encoding="utf-8")
+        process = workflow.read_text(encoding="utf-8")
+        # 入口、工作流须同时约束对话中粘贴的新材料，允许继续分析已登记的旧材料。
+        self.assertRegex(entry, r"对话中粘贴的实质性事实(?:或|/)证据片段[^。]*按新材料处理")
+        self.assertIn("研判只消费已登记的材料", entry)
+        self.assertIn("不得作为证据材料绕过入库", entry)
+        self.assertRegex(process, r"实质性事实(?:或|/)证据片段[^。]*先整理入库")
+        self.assertIn("已登记的历史材料可继续分析", process)
+        self.assertNotIn("用户直接提供的可读文本", process)
 
     def test_new_case_has_no_material_side_effects(self):
         skill = REPOSITORY_ROOT / "new-case" / "SKILL.md"
