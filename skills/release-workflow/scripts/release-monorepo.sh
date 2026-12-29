@@ -38,6 +38,21 @@ stage_assets() {
         | sed 's#.*/##' | LC_ALL=C sort
 }
 
+verify_release_assets() {
+    local tag="$1" manifest="$2" directory="$3" remote_json rc
+    remote_json="$(mktemp)" || return 2
+    if ! gh release view "$tag" --json assets >"$remote_json"; then
+        echo "NOT_VERIFIED: 无法读取远端资产，保留当前 Release 状态" >&2
+        rm -f "$remote_json"
+        return 2
+    fi
+    rc=0
+    python3 "$(dirname "${BASH_SOURCE[0]}")/asset_inventory.py" check \
+        --directory "$directory" --manifest "$manifest" --release-json "$remote_json" || rc=$?
+    rm -f "$remote_json"
+    return "$rc"
+}
+
 # check_targets <names-file>
 # 移动任何资产前逐个检查目标路径：必须是普通文件或不存在。
 # 符号链接、子目录等一律拒绝，避免 mv 沿链接写出仓库外。
@@ -138,6 +153,12 @@ main() {
         exit 1
     }
 
+    # 在任何发行副作用前冻结本次实际构建产物，而不是目录内的历史 ZIP。
+    manifest_file="$(mktemp)"
+    trap 'rm -f "$names_file" "$manifest_file"; rm -rf "$STAGE_DIR"' EXIT
+    python3 "$(dirname "${BASH_SOURCE[0]}")/asset_inventory.py" snapshot \
+        --directory "$PACK_DIR" --names-file "$names_file" >"$manifest_file"
+
     echo "[4/6] 发布前 Git 门禁..."
     if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
         echo "ERROR: 工作树不干净；发布只能从无未提交改动的工作树执行" >&2
@@ -216,11 +237,13 @@ main() {
         exit 1
     }
 
-    release_asset_count="$(gh release view "$REPO_TAG" --json assets --jq '.assets | length')"
-    [ "$release_asset_count" -eq "$zip_count" ] || {
-        echo "ERROR: Release 资产数不一致: expected=$zip_count actual=$release_asset_count" >&2
+    verify_release_assets "$REPO_TAG" "$manifest_file" "$PACK_DIR" || {
+        echo "ERROR: Release 资产不一致或证据不足；保留现状，禁止报告发布核验通过" >&2
+        echo "待核的发行前冻结清单（请保留在任务证据中）:" >&2
+        cat "$manifest_file" >&2
         exit 1
     }
+    release_asset_count="$zip_count"
 
     repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
     echo "release URL: https://github.com/$repo/releases/tag/$REPO_TAG"

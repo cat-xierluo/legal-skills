@@ -6,6 +6,20 @@ from datetime import datetime
 from pathlib import Path
 
 
+def write_new_transcript(path, content, *, explicit=False):
+    """独占创建新稿；默认路径碰撞时编号另存，显式路径碰撞时拒绝。"""
+    path = Path(path)
+    index = 1
+    while True:
+        candidate = path if index == 1 else path.with_name(f'{path.stem}_{index}{path.suffix}')
+        try:
+            with candidate.open('x', encoding='utf-8') as handle:
+                handle.write(content)
+            return candidate
+        except FileExistsError:
+            if explicit:
+                raise FileExistsError(f'输出路径已存在，拒绝覆盖: {candidate}')
+            index += 1
 def format_timestamp(ms):
     """毫秒 → MM:SS 或 HH:MM:SS"""
     total_sec = max(0, ms) // 1000
@@ -272,8 +286,16 @@ def save_archive(file_path, markdown_content, trans_id, result_data, archive_roo
     """保存转录结果到归档目录"""
     now = datetime.now()
     dir_name = f"{now.strftime('%Y%m%d_%H%M%S')}_{Path(file_path).stem}"
-    archive_dir = Path(archive_root) / dir_name
-    archive_dir.mkdir(parents=True, exist_ok=True)
+    archive_root = Path(archive_root)
+    archive_root.mkdir(parents=True, exist_ok=True)
+    index = 1
+    while True:
+        archive_dir = archive_root / (dir_name if index == 1 else f'{dir_name}_{index}')
+        try:
+            archive_dir.mkdir()
+            break
+        except FileExistsError:
+            index += 1
 
     md_path = archive_dir / f"{Path(file_path).stem}.md"
     md_path.write_text(markdown_content, encoding="utf-8")

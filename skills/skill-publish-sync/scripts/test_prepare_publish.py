@@ -1,8 +1,11 @@
 """离线准备回归。需要支持 worktree add --orphan 的 Git，无需提交或发布。"""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 import unittest
+
+import yaml
 
 
 PLATFORMS = ("clawhub", "skillhub", "lenovo")
@@ -18,7 +21,7 @@ class PreparePublish(unittest.TestCase):
         home = self.root / "home"
         home.mkdir()
         self.env = dict(HOME=str(home), TMPDIR=str(self.root), PATH="/usr/bin:/bin",
-                        GIT_CONFIG_NOSYSTEM="1", LC_ALL="C")
+                        GIT_CONFIG_NOSYSTEM="1", LC_ALL="C", PYTHONPATH=os.environ.get("PYTHONPATH", ""))
         self.script = self.root / "runner/scripts/prepare-publish.sh"
         self.script.parent.mkdir(parents=True)
         source = Path(__file__).with_name(self.script.name).read_text(encoding="utf-8")
@@ -116,6 +119,46 @@ class PreparePublish(unittest.TestCase):
                 out = self.prepare(skill)
                 for name in sensitive:
                     self.assertFalse((out / name).exists(), name)
+
+    def test_allowlist_quoted_and_multiline_display_is_lossless(self):
+        self.git(self.root, 'init', '-q', 'repo')
+        skill = self.fixture(self.root / 'repo/demo')
+        display = '合成 "引号"\n第二行\\内容'
+        config = self.root / 'runner/config/allowlist-lenovo.yaml'
+        config.write_text(yaml.safe_dump({'demo': {'display_name': display, 'slug': 'demo'}}, allow_unicode=True), encoding='utf-8')
+        result = subprocess.run(['bash', str(self.script), '--platform', 'lenovo', str(skill)],
+                                cwd=self.root, env=self.env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = self.root / 'lenovo-publish-demo/SKILL.md'
+        metadata = yaml.safe_load(out.read_text().split('---', 2)[1])
+        self.assertEqual(metadata['displayName'], display)
+        self.assertEqual(metadata['slug'], 'demo')
+
+    def test_yaml_dependency_failures_are_actionable_at_both_entries(self):
+        self.git(self.root, 'init', '-q', 'repo')
+        skill = self.fixture(self.root / 'repo/demo')
+        shadow = self.root / 'shadow'
+        shadow.mkdir()
+        env = {**self.env, 'PYTHONPATH': str(shadow), 'PYTHONDONTWRITEBYTECODE': '1'}
+        batch = Path(__file__).with_name('push-lenovo-batch.sh')
+        for module in ("raise ImportError('missing fixture')\n",
+                       "def safe_load(value):\n    raise AttributeError('incompatible fixture')\n"):
+            (shadow / 'yaml.py').write_text(module)
+            commands = [
+                ['bash', str(self.script), '--platform', 'lenovo', str(skill)],
+                ['bash', str(batch), '--help'],
+            ]
+            for command in commands:
+                with self.subTest(module=module, command=command):
+                    result = subprocess.run(command, cwd=self.root, env=env, text=True, capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('PyYAML 缺失或不兼容', result.stderr)
+                    self.assertIn('python3 -m pip install', result.stderr)
+                    self.assertNotIn('Traceback', result.stderr)
+            # ClawHub 准备不需要解析 YAML。
+            result = subprocess.run(['bash', str(self.script), '--platform', 'clawhub', str(skill)],
+                                    cwd=self.root, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_untracked_entry(self):
         self.git(self.root, "init", "-q", "repo")

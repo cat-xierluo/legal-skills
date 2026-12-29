@@ -122,22 +122,31 @@ _claw_search() { _claw_cli mail search "$@"; }
 
 # 发送邮件
 # 用法: _claw_send --to <addr> --subject <subj> --body <text> | --body-file <path> [--html]
-# 注：--cc/--bcc/--attachment/--confirmation-token 会被解析但忽略（mail-cli 不一定支持，
-#     且无两步确认）；如需这些能力请用 agently 后端。
+# 不支持或未知参数必须在调用后端前拒绝，不能静默丢失邮件内容。
 _claw_send() {
   local to="" subject="" body="" body_file="" html=""
+  local unsupported=()
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      --to)               to="$2"; shift 2 ;;
-      --cc|--bcc|--attachment) shift 2 ;;      # 解析但忽略
-      --confirmation-token) shift 2 ;;         # claw 无两步确认
-      --subject)          subject="$2"; shift 2 ;;
-      --body)             body="$2"; shift 2 ;;
-      --body-file)        body_file="$2"; shift 2 ;;
+      --to|--subject|--body|--body-file)
+        if [[ $# -lt 2 || "$2" == --* ]]; then echo "错误: $1 缺少参数" >&2; return 1; fi
+        case "$1" in
+          --to) to="$2" ;; --subject) subject="$2" ;; --body) body="$2" ;; --body-file) body_file="$2" ;;
+        esac
+        shift 2 ;;
       --html)             html="--html"; shift ;;
-      *)                  shift ;;
+      --cc|--bcc|--attachment|--confirmation-token)
+        unsupported+=("$1"); shift
+        if [[ $# -gt 0 && "$1" != --* ]]; then shift; fi ;;
+      --*) unsupported+=("${1%%=*}"); shift ;;
+      *) unsupported+=("未识别的位置参数"); shift ;;
     esac
   done
+
+  if [[ ${#unsupported[@]} -gt 0 ]]; then
+    echo "错误: claw 后端不支持或无法识别以下发送参数: ${unsupported[*]}。可考虑 agently 后端并先核实其能力。" >&2
+    return 1
+  fi
 
   if [[ -z "$to" || -z "$subject" ]]; then
     echo "错误: 需要指定 --to 和 --subject" >&2
