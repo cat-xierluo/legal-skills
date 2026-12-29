@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | 更新 | [case-dashboard](skills/case-dashboard/) | v0.9.3（源码） | 保留合法存量月级期限并显式日期待核，不补日、不阻塞其他案件；源码待发布。 |
 | 2026-12-29 | 更新 | [case-progress](skills/case-progress/) | v0.11.5（源码） | 拒绝无法被案件看板解析的任务、时间线与庭期日期，保持合法月级日期，并增加合成台账回归。源码待发布。 |
 | 2026-12-29 | 更新 | [github-star-manager](skills/github-star-manager/) | v0.18.2（源码） | 更新项目 AI 摘要模型并支持覆盖配置；拒绝与已配置凭据相等的模型值，异常或不完整响应回退基础摘要。默认模型与参数组合未在目标服务验证。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.12（源码） | 按对象回查证据、版本和图面落点，缺少归属依据时保留待核项。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [video-screenshot](skills/video-screenshot/) | v1.2.2（源码） | 对齐截图约束并复核滚动截图的交付依据。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.25（源码） | 校正稳定性配置并区分明确拒绝与缺失产物。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-harness-init](skills/legal-harness-init/) | v0.5.6（源码） | 对齐初始化技能的稳定性配置与版本校验。源码待发布。 |
-| 2026-12-29 | 更新 | [de-ai-polish](skills/de-ai-polish/) | v3.2.9（源码） | 校正稳定性配置并加强图文交付检查。源码待发布。 |
 
 </details>
 
@@ -344,7 +344,7 @@
 <td style="word-break:break-word">律师案件看板：本地零依赖看板服务（案件总览、任务三态看板、期限预警、进度写回）＋周研判分析</td>
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.9.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-dashboard-0.9.0.zip">已发布 v0.9.0</a><br>源码 v0.9.2 待发布</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-dashboard-0.9.0.zip">已发布 v0.9.0</a><br>源码 v0.9.3 待发布</td>
 <td>—</td>
 </tr>
 <tr>

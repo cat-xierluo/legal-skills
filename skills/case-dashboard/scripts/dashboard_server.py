@@ -117,11 +117,13 @@ def days_left(end_date_str, today=None):
     return (d - (today or datetime.date.today())).days
 
 
+def completed_deadline(status):
+    return bool(status and ("完成" in str(status) or str(status) in ("passed", "done")))
+
+
 def deadline_level(days, status=None):
     """期限红黄绿分级。"""
-    if days is None:
-        return "none"
-    if status and ("完成" in str(status) or str(status) in ("passed", "done")):
+    if days is None or completed_deadline(status):
         return "none"
     if days < 0:
         return "red"  # 逾期
@@ -218,8 +220,9 @@ def normalize_yaml_dates(value):
 
 
 def validate_dashboard_dates(data):
-    # Month-only task and timeline dates are permitted by the case-store contract.
-    for section, field, allow_month in (("法定期限", "截止日期", False),
+    # Canonical case-store reads preserve valid legacy month-only deadlines.
+    # Validate actual months; never use the validation day for display or alerts.
+    for section, field, allow_month in (("法定期限", "截止日期", True),
                                          ("开庭与听证", "日期", False),
                                          ("任务", "截止日期", True),
                                          ("案件时间线", "日期", True)):
@@ -293,13 +296,19 @@ def adapt_yaml_v4(data, case, revision, today=None):
             "writable": valid_case and isinstance(task_id, str) and bool(task_id.strip()),
         })
     for d in data.get("法定期限") or []:
-        dl = days_left(d.get("截止日期"), today)
-        lvl = "none" if d.get("抵消标记") else deadline_level(dl, d.get("状态"))
+        end_date = d.get("截止日期") or ""
+        dl = days_left(end_date, today)
+        offset = bool(d.get("抵消标记"))
+        month_only = bool(re.fullmatch(r"\d{4}-\d{2}", end_date))
+        date_pending = month_only and not offset and not completed_deadline(d.get("状态"))
+        lvl = "pending" if date_pending else ("none" if offset else deadline_level(dl, d.get("状态")))
         case["deadlines"].append({
             "name": d.get("名称", ""),
-            "end_date": d.get("截止日期", ""),
+            "end_date": end_date,
             "days_left": dl,
             "level": lvl,
+            "date_pending": date_pending,
+            "offset": offset,
             "status": d.get("状态", ""),
             "file": d.get("来源文件") or "",
         })
@@ -481,14 +490,16 @@ def toggle_task(case_id, source_ref, target_status):
 # API 数据组装
 # ---------------------------------------------------------------------------
 def build_focus():
-    """今日焦点：红期限 / 60 天内开庭 / 停滞案件（已结案不参与）。"""
+    """今日焦点：红期限 / 日期待核 / 60 天内开庭 / 停滞案件（已结案不参与）。"""
     today = datetime.date.today()
-    red, hearings, stale = [], [], []
+    red, pending, hearings, stale = [], [], [], []
     for c in get_all_cases(today=today):
         if c.get("lifecycle") == "已结案":
             continue
         for d in c["deadlines"]:
-            if d.get("level") == "red":
+            if d.get("date_pending"):
+                pending.append({**d, "case_id": c["id"], "case_short": c["display_short"]})
+            elif d.get("level") == "red":
                 red.append({**d, "case_id": c["id"], "case_short": c["display_short"]})
         for h in c.get("hearings") or []:
             n = h.get("days_left")
@@ -501,7 +512,9 @@ def build_focus():
                           "todo": todo, "data_stale": c.get("stale", False)})
     red.sort(key=lambda x: x.get("days_left") if x.get("days_left") is not None else 0)
     hearings.sort(key=lambda x: x.get("days_left") or 0)
-    return {"today": today.isoformat(), "red_deadlines": red, "hearings_upcoming": hearings, "stale_cases": stale}
+    return {"today": today.isoformat(), "red_deadlines": red,
+            "pending_deadline_count": len(pending), "pending_deadlines": pending,
+            "hearings_upcoming": hearings, "stale_cases": stale}
 
 
 # ---------------------------------------------------------------------------
@@ -664,8 +677,12 @@ def build_calendar():
     """月历数据：期限（不含已抵消/已完成）+ 开庭，按日期分组。"""
     today = datetime.date.today()
     days = {}
+    pending_count = 0
     for c in get_all_cases(today=today):
         for d in c["deadlines"]:
+            if d.get("date_pending"):
+                pending_count += 1
+                continue  # No concrete calendar date exists.
             if not d.get("end_date") or d.get("level") in ("none", None):
                 continue
             days.setdefault(d["end_date"], []).append({
@@ -686,7 +703,7 @@ def build_calendar():
             "kind": "apple", "case_id": None, "case_short": a["cal"],
             "name": a["title"], "place": a["loc"],
             "time": a["time"], "all_day": a["allDay"]})
-    payload = {"today": today.isoformat(), "days": days,
+    payload = {"today": today.isoformat(), "days": days, "pending_deadline_count": pending_count,
                "apple_ok": not apple_err and not apple_pending}
     if apple_err:
         payload["apple_error"] = apple_err
@@ -702,11 +719,14 @@ def build_overview():
     cases = get_all_cases(today=today)
     all_tasks = []
     deadlines = []
+    pending = []
     for c in cases:
         for t in c["tasks"]:
             all_tasks.append({**t, "case_id": c["id"], "case_short": c["display_short"]})
         for d in c["deadlines"]:
-            if d["level"] != "none":
+            if d.get("date_pending"):
+                pending.append({**d, "case_id": c["id"], "case_short": c["display_short"]})
+            elif d["level"] != "none":
                 deadlines.append({**d, "case_id": c["id"], "case_short": c["display_short"]})
 
     def bucket(status):
@@ -720,8 +740,10 @@ def build_overview():
             "todo": len(bucket("todo")),
             "in_progress": len(bucket("in_progress")),
             "done": len(bucket("done")),
+            "pending_deadlines": len(pending),
         },
         "deadlines": deadlines[:20],
+        "pending_deadlines": pending,
         "kanban": {
             "todo": bucket("todo"),
             "in_progress": bucket("in_progress"),
@@ -760,6 +782,8 @@ def build_cases():
             "data_quality": c["data_quality"],
             "task_counts": counts,
             "nearest_deadline": nearest,
+            "pending_deadline_count": sum(1 for d in c["deadlines"] if d.get("date_pending")),
+            "pending_deadlines": [d for d in c["deadlines"] if d.get("date_pending")],
             "next_hearing": next_hearing,
             "stale": c.get("stale", False),
             "business": c.get("business", "诉讼"),
