@@ -48,7 +48,6 @@
 | 2026-12-27 | 更新 | [project-init](skills/project-init/) | v1.2.8（源码） | 修复 Bash 3.2 在 UTF-8 环境下的扩展名报错，原样显示首个无效参数。源码待发布。 |
 | 2026-12-27 | 更新 | [transcription-corrector](skills/transcription-corrector/) | v1.0.11（源码） | 首行过短或变短只提示回查，保留合法短答，逐块核对原话归属。源码待发布。 |
 | 2026-12-27 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.4（源码） | 文字检查可识别同一段内被 `bdi` 或 `cite` 拆开的固定引流短语。源码待发布。 |
-| 2026-12-27 | 更新 | [legal-client-brief](skills/legal-client-brief/) | v1.1.2（源码） | 正文校验示例补齐窗口起止日，增加边界自检，明确三稿业务截止日须人工核对。源码待发布。 |
 
 </details>
 
