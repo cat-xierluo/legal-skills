@@ -101,7 +101,12 @@ function parseMarkdown(source) {
       i++; inList = false; continue;
     }
     if (/^\|/.test(line) && i + 1 < lines.length && /^\|?[\s:|\-]+\|?$/.test(lines[i + 1].trim())) {
-      const headers = tableCells(line); i += 2;
+      const headers = tableCells(line);
+      const separator = tableCells(lines[i + 1]);
+      if (separator.length !== headers.length || separator.some(cell => !/^:?-+:?$/.test(cell))) {
+        throw new Error('Markdown 表格分隔行须与表头列数一致，且仅含短横线及可选对齐冒号');
+      }
+      i += 2;
       const rows = [];
       while (i < lines.length && /^\|/.test(lines[i].trim())) rows.push(tableCells(lines[i++]));
       if (rows.some(row => row.length !== headers.length)) throw new Error('Markdown 表格列数不一致');
@@ -142,7 +147,26 @@ function validate(data) {
   cover.badge = cover.badge || cover.date.slice(0, 4) + ' · 法律服务方案';
   for (const block of data.blocks) {
     if (!['h1', 'h2', 'body', 'list', 'quote', 'table', 'image'].includes(block.type)) throw new Error('未知正文块类型：' + block.type);
-    if (block.type === 'table' && (!Array.isArray(block.headers) || !Array.isArray(block.rows) || !block.headers.length)) throw new Error('表格须有 headers 和 rows');
+    if (block.type === 'table') {
+      if (!Array.isArray(block.headers) || !Array.isArray(block.rows) || !block.headers.length) {
+        throw new Error('表格须有 headers 和 rows');
+      }
+      if (block.rows.some(row => !Array.isArray(row) || row.length !== block.headers.length)) {
+        throw new Error('表格列数不一致：每行须与表头对应，空单元格请明确填写空字符串');
+      }
+      if (block.headers.some(cell => typeof cell !== 'string') ||
+          block.rows.some(row => row.some(cell => typeof cell !== 'string'))) {
+        throw new Error('表格单元格须为字符串，包括金额、比例和明确留空的单元格');
+      }
+      if (block.widths !== undefined) {
+        const widths = block.widths;
+        if (!Array.isArray(widths) || widths.length !== block.headers.length ||
+            widths.some(width => typeof width !== 'number' || !Number.isFinite(width) || width <= 0 || width > 100) ||
+            Math.abs(widths.reduce((total, width) => total + width, 0) - 100) > 0.05) {
+          throw new Error('表格 widths 须与列数一致，每项为正百分比且合计约 100');
+        }
+      }
+    }
     if (block.type === 'quote' && (!Array.isArray(block.lines) || (!block.lines.length && !block.label))) throw new Error('引文块须有非空 lines 或 label');
   }
   return data;
