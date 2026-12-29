@@ -21,7 +21,7 @@ CHECKER = SKILL_ROOT / "scripts" / "check_material_manifest.py"
 class MaterialProcessingHandoffTest(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
-        self.root = Path(self.temp_dir.name)
+        self.root = Path(self.temp_dir.name).resolve()
         self.source = self.root / "input"
         self.source.mkdir()
         (self.source / "sample.pdf").write_bytes(b"%PDF-1.4 synthetic")
@@ -86,6 +86,147 @@ class MaterialProcessingHandoffTest(unittest.TestCase):
             "variant_kind": "clean_markdown",
             "readability_status": readability,
         }
+
+    def test_rescan_rechecks_readable_output_and_recovers_only_matching_bytes(self) -> None:
+        original = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        output = Path(original["work_dir"]) / "sample.md"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text("synthetic text", encoding="utf-8")
+        good = output.read_bytes()
+        result_path = self.write_result(self.completed_result(output))
+        completed, receipt = self.run_handoff("record", "--manifest", str(self.manifest_path), "--result", str(result_path))
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        baseline = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        runs = baseline["processing_runs"]
+
+        def rescan() -> dict:
+            proc = subprocess.run([sys.executable, "-B", str(SCANNER), str(self.source), "--no-write-md"],
+                                  capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            candidates = list((self.root / ".legal-material-organizer").rglob("materials_manifest.json"))
+            self.manifest_path = max(candidates, key=lambda p: p.parent.name)
+            return json.loads(self.manifest_path.read_text(encoding="utf-8"))
+
+        def verify(expected: int) -> None:
+            proc = subprocess.run([sys.executable, "-B", str(CHECKER), "--input", str(self.manifest_path),
+                                   "--verify-files"], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, expected, proc.stdout + proc.stderr)
+
+        verify(0)
+        output.unlink()
+        missing = rescan()
+        material = missing["materials"][0]
+        self.assertEqual((material["readability_status"], material["processing_need"], material["content_status"]),
+                         ("unknown", "need_review", "needs_review"))
+        self.assertTrue(material["needs_human_review"])
+        self.assertTrue(any(c["candidate_type"] == "human_review" and c["status"] == "candidate"
+                            for c in missing["follow_up_candidates"]))
+        self.assertEqual(missing["processing_runs"], runs)
+        self.assertEqual(material["primary_readable_variant_id"], receipt["variant_id"])
+        self.check_manifest()
+        verify(3)
+        damaged = json.loads(json.dumps(missing))
+        damaged["materials"][0]["needs_human_review"] = False
+        damaged_path = self.root / "damaged.json"
+        damaged_path.write_text(json.dumps(damaged), encoding="utf-8")
+        invalid = subprocess.run([sys.executable, "-B", str(CHECKER), "--input", str(damaged_path)],
+                                 capture_output=True, text=True)
+        self.assertEqual(invalid.returncode, 3, invalid.stdout + invalid.stderr)
+
+        output.write_text("modified", encoding="utf-8")
+        changed = rescan()
+        self.assertEqual(changed["materials"][0]["readability_status"], "unknown")
+        verify(3)
+
+        output.unlink()
+        actual = output.with_name("actual.md")
+        actual.write_bytes(good)
+        output.symlink_to(actual)
+        linked = rescan()
+        self.assertEqual(linked["materials"][0]["processing_need"], "need_review")
+        verify(3)
+        output.unlink()
+
+        output.write_bytes(good)
+        restored = rescan()
+        material = restored["materials"][0]
+        self.assertEqual((material["readability_status"], material["processing_need"], material["content_status"]),
+                         ("readable", "none", "completed"))
+        self.assertEqual(restored["processing_runs"], runs)
+        self.assertNotIn("readable_integrity", material["extra_json"])
+        self.assertFalse(any(c["candidate_type"] == "human_review" and c["status"] == "candidate"
+                             for c in restored["follow_up_candidates"]))
+        verify(0)
+
+    def test_work_directory_symlink_alias_is_accepted_without_weakening_boundary(self) -> None:
+        manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        work = Path(manifest["work_dir"])
+        work.mkdir(parents=True, exist_ok=True)
+        alias = self.root / "work-alias"
+        alias.symlink_to(work, target_is_directory=True)
+        output = work / "alias-output.md"
+        output.write_text("synthetic", encoding="utf-8")
+        result_path = self.write_result(self.completed_result(alias / output.name))
+        completed, _ = self.run_handoff("record", "--manifest", str(self.manifest_path), "--result", str(result_path))
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+
+    def test_rescan_replaces_cancelled_review_without_losing_historical_run_link(self) -> None:
+        manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        output = Path(manifest["work_dir"]) / "partial.md"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text("synthetic", encoding="utf-8")
+        result_path = self.write_result(self.completed_result(output, "partial"))
+        result, receipt = self.run_handoff("record", "--manifest", str(self.manifest_path), "--result", str(result_path))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        data = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        old, = [c for c in data["follow_up_candidates"] if c.get("candidate_type") == "human_review"]
+        old["status"] = "cancelled"
+        self.manifest_path.write_text(json.dumps(data), encoding="utf-8")
+        scan = subprocess.run([sys.executable, "-B", str(SCANNER), str(self.source), "--no-write-md"],
+                              capture_output=True, text=True)
+        self.assertEqual(scan.returncode, 0, scan.stdout + scan.stderr)
+        manifests = list((self.root / ".legal-material-organizer").rglob("materials_manifest.json"))
+        self.manifest_path = max(manifests, key=lambda p: p.parent.name)
+        updated = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        reviews = [c for c in updated["follow_up_candidates"] if c.get("candidate_type") == "human_review"]
+        self.assertIn(old, reviews)
+        new, = [c for c in reviews if c["status"] == "candidate"]
+        self.assertNotEqual(new["candidate_id"], old["candidate_id"])
+        self.assertEqual(new["extra_json"]["source_run_id"], receipt["run_id"])
+        self.check_manifest()
+
+    def test_rescan_does_not_reuse_outside_work_variants(self) -> None:
+        manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        work = Path(manifest["work_dir"])
+        work.mkdir(parents=True, exist_ok=True)
+        output = work / "partial.md"
+        output.write_text("synthetic", encoding="utf-8")
+        request = self.write_result(self.completed_result(output))
+        result, receipt = self.run_handoff("record", "--manifest", str(self.manifest_path), "--result", str(request))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        outside = work.parent / "outside.md"
+        outside.write_bytes(output.read_bytes())
+        link = work / "outside-link"
+        link.symlink_to(work.parent, target_is_directory=True)
+        for suspect in (work / ".." / outside.name, link / outside.name):
+            with self.subTest(path=str(suspect)):
+                data = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+                variant = next(v for v in data["variants"] if v["variant_id"] == receipt["variant_id"])
+                variant["file_path"] = str(suspect)
+                data["processing_runs"][0]["output_path"] = str(suspect)
+                self.manifest_path.write_text(json.dumps(data), encoding="utf-8")
+                scan = subprocess.run([sys.executable, "-B", str(SCANNER), str(self.source), "--no-write-md"],
+                                      capture_output=True, text=True)
+                self.assertEqual(scan.returncode, 0, scan.stdout + scan.stderr)
+                manifests = list((self.root / ".legal-material-organizer").rglob("materials_manifest.json"))
+                self.manifest_path = max(manifests, key=lambda p: p.parent.name)
+                current = json.loads(self.manifest_path.read_text(encoding="utf-8"))["materials"][0]
+                self.assertEqual(current["readability_status"], "unknown")
+                self.assertTrue(current["needs_human_review"])
+                checked = subprocess.run([sys.executable, "-B", str(CHECKER), "--input", str(self.manifest_path),
+                                          "--verify-files"], capture_output=True, text=True)
+                self.assertEqual(checked.returncode, 3)
+                self.assertIn("STORAGE-SEPARATION", checked.stdout)
 
     def test_export_is_tool_neutral_and_traceable(self) -> None:
         task = self.export_task()
@@ -344,7 +485,7 @@ class ReadabilityReplayTest(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
+        root = Path(tmp.name).resolve()
         work = root / "work"
         work.mkdir()
         source = root / "sample.csv"
@@ -521,6 +662,20 @@ class ReadabilityReplayTest(unittest.TestCase):
                 data["processing_runs"].reverse()
                 self.path.write_text(json.dumps(data), encoding="utf-8")
                 self.assert_valid_manifest(3)
+
+    def test_completed_historical_review_remains_valid_after_readable_replacement(self) -> None:
+        self.record_correction("partial", "readable", separate_output=True)
+        data = json.loads(self.path.read_bytes())
+        material = data["materials"][0]
+        review, = [item for item in data["follow_up_candidates"] if item["candidate_type"] == "human_review"]
+        review["status"] = "completed"
+        material["needs_human_review"] = False
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_valid_manifest(3)
+        for status in ("dismissed", "cancelled"):
+            with self.subTest(status=status):
+                review["status"] = status
+                self.assert_invalid_manifest(data, "人工复核")
 
     def test_legacy_correction_preserves_the_owned_output(self) -> None:
         start = self.path.read_bytes()
