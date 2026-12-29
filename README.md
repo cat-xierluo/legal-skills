@@ -40,14 +40,14 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.12（源码） | 按对象回查证据、版本和图面落点，缺少归属依据时保留待核项。源码待发布。 |
+| 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.4（源码） | 区分界面操作和各处实际反馈，可按时点核对成图字段与静态稿。源码待发布。 |
+| 2026-12-29 | 更新 | [video-screenshot](skills/video-screenshot/) | v1.2.2（源码） | 对齐截图约束并复核滚动截图的交付依据。源码待发布。 |
+| 2026-12-29 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.25（源码） | 校正稳定性配置并区分明确拒绝与缺失产物。源码待发布。 |
+| 2026-12-29 | 更新 | [legal-harness-init](skills/legal-harness-init/) | v0.5.6（源码） | 对齐初始化技能的稳定性配置与版本校验。源码待发布。 |
+| 2026-12-29 | 更新 | [de-ai-polish](skills/de-ai-polish/) | v3.2.9（源码） | 校正稳定性配置并加强图文交付检查。源码待发布。 |
 | 2026-12-29 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.10（源码） | 逐项核验远端资产并固定归档元数据。源码待发布。 |
 | 2026-12-29 | 更新 | [skill-publish-sync](skills/skill-publish-sync/) | v1.7.5（源码） | 解析 YAML 元数据并按包摘要验证批量续跑回执。源码待发布。 |
-| 2026-12-29 | 更新 | [multica-skill-update](skills/multica-skill-update/) | v0.5.5（源码） | 让指定失败的更新冲突返回非零状态。源码待发布。 |
-| 2026-12-29 | 更新 | [apple-smart-schedule](skills/apple-smart-schedule/) | v0.2.2（源码） | 保留日程时区并拒绝无效时间。源码待发布。 |
-| 2026-12-29 | 更新 | [agent-email](skills/agent-email/) | v0.4.3（源码） | 拒绝发送器不支持的抄送和附件参数。源码待发布。 |
-| 2026-12-29 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.11（源码） | 转录收尾时保护同名人工稿。源码待发布。 |
-| 2026-12-29 | 更新 | [lawyer-ip-draft](skills/lawyer-ip-draft/) | v0.3.4（源码） | 明确视觉稿交接的母版版本与三份材料摘要。源码待发布。 |
-| 2026-12-29 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.5（源码） | 对照母版验证卡片文案、主张台账和复核依据。源码待发布。 |
 
 </details>
 
@@ -315,10 +315,10 @@
 <tr>
 <td><a href="skills/legal-visualization/"><strong>legal-visualization</strong></a></td>
 <td>专业·可视化</td>
-<td style="word-break:break-word">按案型、阶段和读者组织法律图件。支持证据与合同对照、时间轴、资金核对、静态与动态 SVG、同源阅卷和可编辑 draw.io。</td>
+<td style="word-break:break-word">按案型、阶段和读者组织法律图件。支持证据归属与版本核对、时间轴、资金核对、静态与动态 SVG、同源阅卷和可编辑 draw.io。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.11</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip">已发布 v0.8.2</a><br>源码 v0.8.11 待发布</td>
+<td style="text-align:center">v0.8.12</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip">已发布 v0.8.2</a><br>源码 v0.8.12 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td>
 </tr>
 <tr>
@@ -335,8 +335,8 @@
 <td>专业·Skill开发</td>
 <td style="word-break:break-word">法律 Skill 分层质量评测：消费 skill-lint 通用质量结论，再用三份测试材料、通用六维度、场景微调与律师 taste 评估法律产出并定位最小修复单元；按用途约定交付，并在评测包中将可用用途绑定到运行案例和实际产物</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.24</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a><br>源码 v0.8.24 待发布</td>
+<td style="text-align:center">v0.8.25</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-skill-evaluation-0.8.14.zip">已发布 v0.8.14</a><br>源码 v0.8.25 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-skill-design-evaluation/">法律 Skill 对齐与评测</a></td></tr>
 <tr>
 <td><a href="skills/case-dashboard/"><strong>case-dashboard</strong></a></td>
@@ -531,8 +531,8 @@
 <td>工具·视频处理</td>
 <td style="word-break:break-word">从录屏视频中以有界高召回抽取证据截图并过滤切换中间态；可用本地 OCR 多锚点与无文字图像主体生成不保存原文的证据线索包，再为普通或较弱多模态模型提供封闭分类/概括及只做减法的去重审计</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.2.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-screenshot-1.2.0.zip">已发布 v1.2.0</a><br>源码 v1.2.1 待发布</td>
+<td style="text-align:center">v1.2.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/video-screenshot-1.2.0.zip">已发布 v1.2.0</a><br>源码 v1.2.2 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
@@ -547,10 +547,10 @@
 <tr>
 <td><a href="skills/svg-article-illustrator/"><strong>svg-article-illustrator</strong></a></td>
 <td>工具·配图</td>
-<td style="word-break:break-word">按正文阅读任务制作动态 SVG，提供界面审阅与分组节奏的可编辑示例、受控描线、按动作取帧和独立试读。</td>
+<td style="word-break:break-word">按正文阅读任务制作动态 SVG，提供界面反馈与分组节奏的可编辑示例、受控描线、按时点核对字段和独立试读。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.4.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.3 待发布</td>
+<td style="text-align:center">v1.4.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.4 待发布</td>
 <td>同篇统一色彩角色和同类组件，按段落选择构图与动效。</td>
 </tr>
 <tr>
@@ -593,8 +593,8 @@
 <td>工具·写作</td>
 <td style="word-break:break-word">检测并去除文章正文中的 AI 化表述模式。无样本时执行最小清理；支持作者证据卡、十维 Voice Calibration、本机私有 VoiceAnchor、功能性列举保护、标题结构保护、修复伪影复扫和候选绑定门禁</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v3.2.8</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/de-ai-polish.skill/releases/download/v2.0.1/de-ai-polish-2.0.1.zip">下载 v2.0.1</a><br>源码 v3.2.8 待发布</td>
+<td style="text-align:center">v3.2.9</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/de-ai-polish.skill/releases/download/v2.0.1/de-ai-polish-2.0.1.zip">下载 v2.0.1</a><br>源码 v3.2.9 待发布</td>
 <td><a href="https://github.com/cat-xierluo/de-ai-polish.skill">独立仓库</a></td>
 </tr>
 <tr>
@@ -776,8 +776,8 @@
 <td>工具·Agent配置</td>
 <td style="word-break:break-word">法律 AI 上下文初始化：列明个人、团队与事项规则的来源、维护人和保存位置，预览后安全合并个人或事项配置</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.5.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-harness-init-0.5.4.zip">已发布 v0.5.4</a><br>源码 v0.5.5 待发布</td>
+<td style="text-align:center">v0.5.6</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-harness-init-0.5.4.zip">已发布 v0.5.4</a><br>源码 v0.5.6 待发布</td>
 <td>写入成功不等于已加载；所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a></td></tr>
 <tr>
 <td><a href="skills/multica-skill-update/"><strong>multica-skill-update</strong></a></td>

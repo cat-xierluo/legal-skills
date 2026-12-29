@@ -10,6 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from browser_helpers import measurement_page
 from svg_motion import (ANIM, URL, XLINK, Invalid, ancestors, compile_svg, load_plan,
                         parse_svg, preview, publish_svg, tag, validate, visible_content)
 
@@ -27,12 +28,7 @@ READ_FRAME = """async (svg, time) => {
     const rect = target.getBoundingClientRect();
     const start = new DOMPoint(rect.left, rect.top).matrixTransform(screenToCanvas);
     const end = new DOMPoint(rect.right, rect.bottom).matrixTransform(screenToCanvas);
-    let opacity = 1;
-    for (let node = target; node !== svg.parentElement; node = node.parentElement) {
-      const css = getComputedStyle(node);
-      if (css.display === 'none' || css.visibility !== 'visible') opacity = 0;
-      opacity *= Number(css.opacity);
-    }
+    const opacity = svgElementOpacity(target, svg) ?? 0;
     const layer = target.querySelector(':scope > [data-motion-layer="translate"]');
     // Only translate a world-space deficit back to the track for unscaled axes.
     let translate;
@@ -244,40 +240,22 @@ def action_times(duration, tracks, limit=16):
 
 
 def inspect(folder, html, duration, times):
-    try:
-        from playwright.sync_api import sync_playwright, Error
-    except ImportError as exc:
-        raise RuntimeError("缺少 Python Playwright，请用本机浏览器打开 preview.html 复查") from exc
-
     frames = []
-    try:
-        with sync_playwright() as driver:
-            engine = driver.chromium
-            options = {"headless": True, "chromium_sandbox": True}
-            if not Path(engine.executable_path).is_file():
-                options["channel"] = "chrome"
-            browser = engine.launch(**options)
-            try:
-                page = browser.new_page(viewport={"width": 920, "height": 1400})
-                page.route("**/*", lambda route: route.abort())
-                page.set_content(html)
-                page.bring_to_front()
-                svg = page.locator("#stage > svg")
-                for width in (375, 800):
-                    page.locator("select#width").select_option(str(width))
-                    for at in sorted({*times, duration - 0.05, duration, duration + 0.05}):
-                        row = svg.evaluate(READ_FRAME, at)
-                        if abs(row["width"] - width) > 0.5 or abs(row["time"] - at) > 0.01:
-                            raise RuntimeError(f"未能定位到 {width}px、{at:g} 秒")
-                        if at in times:
-                            row["image"] = f"{width}-{times.index(at):02}.png"
-                            svg.screenshot(path=folder / row["image"])
-                        frames.append(row)
-                return {"browser": browser.version, "frames": frames}
-            finally:
-                browser.close()
-    except Error as exc:
-        raise RuntimeError(str(exc).splitlines()[0]) from exc
+    with measurement_page() as (page, version):
+        page.set_content(html)
+        page.bring_to_front()
+        svg = page.locator("#stage > svg")
+        for width in (375, 800):
+            page.locator("select#width").select_option(str(width))
+            for at in sorted({*times, duration - 0.05, duration, duration + 0.05}):
+                row = svg.evaluate(READ_FRAME, at)
+                if abs(row["width"] - width) > 0.5 or abs(row["time"] - at) > 0.01:
+                    raise RuntimeError(f"未能定位到 {width}px、{at:g} 秒")
+                if at in times:
+                    row["image"] = f"{width}-{times.index(at):02}.png"
+                    svg.screenshot(path=folder / row["image"])
+                frames.append(row)
+        return {"browser": version, "frames": frames}
 
 
 def source_hints(source):
