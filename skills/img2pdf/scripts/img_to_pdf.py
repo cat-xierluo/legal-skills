@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import io
 import math
+import os
 import shutil
 import sys
 import tempfile
@@ -32,6 +33,25 @@ A4_LANDSCAPE = (842.0, 595.0)
 A4_RATIO = math.sqrt(2)  # height / width ≈ 1.414
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def write_new_pdf(writer: Any, output_path: Path, expected_pages: int) -> None:
+    """Stage and validate a PDF, then publish it atomically without replacement."""
+    from pypdf import PdfReader
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".img2pdf-", suffix=".pdf", dir=output_path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            writer.write(stream)
+        reader = PdfReader(temporary, strict=True)
+        if len(reader.pages) != expected_pages:
+            raise ValueError("生成的 PDF 页数与预期不一致")
+        # Hard-link creation is atomic and fails for any existing directory entry,
+        # including dangling symlinks or a file created by another process.
+        os.link(temporary, output_path)
+    finally:
+        os.unlink(temporary)
 
 
 def collect_inputs(paths: list[str], sort: str) -> list[Path]:
@@ -215,9 +235,7 @@ def build_pdf_vertical(
         print(f"  Page width: {page_w}pt, avg height: {avg_h:.0f}pt")
         return {"total_items": total, "output_pages": output_pages, "dry_run": True}
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("wb") as f:
-        writer.write(f)
+    write_new_pdf(writer, output_path, output_pages)
 
     print(f"✅ {total}张 → {output_pages}页PDF（vertical 模式，每页一张，页面高度自适应）")
     print(f"   {output_path}")
@@ -315,9 +333,7 @@ def build_pdf(
                 print(f"  A4 {orient}: {count} 页")
         return {"total_items": total, "output_pages": output_pages, "dry_run": True}
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("wb") as f:
-        writer.write(f)
+    write_new_pdf(writer, output_path, output_pages)
 
     orient_summary = "、".join(f"{k}{v}页" for k, v in stats.items() if v)
     print(f"✅ {total}张 → {output_pages}页PDF（每页{per_page}张，{orient_summary}，margin={margin}pt）")
@@ -348,7 +364,8 @@ def process(
 
     # Determine output path (used by both modes)
     if output:
-        out_path = Path(output).expanduser().resolve()
+        # Keep the final component unresolved so dangling symlinks also conflict.
+        out_path = Path(output).expanduser().absolute()
     else:
         first = collected[0]
         if len(collected) == 1 and first.is_dir():
@@ -356,12 +373,18 @@ def process(
         else:
             out_path = first.parent / f"{first.stem}_编排.pdf"
 
+    if out_path.exists() or out_path.is_symlink():
+        print(f"Error: 输出路径已存在，请选择新文件名: {out_path}", file=sys.stderr)
+        return 1
+
     # --- Vertical mode (--mode vertical) ---
     if mode == "vertical":
         if split or split_height is not None:
             print("⚠️ vertical 模式不支持切割，--split / --split-height 被忽略")
 
-        image_paths = [p for p in collected if p.suffix.lower() in IMAGE_EXTENSIONS]
+        indexed_images = [(index, p) for index, p in enumerate(collected, 1)
+                          if p.suffix.lower() in IMAGE_EXTENSIONS]
+        image_paths = [p for _, p in indexed_images]
         pdf_paths = [p for p in collected if p.suffix.lower() == ".pdf"]
         if pdf_paths:
             print(
@@ -372,13 +395,22 @@ def process(
             print("No image files to process in vertical mode.", file=sys.stderr)
             return 1
 
-        build_pdf_vertical(image_paths, out_path, margin, dry_run)
+        try:
+            build_pdf_vertical(image_paths, out_path, margin, dry_run)
+        except (OSError, ValueError) as exc:
+            print(f"Error: 无法生成新输出: {exc}", file=sys.stderr)
+            return 1
+        for page, (input_index, path) in enumerate(indexed_images, 1):
+            print(f"  来源 {input_index}: {path} → 第 {page} 页，第 1 格")
         return 0
 
     # --- N-up mode (default) ---
 
     split_tmp_dir: Path | None = None
-    processed_paths: list[Path] = list(collected)
+    # Each entry carries its source identity and the source pixel interval.
+    processed_paths: list[tuple[Path, Path, int, tuple[int, int] | None]] = [
+        (path, path, index, None) for index, path in enumerate(collected, 1)
+    ]
 
     if split:
         try:
@@ -389,10 +421,10 @@ def process(
 
         from PIL import Image as PILImage
 
-        new_paths: list[Path] = []
-        for p in collected:
+        new_paths: list[tuple[Path, Path, int, tuple[int, int] | None]] = []
+        for input_index, p in enumerate(collected, 1):
             if p.suffix.lower() == ".pdf":
-                new_paths.append(p)
+                new_paths.append((p, p, input_index, None))
                 continue
             try:
                 with PILImage.open(p) as probe:
@@ -411,15 +443,24 @@ def process(
 
             if img_h <= actual_h:
                 print(f"图片 {p.name} 高度 {img_h}px，未触发切割")
-                new_paths.append(p)
+                new_paths.append((p, p, input_index, (0, img_h)))
                 continue
 
-            segments = split_image(p, actual_h, split_tmp_dir)
+            source_dir = split_tmp_dir / str(input_index)
+            try:
+                source_dir.mkdir()
+                segments = split_image(p, actual_h, source_dir)
+            except (OSError, ValueError) as exc:
+                shutil.rmtree(split_tmp_dir, ignore_errors=True)
+                print(f"Error: 切割失败: {exc}", file=sys.stderr)
+                return 1
             print(
                 f"  切割 {p.name} ({img_w}×{img_h}px) → {len(segments)} 段 "
                 f"({source} 段高={actual_h}px)"
             )
-            new_paths.extend(segments)
+            new_paths.extend((segment, p, input_index,
+                              (index * actual_h, min((index + 1) * actual_h, img_h)))
+                             for index, segment in enumerate(segments))
 
         if len(collected) > 0 and len(new_paths) > len(collected) * 5:
             print(
@@ -431,11 +472,15 @@ def process(
 
     try:
         items: list[tuple[Any, float, float]] = []
-        for p in processed_paths:
+        sources: list[tuple[Path, int, tuple[int, int] | None, int | None]] = []
+        for p, original, input_index, interval in processed_paths:
             if p.suffix.lower() == ".pdf":
-                items.extend(pdf_to_page_readers(p))
+                pages = pdf_to_page_readers(p)
+                items.extend(pages)
+                sources.extend((original, input_index, None, page) for page in range(1, len(pages) + 1))
             else:
                 items.append(img_to_pdf_page(p))
+                sources.append((original, input_index, interval, None))
 
         if not items:
             print("No valid pages to process.", file=sys.stderr)
@@ -449,9 +494,14 @@ def process(
 
         try:
             build_pdf(items, out_path, per_page, margin, orientation, dry_run)
-        except ValueError as exc:
+        except (OSError, ValueError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
+        for index, (original, input_index, interval, source_page) in enumerate(sources):
+            detail = f" 像素行 [{interval[0]}, {interval[1]})" if interval else ""
+            if source_page is not None:
+                detail = f" 原 PDF 第 {source_page} 页"
+            print(f"  来源 {input_index}: {original}{detail} → 第 {index // per_page + 1} 页，第 {index % per_page + 1} 格")
         return 0
     finally:
         if split_tmp_dir is not None and split_tmp_dir.exists():
