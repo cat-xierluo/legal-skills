@@ -38,24 +38,9 @@ START_SET=1; END_SET=1; TITLE_SET=1; LOC_SET=1; NOTES_SET=1
 [ -z "$LOC" ]   || [ "$LOC"   = "-" ] && LOC_SET=0   || true
 [ -z "$NOTES" ] || [ "$NOTES" = "-" ] && NOTES_SET=0 || true
 
-read -r SY SM SD SH SMI SS EY EM ED EH EMI ES D1Y D1M D1D D2Y D2M D2D < <(python3 - "$START" "$END" "$BACK_DAYS" "$AHEAD_DAYS" <<'PYEOF'
-import sys, re
-from datetime import datetime, timedelta
-def parse(s):
-    s = (s or "").strip().replace("T", " ")
-    m = (re.match(r"(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)", s)
-         or re.match(r"(\d{4}-\d{2}-\d{2})", s))
-    return datetime.fromisoformat(m.group(0)) if m else None
-def parts(d):
-    return [d.year, d.month, d.day, d.hour, d.minute, d.second] if d else [0]*6
-sd = parse(sys.argv[1]) if len(sys.argv) > 1 else None
-ed = parse(sys.argv[2]) if len(sys.argv) > 2 else None
-back, ahead = int(sys.argv[3]), int(sys.argv[4])
-now = datetime.now()
-d1, d2 = now - timedelta(days=back), now + timedelta(days=ahead)
-print(*(parts(sd) + parts(ed) + [d1.year, d1.month, d1.day, d2.year, d2.month, d2.day]))
-PYEOF
-)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+COMPONENTS=$(python3 "$SCRIPT_DIR/parse_time.py" update "$START" "$END" "$BACK_DAYS" "$AHEAD_DAYS")
+read -r SY SM SD SH SMI SS EY EM ED EH EMI ES D1Y D1M D1D D2Y D2M D2D <<< "$COMPONENTS"
 
 # 文本只作为参数传入，避免日历名、定位值和备注改变脚本语义。
 /usr/bin/osascript - "$CAL" "$MODE" "$KEY" "$TITLE" "$LOC" "$NOTES" <<APPLESCRIPT
