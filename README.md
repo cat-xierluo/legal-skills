@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [tingwu-asr](skills/tingwu-asr/) | v0.4.11（源码） | 转录收尾时保护同名人工稿。源码待发布。 |
 | 2026-12-29 | 更新 | [lawyer-ip-draft](skills/lawyer-ip-draft/) | v0.3.4（源码） | 明确视觉稿交接的母版版本与三份材料摘要。源码待发布。 |
 | 2026-12-29 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.5（源码） | 对照母版验证卡片文案、主张台账和复核依据。源码待发布。 |
 | 2026-12-29 | 更新 | [handdrawn-article-illustrator](skills/handdrawn-article-illustrator/) | v1.1.2（源码） | 保留体积最小的原图并避免同文件复制。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [video-compressor](skills/video-compressor/) | v1.5.6（源码） | 读取静音检测诊断并核对后台剪切完成状态。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.2（源码） | 按来源变化增量重算并保留原有成功记录。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.3（源码） | 恢复移回材料的身份并复查可读成果与约束。源码待发布。 |
-| 2026-12-29 | 更新 | [md2word](skills/md2word/) | v1.3.10（源码） | 在 Word 列表项中保留脚注和尾注。源码待发布。 |
 
 </details>
 
@@ -423,8 +423,8 @@
 <td>工具·ASR</td>
 <td style="word-break:break-word">阿里云通义听悟云端语音转录，适用于长音频、高精度场景，支持说话人分离和 AI 摘要生成</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.4.10</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/tingwu-asr-0.4.8.zip">已发布 v0.4.8</a><br>源码 v0.4.10 待发布</td>
+<td style="text-align:center">v0.4.11</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/tingwu-asr-0.4.8.zip">已发布 v0.4.8</a><br>源码 v0.4.11 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>
