@@ -3,7 +3,7 @@ name: legal-material-organizer
 description: 对律师收到的新案件材料执行下载、清点、解包、处理分流、内容注解、归类命名和路径回写；单个可读文件、混合目录、压缩包、聊天导出、图片、PDF、音视频和办公文档均由本技能先入库。不要用于直接形成案情结论、争议焦点、证据证明目的或正式法律意见。
 license: CC-BY-NC
 metadata:
-  version: "0.17.2"
+  version: "0.17.3"
   author: "杨卫薪律师（微信ywxlaw）"
   homepage: "https://github.com/cat-xierluo/legal-skills"
 ---
@@ -167,6 +167,8 @@ python3 scripts/scan_materials.py "/path/to/案件材料" \
 <!-- skill-lint:constraint TRACEABILITY-INTEGRITY -->
 每份材料必须使用唯一 `material_id`，并让展示编号、变体、材料组、父子来源和后续候选都引用存在的材料记录。
 
+重扫时保留缺失材料的展示编号；路径和指纹唯一匹配的原件恢复原身份与既有复核。路径相同但内容变化，或历史候选不唯一时，另记材料并转人工复核，不自动合并身份。既有编号为缺失材料保留，不能分配给新材料。
+
 压缩包保留原包不动。解压内容进入独立 `work/`，不要进入 Skill 包或元数据归档。
 
 若新材料属于既有案件，先记录目标案件根目录中的现行目录树、材料清单和编号上限；后续 `material_id`、`display_code` 和目标路径必须与该现状兼容。
@@ -207,8 +209,12 @@ python3 scripts/material_processing_handoff.py record \
 
 `record` 在写入前核对本材料的处理历史。归属不明、关联矛盾或可读性冲突时退出 2，原清单和复核项保持不变。尚无运行及结果引用的失败或待复核候选可以补记。交付前仍须对完整清单执行 `--verify-files`，核验历史文件和已关闭候选的回写记录。
 
+重扫复用已登记的主可读产物前，须检查其工作区路径、文件类型及登记 SHA-256。文件缺失、变化或无法核验时，保留原变体和处理历史，将当前材料标为可读性未知、待复核并生成复核事项；不得继续按可读产物交付。原文件以相同字节恢复后可恢复先前状态，交付时仍需对所有历史变体执行 `--verify-files`。
+
 <!-- skill-lint:constraint UNCERTAINTY-ROUTING -->
 可读性未知、部分可读或仍需预处理的材料，必须生成后续处理候选或明确的人工复核标记。
+
+`not_readable` 同样需要有效的后续处理或人工复核。已驳回或取消的复核只保留为历史，不作为当前复核；重新出现的复核需求另建候选。已完成且对应原因的历史复核可保留，不因后续可读产物替换而一概否定。
 
 ### 4. 生成材料说明
 
@@ -302,6 +308,8 @@ python3 scripts/check_material_manifest.py --input "/path/to/materials_manifest.
 ```
 
 `--verify-files` 按清单登记的路径和 SHA-256 重新核对磁盘上的变体文件：产物被改动、删除或换成符号链接时验收失败。不带该参数只核对清单内部结构，回执会标明 `files-unverified`，不能据此宣称产物仍与清单一致。
+
+结构检查会规范化路径并解析已有目录链接，再核对归档与工作区边界；不要求历史文件当前存在。`--verify-files` 额外读取并校验登记文件，对解析后越出工作区的处理产物先拒绝，不读取其文件内容。指向同一工作区的合法路径别名可用。
 
 公开候选冒烟测试可使用 [examples/mixed-material-pack](examples/mixed-material-pack/README.md)；该示例只包含合成材料，用于验证扫描、manifest 生成和处理任务导出。
 
