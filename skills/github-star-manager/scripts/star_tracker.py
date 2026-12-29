@@ -6,6 +6,8 @@ GitHub Star 追踪器 - 核心分析模块
 import os
 import json
 import time
+import hashlib
+import re
 
 try:
     import yaml
@@ -30,6 +32,48 @@ except ImportError:
 from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Optional, Set
 from pathlib import Path
+
+
+# NOT_VERIFIED：默认模型与参数组合尚未在目标服务上实测（未访问真实 API）。
+# 仅为可配置默认值，实际可用性取决于账户；变更前先按离线口径验证参数形状。
+DEFAULT_SUMMARY_MODEL = "gpt-6-luna"
+DEFAULT_MAX_COMPLETION_TOKENS = 1024
+
+# 已配置凭据的来源：已知凭据变量名 + 环境变量名中带密钥语义的其他变量。
+CREDENTIAL_ENV_NAMES = ("OPENAI_API_KEY", "GITHUB_PAT", "GITHUB_TOKEN", "GH_TOKEN")
+CREDENTIAL_ENV_PATTERN = re.compile(
+    r"(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE)", re.IGNORECASE
+)
+
+
+def _normalize_secret(value) -> str:
+    """归一化凭据或模型串，用于等值比较：去首尾空白、去外层引号、去内部空白、忽略大小写。"""
+    if not isinstance(value, str):
+        return ""
+    text = value.strip().strip("\"'").strip()
+    return "".join(text.split()).casefold()
+
+
+def configured_credentials(extra=()) -> list:
+    """收集当前进程已配置的凭据值（环境变量中的密钥类变量 + 显式传入项）。"""
+    values = []
+    for name, value in os.environ.items():
+        if not value:
+            continue
+        if name.upper() in CREDENTIAL_ENV_NAMES or CREDENTIAL_ENV_PATTERN.search(name.upper()):
+            values.append(value)
+    for value in extra:
+        if value:
+            values.append(value)
+    return values
+
+
+def matches_credential(model: str, credentials) -> bool:
+    """判断模型取值是否与某个已配置凭据相等（含空白、引号、大小写等价格式）。"""
+    normalized = _normalize_secret(model)
+    if not normalized:
+        return False
+    return any(_normalize_secret(value) == normalized for value in credentials)
 
 
 class SnapshotConflictError(RuntimeError):
@@ -564,15 +608,35 @@ README 内容（前6000字）:
 **技术栈**: 主要技术/语言
 **适用场景**: 什么情况下使用
 """
+        model = os.getenv("STAR_SUMMARY_MODEL", "").strip() or DEFAULT_SUMMARY_MODEL
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", model) or model.lower().startswith("sk-"):
+            print("AI 摘要失败: 模型配置无效，使用基础摘要")
+            return self._basic_summary(repo_info)
+        # 凭据等值拒绝：误把已配置密钥填进模型变量时不得随请求发出。
+        # 该分支不回显配置值，也不打印其哈希（值本身就是凭据）。
+        if matches_credential(model, configured_credentials([getattr(self, "github_token", None)])):
+            print("AI 摘要失败: 模型配置与已配置凭据相同，已拒绝发送，使用基础摘要")
+            return self._basic_summary(repo_info)
+        # 不回显任意配置：误填的密钥或其他敏感值也可能符合模型名称格式。
+        model_ref = (DEFAULT_SUMMARY_MODEL if model == DEFAULT_SUMMARY_MODEL
+                     else hashlib.sha256(model.encode('ascii')).hexdigest()[:12])
         try:
-            response = self._client.chat.completions.create(
-                model="gpt-4.1-mini",
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=300
-            )
-            return response.choices[0].message.content
-        except Exception as e:
-            print(f"AI 摘要失败: {e}")
+            options = {"model": model, "messages": [{"role": "user", "content": prompt}],
+                       "max_completion_tokens": DEFAULT_MAX_COMPLETION_TOKENS}
+            if model == DEFAULT_SUMMARY_MODEL:
+                options["reasoning_effort"] = "none"
+            response = self._client.chat.completions.create(**options)
+            choice = response.choices[0]
+            if choice.finish_reason != "stop" or getattr(choice.message, "refusal", None):
+                print(f"AI 摘要失败: 模型 {model_ref} 未正常完成或拒绝回答，使用基础摘要")
+                return self._basic_summary(repo_info)
+            content = choice.message.content
+            if not isinstance(content, str) or not content.strip():
+                print(f"AI 摘要失败: 模型 {model_ref} 返回空内容，使用基础摘要")
+                return self._basic_summary(repo_info)
+            return content.strip()
+        except Exception:
+            print(f"AI 摘要失败: 模型 {model_ref} 调用或响应异常，使用基础摘要")
             return self._basic_summary(repo_info)
 
     def _ensure_ai_client(self, use_ai: bool = True) -> bool:
@@ -588,7 +652,7 @@ README 内容（前6000字）:
             return False
 
         if not HAS_OPENAI:
-            print("💡 未安装 openai 包，使用基础摘要替代（可选: pip install openai）")
+            print("💡 未安装 openai 包，使用基础摘要替代（可选: pip install 'openai>=2.20.0'）")
             return False
 
         if self._client is not None:
@@ -598,8 +662,8 @@ README 内容（前6000字）:
             self._client = OpenAI()
             self._use_ai = True
             return True
-        except Exception as e:
-            print(f"⚠️ AI 客户端初始化失败: {e}")
+        except Exception:
+            print("⚠️ AI 客户端初始化失败")
             print("💡 将使用基础摘要替代")
             self._client = None
             self._use_ai = False
