@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-29 | 更新 | [lawyer-ip-draft](skills/lawyer-ip-draft/) | v0.3.4（源码） | 明确视觉稿交接的母版版本与三份材料摘要。源码待发布。 |
 | 2026-12-29 | 更新 | [lawyer-ip-render](skills/lawyer-ip-render/) | v0.7.5（源码） | 对照母版验证卡片文案、主张台账和复核依据。源码待发布。 |
 | 2026-12-29 | 更新 | [handdrawn-article-illustrator](skills/handdrawn-article-illustrator/) | v1.1.2（源码） | 保留体积最小的原图并避免同文件复制。源码待发布。 |
 | 2026-12-29 | 更新 | [svg-book-illustrator](skills/svg-book-illustrator/) | v1.9.4（源码） | 避免同号同图注的插图互相覆盖。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [legal-qa-extractor](skills/legal-qa-extractor/) | v1.1.2（源码） | 按来源变化增量重算并保留原有成功记录。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.3（源码） | 恢复移回材料的身份并复查可读成果与约束。源码待发布。 |
 | 2026-12-29 | 更新 | [md2word](skills/md2word/) | v1.3.10（源码） | 在 Word 列表项中保留脚注和尾注。源码待发布。 |
-| 2026-12-29 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.6.6（源码） | 跨文本片段修订时保留链接、样式和批注锚点。源码待发布。 |
 
 </details>
 
@@ -648,8 +648,8 @@
 <td>工具·内容成稿</td>
 <td style="word-break:break-word">先交可审阅母版与主张台账，律师人工复核后再派生小红书、朋友圈、公众号或海报文案，并执行五项机械校验。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.3.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-draft-0.3.1.zip">已发布 v0.3.1</a><br>源码 v0.3.3 待发布</td>
+<td style="text-align:center">v0.3.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/lawyer-ip-draft-0.3.1.zip">已发布 v0.3.1</a><br>源码 v0.3.4 待发布</td>
 <td>所属套件：<a href="expert-suites/lawyer-ip-graphics/">律师 IP 运营专家套件</a></td>
 </tr>
 <tr>
