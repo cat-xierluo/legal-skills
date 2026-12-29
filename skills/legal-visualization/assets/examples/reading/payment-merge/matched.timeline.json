@@ -1,0 +1,14 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target": "left", "attribute": "stroke-dashoffset", "keyframes": [[0, 100], [0.45, 100], [1.47, 0], [5, 0]]},
+    {"target": "right", "attribute": "stroke-dashoffset", "keyframes": [[0, 100], [0.45, 100], [1.47, 0], [5, 0]]},
+    {"target": "fold", "attribute": "stroke-dashoffset", "keyframes": [[0, 100], [1.47, 100], [1.82, 0], [5, 0]]},
+    {"target": "label", "attribute": "opacity", "keyframes": [[0, 0], [1.2, 0], [1.42, 1], [5, 1]]},
+    {"target": "both", "attribute": "opacity", "keyframes": [[0, 0], [1.82, 0], [2.04, 1], [5, 1]]},
+    {"target": "separate", "attribute": "stroke-dashoffset", "keyframes": [[0, 100], [1.7, 100], [2.35, 0], [5, 0]]},
+    {"target": "other", "attribute": "opacity", "keyframes": [[0, 0], [2.36, 0], [2.58, 1], [5, 1]]},
+    {"target": "total", "attribute": "opacity", "keyframes": [[0, 0], [2.86, 0], [3.08, 1], [5, 1]]}
+  ]
+}

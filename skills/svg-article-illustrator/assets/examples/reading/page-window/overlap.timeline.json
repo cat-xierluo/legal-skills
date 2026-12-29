@@ -1,0 +1,16 @@
+{
+  "duration": 5,
+  "loop": false,
+  "tracks": [
+    {"target": "page-five", "attribute": "opacity", "keyframes": [[0, 0], [0.5, 0], [0.72, 1], [5, 1]]},
+    {"target": "edge", "attribute": "transform", "keyframes": [[0, [105, 0]], [1.35, [105, 0]], [2.18, [0, 0]], [5, [0, 0]]], "type": "translate"},
+    {"target": "extra", "attribute": "stroke-dashoffset", "keyframes": [[0, 100], [1.35, 100], [2.18, 0], [5, 0]]},
+    {"target": "prior", "attribute": "opacity", "keyframes": [[0, 1], [1.35, 1], [1.53, 0], [5, 0]]},
+    {"target": "group-name", "attribute": "opacity", "keyframes": [[0, 0], [2.18, 0], [2.4, 1], [5, 1]]},
+    {"target": "retained", "attribute": "opacity", "keyframes": [[0, 0], [1.97, 0], [2.19, 1], [5, 1]]},
+    {"target": "divider", "attribute": "opacity", "keyframes": [[0, 1], [2.23, 1], [2.36, 0], [5, 0]]},
+    {"target": "joint", "attribute": "opacity", "keyframes": [[0, 0], [2.45, 0], [2.67, 1], [5, 1]]},
+    {"target": "reunited", "attribute": "opacity", "keyframes": [[0, 0], [2.26, 0], [2.48, 1], [5, 1]]},
+    {"target": "result", "attribute": "opacity", "keyframes": [[0, 0], [2.7, 0], [2.92, 1], [5, 1]]}
+  ]
+}
