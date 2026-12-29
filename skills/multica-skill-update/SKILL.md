@@ -4,7 +4,7 @@ description: Multica 工作区 Skill 批量同步工具。按来源清单（GitH
 license: MIT
 author: 杨卫薪律师（微信ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
-version: "0.5.4"
+version: "0.5.5"
 ---
 
 # Multica Skill 同步工具
@@ -133,14 +133,14 @@ python3 scripts/sync_skills.py --mode update \
 === 同步报告 ===
 imported: 3 (created 1, updated 2)
 conflict(existed): 1
-skipped: 1 (not creator 1, disabled 0)
+skipped: 1 (policy 1, not creator 0, disabled 0)
 failed: 0
 ```
 
 - `imported`：成功导入（created=新建，updated=覆盖刷新）
-- `conflict(existed)`：同名已存在，按策略跳过
-- `skipped`：`not creator`（非本人创建的 overwrite/skip 跳过）+ `disabled`（enabled=false）
-- `failed` 统计启用项失败数。缺少 URL、冲突策略非法、本地路径不存在或归档后缀不符均计入。停用项仅计入 `skipped`。逐项检查结束后，无失败退出 0，有失败退出 1。清单结构错误、CLI 缺失等前置失败退出 2，不生成汇总。
+- `conflict(existed)`：初始化时同名已存在
+- `skipped`：显式 `skip` 策略或停用项；`policy`、`disabled` 分列。权限不足导致的 overwrite 失败计入 failed。
+- `failed` 统计启用项失败数。更新模式下 `fail`、`overwrite` 或 `rename` 遇到未解决的冲突也计失败；初始化模式同名冲突可正常跳过。缺少 URL、冲突策略非法、本地路径不存在或归档后缀不符均计入。停用项仅计入 `skipped`。逐项检查结束后，无失败退出 0，有失败退出 1。清单结构错误、CLI 缺失等前置失败退出 2，不生成汇总。
 
 ## 与平台内置 skill 的分工（要点）
 
@@ -150,7 +150,7 @@ failed: 0
 
 - **`multica skill update <id>` ≠ 从来源重新拉取。** 它只是按 ID 编辑某个已存在 skill 的字段（name/description/content/config），**不会去 GitHub 拉最新**。所以"同步来源"这一步永远用 `import --on-conflict overwrite`，而不是 `skill update`。
 - **`import` 的 `--url` 与 `--file` 互斥**；来源在 GitHub / ClawHub / skills.sh 上就用 `--url`。
-- **`overwrite` 仅限原始创建者**执行；非创建者会失败。清单里对非本人来源用 `skip`，避免 `failed` 噪音。
+- **`overwrite` 仅限原始创建者**执行；非创建者会计入失败并返回非零。清单里对不需覆盖的来源明确使用 `skip`。
 - **`--on-conflict` 默认 `fail`**：同名冲突时停止且不修改已有内容。清单里未写明策略的条目按 `fail` 处理（会报告为 failed）。
 - `--output json` 是推荐的脚本解析格式（官方文档明确"脚本应使用 JSON 输出而非解析表格"）。
 
