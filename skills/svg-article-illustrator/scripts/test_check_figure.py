@@ -61,6 +61,65 @@ class CheckFigureTests(unittest.TestCase):
             check_figure.check_counts(svg.replace('<circle data-cue="item-1"/>',
                                                    '<defs><circle data-cue="item-1"/></defs>'), ['item=2'])
 
+    def fixed_scene(self, content, transform=False):
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">{content}</svg>'
+        track = {"target": "change", "attribute": "opacity", "keyframes": [[0, 0], [4, 1]]}
+        if transform:
+            track.update(attribute="transform", type="translate", keyframes=[[0, [25, 0]], [4, [0, 0]]])
+        return compile_svg(svg, {"duration": 4, "tracks": [track], "loop": False})
+
+    def test_fixed_checks_whole_reference_and_carrier_but_not_neighbours(self):
+        scene = self.fixed_scene(
+            '<g data-cue="whole"><g data-cue="change"><text data-cue="quote">Q</text></g>'
+            '<text data-cue="source">S</text></g>', transform=True)
+        check_figure.check_fixed(scene, ["source"])
+        for cue in ("change", "whole", "quote"):
+            with self.subTest(cue=cue), self.assertRaisesRegex(ValueError, "change.*transform"):
+                check_figure.check_fixed(scene, [cue])
+
+    def test_fixed_rejects_unknown_empty_definition_and_inherited_motion(self):
+        scene = self.fixed_scene(
+            '<defs><rect data-cue="hidden" width="20" height="20"/></defs>'
+            '<g data-cue="empty"/><g data-cue="change"><rect data-cue="axis" width="5" height="50"/></g>')
+        for cue in ("missing", "empty", "hidden", ""):
+            with self.subTest(cue=cue), self.assertRaisesRegex(ValueError, "找不到"):
+                check_figure.check_fixed(scene, [cue])
+        with self.assertRaisesRegex(ValueError, "axis.*opacity"):
+            check_figure.check_fixed(scene, ["axis"])
+
+    def test_fixed_follows_nested_reuse_without_freezing_the_source_of_a_moving_copy(self):
+        scene = self.fixed_scene(
+            '<text id="q" data-cue="original">Q</text>'
+            '<g id="copy" data-cue="change"><use href="#q"/></g>'
+            '<use href="#copy" id="next"/><use href="#next" data-cue="mirror"/>')
+        check_figure.check_fixed(scene, ["original"])
+        with self.assertRaisesRegex(ValueError, "mirror.*change"):
+            check_figure.check_fixed(scene, ["mirror"])
+
+    def test_fixed_checks_parent_mask_with_animated_local_source(self):
+        scene = self.fixed_scene(
+            '<rect id="shape" data-cue="change" width="20" height="20" fill="white"/>'
+            '<defs><mask id="m"><use xmlns:xlink="http://www.w3.org/1999/xlink" '
+            'xlink:href="#shape"/></mask></defs>'
+            '<g mask="url(#m)"><text data-cue="covered">Q</text></g>'
+            '<text data-cue="independent">S</text>')
+        check_figure.check_fixed(scene, ["independent"])
+        with self.assertRaisesRegex(ValueError, "covered.*change.*opacity"):
+            check_figure.check_fixed(scene, ["covered"])
+
+    def test_fixed_cli_fails_before_output_and_records_valid_references(self):
+        base = self.svg.read_text(encoding="utf-8")
+        self.svg = self.out.parent / "state.svg"
+        self.svg.write_text(base.replace('data-layout-id="background"', 'data-cue="paper"')
+                            .replace('data-layout-id="panel"', 'data-cue="panel"'), encoding="utf-8")
+        with patch.object(check_figure, "inspect", side_effect=RuntimeError("offline")) as probe:
+            self.assertEqual(self.invoke("--fixed", "paper", "--fixed", "cursor"), 1)
+            self.assertFalse(self.out.exists())
+            probe.assert_not_called()
+            self.assertEqual(self.invoke("--fixed", "paper", "--fixed", "panel"), 2)
+            self.assertEqual(json.loads((self.out/"frames.json").read_text())["fixed_cues"],
+                             ["paper", "panel"])
+
     def test_repair_note_keeps_different_problems_without_repeating_long_logs(self):
         frames = [{'width':375, 'time':t, 'errors':[{'kind':'small-text', 'id':'tiny', 'minimum':12}]}
                   for t in [0, 1.2, 2.7]]
@@ -188,6 +247,24 @@ class CheckFigureBrowserTests(unittest.TestCase):
     def setUpClass(cls):
         if not browser_available():
             raise unittest.SkipTest('本机无可用浏览器，实拍回归标为 NOT_VERIFIED')
+
+    def test_fixed_hidden_on_screen_is_reported_but_axis_is_allowed(self):
+        sample = Path(__file__).resolve().parents[1] / 'assets'
+        plan = json.loads((sample / 'demo.timeline.json').read_text())
+        source = (sample / 'demo.skeleton.svg').read_text().replace('</svg>', (
+            '<rect display="none" width="50" height="10" data-cue="missing"/>'
+            '<g style="opacity:0"><circle r="5" data-cue="transparent"/></g>'
+            '<line x1="40" y1="330" x2="200" y2="330" stroke="black" data-cue="axis"/></svg>'))
+        with tempfile.TemporaryDirectory() as tmp:
+            report = check_figure.inspect(Path(tmp), preview(compile_svg(source, plan)),
+                                          plan['duration'], [0])
+            report["fixed_cues"] = ["missing", "transparent", "axis"]
+            check_figure.check_fixed_frames(report)
+            self.assertEqual({frame["width"] for frame in report["frames"]}, {375, 800})
+            for frame in report["frames"]:
+                self.assertEqual([e["id"] for e in frame["errors"] if e["kind"] == "fixed-cue-hidden"],
+                                 ["missing", "transparent"])
+            self.assertIn("固定参照", check_figure.repair_note(report))
 
     def test_read_frame_measures_canvas_and_time(self):
         sample = Path(__file__).resolve().parents[1] / 'assets'

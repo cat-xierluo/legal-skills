@@ -27,6 +27,21 @@ python3 scripts/check_figure.py 01.skeleton.svg 01.timeline.json -o result-01 --
 - 分镜或前后对比允许同一对象在两个画面各画一次。这种情形按画面分别编号、分别核对，避免把两次状态当成两件实物。
 - 也可分步使用原有命令。运行条件只允许文字输出时，提供不含动画的骨架和秒数时间轴，由可执行环境编译和验收。
 
+### 核对固定参照
+
+例如回读前一页时，页末文字 `front` 应始终留在原位。用一份配套源稿试跑。
+
+```sh
+sample=assets/examples/reading/page-window/overlap
+python3 scripts/check_figure.py "$sample.skeleton.svg" "$sample.timeline.json" --fixed front -o check-overlap
+```
+
+`--fixed NAME` 可重复，填本段不应受任何动画轨道影响的 `data-cue`。编译后先查结构。标记缺失、为空、位于定义区或受到自身、父层、子树及本地引用的动画影响时，退出 1，不产出试画目录。引用副本本身移动不妨碍原件固定。需要局部高亮时，把强调层与原件分开，只标记原件。
+
+浏览器抽帧时另查标记对象的包围盒和透明度。对象未测到、宽高同时为零或实测透明度不高于 0.001 时，报告 `fixed-cue-hidden`，返回 `REVIEW`，退出 2。抽帧不能保证每个子项都可见、没有被遮挡或文字足够清楚。
+
+首次讲解允许建立的关系，在切换条件时可能需要固定。分别试画两段，`frames.json` 的 `fixed_cues` 只记录本段检查的名字。它不比较两份骨架的数值、文字、坐标或遮挡，也不能判断哪些事实该变。仍须对照实际画面和来源。
+
 ### 从静态结果重建动效
 
 在 `assets/examples/reading/` 中，`.static.svg` 是可单独阅读的结果。要查看同一构图怎样到达结果，取同名前缀的骨架和轨道。例如从讨论页定位改字，用下列命令复查按下、换页和标词。

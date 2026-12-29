@@ -40,8 +40,8 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.10（源码） | 新增分区核查、材料交接、条款修订和入账核对的六种构图及条件对照。源码待发布。 |
-| 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.2（源码） | 新增分组回读、整页操作与逐字审阅，按进入页面时的状态安排动作。源码待发布。 |
+| 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.11（源码） | 按证据范围、义务、收付与工作依赖组织图件，切换假设时保留不变事实。源码待发布。 |
+| 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.3（源码） | 区分引用、审阅与实际采用，试画时可核对固定参照是否被动画带动。源码待发布。 |
 | 2026-12-28 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.2（源码） | 恢复转换入口的可执行权限。自动模式回退云端前提示，仅限本地请显式指定 `--backend rapid`。源码待发布。 |
 | 2026-12-28 | 更新 | [git-workflow](skills/git-workflow/) | v1.29.0（源码） | Rust/Tauri 多工作树复用编译依赖，增加跨树程序核对与隔离示例。源码待发布。 |
 | 2026-12-28 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.9（源码） | 按申请日区分 2026 历史基线与 2027 申请，逐项核实分类依据；待核行不进入可申报清单。Excel 格式化不代表分类核验或官方导入成功。源码待发布。 |
@@ -317,8 +317,8 @@
 <td>专业·可视化</td>
 <td style="word-break:break-word">按案型、阶段和读者组织法律图件。支持证据与合同对照、时间轴、资金核对、静态与动态 SVG、同源阅卷和可编辑 draw.io。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.10</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip">已发布 v0.8.2</a><br>源码 v0.8.10 待发布</td>
+<td style="text-align:center">v0.8.11</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip">已发布 v0.8.2</a><br>源码 v0.8.11 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td>
 </tr>
 <tr>
@@ -549,8 +549,8 @@
 <td>工具·配图</td>
 <td style="word-break:break-word">按正文阅读任务制作动态 SVG，提供界面审阅与分组节奏的可编辑示例、受控描线、按动作取帧和独立试读。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.4.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.2 待发布</td>
+<td style="text-align:center">v1.4.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.3 待发布</td>
 <td>同篇统一色彩角色和同类组件，按段落选择构图与动效。</td>
 </tr>
 <tr>
