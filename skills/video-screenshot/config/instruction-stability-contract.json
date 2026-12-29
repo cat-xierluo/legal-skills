@@ -1,9 +1,12 @@
 {
   "schema_version": 1,
-  "skill": {"name": "video-screenshot", "version": "1.2.0"},
+  "skill": {"name": "video-screenshot", "version": "1.2.2"},
   "producer": {
     "id": "video-screenshot-pipeline",
     "implementation_paths": [
+      "SKILL.md",
+      "references/vision-audit.md",
+      "references/scroll-text.md",
       "scripts/extract.py",
       "scripts/prepare_vision_audit.py",
       "scripts/apply_vision_review.py",
