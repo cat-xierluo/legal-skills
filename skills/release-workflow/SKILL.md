@@ -1,8 +1,10 @@
 ---
 name: release-workflow
 description: 本技能应在 GitHub 项目发布新版本时使用，覆盖版本号管理、CHANGELOG 同步、Release Notes 撰写、tag 创建、CI 构建监控、发布验证和历史清理全流程。适用于桌面应用、CLI 工具、Web 应用、库/SDK 等任何基于 GitHub 的软件项目。当用户提到"发布"、"release"、"打 tag"、"新版本"、"更新版本号"、"写 release notes"、"发布失败了"、"CI 挂了"、"Actions 配额告急"、"短时间内多次发版"、"monorepo"、"批量打包"、"多 skill 发布"、"skill zip"、"专家套件 zip"时触发。也用于拒绝把 release 当作 CI 验证机制（"打 tag 看一下"）的反模式场景。不要用于非 GitHub 项目（如纯 GitLab / Gitea 项目）或无需 CI 的手动发布场景。
-version: "1.6.10"
+version: "1.6.11"
 license: MIT
+author: 杨卫薪律师（微信ywxlaw）
+homepage: https://github.com/cat-xierluo/legal-skills
 ---
 
 # Release Workflow
@@ -22,6 +24,10 @@ GitHub 项目的完整发布周期：从版本号确定到 CI 构建验证。CI 
 带应用内更新的桌面项目，还必须读取 [真实升级与热修门禁](references/updater-hotfix.md)：验签、旧客户端能力、进程回收、数据恢复和实际安装路径分别验收。
 
 ## 发布前检查
+
+本仓 release workflow 以目标 tag 检出；构建前与上传前检查本地 tag 所指 commit、HEAD 和限定输入路径状态，固定套件 SOURCE_REF。旧 tag 若不含校验脚本会失败停止，不绕过校验；应另选包含校验脚本的已授权发布源。环境文件仍按既有归档规则及敏感文件门禁排除。
+
+本地检查不能证明远端 tag 在检出后或上传时未移动、删除，也不能排除并发发布。真实发布需单独获得授权并核对远端 tag、触发对象及并发状态；有漂移或无法核实时停止，不能把本地检查当作远端原子保证。
 
 | 检查项 | 说明 |
 |--------|------|
