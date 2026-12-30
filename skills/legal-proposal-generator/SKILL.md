@@ -2,7 +2,7 @@
 name: legal-proposal-generator
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: 0.6.3
+version: 0.6.4
 license: CC-BY-NC
 description: 根据案件材料或沟通记录生成诉讼方案、非诉方案、建议书、咨询报告、结案汇报等法律服务文档。对外方案可生成可编辑的设计版 Word，或按审定源稿生成带目录和打印样式的 HTML。用户需要法律服务文档或设计版方案时使用。
 disable-model-invocation: true
@@ -248,6 +248,8 @@ NODE_PATH=$(npm root -g) node word/render.js \
 按实际需要选择附页，将团队、律所简介和荣誉放在正文之后。选用既往裁判材料前核对展示授权与脱敏情况。Word 可在完整版中使用 `--back-matter team,firm,honors` 选择团队与律所附页。选项见[Word 管线说明](word/README.md#安装与运行)。
 
 Word 的正文页码从 1 起算，后部附页用页名作页脚。具体版式和页码限制见 [Word 管线说明](word/README.md)。
+
+生成 Word 前核对 Markdown 表格的分隔行、数据行与表头列数一致；JSON 表格须以字符串表达金额、比例和明确留空的单元格，并核对列宽百分比。列数或字段格式不符时回到源稿修正，不补造空缺费用或条件。
 
 少量变量填充的 `word/fill.py` 需 `python-docx`，首次使用执行 `python3 -m pip install python-docx`；它只用于固定模板，不代替逐案正文生成。
 
