@@ -39,7 +39,8 @@
     "housing-delivery-property-handover-legal-sources.md": "34247fb9b1288c1289baac506306dff72e2b3de3a1f795db8881f853538e78b2",
     "electronic-order-price-performance-legal-sources.md": "b217e7d0f41863d46ae05a1001ea3b7309ae83fe732f7945a15345c373ea1564",
     "security-value-custody-proceeds-legal-sources.md": "23c442da22c2d94fdf68fc94e847dade3045813710aaa0a786befab348763174",
-    "construction-safety-fees-lease-renovation-legal-sources.md": "f10835db7a9af36e29580391a52dc5df821a3bb9fb7599b40e4a03333ce4a8a7"
+    "construction-safety-fees-lease-renovation-legal-sources.md": "f10835db7a9af36e29580391a52dc5df821a3bb9fb7599b40e4a03333ce4a8a7",
+    "housing-land-tax-obligation-legal-sources.md": "927cd8cf005134c3a265c3bb5fd0f1b024365ec1c201a78f0c16a49f08c5d38d"
   },
   "bindings": [
     {
@@ -4896,6 +4897,39 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第279、715条；住宅室内装饰装修管理办法第2—3、5—9、13—17、22、33—34、44—46条；消防法第9—15条；建设工程消防设计审查验收管理暂行规定第2、14、15、33—37、44条",
       "limitations": "仅核列明正式法源、角色及费用和审批适用范围；实际工程、用途、地方规则、专业资质、监管程序和历史适用待核。未来法规仅核公布与时间。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/secondhand-housing.md",
+      "risk": "税费承担和交易成本口径不清",
+      "row_sha256": "a1218767c4622e84b8a4d0d25be4a6937fdf918874b1d251ac9b5e33fba59602",
+      "source_doc": "housing-land-tax-obligation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "增值税法第3—4、8、10—11、17、20、28—29条；增值税法实施条例第2—3、5、7条；财政部 税务总局公告2025年第17号、2026年第10号；契税法第1—4、9—12条；2024年第16号公告第一条；个人所得税法第2、3、6条；财税字〔1999〕278号第四条",
+      "limitations": "仅核列明正式来源和税费主体、适用时点及合同成本边界；实际计税、资格、历史时点、地方政策、欠费、手续及其他税费尚待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-grant.md",
+      "risk": "税费承担边界不清",
+      "row_sha256": "bdbf5208358b8b48b198edbaf43e7a6eb628d3992cc03fb1b925316fb7f5c825",
+      "source_doc": "housing-land-tax-obligation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "增值税法第3—4、10—11、17条；增值税法实施条例第2—3条；财政部 税务总局公告2026年第10号第二条（一）第12项；契税法第1—4、9—12条",
+      "limitations": "仅核列明正式来源和税费主体、适用时点及合同成本边界；实际计税、资格、历史时点、地方政策、欠费、手续及其他税费尚待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-transfer.md",
+      "risk": "税费和历史欠费承担不清",
+      "row_sha256": "25b01ce85a017ea622b7808ab5be02de7601f6080f430a3976c54ece1304ca1b",
+      "source_doc": "housing-land-tax-obligation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "增值税法第3—4、8、10—11、17、28—29条及2026年第10号公告；契税法第1—4、9—12条；土地增值税暂行条例第2—4、6—8、10条；闲置土地处置办法第2、8、12、14—18、24条；财税〔2021〕8号",
+      "limitations": "仅核列明正式来源和税费主体、适用时点及合同成本边界；实际计税、资格、历史时点、地方政策、欠费、手续及其他税费尚待核。",
       "historical": true,
       "partial_pending": true
     }
