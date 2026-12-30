@@ -9,7 +9,7 @@ python3 scripts/reference_legal_source_inventory.py
 python3 scripts/reference_legal_source_inventory.py --json
 ```
 
-默认返回类型文件数、实际风险行数及状态统计；`--json` 返回每行现有法源文字、文件/行号、风险级别、状态及人工核对的限定范围。数量动态取当前模板；不要把早期64类型/692条风险行作为永恒常量。新增企业股权的出资责任风险行后为693，新增三个建设工程风险行后为696，再增消费质量救济风险行后为697，实际以后继续变化。
+默认返回类型文件数、实际风险行数及状态统计；`--json` 返回每行现有法源文字、文件/行号、风险级别、状态及人工核对的限定范围。数量动态取当前模板；不要把早期64类型/692条风险行作为永恒常量。新增企业股权的出资责任风险行后为693，新增三个建设工程风险行后为696，再增消费质量救济风险行后为697，新增四条住房及物业风险行后为701，实际以后继续变化。
 
 | 状态 | 含义 |
 |:---|:---|
@@ -26,4 +26,4 @@ python3 scripts/reference_legal_source_inventory.py --json
 4. 任何风险行或来源页字节变化都让该绑定回到待核，删除行显示未匹配绑定。不要只为恢复绿状态自动重算摘要；重新核正文后由人工确认更新索引。
 5. 此工具不检查官方网页是否仍可用，不自动判断当前有效性、时间效力、地域/事实适用或报告中引用准确性。分波次核法源，另由审查人把适用依据写入实际审查项 `legal_basis`，不能把索引记录当作真实法律意见。
 
-当前局部已核来源详见竞业限制专章、[商事四类主题](current-commercial-legal-sources.md)、[公司出资/股权](company-capital-legal-sources.md)、[保证/抵押/质押](guarantee-legal-sources.md)、[合同通则](general-contract-legal-sources.md)、[建设工程施工与分包](construction-legal-sources.md)及[动产买卖与网络消费](sale-consumer-legal-sources.md)。未登记的公开模板继续待核。
+当前局部已核来源详见竞业限制专章、[商事四类主题](current-commercial-legal-sources.md)、[公司出资/股权](company-capital-legal-sources.md)、[保证/抵押/质押](guarantee-legal-sources.md)、[合同通则](general-contract-legal-sources.md)、[建设工程施工与分包](construction-legal-sources.md)、[动产买卖与网络消费](sale-consumer-legal-sources.md)及[住房租赁与物业服务](housing-property-legal-sources.md)。未登记的公开模板继续待核。

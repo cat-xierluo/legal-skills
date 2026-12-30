@@ -8,7 +8,8 @@
     "guarantee-legal-sources.md": "7faa7004eed72861a20153c5f7206d584c14afad0769e8c3551f3b4497942c2a",
     "general-contract-legal-sources.md": "a7d7aa0ce6c8194dc68b446424c0f434303bd6fdac11598e6f172bf7f21c2bed",
     "construction-legal-sources.md": "12c8ef61f7666d8a6ea2fc270bc8c4773fdc88b3da4de783cf1fa8f477fb13a2",
-    "sale-consumer-legal-sources.md": "da70145ea97313cc0a3f73325d9b819705b652f215b9cba090366c6175dc2e9b"
+    "sale-consumer-legal-sources.md": "da70145ea97313cc0a3f73325d9b819705b652f215b9cba090366c6175dc2e9b",
+    "housing-property-legal-sources.md": "9f2c835358f1ba746ce818b6b28ee153ea54a9115d8e84054309093d44bfc193"
   },
   "bindings": [
     {
@@ -796,6 +797,226 @@
       "checked_on": "2026-12-30",
       "verified_scope": "消保法第23—25条；国务院令778号第18—19条",
       "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "房屋用途和合规状态不匹配",
+      "row_sha256": "c4de2add1da1e9660b5ccb0702c29f56e3e7523d867e7c0b62f223b4fec61ab6",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第279、724、731条；住房租赁条例第2、7、49条；2020修正城镇房屋租赁解释第2—3条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "租赁链条复杂但主体关系未厘清",
+      "row_sha256": "9c3a67e14f284d9edebbb1f85ef8cabb6cdb068b14ecb4840ec1ba4f991e2a38",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第716—719条；住房租赁条例第14、19—20条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "续租、优先购买和通知机制未成体系",
+      "row_sha256": "50f298515d9337af7ec0500ff72497533f4915d6bbaf6aba1590b34bd132db3a",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第725—728、734条；2020修正城镇房屋租赁解释第14—15条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "房屋维修和附属设施维护边界模糊",
+      "row_sha256": "4d66f2d75843cba9b97e1ae343d87c69038ee1e7a17cc0421c0ce2286de52f34",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第708、710—714、731条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "转租和共享使用边界不清",
+      "row_sha256": "b94ea32760882ab311ec901c62783a5ca3c32351090285b5527ddbd343f84b47",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第716—719条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "住房实名与备案责任缺失",
+      "row_sha256": "10c2a97640a32442f6b8d983d3fd4850368eba7212fe65cd14a132d447ef4720",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第706条；住房租赁条例第2、8—9、27、49条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "住宅押金扣减与非法腾退缺少边界",
+      "row_sha256": "e838123748de584179dee02a5189a83a4b95e6e0fb4a7785b82f5f77477edf3f",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "住房租赁条例第2、9—12、49条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/03-service/brokerage.md",
+      "risk": "合同性质混同（中介/委托/行纪）",
+      "row_sha256": "a2e54ec672202c17d5c9a857472d6667f2d14b898dee2d900b091365240e8c46",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "住房租赁条例第2、25、36条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/brokerage.md",
+      "risk": "中介人陈述真实性责任不足",
+      "row_sha256": "7ad15c797a991537a43adb913825167c3da62f54b35472e8d2f7c691c46be1d4",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "住房租赁条例第16—17、23—24条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "选聘主体或程序存在瑕疵",
+      "row_sha256": "88496c7c244d4359064b6c08f8056d26e5d52d8e10f35b414be9f6b80beb7851",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第278、939—940、946条；物业管理条例第21、24条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "服务区域和管理边界不清",
+      "row_sha256": "128474398a2017b7ecd360e21193fccdc27e41a22f63c3304cd46cf7c178aee6",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第937—942条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "服务标准体系不完整",
+      "row_sha256": "20a6c77c36d082683bfc9dd6283417ea2a1d9ca3e0a4c0a823c59a9315598ef1",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第938、941—942条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "公示、报告和留痕机制缺失",
+      "row_sha256": "8e851235cb7994d3a01c14e0428ba7e9d7727143a6163600b9a1e8ebc1901c72",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第943条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "物业费构成和收费口径不清",
+      "row_sha256": "f936b593752d1f10dde0c97218cfb5ad4ec78a96f25a4c176fea49fc2ecd9419",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第944条；2020修正物业服务解释第2条；物业管理条例第40—41条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "公共收益归属和使用规则模糊",
+      "row_sha256": "07a005706e9d5dbfbc608329f2dcb3975ca231e05a8924bdaa6ab5abd363df9e",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第278、282—283、943条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "日常维护与专项维修责任混淆",
+      "row_sha256": "263976297a32e2f772738075a18fc156114f173d7a51de31db23788bb3aaf4cd",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第278、281、941—943条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "应急处置机制缺失",
+      "row_sha256": "7ae081b4cce5cd0585081c04ba7385a6751ed07a348c47eb379ad83b9ba151a4",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第285、942条；物业管理条例第45—46条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "终止后资料和现场交接安排缺失",
+      "row_sha256": "edae7deae67660de7512de3baecbf42103993929aedc510106a4f1789c1f1ac4",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第949—950条；2020修正物业服务解释第3条；物业管理条例第38条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "物业费主体及禁用催收措施未核",
+      "row_sha256": "e3a59d2251b5409eb69b8d0e43325fc2f862416754c7a5e06aa4b5b176ba352f",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第944条；物业管理条例第41条；2020修正物业服务解释第2、4条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "物业解聘续聘与不定期通知混淆",
+      "row_sha256": "b3faf53ab503b20831ed439cfbf73726f3daef900e5d8411bd753d446bde0067",
+      "source_doc": "housing-property-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第278、946—950条",
+      "limitations": "仅核具体正式条号和当前适用条件；地方细则、物业/住房事实、程序及历史适用另核。",
       "historical": true,
       "partial_pending": false
     }
