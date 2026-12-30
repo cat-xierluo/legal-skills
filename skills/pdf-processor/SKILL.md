@@ -2,7 +2,7 @@
 name: pdf-processor
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "2.18.17"
+version: "2.18.18"
 description: PDF 处理工具，支持扫描件预处理、拍照件单张或批量规整合并、OCR 双层 PDF、按页段拆分、页码添加、PDF 合并、解密、水印去除和压缩。本技能应在用户需要一键处理、优化或整理 PDF 文档时使用。不要用于：纯文本 PDF 内容编辑、PDF 阅读与批注、电子签名、非压缩目的的格式转换。
 license: MIT
 ---
@@ -298,6 +298,8 @@ python3 scripts/pdf-merge.py -i file1.pdf file2.pdf -o merged.pdf --add-numbers 
 # 按连续页段拆分多份文书
 python3 scripts/pdf-split.py -i scan.pdf -o out --ranges 1-1,2-4,5-7 --names 委托书,代理合同,补充协议
 ```
+
+合并必须包含每份指定 PDF：缺失、不是 PDF、无法读取或空文件时整批停止，不能输出缺附件的合卷。逐份检查页数、候选合卷核对总页数，完成后才以新文件名发布；重名（含源文件或链接）自动加序号，以实际回执的路径为准。写入或核对失败不写出半成品，不覆盖原件。不支持安全排他发布的文件系统改用支持该操作的目录，不绕过保护。
 
 页码、合并、压缩等详细参数见 `references/pdf-workflows.md`。
 

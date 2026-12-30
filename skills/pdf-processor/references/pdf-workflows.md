@@ -219,4 +219,4 @@ python3 scripts/pdf-merge.py -i file1.pdf file2.pdf -o merged.pdf \
   --add-numbers --position bottom-center --font-size 12
 ```
 
-合并只做合并和可选编号，不自动预处理输入文件。
+合并只做合并和可选编号，不自动预处理输入文件。所有指定输入必需存在且为可读非空 PDF，任一输入或页数核对不通过即整批拒绝。候选 PDF 完整写入同目录临时文件并核对页数后排他发布，输出重名自动加序号，以实际输出路径为准，失败不覆盖原件或输出半成品。
