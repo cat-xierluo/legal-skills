@@ -28,6 +28,7 @@ scripts/
     plan_loader.py         审查计划加载与校验
     action_executor.py     动作分发与节点定位
     enrich_review_plan.py  计划字段自动补全
+    delivery_gate.py        交付分拣（可选启用）
     review_runtime.py      审查人配置与上下文记忆
     archive_service.py     归档服务
   report/              报告生成
@@ -251,6 +252,49 @@ python scripts/review/enrich_review_plan.py \
 - 执行 `apply_review_plan.py`（默认自动补全，可用 `--no-enrich-plan` 关闭）
 - 执行 `enrich_review_plan.py`（用于生成阶段提前固化补全结果）
 
+### 交付分拣（可选启用）
+
+计划顶层写 `"review_gate_version": 1` 时启用，`review/delivery_gate.py` 先核对并分好堆，再分别写入 Word 和意见书。不写时一切照旧；字段写错（包括写成 `null`）会直接报错，不悄悄按旧流程走。
+
+写计划时先按技能文档决定报哪些（`references/revision-strategy.md` 第二节第 5 点），再给报出来的条目标 `kind` 和 `issue_class`；被筛下的条目不进计划。
+
+启用后计划里要多写三样：
+
+1. 每条审查项的 `id`（非空、唯一，不能以 `R-` 开头）、`kind`、`issue_class` 和 `risk_level`。`kind` 取值：`text_defect`（文本里的确定性错误）/ `adverse_term`（对我方实质不利的条款）/ `mechanism_suggestion`（建议补入某种机制或调整轻重）/ `negotiation_ask`（单边谈判诉求）/ `material_gap`（材料缺口）/ `formal`（形式问题）/ `commercial`（商务口径）。`text_defect` 必须带 `evidence_quote` 或 `target_text`；`material_gap` 写 `missing`（缺什么）和 `check`（要核对什么），不写 `issue_class`；`formal` 写 `clause` 和 `title`，标了必须处理或实质不利、或定了 P0 / P1 的形式问题会进正文，还要像正文条目一样写全 `risk` 和 `suggestion`。`risk_level` 写 P0 / P1 / P2，也可以写“高 / 中 / 低”（或“高风险”这样的写法）；“中高”这类含糊的写法会被拒绝。
+2. `meta.preassessment`：`contract_category`（`references/contract-routing.md` 第二节 12 类之一，名称逐字一致）、`party_role`、`review_stage`、`template_origin`、`complexity`（可选，默认“中”）、`chars`（可选）、`expected_items`（`{"low": …, "high": …, "basis": "…"}`，预计的正文条数区间和依据）。脚本不计算区间，只校验格式。
+3. 正文条数低于区间下限时，`meta.miss_recheck`：`{"done": true, "note": "复核情况和结论"}`，`note` 不少于 10 个字。
+
+启用分拣时，顶层必须且只能提供 `findings` 或 `risks` 之一，数组可为空。脚本会拒绝自相矛盾的计划，并说明怎么改：`kind` 与 `issue_class` 对不上（必须处理、实质不利的条目标成了机制建议、谈判诉求或材料缺口）；`mechanism_suggestion`、`negotiation_ask`、`commercial` 定了 P0 / P1；`material_gap` 定了 P0 / P1；摘要里的总体风险等级、签署结论与正文条目明摆着矛盾；有待补材料时签署结论却写成无条件的“可签”。被拒绝时不产生任何交付物，退出码为 2。
+
+- `meta.preassessment.party_role` 写“甲方 / 乙方 / 中立 / 其他”，与 `meta.party_role`、`--party-role` 一致；已在计划写明或可由合同主体确定的委托方不得在执行阶段用 `--client-name` 改写。需要换边或换委托方时先重做对应审查计划。显式口径必须是“克制 / 常规 / 强势”，无效值不回退为缺省口径。
+- `summary.core_conclusion` 只选“可签 / 有条件可签 / 不建议签 / 结论待定”。“有条件可签”须另填 `summary.signing_preconditions` 文字数组。启用分拣时正文中的结论与综合意见均从校验过的结论生成，不用自由文字覆盖。
+- 逐项核验拟改内容所依据的事实。金额冲突本身可由原文确认，但只有合同、已核准附件或委托方的明确确认能支持选用哪个金额。待核项写 `"fact_status": "pending"`。依据已经核验的写 `"fact_status": "verified"`，并在 `fact_evidence` 记下支持具体替换值、补入内容或删除决定的来源和位置。脚本校验状态与依据是否填写，由审查者核验依据本身。
+- 缺少 `fact_status` 按 `pending` 处理。待核正文项的 `replace`、`insert`、`delete` 和 `auto`（含省略动作和动作别名）均降为批注，缺少原文定位则仅列入意见书。待核的形式更正仅列示。降级会移除改文载荷，`force_edit` 无法跳过核验。状态无效或标为 `verified` 但依据为空或占位时，两个入口都拒绝该计划。
+
+去向只看 `kind` 和审查口径，不看等级：
+
+| kind | 克制 | 常规 | 强势 |
+|:---|:---|:---|:---|
+| `text_defect` | 正文 | 正文 | 正文 |
+| `adverse_term` | 正文 | 正文 | 正文 |
+| `mechanism_suggestion` | 备查，只列示 | 备查，并批注 | 备查，并批注 |
+| `negotiation_ask` | 不交付 | 不交付 | 备查，并批注 |
+| `material_gap` | 待补材料，不算条目 | 同左 | 同左 |
+| `formal` | 合并成一条，只进意见书 | 同左 | 同左 |
+| `commercial` | 不交付 | 不交付 | 不交付 |
+
+启用后的输出：
+
+- 意见书：首页的重点事项和重要风险提示只取正文里的 P0/P1，不设条数上限；正文条目按 P0、P1、P2 排列；末尾新增“附件一、备查清单”和“附件二、待补材料”（为空时不出现），其余各节编号不变。正文为空而附件有内容时，写明“本轮没有需要正式提出的正文审查项”，不写成“没有风险”。
+- Word：正文条目按分拣后的动作执行。“备查，并批注”的条目一律只加一条批注，标明“备查建议”，条目自带的替换文本、删除、强制改文等字段都不会被执行，推荐措辞只进批注文字。通过事实核验的形式更正按原动作执行，通常不加批注。意见书里对这处更正的标注以实际执行为准。
+- 备查条目和形式问题的更正找不到原文位置（定位失败，这时文档还没被改动）：不算失败，意见书里分别标成“仅列示”“没有更正，请手工更正”并写明原因。批注写入过程中出错：撤回该审查动作的全部改动（包括已执行的修订与关联批注），该条按失败项处理；若回滚本身失败则停止交付，脚本以非零退出码结束。更正时目标段落或文本块已有修订痕迹、执行器不改写的，同样按失败项处理。正文的条目定位失败也按失败项处理。
+- 执行日志：`delivery` 字段记录各去向的条数、预计区间、复核信号、逐条的最终去向和执行结果、未交付的条目、待补材料和合并项的来源 `id`。同一材料缺口有多个来源时合并为一条，`checks` 按原顺序列出不同的核对要求（完全相同的只列一次），`check` 是这些要求的拼接全文。每条的 `in_word` 说的是实际上在 Word 里留了什么痕（`as_planned` 按计划留痕 / `comment` / `correction` / `none`），还没执行时为空，不按计划推断；`formal.corrected_in_word` 只列真正改成了的那几处，`formal.corrections` 记每一处的结果。
+- 完整性校验只核对进了意见书正文的条目，而且是机械核对（占位、逐项法律依据覆盖、条目数及标准编号连续性），不核对法律依据本身；备查、待补材料和未交付的条目不在这项核对范围内。
+
+备查清单的交付方式可以选：默认每条批注；`apply_review_plan.py --reference-mode list` 只列示、不批注。也可以写在自己的 `config/reviewer_profile.json`（`"reference_mode": "list"`）或计划的 `meta.reference_mode` 里，命令行优先，其次计划，再次本地配置。
+
+示例见 `templates/review-plan-gated.example.json`。
+
 可选 `selector` 支持 `tag`、`attrs`、`line_number`、`contains`、`occurrence` 组合定位。
 顶层也支持 `occurrence`，用于在重复文本场景下指定第几处命中。
 `replace` 的标签优先级为：`selector.tag > finding.tag > action 默认值`。
@@ -276,12 +320,15 @@ reviewer.save()
 ## 独立报告渲染
 
 ```bash
-python scripts/report/reporting.py \
+python -m scripts.report.reporting \
   --plan /path/to/review-plan.json \
   --execution /path/to/执行日志.json \
+  --revised-docx /path/to/审核修订版.docx \
   --output /path/to/审查报告.md \
   --output-docx /path/to/审查报告.docx
 ```
+
+在技能目录运行上述命令。不带 `--execution` 时，计划中的批注或更正标为“尚未执行”。带执行日志时，必须同时提供本轮生成的 `--revised-docx`（也可以用归档的副本），同时核对原始计划摘要 `delivery.plan_fingerprint` 和修订稿摘要 `delivery.revised_docx_sha256`。两者都匹配才采用日志中的审查口径、交付方式及唯一、自洽的逐条执行记录。缺修订稿、旧版日志缺摘要、摘要不符或记录矛盾时，不确认执行成功；不自动读取日志里记录的文件路径。启用分拣时两个入口用同一套计划校验，不通过时退出码为 2。备查清单只想列示时加 `--reference-mode list`。
 
 ## 回归测试
 
@@ -295,3 +342,11 @@ PowerShell 包装器的集成测试位于 `scripts/tests/test_apply_review_plan_
 
 - 可通过环境变量 `CONTRACT_COPILOT_CONFIG_DIR` 覆盖本地配置目录，便于测试或多环境隔离。
 - 可通过环境变量 `CONTRACT_COPILOT_REVIEW_MEMORY` 与 `CONTRACT_COPILOT_REVIEW_MEMORY_EXAMPLE` 覆盖审查上下文记忆文件路径，便于测试或多环境隔离。
+
+#### 签署事实、身份和执行结果
+
+启用交付分拣时，正文或实质审查项中只要存在 `fact_status: "pending"`（未写状态也按待核处理）的 P0/P1 事项，或者任何待核事项明确标为 `signing_critical: true`，脚本统一输出“结论待定”。此规则不读取自由文本关键词，也不采信计划自填的非关键判断、复核人、`confirmed` 或理由来放行签署结论。待核的 P2 事项及非实质形式项可单独保留，具体处理仍受其他签署门禁约束。等级和事项分类由审查者确定，脚本无法证明事实、分类或法律判断正确。专业负责人应核查事实、依据和具体前提，在事实核实后重新形成计划。
+
+`meta.client_name` 指委托方；甲乙方立场下，当其与合同主体不同时，须在 `meta.client_relationship` 写明关系；中立立场不推定任何一方为客户。执行入参必须与计划客户及立场一致。原始 `action` 须为支持的动作或别名，未知值在分拣和降级前拒绝。
+
+报告首页的备查方式是配置，执行后的数量根据逐条记录显示成功、未批注和无法核验。与计划及修订稿摘要匹配的执行日志中，实际审查人、机构与部门是执行身份；计划中有不同身份时拒绝并要求核实。摘要仅证明内容匹配，不证明日志来源或事实真实性。执行失败即使留下文件也不可作为完成交付，应先核对错误及日志并重做。

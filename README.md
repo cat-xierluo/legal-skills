@@ -40,7 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.6.6（源码） | 竞业限制专章补正式法源、施行与适用边界；其余类型仍待逐项核查。源码待发布。 |
+| 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.0（源码） | 竞业限制专章补正式法源、施行与适用边界；其余类型仍待逐项核查。源码待发布。 |
 | 2026-12-30 | 更新 | [md2word](skills/md2word/) | v1.3.13（源码） | 按表头与分隔行的外围竖线区分续行：无外框表接受同列数数据，空行终止；有外框或混合表要求数据行首尾外框；列数不符的行保留为正文。无外框表中相同列数的竖线正文需用空行分隔。源码待发布。 |
 | 2026-12-30 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.11（源码） | 发布构建与上传前校验目标 tag 指向精确 HEAD，并固定套件 SOURCE_REF；拒绝缺失、失配或构建输入状态变化。源码待发布。 |
 | 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.5（源码） | 跨逗号待核的本金和利率保留待核；直接抚养及探望的否定、待核或冲突不写成肯定事实。源码待发布。 |
@@ -208,8 +208,8 @@
 <td>通用·合同</td>
 <td style="word-break:break-word">合同起草与审查助手，基于分层分析与四步流程，输出可执行的风险清单、起草骨架、修改建议、推荐措辞和审查意见书，支持批注与修订两种文档处理方式；竞业限制专章附已核法源及适用边界</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.6.6</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/contract-copilot-1.6.3.zip">已发布 v1.6.3</a><br>源码 v1.6.6 待发布</td>
+<td style="text-align:center">v1.7.0</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/contract-copilot-1.6.3.zip">已发布 v1.6.3</a><br>源码 v1.7.0 待发布</td>
 <td><a href="https://github.com/cat-xierluo/contract-copilot.skill">独立仓库</a>；所属套件：<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/legal-case-analysis/"><strong>legal-case-analysis</strong></a></td>

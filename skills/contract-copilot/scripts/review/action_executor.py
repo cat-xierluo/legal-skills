@@ -8,8 +8,10 @@ from typing import Any
 
 try:
     from ..docx.reviewer import ContractReviewer, UnsafeRevisionStructure
+    from ..docx.utilities import NodeLookupError
 except ImportError:
     from scripts.docx.reviewer import ContractReviewer, UnsafeRevisionStructure
+    from scripts.docx.utilities import NodeLookupError
 
 
 DEFAULT_TAG_BY_ACTION = {
@@ -457,6 +459,16 @@ def resolve_occurrence(finding: dict[str, Any]) -> int | None:
 
 
 def resolve_node(reviewer: ContractReviewer, finding: dict[str, Any], action: str):
+    """找到审查项要落的节点。定位失败统一抛 NodeLookupError：这时文档还没有被改动。"""
+    try:
+        return _locate_node(reviewer, finding, action)
+    except ValueError as exc:
+        if isinstance(exc, NodeLookupError):
+            raise
+        raise NodeLookupError(str(exc)) from exc
+
+
+def _locate_node(reviewer: ContractReviewer, finding: dict[str, Any], action: str):
     selector = finding.get("selector")
     occurrence = resolve_occurrence(finding)
     if isinstance(selector, dict):
@@ -549,7 +561,12 @@ def apply_finding(
     edit_policy: str = "revise-first",
 ) -> dict[str, Any]:
     policy = normalize_edit_policy(edit_policy)
-    requested_action = normalize_action(finding.get("action"), default="comment")
+    raw_action = finding.get("action")
+    if raw_action is not None and not isinstance(raw_action, str):
+        raise ValueError(f"不支持的 action: {raw_action!r}")
+    requested_action = normalize_action(raw_action, default="comment")
+    if requested_action not in SUPPORTED_ACTIONS and requested_action != "auto":
+        raise ValueError(f"不支持的 action: {requested_action}")
     action = (
         infer_auto_action(finding, edit_policy=policy)
         if requested_action == "auto"
