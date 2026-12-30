@@ -38,7 +38,8 @@
     "ip-enforcement-standing-legal-sources.md": "3347d6b9f89179c898ec97165829035acec00f3871681a7ab0d3df1559c51479",
     "housing-delivery-property-handover-legal-sources.md": "34247fb9b1288c1289baac506306dff72e2b3de3a1f795db8881f853538e78b2",
     "electronic-order-price-performance-legal-sources.md": "b217e7d0f41863d46ae05a1001ea3b7309ae83fe732f7945a15345c373ea1564",
-    "security-value-custody-proceeds-legal-sources.md": "23c442da22c2d94fdf68fc94e847dade3045813710aaa0a786befab348763174"
+    "security-value-custody-proceeds-legal-sources.md": "23c442da22c2d94fdf68fc94e847dade3045813710aaa0a786befab348763174",
+    "construction-safety-fees-lease-renovation-legal-sources.md": "f10835db7a9af36e29580391a52dc5df821a3bb9fb7599b40e4a03333ce4a8a7"
   },
   "bindings": [
     {
@@ -4862,6 +4863,29 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第430、438、442—446条；担保制度司法解释第61条",
       "limitations": "仅核列明法源、权利类型与法定条件；担保实际设立、归责、价值减损、真实收益、具体合同约定、历史事实仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "安全责任和安全费用安排笼统",
+      "row_sha256": "0afa4fe065671d2d7f8fc7fc83f8231841a813af7c1658a4bc769f85cff109a3",
+      "source_doc": "construction-safety-fees-lease-renovation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "建设工程安全生产管理条例第2、4、7—9、14、21—24条；财资〔2022〕136号第16—19条；应急〔2026〕98号第二、三、四部分；国务院令853仅登记未来生效时点",
+      "limitations": "仅核列明正式法源、角色及费用和审批适用范围；实际工程、用途、地方规则、专业资质、监管程序和历史适用待核。未来法规仅核公布与时间。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "装修、改造和审批责任不清",
+      "row_sha256": "bec2feeaaada493f06dd52e4dce146baf55749280877bb7c1110a7d139127a02",
+      "source_doc": "construction-safety-fees-lease-renovation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第279、715条；住宅室内装饰装修管理办法第2—3、5—9、13—17、22、33—34、44—46条；消防法第9—15条；建设工程消防设计审查验收管理暂行规定第2、14、15、33—37、44条",
+      "limitations": "仅核列明正式法源、角色及费用和审批适用范围；实际工程、用途、地方规则、专业资质、监管程序和历史适用待核。未来法规仅核公布与时间。",
       "historical": true,
       "partial_pending": true
     }
