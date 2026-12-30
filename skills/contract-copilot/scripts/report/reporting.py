@@ -18,6 +18,22 @@ try:
         format_integrity_failure,
     )
     from .report_docx import write_review_report_docx
+    from ..review.delivery_gate import (
+        REFERENCE_COMMENT,
+        REFERENCE_LIST,
+        apply_recorded_results,
+        delivered_plan,
+        explicit_intensity,
+        gate_enabled,
+        gated_findings,
+        plan_fingerprint,
+        report_items,
+        resolve_intensity,
+        resolve_reference_mode,
+        review_identity,
+        revised_docx_fingerprint,
+        sort_for_delivery,
+    )
 except ImportError:
     from integrity import (
         MAX_MISSING_PLACEHOLDERS,
@@ -26,6 +42,22 @@ except ImportError:
         format_integrity_failure,
     )
     from report_docx import write_review_report_docx
+    from delivery_gate import (
+        REFERENCE_COMMENT,
+        REFERENCE_LIST,
+        apply_recorded_results,
+        delivered_plan,
+        explicit_intensity,
+        gate_enabled,
+        gated_findings,
+        plan_fingerprint,
+        report_items,
+        resolve_intensity,
+        resolve_reference_mode,
+        review_identity,
+        revised_docx_fingerprint,
+        sort_for_delivery,
+    )
 
 RISK_ORDER = {"P0": 0, "P1": 1, "P2": 2}
 
@@ -93,6 +125,7 @@ def _to_text_list(value: Any) -> list[str]:
 def _merge_report_meta(
     plan_meta: dict[str, Any],
     execution: dict[str, Any] | None,
+    *, strict_identity: bool = False,
 ) -> dict[str, Any]:
     merged = dict(plan_meta)
     if not isinstance(execution, dict):
@@ -104,13 +137,18 @@ def _merge_report_meta(
                 merged[key] = review_context.get(key)
     reviewer_profile = execution.get("reviewer_profile")
     if not isinstance(reviewer_profile, dict):
+        if strict_identity:
+            raise ValueError("执行记录缺少审查人身份，无法重生已执行报告")
         return merged
-    if not merged.get("reviewer"):
-        merged["reviewer"] = reviewer_profile.get("author")
-    if not merged.get("reviewer_organization"):
-        merged["reviewer_organization"] = reviewer_profile.get("organization")
-    if not merged.get("reviewer_department"):
-        merged["reviewer_department"] = reviewer_profile.get("department")
+    if strict_identity and (not _first_text(reviewer_profile.get("author")) or not _first_text(reviewer_profile.get("organization"))):
+        raise ValueError("执行记录缺少审查人或机构，无法重生已执行报告")
+    for target, source in (("reviewer", "author"), ("reviewer_organization", "organization"), ("reviewer_department", "department")):
+        actual = str(reviewer_profile.get(source) or "").strip()
+        planned = str(merged.get(target) or "").strip()
+        if strict_identity and planned and planned != actual:
+            raise ValueError(f"计划中的 {target} 与实际执行身份不一致，请核实后重新执行")
+        if strict_identity or not planned:
+            merged[target] = actual
     return merged
 
 
@@ -347,17 +385,23 @@ def _resolve_legal_basis(item: dict[str, Any]) -> str:
 def _resolve_key_recommendations(
     summary: dict[str, Any],
     findings: list[dict[str, Any]],
+    *,
+    gated: bool = False,
 ) -> list[str]:
-    recommendations = _to_text_list(summary.get("key_recommendations"))
-    if recommendations:
-        return recommendations
+    """首页的“重点处理事项”。启用交付分拣时只取正文里 P0/P1 的建议，条数随合同本身，不设上限。"""
+    if not gated:
+        recommendations = _to_text_list(summary.get("key_recommendations"))
+        if recommendations:
+            return recommendations
 
     derived: list[str] = []
     for item in findings:
+        if gated and item.get("risk_level") not in {"P0", "P1"}:
+            continue
         suggestion = _first_text(item.get("suggestion"), item.get("fix"))
         if suggestion and suggestion not in derived:
             derived.append(suggestion)
-        if len(derived) >= 5:
+        if len(derived) >= 5 and not gated:
             break
     return derived
 
@@ -430,7 +474,12 @@ def _resolve_opening_paragraph(
     )
 
 
-def _resolve_high_risk_alerts(findings: list[dict[str, Any]]) -> list[dict[str, str]]:
+def _resolve_high_risk_alerts(
+    findings: list[dict[str, Any]],
+    *,
+    gated: bool = False,
+) -> list[dict[str, str]]:
+    """“重要风险提示”。启用交付分拣时进这里的已经是正文条目，条数随合同本身，不设上限。"""
     alerts: list[dict[str, str]] = []
     for item in findings:
         if item.get("risk_level") not in {"P0", "P1"}:
@@ -445,20 +494,170 @@ def _resolve_high_risk_alerts(findings: list[dict[str, Any]]) -> list[dict[str, 
                 ),
             }
         )
-        if len(alerts) >= 5:
+        if len(alerts) >= 5 and not gated:
             break
     return alerts
+
+
+_UNSET = object()
+
+
+def _plan_meta(plan: dict[str, Any]) -> dict[str, Any]:
+    return plan.get("meta") if isinstance(plan.get("meta"), dict) else {}
+
+
+def resolve_delivery(
+    plan: dict[str, Any],
+    execution: dict[str, Any] | None = None,
+    *,
+    reference_mode: str | None = None,
+    revised_docx: Path | None = None,
+) -> dict[str, Any] | None:
+    """计划启用交付分拣时把审查项分好堆；渲染和完整性校验都用这一份。没启用时返回 None。
+
+    和批量执行入口用同一套校验：直接检查计划里的原始审查项数组，不先过滤、不先归一；
+    带着执行日志重新生成时，口径、交付方式和每条的最终去向都以日志里记下的实际结果为准，不重新推断。
+    """
+    if not gate_enabled(plan):
+        return None
+    meta = _plan_meta(plan)
+    planned_intensity = explicit_intensity(meta)
+    recorded = execution.get("delivery") if isinstance(execution, dict) else None
+    recorded = recorded if isinstance(recorded, dict) else {}
+    fingerprint = plan_fingerprint(plan)
+    logged = False
+    if revised_docx is not None and recorded.get("plan_fingerprint") == fingerprint and recorded.get("revised_docx_sha256"):
+        try:
+            logged = recorded["revised_docx_sha256"] == revised_docx_fingerprint(revised_docx)
+        except OSError:
+            pass
+    delivery = sort_for_delivery(
+        plan,
+        gated_findings(plan),
+        intensity=resolve_intensity(recorded.get("intensity") if logged else None, planned_intensity),
+        reference_mode=resolve_reference_mode(
+            recorded.get("reference_mode") if logged else None,
+            reference_mode,
+            meta.get("reference_mode"),
+        ),
+    )
+    delivery["plan_fingerprint"] = fingerprint
+    delivery["execution_verified"] = logged
+    context = execution.get("review_context") if logged and isinstance(execution, dict) else None
+    if isinstance(context, dict):
+        delivery["identity"] = review_identity(
+            plan, party_role=context.get("party_role"), client_name=context.get("client_name"),
+        )
+    if execution is not None:
+        delivery["execution_unverified"] = not logged
+        records = recorded.get("items")
+        apply_recorded_results(delivery, records if logged and isinstance(records, list) else [])
+    return delivery
+
+
+def _reference_summary(delivery: dict[str, Any]) -> str:
+    mode = "仅列示，不在原文批注" if delivery["reference_mode"] == "list" else "计划逐条在原文批注"
+    if not delivery.get("execution_recorded"):
+        return f"- 备查清单配置：{mode}；实际结果尚未核验"
+    items = delivery["groups"][REFERENCE_COMMENT] + delivery["groups"][REFERENCE_LIST]
+    commented = delivery.get("commented", {})
+    success = sum(commented.get(str(item["id"])) is True for item in items)
+    unknown = (len(items) if delivery.get("execution_unverified") else
+               sum(str(item["id"]) not in commented for item in items))
+    return f"- 备查清单配置：{mode}；实际批注成功 {success} 项、未批注 {len(items) - success - unknown} 项、无法核验 {unknown} 项"
+
+
+def _reference_section(delivery: dict[str, Any]) -> list[str]:
+    groups = delivery["groups"]
+    notes = delivery.get("notes") or {}
+    rows = [(item, "commented") for item in groups[REFERENCE_COMMENT]]
+    rows += [(item, "listed") for item in groups[REFERENCE_LIST]]
+    if not rows:
+        return []
+    lines = [
+        "## 附件一、备查清单",
+        "",
+        "以下建议供参考，不属于必须修改的事项，仍请委托方过目。“已在原文批注”的条目在 Word 对应位置加了一条批注，"
+        "未改动正文；“仅列示”的条目只出现在本清单里；标“尚未执行”的，是计划要在原文批注、但还没有执行审查计划。标“无法核验”或“缺少可核验的记录”的，请对照 Word 和执行日志。",
+        "",
+    ]
+    for index, (item, state) in enumerate(rows, start=1):
+        label = str(item["id"])
+        commented = delivery.get("commented", {}).get(label)
+        if state == "commented" and commented is True:
+            handling = "已在原文批注"
+        elif state == "commented" and commented is False:
+            handling = "仅列示（执行时没能在原文批注）"
+        elif state == "commented":
+            handling = notes.get(label) or "计划在原文批注，尚未执行"
+        else:
+            reason = notes.get(label)
+            if delivery.get("execution_recorded") and commented is None:
+                handling = "执行结果无法核验" + (f"（{reason}）" if reason else "")
+            else:
+                handling = "仅列示" + (f"（{reason}）" if reason else "")
+        lines += [
+            f"### {index}. {_safe_line(item.get('title') or item.get('risk'))}",
+            "",
+            f"- 条款位置：{_safe_line(item.get('clause') or item.get('clause_position'))}",
+            f"- 风险等级：{item['risk_level']}",
+            f"- 说明：{_safe_line(item.get('risk') or item.get('description'))}",
+            f"- 建议：{_safe_line(item.get('suggestion') or item.get('fix') or item.get('comment'))}",
+        ]
+        wording = _first_text(item.get("replacement_text"), item.get("recommended_text"), item.get("insert_text"))
+        if wording:
+            lines.append(f"- 建议措辞：{wording}")
+        lines += [f"- 处理：{handling}", ""]
+    return lines
+
+
+def _materials_section(delivery: dict[str, Any]) -> list[str]:
+    if not delivery["materials"]:
+        return []
+    lines = [
+        "## 附件二、待补材料",
+        "",
+        "以下材料未随本轮审查提供，取得后再核对相关条款；它们不计入审查意见的条数。"
+        "根据现有合同文本已经能看出的风险，仍写在正文里。",
+        "",
+    ]
+    for entry in delivery["materials"]:
+        text = f"- {entry['missing']}"
+        checks = entry.get("checks") or ([entry["check"]] if entry.get("check") else [])
+        if checks:
+            text += f"（需核对：{'；'.join(checks)}）"
+        lines.append(text)
+    lines.append("")
+    return lines
 
 
 def render_review_report(
     plan: dict[str, Any],
     execution: dict[str, Any] | None = None,
     generated_at: str | None = None,
+    *,
+    delivery: dict[str, Any] | object = _UNSET,
+    reference_mode: str | None = None,
+    revised_docx: Path | None = None,
 ) -> str:
-    plan_meta = plan.get("meta") if isinstance(plan.get("meta"), dict) else {}
-    meta = _merge_report_meta(plan_meta, execution)
+    plan_meta = _plan_meta(plan)
     summary = plan.get("summary") if isinstance(plan.get("summary"), dict) else {}
-    findings = collect_findings(plan)
+    if delivery is _UNSET:
+        delivery = resolve_delivery(plan, execution, reference_mode=reference_mode, revised_docx=revised_docx)
+    gated = delivery is not None
+    meta = _merge_report_meta(plan_meta, execution if not gated or delivery.get("execution_verified") else None, strict_identity=gated)
+    if gated:
+        try:
+            from ..review.review_runtime import resolve_party_sources
+        except ImportError:
+            from review_runtime import resolve_party_sources
+        party_a, party_b = resolve_party_sources(summary, plan_meta)
+        summary = dict(summary)
+        summary["parties"] = {"party_a": party_a, "party_b": party_b}
+        meta.update(delivery["identity"])
+        findings = report_items(delivery)     # 意见书正文只放进了正文的条目
+    else:
+        findings = collect_findings(plan)
 
     timestamp = generated_at or datetime.now().strftime("%Y-%m-%d %H:%M")
     contract_name = _safe_line(meta.get("contract_name") or meta.get("title"))
@@ -472,7 +671,8 @@ def render_review_report(
     )
     client_name = _safe_line(meta.get("client_name"))
     party_role = _safe_line(meta.get("party_role") or meta.get("role"))
-    review_intensity = _safe_line(meta.get("review_intensity"))
+    # 启用交付分拣时，口径以分拣实际使用的为准（计划里没写时沿用非交互环境的默认值）
+    review_intensity = delivery["intensity"] if gated else _safe_line(meta.get("review_intensity"))
     contract_type = _safe_line(_resolve_meta_text(summary, meta, "contract_type"))
     contract_term = _safe_line(
         _resolve_meta_text(summary, meta, "contract_term", "term", "duration")
@@ -494,14 +694,14 @@ def render_review_report(
     rights_obligations = _resolve_rights_obligations(summary, meta)
     key_milestones = _resolve_key_milestones(summary, meta)
     overall = _safe_line(summary.get("overall_risk") or summary.get("risk_level"))
-    conclusion = _safe_line(summary.get("core_conclusion") or summary.get("conclusion"))
+    conclusion = delivery["conclusion"] if gated else _safe_line(summary.get("core_conclusion") or summary.get("conclusion"))
     overall_opinion = _resolve_overall_opinion(
-        summary=summary,
+        summary={} if gated else summary,
         findings=findings,
         overall=overall,
         conclusion=conclusion,
     )
-    key_recommendations = _resolve_key_recommendations(summary=summary, findings=findings)
+    key_recommendations = _resolve_key_recommendations(summary=summary, findings=findings, gated=gated)
     recipient = _resolve_recipient(my_party=my_party, other_parties=other_parties)
     opening_paragraph = _resolve_opening_paragraph(
         contract_name=contract_name,
@@ -509,7 +709,7 @@ def render_review_report(
         contract_type=contract_type,
         party_role=party_role,
     )
-    high_risk_alerts = _resolve_high_risk_alerts(findings)
+    high_risk_alerts = _resolve_high_risk_alerts(findings, gated=gated)
 
     lines: list[str] = [
         f"# 关于《{contract_name}》的审查意见书",
@@ -522,6 +722,11 @@ def render_review_report(
         f"- 审查日期：{timestamp}",
         f"- 审查立场：{party_role}",
         f"- 审查口径：{review_intensity}",
+        *(
+            [_reference_summary(delivery)]
+            if gated
+            else []
+        ),
         f"- 审查人：{reviewer}",
         f"- 所属机构/公司：{reviewer_organization}",
         f"- 所属部门：{reviewer_department}",
@@ -567,6 +772,9 @@ def render_review_report(
         ]
     )
 
+    if gated and delivery["signing_preconditions"]:
+        lines.append("- 签署前先决事项：")
+        lines.extend(f"  - {item}" for item in delivery["signing_preconditions"])
     if key_recommendations:
         lines.append("- 重点处理事项：")
         for recommendation in key_recommendations:
@@ -586,7 +794,18 @@ def render_review_report(
 
     lines.extend(["## 四、详细审查意见", ""])
 
-    if not findings:
+    annexes_present = gated and (
+        bool(delivery["materials"]) or bool(delivery["groups"][REFERENCE_COMMENT]) or bool(delivery["groups"][REFERENCE_LIST])
+    )
+    if not findings and annexes_present:
+        lines.extend(
+            [
+                "- 本轮没有需要正式提出的正文审查项；备查建议和待补材料见文末附件。"
+                "这不等于合同不存在风险：签署前仍应完成必检清单，并核对附件二所列材料。",
+                "",
+            ]
+        )
+    elif not findings:
         lines.extend(["- 未识别到需要提示的具体审查问题。", ""])
     else:
         for index, item in enumerate(findings, start=1):
@@ -636,6 +855,10 @@ def render_review_report(
             "",
         ]
     )
+    if gated:
+        # 备查清单和待补材料放在出具信息之后，正文各节的编号不变
+        lines.extend(_reference_section(delivery))
+        lines.extend(_materials_section(delivery))
 
     return "\n".join(lines)
 
@@ -647,7 +870,13 @@ def main() -> None:
     parser.add_argument("--output-docx", help="可选，输出 Word 报告路径")
     parser.add_argument(
         "--execution",
-        help="可选，执行日志 JSON 文件路径（用于补充本地审查人配置）",
+        help="可选，执行日志 JSON 文件路径；启用分拣时须搭配 --revised-docx 核验执行结果",
+    )
+    parser.add_argument("--revised-docx", type=Path, help="执行日志对应的修订稿 DOCX，用于核对文件摘要")
+    parser.add_argument(
+        "--reference-mode",
+        choices=["comment", "list"],
+        help="启用交付分拣时，备查清单怎么标注：comment 每条在 Word 原文批注（默认）；list 只列示、不批注",
     )
     parser.add_argument(
         "--skip-integrity-check",
@@ -662,7 +891,13 @@ def main() -> None:
 
     plan = load_json(args.plan)
     execution = load_json(args.execution) if args.execution else None
-    report = render_review_report(plan=plan, execution=execution)
+    try:
+        delivery = resolve_delivery(plan, execution, reference_mode=args.reference_mode, revised_docx=args.revised_docx)
+    except ValueError as exc:
+        # 和批量执行入口一样：计划不合格就不出报告，而不是跳过有问题的条目继续交付
+        print(f"交付分拣未通过，没有生成报告：{exc}", file=sys.stderr)
+        raise SystemExit(2)
+    report = render_review_report(plan=plan, execution=execution, delivery=delivery)
 
     if args.skip_integrity_check:
         authorization = str(args.draft_authorization or "").strip()
@@ -676,7 +911,8 @@ def main() -> None:
             + report
         )
     else:
-        integrity = check_delivery_integrity(plan, report)
+        # 启用交付分拣时只核对进了正文的条目：没交付的条目不要求法律依据
+        integrity = check_delivery_integrity(delivered_plan(plan, delivery) if delivery else plan, report)
         if not integrity["passed"]:
             print(format_integrity_failure(integrity), file=sys.stderr)
             raise SystemExit(1)
@@ -687,7 +923,11 @@ def main() -> None:
     if args.output_docx:
         output_docx_path = Path(args.output_docx)
         output_docx_path.parent.mkdir(parents=True, exist_ok=True)
-        meta = plan.get("meta") if isinstance(plan.get("meta"), dict) else {}
+        meta = _merge_report_meta(
+            _plan_meta(plan),
+            execution if delivery is None or delivery.get("execution_verified") else None,
+            strict_identity=delivery is not None,
+        )
         write_review_report_docx(
             markdown_content=report,
             output_path=output_docx_path,
