@@ -26,7 +26,8 @@
     "employment-forms-legal-sources.md": "16ea344cddbeb257366da105fc274750e69353285adf4bda713585142493e6c7",
     "land-exchange-acquisition-compensation-legal-sources.md": "cb66304237876f2129ef206db83698b7705bb38b123851c2b6ef21cbc663a6e8",
     "equipment-development-internal-contracting-legal-sources.md": "76341e9adbbcce08e754d411bf4bdd9036f1cf16b447825536ad10861b38029f",
-    "authority-disposition-security-legal-sources.md": "61b5c635a909ddc2ecb1a23f2159cb80b15b825600ac302f2e2b96a9961e56bc"
+    "authority-disposition-security-legal-sources.md": "61b5c635a909ddc2ecb1a23f2159cb80b15b825600ac302f2e2b96a9961e56bc",
+    "claim-period-notice-remedy-legal-sources.md": "4668462f1290b9c7f0cf38725f8e5dfb591467d3ce5cee2233143dee9fd8ecec"
   },
   "bindings": [
     {
@@ -4386,6 +4387,94 @@
       "checked_on": "2026-12-30",
       "verified_scope": "公司法第48—49条；国务院令746第13条",
       "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/asset-acquisition.md",
+      "risk": "披露不充分",
+      "row_sha256": "1c940af9e7a504b7223932a87d4ec91656aa9101e3ce016f33cfad438076a9cc",
+      "source_doc": "claim-period-notice-remedy-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第148—149、152、157、500、577、584条；法释〔2022〕6号第21条",
+      "limitations": "仅核本页正式原文所列适用条件；实际交易、到达和行权事实、合同性质、特别期限及历史适用仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/asset-acquisition.md",
+      "risk": "赔偿机制不可执行",
+      "row_sha256": "a87bc9a2b5eb12f8893c5ae41fc97804fa2e5efb9087cb3ec7bd6cc2a83c99ec",
+      "source_doc": "claim-period-notice-remedy-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第188—199、584—585、591条；诉讼时效解释2020修正第1、5条；法释〔2023〕13号第60—66条",
+      "limitations": "仅核本页正式原文所列适用条件；实际交易、到达和行权事实、合同性质、特别期限及历史适用仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/investment-agreement.md",
+      "risk": "披露范围不足",
+      "row_sha256": "6a83249efbba8fe885b1302b1aef8a6eaf160ff38edc55cbff3b21ea4c0e8c99",
+      "source_doc": "claim-period-notice-remedy-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第148—149、152、157、500、577、584条；法释〔2022〕6号第21条",
+      "limitations": "仅核本页正式原文所列适用条件；实际交易、到达和行权事实、合同性质、特别期限及历史适用仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/investment-agreement.md",
+      "risk": "存续期限不明确",
+      "row_sha256": "06d513b3b6080005049a3198f5a381bf0355583ae0e036bccfc5f858de715f86",
+      "source_doc": "claim-period-notice-remedy-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第188—199、692—694条；诉讼时效解释2020修正第1、5条",
+      "limitations": "仅核本页正式原文所列适用条件；实际交易、到达和行权事实、合同性质、特别期限及历史适用仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/guarantee.md",
+      "risk": "送达、通知和追偿留痕不足",
+      "row_sha256": "7140929be71d03defc1214621cbb6eeceaa97f6a091a8a0ca89dd238e3c477b6",
+      "source_doc": "claim-period-notice-remedy-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第137、692—694、700—701条；法释〔2020〕28号第27、31、34条；诉讼时效解释2020修正第8、18条",
+      "limitations": "仅核本页正式原文所列适用条件；实际交易、到达和行权事实、合同性质、特别期限及历史适用仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/guarantee.md",
+      "risk": "保证范围描述过窄或过粗",
+      "row_sha256": "2906c9f7a6f81d19a66eef044604dd86fe9d9d4ab4af9eef74a0935bcd8c4a96",
+      "source_doc": "claim-period-notice-remedy-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第691条；法释〔2020〕28号第3、15条",
+      "limitations": "仅核本页正式原文所列适用条件；实际交易、到达和行权事实、合同性质、特别期限及历史适用仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "催收和通知机制缺失",
+      "row_sha256": "e67ecb70f1f813a7a7ff313ee954cfed7427c83bd386db237e60434bd48bd8a2",
+      "source_doc": "claim-period-notice-remedy-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第137、188—197、675条；诉讼时效解释2020修正第4、8、14、19条；电子签名法第11条；民事诉讼证据规定第14—15、93—94条",
+      "limitations": "仅核本页正式原文所列适用条件；实际交易、到达和行权事实、合同性质、特别期限及历史适用仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/technology-development.md",
+      "risk": "需求方任意解除和付款节点不匹配",
+      "row_sha256": "c7d8fdd970394e7e3da13beaedf012cfc2d29fd1d14cc793bb5a64669207c01e",
+      "source_doc": "claim-period-notice-remedy-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第562—567、584、591、851—858条；法释〔2023〕13号第52—54、60—66条",
+      "limitations": "仅核本页正式原文所列适用条件；实际交易、到达和行权事实、合同性质、特别期限及历史适用仍待核。",
       "historical": true,
       "partial_pending": true
     }
