@@ -33,7 +33,8 @@
     "housing-price-planning-legal-sources.md": "9b83e68fe88806f18bff5c7233b43baf9ef316e2b79fb322d1cf85624f87c42b",
     "trademark-authority-special-equipment-legal-sources.md": "62ea1bd7ef4a515237ec8861de29c3f3681780a5339679e1ec3645f693a56faa",
     "housing-nature-lease-gift-title-legal-sources.md": "8b2a124fcf97c1d1df5f19abd8cb128404f87b923a60c210051f5e86278638ce",
-    "brokerage-commission-epc-legal-sources.md": "1fd44616a3f7ad3b5fbef8af98b87b48a397473c994f722d68207069d3ec3966"
+    "brokerage-commission-epc-legal-sources.md": "1fd44616a3f7ad3b5fbef8af98b87b48a397473c994f722d68207069d3ec3966",
+    "food-storage-hourly-wage-legal-sources.md": "ccc19db43657893b15660c66c489e23d21db49a8bffdcf3d10c8d96dbd3cfe95"
   },
   "bindings": [
     {
@@ -4725,6 +4726,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "建市规〔2019〕12号第2—3、6—9、13、15条；建设工程质量管理条例第9、10、14、16条；民法典第795、803—805条",
       "limitations": "仅核列明正式规则和角色、许可及资料义务；实际行业、资金权属及交易、审批、履约归责和历史地方规则仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/storage-custody.md",
+      "risk": "标的物合法性不明",
+      "row_sha256": "55d5be44f550303b8d01a72a8e8b340d372eaa768d684c19948a89d78c21c482",
+      "source_doc": "food-storage-hourly-wage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "食品安全法（2025修正）第2、33、35、132条；食品安全法实施条例第24—25条",
+      "limitations": "仅核特定正式规则及角色、适用时点和工资组成；实际货物、业务、适用地方标准、历史事实及其他监管仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/part-time-employment.md",
+      "risk": "低于最低小时工资或拖延支付",
+      "row_sha256": "a5f37c88418d8f97077f262b00cbcd56aff02a7db7b5167aa252a43c573b93de",
+      "source_doc": "food-storage-hourly-wage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第72条；最低工资规定第2、3、5—7、11、12条",
+      "limitations": "仅核特定正式规则及角色、适用时点和工资组成；实际货物、业务、适用地方标准、历史事实及其他监管仍待核。",
       "historical": true,
       "partial_pending": true
     }
