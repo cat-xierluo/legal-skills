@@ -2,7 +2,7 @@
 name: trademark-assistant
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.9"
+version: "1.7.10"
 license: CC-BY-NC
 description: 面向中国商标申请的类别规划、可注册性初筛及申请材料准备技能。基于尼斯分类（国际商标分类），引用中国法律法规。本技能应在接到商标咨询、需要结构化输出建议与风险分级、或需要准备申请材料时使用。不要用于：替代正式法律意见、承诺注册成功率、处理复杂商标争议案件。
 ---
@@ -149,7 +149,7 @@ uv run --with openpyxl python scripts/script.py --input goods.json --output {商
 echo '[{"类别":9,"类似群":"0901","商品名称":"计算机软件（已录制）"}]' | uv run --with openpyxl python scripts/script.py --output out.xlsx
 ```
 
-> 依赖可由 `uv run --with openpyxl` 临时提供，无需预先安装；如不使用 uv，先运行 `python3 -m pip install openpyxl`。输出文件已存在时默认拒绝覆盖，需显式加 `--force`；表头或数据校验不通过时立即报错退出，不会生成残缺文件。
+> 依赖可由 `uv run --with openpyxl` 临时提供，无需预先安装；如不使用 uv，先运行 `python3 -m pip install openpyxl`。输出需使用 `.xlsx` 扩展名，已存在时默认拒绝覆盖，需显式加 `--force`；即使指定该参数，也不能覆盖输入 JSON、原始模板（含路径别名）或符号链接。表头、数据或 Excel XML 字符校验不通过即报错；工作簿先完整保存至同目录临时文件，再原子发布，失败保留原文件。不支持原子排他新建的文件系统须明确提示失败，改用支持该操作的输出目录，不绕过保护。
 
 ## 商标说明撰写
 

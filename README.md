@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.10（源码） | 补充国内商标异议跨期适用提示及官方衔接依据，在历史章节直接入口标明适用时点。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.4（源码） | Word 方案渲染在生成前检查 Markdown 表格分隔行与结构化 JSON 表格列数、单元格类型及列宽百分比，避免收费、范围或条件在错列和缺列的表格中丢失。明确留空的单元格保留，不由排版器补造。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.4（源码） | MinerU 轻量接口无法传递页范围；显式指定页码（含无效空参数）或配置非空页范围时，在配额/客户机/文件提交前停止，避免本地回退或显式轻量请求静默扩大为整份材料。正常全卷及已有 Token 页范围调度不变。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.4（源码） | 默认隐藏工作目录下的已解压材料也会纳入清单，仍按选项筛选包内隐藏项。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-30 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.13（源码） | 从证据查到画面落点，核对连线途中误指与缺少依据时的表达。源码待发布。 |
 | 2026-12-30 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.5（源码） | 可按成图核对连线、选中底色和动态过程，识别短暂误变。源码待发布。 |
 | 2026-12-29 | 更新 | [case-progress](skills/case-progress/) | v0.11.5（源码） | 新增任务的截止日参数只接收真实完整日历日期；省略保留 null。源码待发布。 |
-| 2026-12-29 | 更新 | [github-star-manager](skills/github-star-manager/) | v0.18.2（源码） | 更新项目 AI 摘要模型并支持覆盖配置；拒绝与已配置凭据相等的模型值，异常或不完整响应回退基础摘要。默认模型与参数组合未在目标服务验证。源码待发布。 |
 
 </details>
 
@@ -276,8 +276,8 @@
 <td>专业·知产</td>
 <td style="word-break:break-word">商标服务助手，提供类别规划、可注册性初筛及申请材料准备。支持商品清单生成、商标说明撰写，整合尼斯分类与审查指南</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.7.9</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a><br>源码 v1.7.9 待发布</td>
+<td style="text-align:center">v1.7.10</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a><br>源码 v1.7.10 待发布</td>
 <td><a href="https://github.com/cat-xierluo/trademark-assistant.skill">独立仓库</a>；所属套件：<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td></tr>
 <tr>
 <td><a href="skills/patent-analysis/"><strong>patent-analysis</strong></a></td>
