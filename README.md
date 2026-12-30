@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | 更新 | [case-dashboard](skills/case-dashboard/) | v0.9.3（源码） | 和 case-progress 存量日历契约对齐：合法年月截止期限按原字面保留，活动期限标记日期待核、无剩余天数和正常/紧急等级，已完成/抵消不计入待核。焦点、概览、案件卡、详情及日历独立提示待核，日历不补具体日期。合法存量月不阻塞其他有效案件，非法日期仍明确报错。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.13（源码） | 从证据查到画面落点，核对连线途中误指与缺少依据时的表达。源码待发布。 |
 | 2026-12-30 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.5（源码） | 可按成图核对连线、选中底色和动态过程，识别短暂误变。源码待发布。 |
 | 2026-12-29 | 更新 | [case-progress](skills/case-progress/) | v0.11.5（源码） | 新增任务的截止日参数只接收真实完整日历日期；省略保留 null。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-29 | 更新 | [video-screenshot](skills/video-screenshot/) | v1.2.2（源码） | 对齐截图约束并复核滚动截图的交付依据。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.25（源码） | 校正稳定性配置并区分明确拒绝与缺失产物。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-harness-init](skills/legal-harness-init/) | v0.5.6（源码） | 对齐初始化技能的稳定性配置与版本校验。源码待发布。 |
-| 2026-12-29 | 更新 | [de-ai-polish](skills/de-ai-polish/) | v3.2.9（源码） | 校正稳定性配置并加强图文交付检查。源码待发布。 |
 
 </details>
 
@@ -344,7 +344,7 @@
 <td style="word-break:break-word">律师案件看板：本地零依赖看板服务（案件总览、任务三态看板、期限预警、进度写回）＋周研判分析</td>
 <td style="text-align:center">CC-BY-NC</td>
 <td style="text-align:center">v0.9.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-dashboard-0.9.0.zip">已发布 v0.9.0</a><br>源码 v0.9.2 待发布</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/case-dashboard-0.9.0.zip">已发布 v0.9.0</a><br>源码 v0.9.3 待发布</td>
 <td>—</td>
 </tr>
 <tr>
