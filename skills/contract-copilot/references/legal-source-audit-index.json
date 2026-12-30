@@ -11,7 +11,8 @@
     "sale-consumer-legal-sources.md": "da70145ea97313cc0a3f73325d9b819705b652f215b9cba090366c6175dc2e9b",
     "housing-property-legal-sources.md": "9f2c835358f1ba746ce818b6b28ee153ea54a9115d8e84054309093d44bfc193",
     "labor-employment-legal-sources.md": "d18163efdda1989433b42a0d84e3f9d1f9437c2d87e682e5085bc7f0bec8b8d7",
-    "data-personal-information-legal-sources.md": "37e26d6e6a7e73d4ebda774326811564d554dc60b7e69b3a8451eee2111c092d"
+    "data-personal-information-legal-sources.md": "37e26d6e6a7e73d4ebda774326811564d554dc60b7e69b3a8451eee2111c092d",
+    "technology-ip-legal-sources.md": "be46a44220eb2989a96218a844176f63a97a21a62ce661894365a100198ce9fd"
   },
   "bindings": [
     {
@@ -1560,6 +1561,299 @@
       "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
       "historical": true,
       "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/technology-development.md",
+      "risk": "开发模式和权利结构识别错误",
+      "row_sha256": "fcf6651d4f7890e0a88d6317683eed3da8b062b31d55aa3129e97d6800ba4078",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第851—856、862—863、878条；技术合同司法解释第17—19、22条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/technology-development.md",
+      "risk": "技术上无法克服的困难风险未分配",
+      "row_sha256": "9c1134f7067823f3f938a5d6fdadfc3419ebdb2e5c14e4604faf42d4fed20561",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第854、856—858条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/technology-development.md",
+      "risk": "背景技术与新开发成果边界不清",
+      "row_sha256": "729e7e65ae7a20c622db59ac84356b6319721ea9578444c48fcdedb27d59fc1e",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第847—850、875条；技术合同司法解释第2—6、10条；专利法第6—8、15—16条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/technology-development.md",
+      "risk": "成果和改进成果归属留白",
+      "row_sha256": "06cce61718c71268a3a2378f7aee7288a654ca05e968b7af8d1b4027c00d53e7",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第859—861、875—876条；技术合同司法解释第20—21条；计算机软件保护条例第10—13条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/technology-development.md",
+      "risk": "技术秘密转让及使用许可范围未核",
+      "row_sha256": "7c13b48dec21c8c0e09c25dd441e37387b75a41e52c5f59a139b72a8c0f6d989",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第850、862—864、868—875条；技术合同司法解释第10、20、22、25、28、34条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/technology-development.md",
+      "risk": "研发失败后的责任切分不足",
+      "row_sha256": "9b9c4c7b4cd5a8ef48363e775a2bf5c758258181f2823068fd42bd045463ae14",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第852—858条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/patent.md",
+      "risk": "专利权属和稳定性未核清",
+      "row_sha256": "b893c0c60da1419ff09312b912eb94bdfca31a4cb88db65746525f586c5b9891",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "专利法第6—8、10、14、42—47、50—51条；技术合同司法解释第26条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/patent.md",
+      "risk": "转让登记和生效时点不清",
+      "row_sha256": "714ee77f546b1c0db2f73a7cb044b32369d6aa55463bf9bf006b259c9b86396b",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "专利法第10条；技术合同司法解释第23—24条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/patent.md",
+      "risk": "许可备案责任缺失",
+      "row_sha256": "e9239ef5719bcc846cc554d9e1662f97454e2fb125500ff33f9945c0b1213d72",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "专利法实施细则（2023修订）第15条；国家知识产权局公告559号第1条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/patent.md",
+      "risk": "许可范围描述不充分",
+      "row_sha256": "aa32d65fdbf9f50e8dfe44448716fc5a2c03dc1017fbc1b0b41644f8e0f488d3",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第865—867条；专利法第12、42、50—51条；技术合同司法解释第25、27—29条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/patent.md",
+      "risk": "改进成果和后续研发归属不明",
+      "row_sha256": "6b403647807be675e6d14c9447b4b43552699128fd2972ed453b8d88fe85b802",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第850、864、875条；技术合同司法解释第10条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/patent.md",
+      "risk": "专利无效或侵权风险责任缺失",
+      "row_sha256": "d63d5b5897878211e297d315332ce0a9e80e1dce0d5cc0aa1c54b6718f68f46b",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "专利法第47条；民法典第850、870、874条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/copyright.md",
+      "risk": "作品类型和创作关系识别错误",
+      "row_sha256": "ecb6bfad4260d8070688bf025b83c2cb565fdc0dc0092dac8269303c5c5d7b68",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第11—19条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/copyright.md",
+      "risk": "权利归属口径过于笼统",
+      "row_sha256": "cd8385e8938fce720ffbbd1fad52615ae3bb5c697ab29201bdbd0abceba83a03",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第10、20、22、26—29条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/copyright.md",
+      "risk": "著作权财产权未按权项拆分",
+      "row_sha256": "bf87e83cc028f372fd26c7d77368e3da31dd68eeb532ca70300b5434be80a347",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第10、23、26—29条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/copyright.md",
+      "risk": "署名权和作品完整权安排不清",
+      "row_sha256": "6cbe2782543f73acf689cc72f55df399e0b00ad7ecc27df11fd2985986596667",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第10、17—18、22、27、31条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/04-ip/software-license.md",
+      "risk": "权利基础和交付能力不稳",
+      "row_sha256": "68d0a2352344902bf88412de496747ff7b068a3d7aacd4f11b5797dc24a7a926",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "计算机软件保护条例第4—14、18—21条；著作权法第18—19、29条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/software-license.md",
+      "risk": "分发、再许可和接口调用边界模糊",
+      "row_sha256": "2465fce9f9eb4b48c3d60a24612730571687c81630a32db949df43b38cb548b5",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "计算机软件保护条例第8、16、18—22条；著作权法第26—29条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/trademark-assignment.md",
+      "risk": "类似商标和关联权利未一并处理",
+      "row_sha256": "12975c7fc3fd09058da9a7aca1649f17a5ee1a44dc2472a366b8f40faea1db90",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第42条；2026商标法（2027-01-01起施行）第46—47条；公告712号第2条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/04-ip/trademark-assignment.md",
+      "risk": "转让核准与合同生效、付款节点未联动",
+      "row_sha256": "8e6bceeb433111df3512a7f6f17fd512317253d90f0bd4279852c8587e161f62",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第42条；2026商标法（2027-01-01起施行）第46条；公告712号第2条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/04-ip/trademark-assignment.md",
+      "risk": "既有许可和业务交接安排不足",
+      "row_sha256": "8456afe1b536f9ba981f957e0556c9941860ffc8691175038a173965899e748d",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第43条；商标民事纠纷司法解释第19—20条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/trademark-assignment.md",
+      "risk": "权利瑕疵担保不足",
+      "row_sha256": "72cbfb959bd1ff3cbdb5ed0512012018305cd0a26e316da7aea6bee19ea262ec",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第47、49、55条；2026商标法（2027-01-01起施行）第53、57、59条；公告712号第2、8条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/04-ip/trademark-assignment.md",
+      "risk": "跨年商标申请及异议期限适用不清",
+      "row_sha256": "139ef4207951cf8aa9c2404b0e965f69205f25d8f9b26643a1aa77ebbe5f0039",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第33条；2026商标法（2027-01-01起施行）第36、87条；公告712号第2、4、10—11条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/04-ip/trademark-license.md",
+      "risk": "许可合同与备案文本不一致",
+      "row_sha256": "2eaa14bf4e7fa7e72a25fcb89a04c13abb6e338bda02eccefb38a6b87b2be9f5",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第43条；商标法实施条例第69条；商标民事纠纷司法解释第19条；2026商标法（2027-01-01起施行）第55条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/04-ip/trademark-license.md",
+      "risk": "质量控制义务缺失",
+      "row_sha256": "82a9f40224db4d9a99f12dcac0aafd630853438a4c788efb680f051e6598d6f0",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第43条；2026商标法（2027-01-01起施行）第55条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/04-ip/trademark-license.md",
+      "risk": "商品来源标识和宣传规则不清",
+      "row_sha256": "b842a4ca5e70346016ba8ec64c2ead6f828c6768df20f0f3ca2fe56de27195ce",
+      "source_doc": "technology-ip-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第43、48条；2026商标法（2027-01-01起施行）第55—56、73条；公告712号第7条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
     }
   ]
 }

@@ -79,7 +79,11 @@ def inventory(root: Path = REF) -> dict:
             raise ValueError("法源索引绑定重复或指向未知法源页")
         if not all(item.get(k) for k in ("verified_scope", "checked_on", "row_sha256", "limitations")):
             raise ValueError("法源索引绑定缺少人工核对范围或版本")
-        date.fromisoformat(item["checked_on"])
+        checked = date.fromisoformat(item["checked_on"])
+        if "future_effective_on" in item:
+            effective_on = date.fromisoformat(item["future_effective_on"])
+            if effective_on <= checked or item.get("partial_pending") is not True:
+                raise ValueError("未来施行法源需晚于核查日且明确保留待核状态")
         if not re.fullmatch(r"[0-9a-f]{64}", item["row_sha256"]):
             raise ValueError("风险行核对摘要格式无效")
         bindings[key] = item
@@ -102,11 +106,15 @@ def inventory(root: Path = REF) -> dict:
                        verified_scope=binding["verified_scope"], checked_on=binding["checked_on"],
                        source_doc=binding["source_doc"], limitations=binding["limitations"],
                        time_status=HISTORICAL if binding.get("historical") else PARTIAL)
+            if "future_effective_on" in binding:
+                row["future_effective_on"] = binding["future_effective_on"]
+                row["future_source_status"] = "查验时已公布、尚未施行；到期人工复核"
     counts = Counter(row["status"] for row in rows)
     return {
         "contract_type_files": file_count, "risk_rows": len(rows),
         "status_counts": {key: counts[key] for key in (VERIFIED, PENDING, MISSING)},
         "history_note_count": sum(row.get("time_status") == HISTORICAL for row in rows),
+        "future_effective_note_count": sum("future_effective_on" in row for row in rows),
         "unmatched_bindings": [list(key) for key in sorted(bindings.keys() - used)],
         "notice": "已核原文仅代表指定来源与精确风险行的人工核查记录，不自动判定适用、效力、结论或其他文字正确性；历史/地方/事实仍须复核。",
         "rows": rows,
