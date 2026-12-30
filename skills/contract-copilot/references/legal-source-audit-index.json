@@ -12,10 +12,11 @@
     "housing-property-legal-sources.md": "9f2c835358f1ba746ce818b6b28ee153ea54a9115d8e84054309093d44bfc193",
     "labor-employment-legal-sources.md": "d18163efdda1989433b42a0d84e3f9d1f9437c2d87e682e5085bc7f0bec8b8d7",
     "data-personal-information-legal-sources.md": "37e26d6e6a7e73d4ebda774326811564d554dc60b7e69b3a8451eee2111c092d",
-    "technology-ip-legal-sources.md": "be46a44220eb2989a96218a844176f63a97a21a62ce661894365a100198ce9fd",
+    "technology-ip-legal-sources.md": "767e3bba0933122b2f195693120f6b83bd85716316cb7c3f96aad9f8979fca0b",
     "lending-financing-legal-sources.md": "8a73f50bccbf74ff4518f368950ac089ff41929143a632a850c52cc529186ba9",
     "distribution-agency-legal-sources.md": "892d632020efdc33b3b65898d3a06ff619b3f250d830d39f4fee65d6b22adaa8",
-    "transport-storage-legal-sources.md": "c6d98215cbc4f27a94f027dd000bd79d3c3f0a645a5800d7b4f47e8d8b93f835"
+    "transport-storage-legal-sources.md": "c6d98215cbc4f27a94f027dd000bd79d3c3f0a645a5800d7b4f47e8d8b93f835",
+    "trademark-judicial-time-sources.md": "58338ab205f6e7cc513dab7e384be41cdbae4ca103089681af833a748dfa604c"
   },
   "bindings": [
     {
@@ -1801,11 +1802,11 @@
     {
       "file": "contract-types/04-ip/trademark-assignment.md",
       "risk": "权利瑕疵担保不足",
-      "row_sha256": "72cbfb959bd1ff3cbdb5ed0512012018305cd0a26e316da7aea6bee19ea262ec",
+      "row_sha256": "e806f31beec03ca1c09c7bb0f270813b868afc90acdc3e5e1192726ebd3aae79",
       "source_doc": "technology-ip-legal-sources.md",
       "checked_on": "2026-12-30",
-      "verified_scope": "2019商标法第47、49、55条；2026商标法（2027-01-01起施行）第53、57、59条；公告712号第2、8条",
-      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "verified_scope": "2019商标法第47、49、55条；2026商标法（2027-01-01起施行）第53、57、59条；公告712号第2、8条；法释〔2026〕22号（2027-01-01施行）第3—4、6—7条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。 法释〔2026〕22号核查日未施行，未来生效后实际适用须复审。",
       "historical": true,
       "partial_pending": true,
       "future_effective_on": "2027-01-01"
@@ -1813,11 +1814,11 @@
     {
       "file": "contract-types/04-ip/trademark-assignment.md",
       "risk": "跨年商标申请及异议期限适用不清",
-      "row_sha256": "139ef4207951cf8aa9c2404b0e965f69205f25d8f9b26643a1aa77ebbe5f0039",
+      "row_sha256": "cec5b5c1621e20316c324b36512a93493f8148abbac8c9b52fb4066a1c5582bc",
       "source_doc": "technology-ip-legal-sources.md",
       "checked_on": "2026-12-30",
-      "verified_scope": "2019商标法第33条；2026商标法（2027-01-01起施行）第36、87条；公告712号第2、4、10—11条",
-      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "verified_scope": "2019商标法第33条；2026商标法（2027-01-01起施行）第36、87条；公告712号第2、4、10—11条；法释〔2026〕22号（2027-01-01施行）第1、8—10条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。 法释〔2026〕22号核查日未施行，未来生效后实际适用须复审。",
       "historical": true,
       "partial_pending": true,
       "future_effective_on": "2027-01-01"
@@ -1837,11 +1838,11 @@
     {
       "file": "contract-types/04-ip/trademark-license.md",
       "risk": "质量控制义务缺失",
-      "row_sha256": "82a9f40224db4d9a99f12dcac0aafd630853438a4c788efb680f051e6598d6f0",
+      "row_sha256": "989a48b0d16d4275feaca3b0bbb93b10cc7c51d4d182ac825085b0d46db74fb2",
       "source_doc": "technology-ip-legal-sources.md",
       "checked_on": "2026-12-30",
-      "verified_scope": "2019商标法第43条；2026商标法（2027-01-01起施行）第55条",
-      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "verified_scope": "2019商标法第43条；2026商标法（2027-01-01起施行）第55条；法释〔2026〕22号（2027-01-01施行）第1、9—10条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。 法释〔2026〕22号核查日未施行，未来生效后实际适用须复审。",
       "historical": true,
       "partial_pending": true,
       "future_effective_on": "2027-01-01"
@@ -1849,11 +1850,11 @@
     {
       "file": "contract-types/04-ip/trademark-license.md",
       "risk": "商品来源标识和宣传规则不清",
-      "row_sha256": "b842a4ca5e70346016ba8ec64c2ead6f828c6768df20f0f3ca2fe56de27195ce",
+      "row_sha256": "a5773ca63bffe0a834f9bf8b7595be626b22612afe21bbc4dad848476d01ffe7",
       "source_doc": "technology-ip-legal-sources.md",
       "checked_on": "2026-12-30",
-      "verified_scope": "2019商标法第43、48条；2026商标法（2027-01-01起施行）第55—56、73条；公告712号第7条",
-      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。",
+      "verified_scope": "2019商标法第43、48条；2026商标法（2027-01-01起施行）第55—56、73条；公告712号第7条；法释〔2026〕22号（2027-01-01施行）第1、5—6条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；权属事实、历史、行业和特别许可另核。 法释〔2026〕22号核查日未施行，未来生效后实际适用须复审。",
       "historical": true,
       "partial_pending": true,
       "future_effective_on": "2027-01-01"
@@ -2363,6 +2364,18 @@
       "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
       "historical": true,
       "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/trademark-assignment.md",
+      "risk": "商标行政争议与民事时间效力混用",
+      "row_sha256": "7da873e119003a4df1b1dd7db29681e359a5702a9002dc2b41949b0eaffe5882",
+      "source_doc": "trademark-judicial-time-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2026〕22号（2027-01-01施行）第1—10条",
+      "limitations": "仅未来施行正式司法解释原文局部核对；行政与民事、各事实时点、准据法及真实证据、个案适用继续待核，不自动晋级。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
     }
   ]
 }
