@@ -252,8 +252,9 @@ def validate_data(data, case_id):
         if v and not DATE_RE.match(str(v)):
             errs.append(f"日期格式非法 {field}: {v}（须 YYYY-MM-DD 或 YYYY-MM）")
     for t in data.get("任务") or []:
-        if t.get("截止日期") and not DATE_RE.match(str(t["截止日期"])):
-            errs.append(f"任务 {t.get('id')} 截止日期格式非法: {t['截止日期']}")
+        value = t.get("截止日期")
+        if value is not None and value != "" and _deadline_date_kind(value) is None:
+            errs.append(f"任务 {t.get('id')} 截止日期须为有效日历日期")
     for d in data.get("法定期限") or []:
         for field in ("截止日期", "起算日期"):
             value = d.get(field)
@@ -269,11 +270,11 @@ def validate_data(data, case_id):
             elif kind == "month":
                 warns.append(f"法定期限 [{d.get('名称')}] {field}只有月份，须核对具体日期")
     for row in data.get("案件时间线") or []:
-        if not DATE_RE.match(str(row.get("日期") or "")):
-            errs.append(f"时间线行日期非法: {row.get('日期')}")
+        if _deadline_date_kind(row.get("日期")) is None:
+            errs.append("时间线行日期须为有效日历日期（YYYY-MM 或 YYYY-MM-DD）")
     for d in data.get("开庭与听证") or []:
-        if not DATE_RE.match(str(d.get("日期") or "")):
-            errs.append(f"开庭与听证行日期非法: {d.get('日期')}")
+        if _deadline_date_kind(d.get("日期")) != "day":
+            errs.append("开庭与听证行日期须为有效 YYYY-MM-DD")
     mailings = data.get("邮寄跟踪", [])
     if not isinstance(mailings, list):
         errs.append("邮寄跟踪须为列表")
@@ -1836,8 +1837,8 @@ def cmd_add_task(root, case_id, args):
         new_id = f"task_{max(existing, default=0) + 1:03d}"
         if args.priority not in PRIORITY:
             die(f"--priority 枚举非法（{PRIORITY}）")
-        if args.deadline and not DATE_RE.match(args.deadline):
-            die("--deadline 须 YYYY-MM-DD")
+        if args.deadline is not None and _deadline_date_kind(args.deadline) != "day":
+            die("--deadline 须为有效 YYYY-MM-DD 日期")
         tasks.append({"id": new_id, "名称": args.title, "状态": "todo", "优先级": args.priority,
                       "截止日期": args.deadline, "负责人": args.owner, "描述": args.desc or "",
                       "source": args.actor})

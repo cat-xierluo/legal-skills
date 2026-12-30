@@ -29,3 +29,5 @@ jobs:
         run: python -m pip install 'PyYAML>=6,<7'
       - name: Run synthetic mailing CLI regression
         run: python skills/case-progress/scripts/test_case_store_mailing.py
+      - name: Run synthetic dashboard date contract regression
+        run: python skills/case-progress/scripts/test_case_store_dashboard_date_contract.py

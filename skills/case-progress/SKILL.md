@@ -2,14 +2,14 @@
 name: case-progress
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.11.4"
+version: "0.11.5"
 license: CC-BY-NC
 description: 案件进度与状态台账管理。案件 case.yaml 的唯一写入引擎（新增任务、推进任务、登记期限、更新案件阶段、校验、存量迁移），Agent 会话的进度加载与写回契约，以及案件进度监控对账。当用户或 Agent 需要"更新案件进度/推进任务/登记期限/更新案件阶段/同步案件状态/校验或迁移案件数据/查看案件结构化状态"时使用。不要用于：看板展示与周研判（用 case-dashboard）、案件建档初始化（用 new-case）。
 ---
 
 # case-progress - 案件进度与状态管理（办案进度台账）
 
-> **v0.11.4，旧台账日期空串占位符只读容忍并可审计迁为 null，新写入一律拒绝空串**。设计真值见消费项目 SuitAgent `docs/case-dashboard与数据真值方案.md`（v1.5，决策 #045/#046）。
+> **v0.11.5，旧台账日期空串占位符只读容忍并可审计迁为 null，新写入一律拒绝空串**。设计真值见消费项目 SuitAgent `docs/case-dashboard与数据真值方案.md`（v1.5，决策 #045/#046）。
 
 
 宿主可在用户确认一条材料待办后调用 `case_store.py import-material-task --root <案库>`。接口从标准输入读取 JSON，核对案卷、台账版本和原件摘要后在同一台账写入，并回读任务 ID。重试沿用相同导入键和内容。[材料任务字段](references/schema.md)
@@ -80,6 +80,10 @@ references/   schema.md（v4.0 字段字典）、contract.md（会话契约）�
 ## 路线图
 
 M2 写入引擎 → M3a v4.0 数据模型 → M3b 轻量写回入口 → M4 存量迁移 → M6 hooks 监控（远期）。详见 TASKS.md 与消费项目方案。
+
+## 办案看板日期一致性
+
+`add-task` 的 `--deadline` 非必填；传入时必须是实际存在的 `YYYY-MM-DD`。通用写入及校验仅允许任务、案件时间线中的合法月级或日级日期，庭期必须为合法日级日期；任务旧空串占位符仍可读取。既有无效日期须回查原件、修正后再写入，不能猜测日期。运行 `python3 -B scripts/test_case_store_dashboard_date_contract.py` 验证合成台账，避免写入看板不能解析的日期。
 
 ## 法定期限日期回归
 
