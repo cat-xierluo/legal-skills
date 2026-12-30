@@ -52,7 +52,8 @@
     "dispatch-outsourcing-liability-legal-sources.md": "7b9261d1c29db2f57392b62eb11619c34f1f9b91221c1d63c74026c73c69e7b1",
     "security-priority-pledge-realization-legal-sources.md": "edddeda89753b264af761eba2472ce22931521f6417edb6e2bf78148d3d15452",
     "air-cargo-document-packaging-legal-sources.md": "0cc8cbc1292257a72436b05958893c604e98379cfffe1411594018d11959a929",
-    "distribution-rebate-commercial-bribery-legal-sources.md": "e03099cb0c1b53fa735eb5598c2b033696ccd3539e232a9a04ae68a0da144aea"
+    "distribution-rebate-commercial-bribery-legal-sources.md": "e03099cb0c1b53fa735eb5598c2b033696ccd3539e232a9a04ae68a0da144aea",
+    "housing-sales-system-fund-supervision-legal-sources.md": "7194678fa98a46e8eb460df7dea739b7b88cad9f3182d7a9e2e31ff5808fdb27"
   },
   "bindings": [
     {
@@ -5208,6 +5209,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "反不正当竞争法（2025修订）第2、8、22、24、34、38、41条；2019版本第7、19条历史范围；行政处罚法第37条；纵向反垄断规则独立",
       "limitations": "仅核列明法源、合法折扣佣金主体、双方如实入账、商业贿赂归责和新旧条号；实际交易事实、行业规则、历史、具体民事行政刑事责任待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "2026商品住房销售制度分流及现售定金监管未核",
+      "row_sha256": "75496742f3f086d34163b51a214d99cfd6880335b674d8ddb05df371f6390191",
+      "source_doc": "housing-sales-system-fund-supervision-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "建房规〔2026〕3号第一、第二项、第三项第四小项、施行条款；民法典第586—588条",
+      "limitations": "仅核列明正式规范性文件、销售分流和监管时点；真实项目、地方实施、许可和证据、定金性质和数额、其他法定责任及合同效力待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/secondhand-housing.md",
+      "risk": "资金监管和单据留痕不足",
+      "row_sha256": "c0471c228127e4d40d66f7abf22cbb1ffdee977fdfa6c2e18f3f53c570060962",
+      "source_doc": "housing-sales-system-fund-supervision-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "建房规〔2023〕2号第六、八项；房地产经纪管理办法（2016修正）第24—26、33、36—37条；住房租赁特别规则与新商品住房制度的区别",
+      "limitations": "仅核列明正式来源、资金监管政策、代收代付角色及专户和证据条件；地方实施、真实交易及资金类别、历史、合同效力和具体责任待核。",
       "historical": true,
       "partial_pending": true
     }
