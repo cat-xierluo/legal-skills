@@ -37,7 +37,8 @@
     "food-storage-hourly-wage-legal-sources.md": "ccc19db43657893b15660c66c489e23d21db49a8bffdcf3d10c8d96dbd3cfe95",
     "ip-enforcement-standing-legal-sources.md": "3347d6b9f89179c898ec97165829035acec00f3871681a7ab0d3df1559c51479",
     "housing-delivery-property-handover-legal-sources.md": "34247fb9b1288c1289baac506306dff72e2b3de3a1f795db8881f853538e78b2",
-    "electronic-order-price-performance-legal-sources.md": "b217e7d0f41863d46ae05a1001ea3b7309ae83fe732f7945a15345c373ea1564"
+    "electronic-order-price-performance-legal-sources.md": "b217e7d0f41863d46ae05a1001ea3b7309ae83fe732f7945a15345c373ea1564",
+    "security-value-custody-proceeds-legal-sources.md": "23c442da22c2d94fdf68fc94e847dade3045813710aaa0a786befab348763174"
   },
   "bindings": [
     {
@@ -4828,6 +4829,39 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第147、152、157条；法释〔2022〕6号第19条；明码标价和禁止价格欺诈规定第13、16—21条",
       "limitations": "仅核列明正式法源和程序、适用角色及真实价格证据；实际成立、授权、消费者身份、交易习惯、异常事实、历史适用及救济仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/mortgage.md",
+      "risk": "价值波动和补足机制缺失",
+      "row_sha256": "6f15fe8a68ecc8bbb96a1290db9a1442c257b8231c69c115feae53002a0c373d",
+      "source_doc": "security-value-custody-proceeds-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第390、408条；担保制度司法解释第42、46条",
+      "limitations": "仅核列明法源、权利类型与法定条件；担保实际设立、归责、价值减损、真实收益、具体合同约定、历史事实仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/pledge.md",
+      "risk": "质物保管责任不清",
+      "row_sha256": "6368405e13845c578010e6129e67486a20cf38bd0770378e99336699373f196c",
+      "source_doc": "security-value-custody-proceeds-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第431—434条；担保制度司法解释第55、59条",
+      "limitations": "仅核列明法源、权利类型与法定条件；担保实际设立、归责、价值减损、真实收益、具体合同约定、历史事实仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/pledge.md",
+      "risk": "质押收益归属和控制机制缺失",
+      "row_sha256": "9af2ea188f838ee5fad89ad27398b08f7428aaa00d41510a09df045c9620c9a7",
+      "source_doc": "security-value-custody-proceeds-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第430、438、442—446条；担保制度司法解释第61条",
+      "limitations": "仅核列明法源、权利类型与法定条件；担保实际设立、归责、价值减损、真实收益、具体合同约定、历史事实仍待核。",
       "historical": true,
       "partial_pending": true
     }
