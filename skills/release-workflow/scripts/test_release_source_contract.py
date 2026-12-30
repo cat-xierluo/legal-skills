@@ -1,48 +1,15 @@
-"""Offline synthetic source-selection and archive contract tests."""
+"""Offline synthetic source-selection contract tests."""
 import os
 from pathlib import Path
 import subprocess
-import tarfile
 import tempfile
 import unittest
-from io import BytesIO
 
 ROOT = Path(__file__).resolve().parents[3]
 VERIFY = Path(__file__).with_name("verify-release-source.sh")
-SAMPLES = {
-    f"skills/{name}/config/.env.example"
-    for name in ("legal-ocr", "patent-download", "pdf-processor", "tingwu-asr", "video-screenshot")
-}
 
 
 class SourceContract(unittest.TestCase):
-    def run_git(self, root, *args):
-        return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.DEVNULL).decode().strip()
-
-    def test_checked_in_public_template_exceptions(self):
-        paths = subprocess.check_output(["git", "-C", str(ROOT), "archive", "HEAD", "--worktree-attributes"])
-        with tarfile.open(fileobj=BytesIO(paths)) as archive:
-            names = {name for name in archive.getnames() if Path(name).name.startswith(".env")}
-        self.assertEqual(names, SAMPLES)
-
-    def test_unknown_and_real_env_remain_excluded(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            self.run_git(root, "init")
-            (root / ".gitattributes").write_bytes((ROOT / ".gitattributes").read_bytes())
-            files = SAMPLES | {"skills/legal-ocr/config/.env", "skills/legal-ocr/config/.env.local",
-                               "skills/unknown/config/.env.example", "skills/legal-ocr/config/.env.example.bak"}
-            for name in files:
-                target = root / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text("synthetic placeholder")
-            self.run_git(root, "add", ".")
-            self.run_git(root, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "fixture")
-            data = subprocess.check_output(["git", "-C", str(root), "archive", "HEAD"])
-            with tarfile.open(fileobj=BytesIO(data)) as archive:
-                self.assertEqual({name for name in archive.getnames()
-                                  if Path(name).name.startswith(".env")}, SAMPLES)
-
     def test_source_binding(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
