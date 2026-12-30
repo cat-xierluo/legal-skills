@@ -21,7 +21,8 @@
     "realestate-sale-land-legal-sources.md": "588ee21932504ee1a1033dea540ac9c3dc618ba57814f048840221cae10044db",
     "engineering-roles-legal-sources.md": "7c84f4dabbee8f65e60d9ef1bb11741ddfd2010e249655e639a567f8243731a2",
     "marriage-family-gift-legal-sources.md": "f3aaa874d08018a18e936eb0857ca32e941a3d0805d4ed0720d556b8410476b0",
-    "service-advertising-legal-sources.md": "5bc73ac9b24a02e63b279219465c6df4ac7f5a2f2be3b054c2d294b6c64ef582"
+    "service-advertising-legal-sources.md": "5bc73ac9b24a02e63b279219465c6df4ac7f5a2f2be3b054c2d294b6c64ef582",
+    "company-governance-incentive-legal-sources.md": "fd2813eb274e68f24842d601e8064b2e0b7ee0ae1d375248714b694c5fb50c31"
   },
   "bindings": [
     {
@@ -3358,6 +3359,226 @@
       "checked_on": "2026-12-30",
       "verified_scope": "直播电商监督管理办法第2—3、24—37、38—45条；互联网广告办法第19条",
       "limitations": "仅核本页列明正式原文条件；实际服务性质、角色、事实和特别法仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/shareholders-agreement.md",
+      "risk": "股东协议与章程边界混淆",
+      "row_sha256": "f04389a8f2395547430a9c805e3e3bb63c23cc8515a37f86bb032a3faac72e41",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第465条；公司法第5、11、28、34、67条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/shareholders-agreement.md",
+      "risk": "控制权结构设计失衡",
+      "row_sha256": "8ea61596c20b2bdbca93ed68a3994efc9468358118a41501c99d11bcb76b9f52",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第65—67、73、116条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/shareholders-agreement.md",
+      "risk": "信息权和报告机制过于原则化",
+      "row_sha256": "d7cf39efbf3c8811297ab93d722f89ed5bdbd3e2c7ee301c6b3bbff0e239176a",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第57、110条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/shareholders-agreement.md",
+      "risk": "保留事项和否决权范围失衡",
+      "row_sha256": "f62a9808af8ca8033195f4423e351e3782e723927d9031fd02ba5af06f4faff9",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第59、67、180—185条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/shareholders-agreement.md",
+      "risk": "分红政策和资金使用规则留白",
+      "row_sha256": "882dca0e942681d303d95a410f1ae4732d209e84e6824ff1d926ebd2fd43fa37",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第210—212条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/shareholders-agreement.md",
+      "risk": "转让规则不成体系",
+      "row_sha256": "3ac2d08e6d05cc77c5cfb6bea44fa9e770f5922f124049fae1d40bc61602f546",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第84—87、157—160条；出资责任另核第88条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/shareholders-agreement.md",
+      "risk": "稀释和后续融资保护不足",
+      "row_sha256": "741278c3b440ce66d044db3db334be15ad524d9644f6c334fb02db72f27e1e0f",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第66、116、227—228条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/shareholders-agreement.md",
+      "risk": "僵局解决机制缺失",
+      "row_sha256": "c1238233a1b545d128d36edc767d12e9a06391fa6de027f889d32280819bcc09",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第89、161—162、231条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/shareholders-agreement.md",
+      "risk": "违约责任无法支持治理执行",
+      "row_sha256": "5866288e5ef8bdd65602e53d3992530e79eb65be94e39b049524c78ff3bd6abe",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第25—28条；法释〔2024〕7号第1条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-incentive.md",
+      "risk": "激励方案审批不完整",
+      "row_sha256": "db116f0c51ac8102b8539e2ce0ca72f95ba0a91da8f4ff1c7ac5245c44fdc0c0",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "上市公司股权激励管理办法（2025修正）第33—40、42条；公司法第59、66、116条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-incentive.md",
+      "risk": "激励对象资格不符",
+      "row_sha256": "bdd07bcfc7cb4a1fa69fc9f915cde72a0d1167d519a895bf417e96926146f9bd",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "上市公司股权激励管理办法（2025修正）第7—8、18条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-incentive.md",
+      "risk": "股权来源和授予工具不合法",
+      "row_sha256": "4d53ebaf8321b25840a21c97c146e828b0e741fe98a98c8bda7634c67d0d9fc4",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "上市公司股权激励管理办法（2025修正）第12、21—22、28条；公司法第162—163条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-incentive.md",
+      "risk": "成熟和行权安排未分层",
+      "row_sha256": "6c82a55549aa91e4863f52c43a565f4763c619e16fa94d90d026e1bc35675c35",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "上市公司股权激励管理办法（2025修正）第9—11、24—25、30—32条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-incentive.md",
+      "risk": "离职处理矩阵缺失",
+      "row_sha256": "1b098d102ff34a5c079496d9a5e6f0422711be7244a5239fa2d28770ca257758",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "上市公司股权激励管理办法（2025修正）第9、18、26、32条；公司法第56、86、90条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-incentive.md",
+      "risk": "回购价格和程序不清",
+      "row_sha256": "c73c75e8fbf78c2b57d4a2433f176a5ef23d6e8b21e4da7af7cc9f5f3c19b553",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "上市公司股权激励管理办法（2025修正）第26—27、32条；公司法第89、161—163、224—226条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-incentive.md",
+      "risk": "税务和代扣代缴义务留白",
+      "row_sha256": "30289f67f341a7a7aec4b404c01256993eeb96a48c07090eea01b9b659f9091d",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "财税〔2016〕101号第一、四、五条；财政部税务总局公告2023年第25号、2024年第2号",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/vam-agreement.md",
+      "risk": "对赌对象选择不当",
+      "row_sha256": "48b4c2141cebc4b81016c8f37dc81b08c087c4a87578327da7b470b9902ecdca",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第143、153、465、580条；公司法第89、162、224—226条；证券发行与承销管理办法（2025修正）第38条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/vam-agreement.md",
+      "risk": "公司法程序和资金来源未预设",
+      "row_sha256": "d31d90aaa571758e302e7553d1949b36ac826fca3ac8784f7b055328c15e2ff6",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第89、161—163、210—212、224—226条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/vam-agreement.md",
+      "risk": "对赌协议与投资协议、章程脱节",
+      "row_sha256": "65d7517f0fc235bc502b56d1515cc00339245ea61a6478aab8e1463dc4baaf44",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第465条；公司法第5、11、25—28、34、224条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/vam-agreement.md",
+      "risk": "履行受限时缺少替代方案",
+      "row_sha256": "b72a7ab31cc54574a89f7e7bef8591ace1574f4b52f3ed7db7da8c67cebc94a2",
+      "source_doc": "company-governance-incentive-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第580条；公司法第162—163、210—212、224—226条；证券发行与承销管理办法第38条",
+      "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
       "historical": true,
       "partial_pending": true
     }
