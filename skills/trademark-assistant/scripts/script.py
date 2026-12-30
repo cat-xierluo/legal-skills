@@ -20,20 +20,24 @@
     echo '[{"类别":9,"类似群":"0901","商品名称":"计算机软件（已录制）"}]' | uv run --with openpyxl python scripts/script.py --output out.xlsx
 
 安全规则：
-    1. 目标文件已存在时默认拒绝覆盖，需显式 --force。
-    2. 启动时校验模板表头，表头不符立即报错退出。
-    3. 校验类别（1-45）、类似群（4 位 ASCII 数字）、商品名称非空。
+    1. 目标文件已存在时默认拒绝覆盖，需显式 --force；输入、原始模板和符号链接不能作为输出。
+    2. 工作簿完整写入临时文件后再发布；失败保留已有输出。
+    3. 启动时校验模板表头，表头不符立即报错退出。
+    4. 校验类别（1-45）、类似群（4 位 ASCII 数字）、商品名称非空。
 """
 
 import argparse
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 TEMPLATE = SKILL_DIR / "templates" / "导入商品信息.xlsx"
 EXPECTED_HEADER = ["序号", "商品类别", "类似群", "商品名称"]
+INVALID_XML_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 def log(msg: str) -> None:
@@ -102,6 +106,8 @@ def normalize_item(idx: int, item):
             errs.append(f"第 {idx} 项 商品名称为空")
         elif len(name) > 32767:
             errs.append(f"第 {idx} 项 商品名称超过 Excel 单元格 32767 字符限制")
+        elif INVALID_XML_TEXT.search(name):
+            errs.append(f"第 {idx} 项 商品名称含 Excel XML 无法保存的非法字符")
 
     if errs:
         return None, errs
@@ -140,11 +146,53 @@ def load_items(args) -> list:
     return normalized
 
 
+def output_path(raw_output: str, raw_input: str) -> Path:
+    requested = Path(raw_output).expanduser()
+    if requested.suffix.lower() != ".xlsx":
+        raise ValueError("输出文件扩展名须为 .xlsx")
+    # Resolve the directory, not the leaf: a selected output must not silently
+    # address a different file through a symlink.
+    out = requested.parent.resolve() / requested.name
+    if out.is_symlink():
+        raise ValueError("输出文件不得为符号链接，请明确指定实际输出路径")
+    if out.exists() and not out.is_file():
+        raise ValueError("输出路径必须是普通文件")
+    protected = [TEMPLATE.resolve()]
+    if raw_input and raw_input != "-":
+        protected.append(Path(raw_input).expanduser().resolve())
+    for source in protected:
+        if out == source or (out.exists() and source.exists() and out.samefile(source)):
+            raise ValueError("输出不得覆盖输入源文件或原始导入模板（含路径别名）")
+    return out
+
+
+def save_workbook_atomic(wb, out: Path, force: bool) -> None:
+    """Serialize completely before publishing; never truncate the destination."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary_name = tempfile.mkstemp(prefix=".goods-", suffix=".xlsx", dir=out.parent)
+    os.close(fd)
+    temporary = Path(temporary_name)
+    try:
+        wb.save(temporary)
+        with temporary.open("rb") as handle:
+            os.fsync(handle.fileno())
+        if force:
+            if out.is_symlink():
+                raise ValueError("输出文件不得为符号链接")
+            os.replace(temporary, out)
+        else:
+            # Atomic exclusive publication; a concurrently created destination
+            # must not be overwritten even after the initial existence check.
+            os.link(temporary, out)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="格式化商品清单 Excel（不验证分类版本、商品名称规范性或官方导入）")
     ap.add_argument("--input", "-i", default="-", help="商品清单 JSON 路径，- 或缺省读 stdin")
-    ap.add_argument("--output", "-o", required=True, help="输出 Excel 路径")
-    ap.add_argument("--force", action="store_true", help="目标已存在时允许覆盖")
+    ap.add_argument("--output", "-o", required=True, help="输出 .xlsx 路径")
+    ap.add_argument("--force", action="store_true", help="允许覆盖独立输出，不能覆盖输入、模板或符号链接")
     ap.add_argument("--expected-class", type=int, choices=range(1, 46), metavar="1-45",
                     help="仅允许指定类别；缺省允许多类")
     args = ap.parse_args()
@@ -153,7 +201,11 @@ def main() -> None:
         log(f"[错误] 找不到模板文件：{TEMPLATE}")
         sys.exit(1)
 
-    out = Path(args.output).resolve()
+    try:
+        out = output_path(args.output, args.input)
+    except (OSError, ValueError) as exc:
+        log(f"[错误] {exc}")
+        sys.exit(1)
     if out.exists() and not args.force:
         log(f"[错误] 输出文件已存在：{out}\n  如确认覆盖，请加 --force。")
         sys.exit(1)
@@ -186,8 +238,13 @@ def main() -> None:
         # 名称是数据而不是公式；保留 = 等前缀和全部原始字符。
         cell.data_type = "s"
 
-    out.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(out)
+    try:
+        save_workbook_atomic(wb, out, args.force)
+    except (OSError, ValueError) as exc:
+        log(f"[错误] 工作簿保存失败：{exc}")
+        sys.exit(1)
+    finally:
+        wb.close()
     log(f"[完成] 已生成 {len(items)} 条商品 → {out}")
     log("[提示] 仅完成格式校验与写表；未验证申请日适用的分类版本、商品名称规范性、实际类似群或官方导入。")
 
