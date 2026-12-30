@@ -122,6 +122,13 @@ def replace_in_paragraph(p: Para, old: str, new: str, replace_count: int = -1) -
     """
     if old not in p.text:
         return False
+    # Checkbox-only edits must preserve the original character run and its rPr.
+    # The official templates often use different spacing/font hints for the square,
+    # adjacent space and the other option. Moving the whole match to the first run
+    # changes the printed option layout even if the text itself is unchanged.
+    checkbox_only = (len(old) == len(new) and old != new
+                     and all(a == b or (a == "□" and b == "☑")
+                             for a, b in zip(old, new)))
     changed = 0
     pos = 0
     while True:
@@ -131,6 +138,17 @@ def replace_in_paragraph(p: Para, old: str, new: str, replace_count: int = -1) -
         if idx < 0:
             break
         end = idx + len(old)
+        if checkbox_only:
+            for offset, (before, after) in enumerate(zip(old, new)):
+                if before != after:
+                    wt, local, _ = positions[idx + offset]
+                    current = wt.text or ""
+                    wt.text = current[:local] + after + current[local + 1:]
+            changed += 1
+            if 0 < replace_count <= changed:
+                break
+            pos = end
+            continue
         first_wt = positions[idx][0]
         last_wt = positions[end - 1][0]
         # 各 run 在 positions 中的起始索引（用于算 run 内偏移）
@@ -159,7 +177,7 @@ def replace_in_paragraph(p: Para, old: str, new: str, replace_count: int = -1) -
         if 0 < replace_count <= changed:
             break
         pos = idx + len(new)
-    if changed:
+    if changed and not checkbox_only:
         # 常规替换立即修正异常缩进；apply_rules 结束后还会基于整份文档
         # 差异兜底直接 p.text 写入和新插段落，覆盖所有规则实现形态。
         _normalize_long_text_capacity(p, str(new))
@@ -230,7 +248,10 @@ def check_box(p: Para, target_text: str, checked: bool) -> bool:
     if checked:
         new = target_text.replace("□", "☑", 1)
     else:
-        new = target_text
+        # 不勾选时只报告锚点存在，不重排任何原有 run。
+        return True
+    if new == target_text:
+        return True
     return replace_in_paragraph(p, target_text, new)
 
 
@@ -241,7 +262,6 @@ def replace_option_check(p: Para, option: str) -> bool:
     option: "了解" / "不了解" / "男" / "女" 等互为包含关系的选项。
     """
     old = f"{option}□"
-    new = f"{option}☑"
     while True:
         positions = _char_positions(p._p)
         text = "".join(c for _, _, c in positions)
@@ -256,30 +276,10 @@ def replace_option_check(p: Para, option: str) -> bool:
             if nxt < 0:
                 return False
             idx = nxt
-        end = idx + len(old)
-        # 以下与 replace_in_paragraph 的跨 run 拼接一致，作用于 [idx, end)
-        first_wt = positions[idx][0]
-        last_wt = positions[end - 1][0]
-        first_start = next(k for k, (wt, _, _) in enumerate(positions) if wt == first_wt)
-        last_start = next(k for k, (wt, _, _) in enumerate(positions) if wt == last_wt)
-        first_local = idx - first_start
-        last_local = (end - 1) - last_start
-        ft = first_wt.text or ""
-        if first_wt == last_wt:
-            first_wt.text = ft[:first_local] + new + ft[last_local + 1:]
-        else:
-            first_wt.text = ft[:first_local] + new
-            lt = last_wt.text or ""
-            last_wt.text = lt[last_local + 1:]
-            seen = set()
-            for k in range(idx, end):
-                wt = positions[k][0]
-                if wt == first_wt or wt == last_wt:
-                    continue
-                if wt in seen:
-                    continue
-                seen.add(wt)
-                wt.text = ""
+        # 只更新命中的框字符，选项文字及其 run/字体/间距完全不动。
+        wt, local, _ = positions[idx + len(option)]
+        text = wt.text or ""
+        wt.text = text[:local] + "☑" + text[local + 1:]
         return True
 
 
@@ -464,10 +464,15 @@ def make_fill_after_rule(path: str, title_text: str) -> RuleFunc:
 def make_checkbox_rule(path: str, match_text: str,
                         invert: bool = False,
                         occurrence: int = 0) -> RuleFunc:
-    """checkbox 规则：truthy 时把 match_text 的第一个 □ 改 ☑。"""
+    """checkbox 规则：明确布尔值 true 时把 match_text 的第一个 □ 改 ☑。
+
+    false 保留原框状态；未知或非布尔值不推断为真（枚举选项另有规则）。
+    """
     def rule(doc: DocParts, elements: dict) -> bool:
         value = _get_path(elements, path)
-        checked = bool(value)
+        if not isinstance(value, bool):
+            return False
+        checked = value
         if invert:
             checked = not checked
         matches = [p for p in iter_paragraphs(doc) if match_text in p.text]

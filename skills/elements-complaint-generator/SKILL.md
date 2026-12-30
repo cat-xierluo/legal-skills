@@ -4,7 +4,7 @@ description: Use when converting 律师已写好的常规起诉状(md/docx)或�
 license: MIT
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.16.5"
+version: "0.16.6"
 ---
 
 # 要素式起诉状生成 Skill（elements-complaint-generator）
@@ -98,6 +98,7 @@ python scripts/fill_template.py \
 ```
 
 - 复制 templates/<树>/ → lxml 编辑 `<w:t>`（跨 run 精确替换，多 part 覆盖）→ 打包
+- 勾选仅在原框字符的 run 写入 `☑`，保留其他选项、字体 hint 和间距。通用布尔勾选仅接受明确 true / false，未知不推断为真；09 主问题 false 明确勾选「否」，枚举字段按原选项规则处理。
 - 通用规则（当事人/调解/具状）与案由规则分层复用（DEC-001/002 铁律）
 - `--verify-residual` 残留校验防旧案信息泄漏
 - 默认 `--layout-check rendered`：先在临时候选件上执行 DOCX 不变量检查，再用 LibreOffice 转 PDF 检查真实页面；任一步失败均非零退出，且不覆盖已有目标文件。

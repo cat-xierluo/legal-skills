@@ -259,6 +259,7 @@ PYEOF
 
   echo "[e2e] ========== 版式门禁最小正反例 =========="
   run_stage private-lending-content.log python3 -B tests/test_private_lending_content.py
+  run_stage checkbox-run-preservation.log python3 -B tests/test_checkbox_run_preservation.py
   run_stage layout-gate-cases.log python3 -B tests/test_layout_gate.py
 
   echo "[e2e] ========== 候选件失败关闭 =========="
