@@ -3,6 +3,12 @@
 __pycache__/     export-ignore
 *.pyc            export-ignore
 .env*            export-ignore
+# Only individually reviewed public setup templates. No wildcard exceptions.
+skills/legal-ocr/config/.env.example -export-ignore
+skills/pdf-processor/config/.env.example -export-ignore
+skills/patent-download/config/.env.example -export-ignore
+skills/tingwu-asr/config/.env.example -export-ignore
+skills/video-screenshot/config/.env.example -export-ignore
 *.log            export-ignore
 .DS_Store        export-ignore
 node_modules/    export-ignore

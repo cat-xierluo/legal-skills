@@ -1,7 +1,7 @@
 ---
 name: release-workflow
 description: 本技能应在 GitHub 项目发布新版本时使用，覆盖版本号管理、CHANGELOG 同步、Release Notes 撰写、tag 创建、CI 构建监控、发布验证和历史清理全流程。适用于桌面应用、CLI 工具、Web 应用、库/SDK 等任何基于 GitHub 的软件项目。当用户提到"发布"、"release"、"打 tag"、"新版本"、"更新版本号"、"写 release notes"、"发布失败了"、"CI 挂了"、"Actions 配额告急"、"短时间内多次发版"、"monorepo"、"批量打包"、"多 skill 发布"、"skill zip"、"专家套件 zip"时触发。也用于拒绝把 release 当作 CI 验证机制（"打 tag 看一下"）的反模式场景。不要用于非 GitHub 项目（如纯 GitLab / Gitea 项目）或无需 CI 的手动发布场景。
-version: "1.6.10"
+version: "1.6.11"
 license: MIT
 ---
 
@@ -22,6 +22,8 @@ GitHub 项目的完整发布周期：从版本号确定到 CI 构建验证。CI 
 带应用内更新的桌面项目，还必须读取 [真实升级与热修门禁](references/updater-hotfix.md)：验签、旧客户端能力、进程回收、数据恢复和实际安装路径分别验收。
 
 ## 发布前检查
+
+本仓 release workflow 以现存目标 tag 的精确 commit 检出；构建前与上传前均验证 tag、HEAD、源文件状态一致。归档仅恢复逐路径审核过的公开配置样例，不开放通配例外；其他环境文件继续排除。未通过时禁止发布。
 
 | 检查项 | 说明 |
 |--------|------|
