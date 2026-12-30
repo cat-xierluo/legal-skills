@@ -51,7 +51,8 @@
     "corporate-reorganization-tax-legal-sources.md": "1e6708cf4606ccd21f9d256260f6e166a25cba163a5f7bea84b72a972f95e460",
     "dispatch-outsourcing-liability-legal-sources.md": "7b9261d1c29db2f57392b62eb11619c34f1f9b91221c1d63c74026c73c69e7b1",
     "security-priority-pledge-realization-legal-sources.md": "edddeda89753b264af761eba2472ce22931521f6417edb6e2bf78148d3d15452",
-    "air-cargo-document-packaging-legal-sources.md": "0cc8cbc1292257a72436b05958893c604e98379cfffe1411594018d11959a929"
+    "air-cargo-document-packaging-legal-sources.md": "0cc8cbc1292257a72436b05958893c604e98379cfffe1411594018d11959a929",
+    "distribution-rebate-commercial-bribery-legal-sources.md": "e03099cb0c1b53fa735eb5598c2b033696ccd3539e232a9a04ae68a0da144aea"
   },
   "bindings": [
     {
@@ -5196,6 +5197,17 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民用航空法（2025修订）第100、130—133、260、262条；2021修正第125—127条历史范围；民法典第827、832条",
       "limitations": "仅核列明航空货运法源、单证效力、责任期间与普通包装因果条件；其他运输方式、国际条约、历史衔接、实际证据和具体赔偿责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/distribution-sale.md",
+      "risk": "返利、折扣和促销支持口径不清",
+      "row_sha256": "24f7e39463fe032d70a140495629a5df745059193b6fcbbd857dbf953e190ec9",
+      "source_doc": "distribution-rebate-commercial-bribery-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "反不正当竞争法（2025修订）第2、8、22、24、34、38、41条；2019版本第7、19条历史范围；行政处罚法第37条；纵向反垄断规则独立",
+      "limitations": "仅核列明法源、合法折扣佣金主体、双方如实入账、商业贿赂归责和新旧条号；实际交易事实、行业规则、历史、具体民事行政刑事责任待核。",
       "historical": true,
       "partial_pending": true
     }
