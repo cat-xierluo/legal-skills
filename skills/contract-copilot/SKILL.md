@@ -1,6 +1,6 @@
 ---
 name: contract-copilot
-version: "1.7.0"
+version: "1.7.1"
 description: 合同起草与审查助手。基于分层分析与四步流程，输出可执行的风险清单、起草骨架、修改建议、推荐措辞和审查意见书，支持批注与修订两种文档处理方式。用户通过飞书或其他 IM 对话发送合同文件并要求审查或起草时，也应使用本 skill，并优先沿原会话回传修订版和审查报告。
 license: CC-BY-NC
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -168,6 +168,8 @@ author: 杨卫薪律师（微信ywxlaw）
 | 公司投资类合同 | `references/contract-types/12-corporate-investment/` | 出资、增资、投资、股东协议、股权转让、股权激励、合并分立、对赌 |
 
 未单列的细分合同类型，统一按 `references/contract-routing.md` 归入既有 12 类，并同时用于审查路由和起草路由。
+
+按需核对法律依据时，参见[法源盘点与维护说明](references/legal-source-audit-index.md)，再按具体风险行进入对应法源页；盘点不判断法律效力或取代实际审查。
 
 ## 六、Reference 调用顺序
 
@@ -426,7 +428,7 @@ python scripts/review/enrich_review_plan.py \
 
 ## 十三、版本
 
-- 当前版本：`1.7.0`
+- 当前版本：`1.7.1`
 - 更新日期：`2026-12-29`
 
 启用交付分拣时，正文 P0/P1 事项的待核事实或明确标记为关键的待核事实均输出结论待定；专业负责人须核实事实和签署前提并重新形成计划。待核 P2 及非实质形式问题按其性质单独处理。委托方不同于合同主体须说明关系，跨来源主体须逐字段核对。身份、动作及执行结果字段和限制见 [scripts/README.md](scripts/README.md)。人工核验事实与法律适用，脚本不证明法律结论。
