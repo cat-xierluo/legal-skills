@@ -30,7 +30,8 @@
     "claim-period-notice-remedy-legal-sources.md": "4668462f1290b9c7f0cf38725f8e5dfb591467d3ce5cee2233143dee9fd8ecec",
     "content-platform-legal-sources.md": "34e4873a794ecc71ad88341f99feb704f7f382514591bed442cb32b43decf3f4",
     "probation-capital-title-legal-sources.md": "66c99c7d7849d4f4b1fa467436a4b23ea55c12e1d0d6ab02b96d84eaf9ba03b2",
-    "housing-price-planning-legal-sources.md": "9b83e68fe88806f18bff5c7233b43baf9ef316e2b79fb322d1cf85624f87c42b"
+    "housing-price-planning-legal-sources.md": "9b83e68fe88806f18bff5c7233b43baf9ef316e2b79fb322d1cf85624f87c42b",
+    "trademark-authority-special-equipment-legal-sources.md": "62ea1bd7ef4a515237ec8861de29c3f3681780a5339679e1ec3645f693a56faa"
   },
   "bindings": [
     {
@@ -4621,6 +4622,41 @@
       "checked_on": "2026-12-30",
       "verified_scope": "城乡规划法第38—40、43、45条；民法典第348、350条；土地管理法第56条",
       "limitations": "仅核本页列明法定主体、事实与时间边界；实际交易、税种、主管机关材料、规划及历史地方规则仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/trademark-assignment.md",
+      "risk": "权属链和处分资格不完整",
+      "row_sha256": "b4f6acb9301bff928ab6c14f59bad7bc30fc061712c8dc7bd82d3292f473858a",
+      "source_doc": "trademark-authority-special-equipment-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第3、5、42条；实施条例第30—32条；令79第14条；民法典第161、165、171—172条；2026商标法第5—7、46—47条及时间效力（2027-01-01施行）",
+      "limitations": "仅核本页列明正式规则及适用条件；实际权源及授权、继受、适用目录及监管资料、历史与未来时间效力、其他行业和未核事项仍待核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/04-ip/trademark-license.md",
+      "risk": "许可主体授权链不完整",
+      "row_sha256": "a587745b06a1b4715374faf5f7f25e7c7fd216551ec4de7ec741254f93ecd656",
+      "source_doc": "trademark-authority-special-equipment-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第3、5、43条；实施条例第69条；令79第11、13—17条；民法典第465、469、171—172条；2026商标法第5—7、55、60条及时间效力（2027-01-01施行）",
+      "limitations": "仅核本页列明正式规则及适用条件；实际权源及授权、继受、适用目录及监管资料、历史与未来时间效力、其他行业和未核事项仍待核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/03-service/work-contract.md",
+      "risk": "承揽人资质或生产条件不足",
+      "row_sha256": "edc32e02048b19e11ae0d4d0942f13b58eb5cf50920111d58f5b592c698554c8",
+      "source_doc": "trademark-authority-special-equipment-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "特种设备安全法第2、14、18—25、45、50—53、55、64、74—82、93、97、100条；市场监管总局公告2021年第41号附件1—4；民法典第153、770、772条",
+      "limitations": "仅核本页列明正式规则及适用条件；实际权源及授权、继受、适用目录及监管资料、历史与未来时间效力、其他行业和未核事项仍待核。",
       "historical": true,
       "partial_pending": true
     }
