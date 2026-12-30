@@ -133,7 +133,6 @@ SIGNING_ALIASES = {
 REFERENCE_NOTE = "【备查建议，供参考】"
 # 脚本内部用的标记。计划里出现同名字段一律忽略，免得写计划的人无意中改变了交付方式。
 INTERNAL_KEYS = ("reference_note", "commented", "downgraded")
-# 去掉改文用的字段后，一条备查条目在执行器眼里只剩“批注”一种动作。
 REVISION_FIELDS = ("replacement_text", "recommended_text", "insert_text", "edit_type", "preferred_action", "suggested_action")
 REVISION_FLAGS = ("delete", "remove", "force_edit", "direct_edit", "allow_substantive_rewrite", "allow_placeholder_fill")
 MIN_RECHECK_NOTE = 10
@@ -414,6 +413,21 @@ def _check_edit_payload(finding: dict[str, Any], label: str, action: str) -> Non
         raise ValueError(f"{label} 要在 Word 里更正，必须用 target_text（逐字连续的原文片段）或 selector 指明位置")
 
 
+def _facts_verified(finding: dict[str, Any], label: str) -> bool:
+    status = finding.get("fact_status", "pending")
+    if status not in ("pending", "verified"):
+        raise ValueError(f"{label} 的 fact_status 必须是 pending 或 verified；收到 {status!r}")
+    if status == "pending":
+        return False
+    if not meaningful(finding.get("fact_evidence")):
+        raise ValueError(f"{label} 的 fact_status 是 verified，必须在 fact_evidence 写明支持这处具体改动的核验依据")
+    return True
+
+
+def _without_revision_fields(finding: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in finding.items() if key not in REVISION_FIELDS and key not in REVISION_FLAGS}
+
+
 def _check_summary(plan: dict[str, Any], body_items: list[dict[str, Any]], materials: list[dict[str, Any]]) -> tuple[str, list[str]]:
     """综合意见里的总体风险等级和签署结论，不能和正文条目、待补材料明摆着矛盾。"""
     summary = plan.get("summary") if isinstance(plan.get("summary"), dict) else {}
@@ -527,6 +541,7 @@ def sort_for_delivery(
                     existing["check"] = "；".join(existing["checks"])
             continue
 
+        verified = _facts_verified(current, label)
         if kind == "formal":
             clause = pick_text(current, "clause", "clause_position")
             title = pick_text(current, "title", "risk")
@@ -537,11 +552,15 @@ def sort_for_delivery(
             substantive = issue_class in SUBSTANTIVE or level in ("P0", "P1")
             if not substantive:
                 action = edit_action(current.get("action"))
-                if action is not None:
+                if action is not None and verified:
                     _check_edit_payload(current, label, action)
                     current["action"] = action
                     formal_edits.append(label)
                     corrections[label] = CORRECTION_PLANNED
+                elif action is not None:
+                    current = _without_revision_fields(current)
+                    current["action"] = "report-only"
+                    notes[label] = "事实尚未核验，仅列示，未在 Word 里更正"
                 formal_sources.append(current)
                 continue
 
@@ -557,6 +576,17 @@ def sort_for_delivery(
                 raise ValueError(f"{label} 要交付，但缺少 {'、'.join(missing)}，或是只写了占位")
         if where == BODY and kind == "text_defect" and not meaningful(current.get("evidence_quote") or current.get("target_text")):
             raise ValueError(f"{label} 是文本里的确定性错误，必须引用出错的原文（evidence_quote 或 target_text）")
+        action = current.get("action")
+        if where == BODY and not verified and (
+            edit_action(action) is not None or str(action or "").strip().lower() in ("", "auto", "自动")
+        ):
+            current = _without_revision_fields(current)
+            if meaningful(current.get("target_text") or current.get("search")) or isinstance(current.get("selector"), dict):
+                current["action"] = "comment"
+                notes[label] = "事实尚未核验，改为批注，未改动合同正文"
+            else:
+                current["action"] = "report-only"
+                notes[label] = "事实尚未核验且缺少原文定位，仅列入意见书"
         if where == REFERENCE_COMMENT and not (
             meaningful(current.get("target_text") or current.get("search")) or isinstance(current.get("selector"), dict)
         ):
@@ -632,6 +662,8 @@ def merged_formal(delivery: dict[str, Any]) -> dict[str, Any] | None:
             point += "——计划未提供具体修改建议，请核对后处理"
         if source["id"] in corrections:
             point += CORRECTION_MARKS[corrections[source["id"]]]
+        elif source["id"] in delivery["notes"]:
+            point += f"（{delivery['notes'][source['id']]}）"
         points.append(point)
     basis = next((pick_text(item, "legal_basis") for item in sources if meaningful(item.get("legal_basis"))), "")
     clauses = [pick_text(item, "clause", "clause_position") for item in sources]
@@ -659,11 +691,10 @@ def report_items(delivery: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def word_items(delivery: dict[str, Any]) -> list[dict[str, Any]]:
-    """要写进 Word 的条目：正文条目按原动作执行；备查（批注）条目一律只加一条批注；
-    带更正动作的形式问题按原动作更正，不加批注。"""
+    """使用分拣后的正文动作，备查条目只加批注，仅执行通过事实核验的形式更正。"""
     items = [dict(item) for item in delivery["groups"][BODY]]
     for item in delivery["groups"][REFERENCE_COMMENT]:
-        current = {key: value for key, value in item.items() if key not in REVISION_FIELDS and key not in REVISION_FLAGS}
+        current = _without_revision_fields(item)
         current["action"] = "comment"
         items.append(current)
     corrected = set(delivery["formal_edits"])

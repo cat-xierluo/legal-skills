@@ -40,10 +40,10 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-29 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.0（源码） | 新增可选交付分拣，统一立场与口径校验，绑定计划、日志和修订稿的执行证据，收紧签署结论。源码待发布。 |
+| 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.0（源码） | 新增可选交付分拣和待核事实保护，统一立场与口径校验，绑定计划、日志和修订稿的执行证据，收紧签署结论。源码待发布。 |
+| 2026-12-30 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.13（源码） | 从证据查到画面落点，核对连线途中误指与缺少依据时的表达。源码待发布。 |
+| 2026-12-30 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.5（源码） | 可按成图核对连线、选中底色和动态过程，识别短暂误变。源码待发布。 |
 | 2026-12-29 | 更新 | [github-star-manager](skills/github-star-manager/) | v0.18.2（源码） | 更新项目 AI 摘要模型并支持覆盖配置；拒绝与已配置凭据相等的模型值，异常或不完整响应回退基础摘要。默认模型与参数组合未在目标服务验证。源码待发布。 |
-| 2026-12-29 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.12（源码） | 按对象回查证据、版本和图面落点，缺少归属依据时保留待核项。源码待发布。 |
-| 2026-12-29 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.4（源码） | 区分界面操作和各处实际反馈，可按时点核对成图字段与静态稿。源码待发布。 |
 | 2026-12-29 | 更新 | [video-screenshot](skills/video-screenshot/) | v1.2.2（源码） | 对齐截图约束并复核滚动截图的交付依据。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-skill-evaluation](skills/legal-skill-evaluation/) | v0.8.25（源码） | 校正稳定性配置并区分明确拒绝与缺失产物。源码待发布。 |
 | 2026-12-29 | 更新 | [legal-harness-init](skills/legal-harness-init/) | v0.5.6（源码） | 对齐初始化技能的稳定性配置与版本校验。源码待发布。 |
@@ -315,10 +315,10 @@
 <tr>
 <td><a href="skills/legal-visualization/"><strong>legal-visualization</strong></a></td>
 <td>专业·可视化</td>
-<td style="word-break:break-word">按案型、阶段和读者组织法律图件。支持证据归属与版本核对、时间轴、资金核对、静态与动态 SVG、同源阅卷和可编辑 draw.io。</td>
+<td style="word-break:break-word">按案型、阶段和读者组织法律图件。支持证据归属、连线与版本核对、时间轴、资金核对、静态与动态 SVG、同源阅卷和可编辑 draw.io。</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v0.8.12</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip">已发布 v0.8.2</a><br>源码 v0.8.12 待发布</td>
+<td style="text-align:center">v0.8.13</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip">已发布 v0.8.2</a><br>源码 v0.8.13 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td>
 </tr>
 <tr>
@@ -547,10 +547,10 @@
 <tr>
 <td><a href="skills/svg-article-illustrator/"><strong>svg-article-illustrator</strong></a></td>
 <td>工具·配图</td>
-<td style="word-break:break-word">按正文阅读任务制作动态 SVG，提供界面反馈与分组节奏的可编辑示例、受控描线、按时点核对字段和独立试读。</td>
+<td style="word-break:break-word">按正文阅读任务制作动态 SVG，提供界面反馈与分组节奏的可编辑示例、受控描线、字段与动态过程核对和独立试读。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.4.4</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.4 待发布</td>
+<td style="text-align:center">v1.4.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/svg-article-illustrator-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.5 待发布</td>
 <td>同篇统一色彩角色和同类组件，按段落选择构图与动效。</td>
 </tr>
 <tr>

@@ -291,6 +291,7 @@ python scripts/review/enrich_review_plan.py \
 - 默认关闭：计划顶层写 `"review_gate_version": 1` 才启用，并且只提供 `findings` 或 `risks` 中的一个数组。不启用时按原有流程交付；写计划时的质量规则不依赖这一功能，默认生效（§9.3）。
 - 启用后：每条报出来的审查项标 `kind` 和 `issue_class`，并在 `meta.preassessment` 写明一级合同类型、预判和预计区间。`kind` 与 `issue_class` 对不上、等级与去向矛盾、id 缺失或重复、字段类型不对时，脚本不生成交付物并说明怎么改。正文条数低于预计区间下限时，要求先把漏报复核记进 `meta.miss_recheck`；高于上限只提示，不删条目。
 - 启用后，计划、预判与实际执行的立场必须一致；更换立场或计划已载明的委托方，必须重做审查，不得用命令行直接覆盖。显式审查口径只能是“克制 / 常规 / 强势”。
+- 直接改文前，逐项核验拟改内容所依据的事实。待核实的填 `fact_status: "pending"`，例如已看出金额矛盾但清单缺失、正确总价未确定。核实后才填 `fact_status: "verified"`，并在 `fact_evidence` 写明支持具体改动的原文、附件位置或委托方确认。缺少状态或仍待核时，正文项只批注或列入意见书，形式更正仅列示。详见 `scripts/README.md` 的“交付分拣”。
 - `summary.core_conclusion` 单独填“可签 / 有条件可签 / 不建议签 / 结论待定”之一。“有条件可签”须将具体先决事项写进 `summary.signing_preconditions` 文字数组。存在 P0 或待补材料时不能填“可签”；关键材料缺失仍按 §4.3 写“结论待定”。
 - 完整性校验在启用后只核对进了正文的条目（见 §9.4）。它核对占位、逐项依据、条目数及编号连续性，不核对法律依据本身是否真实、准确、适用。
 - 归类规则、预判字段和复核信号见 `references/review-framework.md` 第五节；计划示例见 `templates/review-plan-gated.example.json`。

@@ -45,6 +45,7 @@
       "risk": "合同总价写为壹拾万元，明细合计为玖万伍仟元，正确总价尚待核实",
       "suggestion": "核对后统一",
       "legal_basis": "《民法典》第四百七十条",
+      "fact_status": "pending",
       "action": "comment",
       "target_text": "壹拾万元"
     },
@@ -112,6 +113,8 @@
       "clause": "第四条",
       "risk": "错别字",
       "suggestion": "改为“地址”",
+      "fact_status": "verified",
+      "fact_evidence": "第四条“交货地直”中的“直”是错字，此处应为“交货地址”。",
       "action": "replace",
       "tag": "w:r",
       "target_text": "地直",

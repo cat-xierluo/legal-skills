@@ -68,6 +68,8 @@ TYPO_FIX = {
     "clause": "第四条",
     "suggestion": "改为“地址”",
     "action": "replace",
+    "fact_status": "verified",
+    "fact_evidence": "第四条原文为“交货地直”，按同一合同第六条“交货地址”的表述纠正错字。",
     "tag": "w:r",
     "target_text": "地直",
     "replacement_text": "地址",
@@ -281,7 +283,7 @@ class GateValidationTests(unittest.TestCase):
         delivery = sort(plan)
         self.assertEqual(["R001"], [item["id"] for item in delivery["groups"][BODY]])
         actions = {item["id"]: item.get("action") for item in word_items(delivery)}
-        self.assertEqual((None, "comment"), (actions["R001"], actions["R002"]))
+        self.assertEqual(("comment", "comment"), (actions["R001"], actions["R002"]))
         for item in word_items(delivery):
             self.assertNotIn("reference_note", item)
             self.assertNotIn("commented", item)
@@ -837,6 +839,7 @@ class ReportTests(unittest.TestCase):
         r001 = next(item for item in delivery["groups"][BODY] if item["id"] == "R001")
         self.assertEqual(("comment", "壹拾万元"), (r001["action"], r001["target_text"]))
         self.assertNotIn("replacement_text", r001)
+        self.assertEqual("pending", r001["fact_status"])
         self.assertEqual({"R003"}, reference_ids(delivery))
         self.assertEqual(["R005", "R006", "R007"], delivery["formal"]["source_ids"])
         self.assertEqual(["R007"], delivery["formal_edits"])
@@ -867,6 +870,39 @@ class ReportTests(unittest.TestCase):
         summary = log_summary(delivery)
         self.assertEqual(["R004", "R009"], summary["materials"][0]["source_ids"])
         self.assertEqual(["型号、数量与总价是否对应", "核对附件版本和签署页"], summary["materials"][0]["checks"])
+
+    def test_unverified_body_edits_do_not_reach_the_word_action_list(self) -> None:
+        for action in ("修订", "insert", "delete", "auto", None):
+            with self.subTest(action=action):
+                item = finding("R001", "text_defect", "P0", action=action, force_edit=True,
+                               replacement_text="柒万元", insert_text="柒万元", delete=True)
+                items = word_items(sort(gated_plan([item])))
+                self.assertEqual("comment", items[0]["action"])
+                for key in ("force_edit", "replacement_text", "insert_text", "delete"):
+                    self.assertNotIn(key, items[0])
+                self.assertEqual("柒万元", item["replacement_text"])
+
+    def test_pending_body_edit_without_an_anchor_stays_report_only(self) -> None:
+        item = finding("R001", "text_defect", "P0", action="replace", target_text=None, evidence_quote="金额相互矛盾",
+                       fact_status="pending", replacement_text="柒万元")
+        delivery = sort(gated_plan([item]))
+        self.assertEqual("report-only", word_items(delivery)[0]["action"])
+        self.assertNotIn("replacement_text", report_items(delivery)[0])
+
+    def test_verified_status_requires_a_source(self) -> None:
+        for status, evidence in (("verified", "待补"), ("pending_review", "签署版附件一")):
+            with self.subTest(status=status):
+                item = finding("R001", "text_defect", "P0", action="replace", replacement_text="柒万元",
+                               fact_status=status, fact_evidence=evidence)
+                with self.assertRaisesRegex(ValueError, "R001.*fact_(status|evidence)"):
+                    sort(gated_plan([item]))
+
+    def test_pending_formal_correction_remains_in_the_report(self) -> None:
+        item = dict(TYPO_FIX, fact_status="pending", force_edit=True)
+        delivery = sort(gated_plan([item], pre={"expected_items": dict(EXPECTED, low=0)}))
+        self.assertEqual([], word_items(delivery))
+        self.assertEqual([], delivery["formal_edits"])
+        self.assertIn("事实尚未核验", delivery["formal"]["risk"])
 
     def test_identical_material_gap_checks_are_listed_once(self) -> None:
         plan = gated_plan(
@@ -920,6 +956,8 @@ GATED_PLAN = {
             "suggestion": "核对后统一",
             "legal_basis": "《民法典》第四百七十条",
             "action": "replace",
+            "fact_status": "verified",
+            "fact_evidence": "双方签署的价格确认单第二项确认合同总价为玖万伍仟元。",
             "tag": "w:r",
             "target_text": "壹拾万元",
             "replacement_text": "玖万伍仟元",
@@ -1104,6 +1142,35 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
             self.assertEqual("material_gap", logged["R004"]["destination"])
             self.assertEqual(["R004"], log["delivery"]["materials"][0]["source_ids"])
 
+    def test_amount_replacement_requires_verified_facts(self) -> None:
+        example = json.loads((SKILL_ROOT / "templates" / "review-plan-gated.example.json").read_text(encoding="utf-8"))
+        for verified in (False, True):
+            with self.subTest(verified=verified), TemporaryDirectory() as tmp:
+                plan = json.loads(json.dumps(example))
+                amount = plan["findings"][0]
+                amount.update(action="replace", tag="w:r", replacement_text="玖万伍仟元", force_edit=True)
+                if verified:
+                    plan["findings"] = [item for item in plan["findings"] if item["id"] != "R004"]
+                    plan["summary"]["signing_preconditions"].pop(0)
+                    amount.update(fact_status="verified", fact_evidence="已签署的附件一设备清单末行确认总价为玖万伍仟元。", force_edit=False,
+                                  risk="合同总价与已签署的清单不一致", suggestion="按已签署的清单更正总价")
+                action = "replace" if verified else "comment"
+                self.assertEqual(action, word_items(sort(plan))[0]["action"])
+                root = Path(tmp)
+                result = self._run(root, plan, validate=True)
+                self.assertEqual(0, result.returncode, result.stderr)
+                parts = docx_parts(root / "revised.docx")
+                text = "".join(visible_text(parts["word/document.xml"]).split())
+                expected = "玖万伍仟元" if verified else "壹拾万元"
+                self.assertIn(f"合同总价：人民币{expected}，明细合计玖万伍仟元。", text)
+                log = self._load(root / "execution.json")
+                logged = next(item for item in log["delivery"]["items"] if item["id"] == "R001")
+                self.assertEqual((action, "applied"), (logged["action"], logged["status"]))
+                if not verified:
+                    self.assertIn("核对后统一", parts["word/comments.xml"])
+                    self.assertIn("事实尚未核验", logged["note"])
+                    self.assertIn("附件一设备清单", (root / "report.md").read_text(encoding="utf-8"))
+
     def test_reference_list_can_be_listed_only_at_run_time(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -1206,7 +1273,8 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
         # 再加一处更正，落在已经被 R007 改过的段落里：执行器不改写带修订痕迹的段落
         plan["findings"].insert(7, {"id": "R009", "kind": "formal", "risk_level": "P2", "issue_class": "optional", "title": "仓库名称写错",
                                     "clause": "第四条", "suggestion": "改为“乙方存货仓”", "action": "replace", "tag": "w:p",
-                                    "target_text": "乙方仓库", "replacement_text": "乙方存货仓"})
+                                    "target_text": "乙方仓库", "replacement_text": "乙方存货仓",
+                                    "fact_status": "verified", "fact_evidence": "双方盖章的仓库清单载明乙方存货仓。"})
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             result = self._run(root, plan)
