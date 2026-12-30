@@ -41,7 +41,8 @@
     "security-value-custody-proceeds-legal-sources.md": "23c442da22c2d94fdf68fc94e847dade3045813710aaa0a786befab348763174",
     "construction-safety-fees-lease-renovation-legal-sources.md": "f10835db7a9af36e29580391a52dc5df821a3bb9fb7599b40e4a03333ce4a8a7",
     "housing-land-tax-obligation-legal-sources.md": "927cd8cf005134c3a265c3bb5fd0f1b024365ec1c201a78f0c16a49f08c5d38d",
-    "capital-contribution-performance-legal-sources.md": "7cf37008540c1c3ec78bec8ded9738e7bab4e290f0fe676d41b541a3c28d881f"
+    "capital-contribution-performance-legal-sources.md": "7cf37008540c1c3ec78bec8ded9738e7bab4e290f0fe676d41b541a3c28d881f",
+    "marital-income-housing-division-legal-sources.md": "7333831cec5c4a43df5b57e483731e5445f292b4cbe88d554a289c99b224e151"
   },
   "bindings": [
     {
@@ -4964,6 +4965,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "公司法第49—53、98—99、107、228条",
       "limitations": "仅核列明正式法源、角色、适用时点及具体条件。公司类型、资产权属、实际估值、事实时点、历史法、章程、程序和责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/marital-property.md",
+      "risk": "婚后收入和增值归属不明",
+      "row_sha256": "f51eaf887f132ed551c5f59b6fd964c2161c211a515467c9ecfa893f43528a59",
+      "source_doc": "marital-income-housing-division-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1062—1065条；婚姻家庭编解释（一）第24—26、31、80条",
+      "limitations": "仅核列明正式来源及财产类型、取得时点与权属、贷款和法定登记条件。真实婚姻、资产、历史适用、收益、抵押、债务及相关文书、第三人权利待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/divorce-agreement.md",
+      "risk": "房产分割未写到可过户层面",
+      "row_sha256": "ae41e7438708ae210eb8b1475bb8553feba2f0b12231ec0202382374b14470ee",
+      "source_doc": "marital-income-housing-division-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第209、214—217、229、232、406、551、1087条；婚姻家庭编解释（一）第27、76—79条；物权编解释（一）第7—8条",
+      "limitations": "仅核列明正式来源及财产类型、取得时点与权属、贷款和法定登记条件。真实婚姻、资产、历史适用、收益、抵押、债务及相关文书、第三人权利待核。",
       "historical": true,
       "partial_pending": true
     }
