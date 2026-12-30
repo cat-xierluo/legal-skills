@@ -43,7 +43,8 @@
     "housing-land-tax-obligation-legal-sources.md": "927cd8cf005134c3a265c3bb5fd0f1b024365ec1c201a78f0c16a49f08c5d38d",
     "capital-contribution-performance-legal-sources.md": "7cf37008540c1c3ec78bec8ded9738e7bab4e290f0fe676d41b541a3c28d881f",
     "marital-income-housing-division-legal-sources.md": "7333831cec5c4a43df5b57e483731e5445f292b4cbe88d554a289c99b224e151",
-    "copyright-commission-design-use-legal-sources.md": "9bb90bf496bc04755b4b4a9de873c816e920307aa9c60950d48de784839d02d2"
+    "copyright-commission-design-use-legal-sources.md": "9bb90bf496bc04755b4b4a9de873c816e920307aa9c60950d48de784839d02d2",
+    "software-license-remedy-boundary-legal-sources.md": "25671c488aa3ab47c4b9426f2113cc6820372d51e1a58468150ee60e032cee03"
   },
   "bindings": [
     {
@@ -5011,6 +5012,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "著作权法第3、18—20、26—29条；著作权民事纠纷解释（2026修正）第15、27—28条；建设工程勘察设计管理条例第28条",
       "limitations": "仅核列明正式法源、权利关系、特定目的、书面形式与成立条件及修改程序；实际作品、创作关系、权项、履行、授权链、时间效力、项目资质和审批待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/software-license.md",
+      "risk": "用户数、设备数和并发边界不清",
+      "row_sha256": "31529e2cbd42e3f70b6bfdf61e6d2a77406ac238e3e8d760b64b4b8517866ada",
+      "source_doc": "software-license-remedy-boundary-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第26、29、53条；计算机软件保护条例第16、18、24条；著作权民事纠纷解释（2026修正）第19、27—28条",
+      "limitations": "仅核列明来源、授权与合同计量、责任构成、法定限责及新旧时点；真实权属、使用、许可条款、故意、严重程度、证据、时效和具体赔偿仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/software-license.md",
+      "risk": "责任限制条款过宽",
+      "row_sha256": "abfdecaec53539f40ed82e63b8423ca0bff167e541d97f0f96bfd2cf04c3587f",
+      "source_doc": "software-license-remedy-boundary-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第496—497、506、577、584—585、1185条；著作权法第54条；个人信息保护法第69条；法释〔2026〕7号第1—14条；著作权民事纠纷解释（2026修正）第25条",
+      "limitations": "仅核列明来源、授权与合同计量、责任构成、法定限责及新旧时点；真实权属、使用、许可条款、故意、严重程度、证据、时效和具体赔偿仍待核。",
       "historical": true,
       "partial_pending": true
     }
