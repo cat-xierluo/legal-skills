@@ -35,7 +35,8 @@
     "housing-nature-lease-gift-title-legal-sources.md": "8b2a124fcf97c1d1df5f19abd8cb128404f87b923a60c210051f5e86278638ce",
     "brokerage-commission-epc-legal-sources.md": "1fd44616a3f7ad3b5fbef8af98b87b48a397473c994f722d68207069d3ec3966",
     "food-storage-hourly-wage-legal-sources.md": "ccc19db43657893b15660c66c489e23d21db49a8bffdcf3d10c8d96dbd3cfe95",
-    "ip-enforcement-standing-legal-sources.md": "3347d6b9f89179c898ec97165829035acec00f3871681a7ab0d3df1559c51479"
+    "ip-enforcement-standing-legal-sources.md": "3347d6b9f89179c898ec97165829035acec00f3871681a7ab0d3df1559c51479",
+    "housing-delivery-property-handover-legal-sources.md": "34247fb9b1288c1289baac506306dff72e2b3de3a1f795db8881f853538e78b2"
   },
   "bindings": [
     {
@@ -4771,6 +4772,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "2019商标法第60、65、66条；商标民事纠纷司法解释（2020修正）第3、4条；知识产权行为保全司法解释第2条；2027未来规范不作为当前根据",
       "limitations": "仅核明确正式法源、主体及相应程序范围；实际许可、有效权利、待处理事实、历史适用及新法后程序仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "附件资料和交付标准锁定不足",
+      "row_sha256": "2cf09fa8f5ad8e4e76b637ee104d9096d6c5897e6688cb3dffdcaa4f39529b5a",
+      "source_doc": "housing-delivery-property-handover-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "商品房销售管理办法第3、30—33条；城市房地产开发经营管理条例第2、27、30条",
+      "limitations": "仅核明确正式法源、角色及资料义务；实际物业、地方规则、当前工程许可标准、历史事实、验收和民事救济仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/property-management.md",
+      "risk": "前期物业移交安排不足",
+      "row_sha256": "615ff3a6880cc822a6dc5f23660badb4b75dd0922f4dbf782d69ffbc34f3af1e",
+      "source_doc": "housing-delivery-property-handover-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "物业管理条例第28—31、36、38条；物业承接查验办法第2、6、8—11、14、17、19—30、32—36、38—40、45条",
+      "limitations": "仅核明确正式法源、角色及资料义务；实际物业、地方规则、当前工程许可标准、历史事实、验收和民事救济仍待核。",
       "historical": true,
       "partial_pending": true
     }
