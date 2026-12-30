@@ -53,7 +53,8 @@
     "security-priority-pledge-realization-legal-sources.md": "edddeda89753b264af761eba2472ce22931521f6417edb6e2bf78148d3d15452",
     "air-cargo-document-packaging-legal-sources.md": "0cc8cbc1292257a72436b05958893c604e98379cfffe1411594018d11959a929",
     "distribution-rebate-commercial-bribery-legal-sources.md": "e03099cb0c1b53fa735eb5598c2b033696ccd3539e232a9a04ae68a0da144aea",
-    "housing-sales-system-fund-supervision-legal-sources.md": "7194678fa98a46e8eb460df7dea739b7b88cad9f3182d7a9e2e31ff5808fdb27"
+    "housing-sales-system-fund-supervision-legal-sources.md": "7194678fa98a46e8eb460df7dea739b7b88cad9f3182d7a9e2e31ff5808fdb27",
+    "trade-secret-customer-information-return-legal-sources.md": "0303510dca27898faf2071a9a9c4eefd475f136ff6f5a2bc6cfe588f63f38c6c"
   },
   "bindings": [
     {
@@ -5231,6 +5232,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "建房规〔2023〕2号第六、八项；房地产经纪管理办法（2016修正）第24—26、33、36—37条；住房租赁特别规则与新商品住房制度的区别",
       "limitations": "仅核列明正式来源、资金监管政策、代收代付角色及专户和证据条件；地方实施、真实交易及资金类别、历史、合同效力和具体责任待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/confidentiality.md",
+      "risk": "返还销毁机制缺失",
+      "row_sha256": "94e9f65b02c85a5304b0451c28c6a7e751b2650619b0ec03f05e280dcca2899a",
+      "source_doc": "trade-secret-customer-information-return-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "126号令第5—9、12、31条；反不正当竞争法（2025修订）第10条；法释〔2020〕7号第5—6、10条；个人信息保护法第47条",
+      "limitations": "仅核列明正式法源及适用边界；实际信息、权利主体、既有义务、时间效力、证据和具体责任待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/brokerage.md",
+      "risk": "客户名单和交易信息保密边界不清",
+      "row_sha256": "a2890093c941284b7d326ed22d0e77ee2a9866da2deaa2802f87ef5bf372fcd0",
+      "source_doc": "trade-secret-customer-information-return-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "126号令第5—9、12、31条；反不正当竞争法（2025修订）第10、26、39条；法释〔2020〕7号第1—7、10条",
+      "limitations": "仅核列明正式法源及适用边界；实际信息、权利主体、既有义务、时间效力、证据和具体责任待核。",
       "historical": true,
       "partial_pending": true
     }

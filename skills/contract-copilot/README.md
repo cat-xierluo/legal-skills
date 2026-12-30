@@ -125,3 +125,5 @@ Agent 负责识别风险、形成审查计划和推荐措辞；脚本负责在 D
 - [trademark-assistant](https://github.com/cat-xierluo/legal-skills/tree/main/skills/trademark-assistant)：商标类别规划、可注册性初筛和申请材料准备
 - [patent-analysis](https://github.com/cat-xierluo/legal-skills/tree/main/skills/patent-analysis)：专利文件分析、侵权比对、FTO 和规避设计
 - [md2word](https://github.com/cat-xierluo/legal-skills/tree/main/skills/md2word)：Markdown 转专业排版 Word 文档
+
+后续法源研究新增商业秘密及客户信息返还两项部分待核记录；参见[正式法源与适用边界](references/trade-secret-customer-information-return-legal-sources.md)。实际信息性质、保密措施、权利主体和法定保留仍须个案核查。
