@@ -17,7 +17,8 @@
     "distribution-agency-legal-sources.md": "892d632020efdc33b3b65898d3a06ff619b3f250d830d39f4fee65d6b22adaa8",
     "transport-storage-legal-sources.md": "c6d98215cbc4f27a94f027dd000bd79d3c3f0a645a5800d7b4f47e8d8b93f835",
     "trademark-judicial-time-sources.md": "58338ab205f6e7cc513dab7e384be41cdbae4ca103089681af833a748dfa604c",
-    "corporate-reorganization-legal-sources.md": "2e93b4bab98cc39f83cec90dd9a8499711ab159c64ccdd6bac09dc19cc1f09d2"
+    "corporate-reorganization-legal-sources.md": "2e93b4bab98cc39f83cec90dd9a8499711ab159c64ccdd6bac09dc19cc1f09d2",
+    "realestate-sale-land-legal-sources.md": "588ee21932504ee1a1033dea540ac9c3dc618ba57814f048840221cae10044db"
   },
   "bindings": [
     {
@@ -2540,6 +2541,259 @@
       "checked_on": "2026-12-30",
       "verified_scope": "反垄断法第26、28—32、35—38条；总局令67号第8条；民法典第502条",
       "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "开发商销售资格或销售条件不完备",
+      "row_sha256": "71a902cb6992cad9482782d75f38ca49a89617a3afe0fc8acceeed460923f2c5",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "城市房地产管理法第45、68条；城市房地产开发经营管理条例第22条；商品房买卖司法解释（2020修正）第1—2、4—6条；商品房销售管理办法第7—8、22条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "购房资格、贷款和政策条件未校验",
+      "row_sha256": "0cfc8247f8df1799026070c186ba1f3de9bf66fdd8d32dc66ca9dffec933ca3d",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "商品房买卖司法解释（2020修正）第4、19—21条；民法典第586—588条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "网签文本、示范合同与补充协议冲突",
+      "row_sha256": "7e333c76574ad91a33e11be8da600fdedc4c905f5d7dafde63a6d88257191d96",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "商品房买卖司法解释（2020修正）第5—6条；民法典第209、214—215、221条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "面积误差和价款调整机制不清",
+      "row_sha256": "74fda300be1a0c15ddea50dd6a34a1f41e3530025b6fec2ee6548b5ac053e72a",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "商品房销售管理办法第18—21、24条；商品房买卖司法解释2020修正决定（旧14条删除）",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "付款节点与销售监管要求脱节",
+      "row_sha256": "17b38ddd485c0052e4401ecadcb072e3dc6609df665c365129ad0e33229799a9",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "城市房地产管理法第45条；法释〔2025〕10号第11—12条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "交房条件过于笼统",
+      "row_sha256": "80d61e71ca8392716e970fbc2163d837de948c5aa1f34516c1b8fb2d72a41907",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "城市房地产开发经营管理条例第17、30—31条；商品房买卖司法解释（2020修正）第8—10条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "办证期限和责任不清",
+      "row_sha256": "98ccab64c2281b9f43c28815a77208aa758a4824d66de5cb1307d6e7b8f13001",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "商品房买卖司法解释（2020修正）第14—15条；城市房地产开发经营管理条例第32条；民法典第209、214—215条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "逾期交房和逾期办证责任设置失衡",
+      "row_sha256": "5a30e1df7a781350c0ce2248b60ec9c77f95abcd73bb8e05341a721194f4f35c",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "商品房买卖司法解释（2020修正）第11—15条；民法典第563—565、584—585条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "宣传资料和销售承诺未纳入合同",
+      "row_sha256": "1e3c633b9b74629007b19aecfe62ffb332c4a078cf868d9cf35174b273ba3b19",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "商品房买卖司法解释（2020修正）第3条；民法典第496—497条；商品房销售管理办法第14—16、24条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "商品房逾期难交付与执行保护条件漏核",
+      "row_sha256": "db06326d4878033b4549a2b5122b6fc8b32e5604e53494c19cc7418835c26203",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2023〕1号；法释〔2025〕10号第11—14、19、21条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/secondhand-housing.md",
+      "risk": "出卖人处分权不完整",
+      "row_sha256": "b0dba577ab1a192c097888b2b179b2b3f586c33a1dfc89459124f9b0e189d24b",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第301、305—306、311、597条；城市房地产管理法第38条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/secondhand-housing.md",
+      "risk": "房屋权属或限制状态未核清",
+      "row_sha256": "889def3b9e7c80cbadabec98de7f96005825fe3b281a8aa7843def5a2b87c798",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第209、214—215、221、406条；城市房地产管理法第38条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/secondhand-housing.md",
+      "risk": "过户时点和前置条件不清",
+      "row_sha256": "b41bb593a3e40aa6bd89fcbfed29ba60115de22163d86ff3d769f3c9222be282",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第209、214—215、221条；法释〔2025〕10号第13—14、19、21条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/secondhand-housing.md",
+      "risk": "户口、学位、租赁等遗留事项无兜底安排",
+      "row_sha256": "f3fab5de399d46125bb3929bd781aa7d0686700b469896350efd72e27f6b88d8",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第725—728条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-grant.md",
+      "risk": "出让主体不适格",
+      "row_sha256": "881c42bfecad440990cb2a895d893d94027def4fa614945fe3a1e68b38ab1a4f",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "土地管理法第53—54条；国有土地使用权合同司法解释（2020修正）第1—2条；城镇国有土地出让转让条例第10—11条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-grant.md",
+      "risk": "出让程序不完整",
+      "row_sha256": "054a4f48fdfdfa52c7c4830a8735ea2f1e4296fdda6094753bd5fc74444558a2",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第344—349条；土地管理法第53—56条；国有土地使用权合同司法解释（2020修正）第4条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-grant.md",
+      "risk": "主合同与公告/挂牌文件冲突",
+      "row_sha256": "3956189f0e6cd0f71db97f9883b4451e460bf3207285f205e5f67f5ed53a25fd",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第347—351条；土地管理法第56条；国有土地使用权合同司法解释（2020修正）第3、5—6条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-grant.md",
+      "risk": "开竣工义务边界不清",
+      "row_sha256": "161534b7956fdd2b27825f56c0b82b1aed394f22435cf8928545e814929eda48",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "城市房地产管理法第26条；民法典第350—351、358条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-transfer.md",
+      "risk": "法定转让条件未成就",
+      "row_sha256": "77ed186f04482529af5f2a7c4ef6eb769e77b4d76c21f9abe2de55c1bbee5892",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "城市房地产管理法第38—45条；国有土地使用权合同司法解释（2020修正）第7—11条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-transfer.md",
+      "risk": "土地权属和负担状态不清",
+      "row_sha256": "06f5d586a447d2346099ef60911a04bcf977320de0d51c4dfb31b7a74a9c4209",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第209、214—215、354—357、406条；城市房地产管理法第38—43条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-transfer.md",
+      "risk": "原出让合同义务承继未说明",
+      "row_sha256": "2acca58af844a8a9df1819f1825d6f4ed57c8486f71c5d991d7d21d0c2c2e3b9",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "城市房地产管理法第42—44条；民法典第350、353—357条；城镇国有土地出让转让条例第21—25条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-transfer.md",
+      "risk": "过户和审批路径留白",
+      "row_sha256": "e75b6e48a06daf66bbb839639a524c128135d5871086e37724295b9bf7e9b339",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "城市房地产管理法第38—44条；国有土地使用权合同司法解释（2020修正）第7—11条；民法典第209、215、355条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-transfer.md",
+      "risk": "土地价款和附着物价款混同",
+      "row_sha256": "d8f3e84156601d39f8ac0353fda109b51cd033938766058979b71a622795042d",
+      "source_doc": "realestate-sale-land-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第356—357条；城市房地产管理法第32、35条；城镇国有土地出让转让条例第23—25条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
       "historical": true,
       "partial_pending": true
     }
