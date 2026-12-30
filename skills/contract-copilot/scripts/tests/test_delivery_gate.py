@@ -1096,6 +1096,7 @@ class DeliveryGateEndToEndTests(unittest.TestCase):
             self.assertIn("核对后统一", parts["word/comments.xml"])
             report = (root / "report.md").read_text(encoding="utf-8")
             self.assertIn("### 1. 合同总价与明细合计不一致", report)
+            self.assertIn("合同总价写为壹拾万元，明细合计为玖万伍仟元，正确总价尚待核实", report)
             self.assertIn("附件一设备清单（需核对：型号、数量与总价是否对应）", report)
             log = self._load(root / "execution.json")
             logged = {item["id"]: item for item in log["delivery"]["items"]}

@@ -42,7 +42,7 @@
       "risk_level": "P0",
       "title": "合同总价与明细合计不一致",
       "clause": "第二条",
-      "risk": "总价与大写金额不一致",
+      "risk": "合同总价写为壹拾万元，明细合计为玖万伍仟元，正确总价尚待核实",
       "suggestion": "核对后统一",
       "legal_basis": "《民法典》第四百七十条",
       "action": "comment",
