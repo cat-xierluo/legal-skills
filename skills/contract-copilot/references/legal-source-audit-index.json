@@ -20,7 +20,8 @@
     "corporate-reorganization-legal-sources.md": "2e93b4bab98cc39f83cec90dd9a8499711ab159c64ccdd6bac09dc19cc1f09d2",
     "realestate-sale-land-legal-sources.md": "588ee21932504ee1a1033dea540ac9c3dc618ba57814f048840221cae10044db",
     "engineering-roles-legal-sources.md": "7c84f4dabbee8f65e60d9ef1bb11741ddfd2010e249655e639a567f8243731a2",
-    "marriage-family-gift-legal-sources.md": "f3aaa874d08018a18e936eb0857ca32e941a3d0805d4ed0720d556b8410476b0"
+    "marriage-family-gift-legal-sources.md": "f3aaa874d08018a18e936eb0857ca32e941a3d0805d4ed0720d556b8410476b0",
+    "service-advertising-legal-sources.md": "5bc73ac9b24a02e63b279219465c6df4ac7f5a2f2be3b054c2d294b6c64ef582"
   },
   "bindings": [
     {
@@ -3148,6 +3149,215 @@
       "checked_on": "2026-12-30",
       "verified_scope": "婚姻家庭编解释（二）第20条；民法典第522条第2款、第1087条",
       "limitations": "仅核明确上述正式原文及法定条件；具体身份、意愿、权属、历史事实和其他法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/general-service.md",
+      "risk": "主体与授权链不清",
+      "row_sha256": "97ffb53f95ed85dec1ae20738ed239a4b2e12989929065a51ccf4a863aa26875",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第919—923条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/general-service.md",
+      "risk": "垫付费用和第三方采购费用未区分",
+      "row_sha256": "81bb702b0f9cd32650775284af2816109920a1340a61451e260ed36595e6a740",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第921、928条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/general-service.md",
+      "risk": "责任限制失衡",
+      "row_sha256": "ba3f19c48878105cf6f6d07b8490316d2162965a1711f726cc74bcc22f7bc9ce",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第506、929、932条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/general-service.md",
+      "risk": "实际委托关系的随时解除与费用责任未核",
+      "row_sha256": "7c6bf285acc49037e96e616a1bb9d0c4cffae45622ab983eb81f5062b830b60c",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第924、928、933条",
+      "limitations": "仅核本页列明正式原文条件；实际服务性质、角色、事实和特别法仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/work-contract.md",
+      "risk": "材料提供责任不清",
+      "row_sha256": "1d5d79fab77be8995959a024aec6d3030689e9bda74b8597e34afab7804671e5",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第774—775条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/work-contract.md",
+      "risk": "模具、设备和半成品归属不明",
+      "row_sha256": "f56b49fdcba34fc394adc5cf2521ac64220111faeedd0e618df66324eb09a94f",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第783—784条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/work-contract.md",
+      "risk": "返工和修理责任边界不清",
+      "row_sha256": "54ef560ddc93ddd7d8227ead1aa7a34481d1f7b076b49115c3ccf2703498d098",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第776—778、781条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/work-contract.md",
+      "risk": "定作人任意解除后果未写明",
+      "row_sha256": "afaa6415febe31558597122f1d493527734507e8ef0bf208908c87fc41ea88ae",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第787条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/work-contract.md",
+      "risk": "成果及其知识产权归属模糊",
+      "row_sha256": "5089dafffd360bf023deca9ea04a9e4e3ae1758ee0d3663a92c2648e0e080ec3",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第785条；IP权属按专项法另核",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/work-contract.md",
+      "risk": "主要工作交第三人及成果责任未核",
+      "row_sha256": "22b4d785925f66de64ea63b0e121eb8ee2f47016c693fba3590aa9162a6cae48",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第772—773条",
+      "limitations": "仅核本页列明正式原文条件；实际服务性质、角色、事实和特别法仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/advertising-service.md",
+      "risk": "广告内容合规责任配置失衡",
+      "row_sha256": "c75a9f963a7ffe7d51008f22aab809a737bc1f1f508cb8daf1c560a0a986c38c",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "广告法第2、4、30、32—34、56条；互联网广告办法第13—14条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/advertising-service.md",
+      "risk": "特殊行业资质未核验",
+      "row_sha256": "da02cf5fab664e8927570f6d820d96fd1c0bf1b1a77e06275bf8299deffa1d37",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "广告法第11、15—19、32、34、37、46条；互联网广告办法第7条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/advertising-service.md",
+      "risk": "审核和确认流程缺失",
+      "row_sha256": "89174733d843251e6975c021daec9ee81a452a992a7d156ecbb0577f2a470bfa",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "广告法第30、34条；互联网广告办法第7、13—15、18条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/advertising-service.md",
+      "risk": "素材权属和授权链不完整",
+      "row_sha256": "99baf8368005321b595db8469748801ba3062b02d1fb2b4382dbec5164c2f6e7",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "广告法第33、38条；其他知识产权授权按专项法",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/advertising-service.md",
+      "risk": "宣传口径含糊或夸大",
+      "row_sha256": "7705e217198fe15274a0dc51bda5af7001da5dca5581d20bb8e230f975560999",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "广告法第8—12、28条；直播电商监督管理办法第34、44条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/advertising-service.md",
+      "risk": "数据口径和归因规则不一致",
+      "row_sha256": "e056e4a06a8fee8ca00761d9ea5ecb67118606fb4ef6dcae05f7678add96d7e9",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "广告法第36条；互联网广告办法第13—16条；直播电商监督管理办法第16、44条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/advertising-service.md",
+      "risk": "平台下架、限流和政策变化责任缺失",
+      "row_sha256": "6cb5562ce84467b50cf203df33f1881de274f80001893ef1efb87fd3fb82587f",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "直播电商监督管理办法第12、14、23条；互联网广告办法第16条",
+      "limitations": "仅核本页正式原文所列适用条件；具体服务、行业资质、角色、时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/advertising-service.md",
+      "risk": "互联网广告可识别与用户选择保护未核",
+      "row_sha256": "e08f50cbabf451fa5432db26b5723eee14415e1294706b523a58a0a6c35bea1c",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "广告法第14、44条；互联网广告办法第8—12条",
+      "limitations": "仅核本页列明正式原文条件；实际服务性质、角色、事实和特别法仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/advertising-service.md",
+      "risk": "直播电商实际角色核验与法定义务未核",
+      "row_sha256": "fb8e1313d88354081550edcb6e0da8af8bd6d4fea2a070892871e94431621dc7",
+      "source_doc": "service-advertising-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "直播电商监督管理办法第2—3、24—37、38—45条；互联网广告办法第19条",
+      "limitations": "仅核本页列明正式原文条件；实际服务性质、角色、事实和特别法仍待核。",
       "historical": true,
       "partial_pending": true
     }
