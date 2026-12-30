@@ -18,7 +18,8 @@
     "transport-storage-legal-sources.md": "c6d98215cbc4f27a94f027dd000bd79d3c3f0a645a5800d7b4f47e8d8b93f835",
     "trademark-judicial-time-sources.md": "58338ab205f6e7cc513dab7e384be41cdbae4ca103089681af833a748dfa604c",
     "corporate-reorganization-legal-sources.md": "2e93b4bab98cc39f83cec90dd9a8499711ab159c64ccdd6bac09dc19cc1f09d2",
-    "realestate-sale-land-legal-sources.md": "588ee21932504ee1a1033dea540ac9c3dc618ba57814f048840221cae10044db"
+    "realestate-sale-land-legal-sources.md": "588ee21932504ee1a1033dea540ac9c3dc618ba57814f048840221cae10044db",
+    "engineering-roles-legal-sources.md": "7c84f4dabbee8f65e60d9ef1bb11741ddfd2010e249655e639a567f8243731a2"
   },
   "bindings": [
     {
@@ -2794,6 +2795,160 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第356—357条；城市房地产管理法第32、35条；城镇国有土地出让转让条例第23—25条",
       "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、地方监管、权属与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/epc-contract.md",
+      "risk": "联合体责任和资质路径不清",
+      "row_sha256": "1ad5361b6f6245386446d853ecf32075856c520fd8105e9273bf74eb9f33a4dd",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "工程总承包办法第2、10—11、19—20条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/epc-contract.md",
+      "risk": "风险分配和价格模式失衡",
+      "row_sha256": "a6d545b02c5acdc1397ff25d6e74975c6ea8e745eeaba02638e45aed6aa4f810",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "工程总承包办法第15—16条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/epc-contract.md",
+      "risk": "责任限制过宽或保修边界不明",
+      "row_sha256": "eac5918bab144fc96bb44f1ffa11aa3c0fb9cb515e5b875fa82dafc86ad31ff5",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "工程总承包办法第22—25条；质量管理条例第39—41条；民法典第506条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/survey-design.md",
+      "risk": "设计深度和交付目标不清",
+      "row_sha256": "3992ec371afbc546ebe8622ee5abb7aaf98bb37abf72526be973f1d22aa3115b",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "勘察设计管理条例第25—26、33条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/survey-design.md",
+      "risk": "设计人与项目资质不匹配",
+      "row_sha256": "2353f463e5a0cf9b55e3814977869abb587c91996e7b3c4e022b88e78c7f0c47",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "勘察设计管理条例第7—10条；质量管理条例第18条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/survey-design.md",
+      "risk": "审批反馈和修改责任留白",
+      "row_sha256": "b1fbd9c3868ad0535fec084056350bddb652b57c643c2fd3e92afda464e528e5",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "勘察设计管理条例第28条；民法典第800、805条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/survey-design.md",
+      "risk": "发包人基础资料和前置条件不足",
+      "row_sha256": "49abc7ae47e13470401330bf6ef408c3bfaf8d70eb86d10e66ad0e159e866df6",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第794、805条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/survey-design.md",
+      "risk": "设计缺陷责任不够明确",
+      "row_sha256": "b416164a4b4de9bee5c1b2b67af4118fa4a53ef05ac6806a76d33dd7f792d522",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第800条；质量管理条例第18—24条；安全生产管理条例第12—13条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/survey-design.md",
+      "risk": "现场设计配合范围不清",
+      "row_sha256": "2abccc4b3923884d4400dddf1cef7eeeb889bf1a84434fa85908abadd730fd00",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "勘察设计管理条例第30条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/supervision.md",
+      "risk": "监理资质和总监资格不符合要求",
+      "row_sha256": "bf8d58385767416de44787462f94a856de1b539205cf550ca25736ad34f22bf1",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "质量管理条例第34、37条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/supervision.md",
+      "risk": "监理独立性和授权边界不足",
+      "row_sha256": "911faa015857daceb4e592871d2ccaf8343f455d0d2d910520447134ed84820c",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第796条；建筑法第31—34条；质量管理条例第12、35—36条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/supervision.md",
+      "risk": "关键监理权限留白",
+      "row_sha256": "dbd43148f7af63787dea88cf92791df0ad75216469375cecc89c194f718a9862",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "质量管理条例第36—38条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/supervision.md",
+      "risk": "重大质量安全问题报告义务不足",
+      "row_sha256": "28259121f791af07430c72a94b52edb46ad32c23603968235388c6ec2c34f6f0",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "安全生产管理条例第14条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/supervision.md",
+      "risk": "责任限制过宽",
+      "row_sha256": "f8aa2e9ba00b8906fd24be51bbf4ee67ceb9cc4fcd7c73c75e4cf225e19166e5",
+      "source_doc": "engineering-roles-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "建筑法第35条；质量管理条例第67条；民法典第506、796条",
+      "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
       "historical": true,
       "partial_pending": true
     }
