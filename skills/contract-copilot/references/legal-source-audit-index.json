@@ -45,7 +45,8 @@
     "marital-income-housing-division-legal-sources.md": "7333831cec5c4a43df5b57e483731e5445f292b4cbe88d554a289c99b224e151",
     "copyright-commission-design-use-legal-sources.md": "9bb90bf496bc04755b4b4a9de873c816e920307aa9c60950d48de784839d02d2",
     "software-license-remedy-boundary-legal-sources.md": "25671c488aa3ab47c4b9426f2113cc6820372d51e1a58468150ee60e032cee03",
-    "investment-access-security-review-legal-sources.md": "5da6543143d5cfe4ead63d6030d1e43d07d62c788235b355e0bbe4466f42b72e"
+    "investment-access-security-review-legal-sources.md": "5da6543143d5cfe4ead63d6030d1e43d07d62c788235b355e0bbe4466f42b72e",
+    "ecological-land-soil-liability-legal-sources.md": "a80e39e952359bba10bd01f429d11a043161a707fca98883b1bb3c63a9cb9e3e"
   },
   "bindings": [
     {
@@ -5057,6 +5058,39 @@
       "checked_on": "2026-12-30",
       "verified_scope": "外商投资法第33、35条；外商投资安全审查办法第2—4、6—10、12—14、16—18、21—22条",
       "limitations": "仅核列明正式来源、准入及安全审查实际适用角色、合同效力和行政后果区别；主体、投资事实、时点、区域行业、具体清单、审查决定与其他监管待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-grant.md",
+      "risk": "交地条件约定不清",
+      "row_sha256": "668ed05666b14a1312b8b8f2a012e08b3af2937d4c65f454bd6433bdcb6f9630",
+      "source_doc": "ecological-land-soil-liability-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "生态环境法典第453—461、1165、1242条；民法典第346、348条；法释〔2026〕15号第1—3条",
+      "limitations": "仅核列明现行法源、历史时点、地块用途、负责主体和法定条件；实际污染、名录、专业资料、权利承继、时效及具体法律责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-transfer.md",
+      "risk": "规划用途和开发指标承继不清",
+      "row_sha256": "4257a975191298ad998d621ce850a1ab578b04eb1e58006b9ad4d48db5e6e016",
+      "source_doc": "ecological-land-soil-liability-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "生态环境法典第454—456、461—463、1242条；民法典第346、350条；法释〔2026〕15号第1—3条",
+      "limitations": "仅核列明现行法源、历史时点、地块用途、负责主体和法定条件；实际污染、名录、专业资料、权利承继、时效及具体法律责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-transfer.md",
+      "risk": "历史负债和或有事项承担不清",
+      "row_sha256": "7a17f74cd0dacca81f89fbd4e61fa0dcd61adfc9b4ef624fc2161aa739b2bc61",
+      "source_doc": "ecological-land-soil-liability-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "生态环境法典第439—442、1054、1065—1066、1242条；法释〔2026〕15号第1—5、12—13条；民法典第60、67条",
+      "limitations": "仅核列明现行法源、历史时点、地块用途、负责主体和法定条件；实际污染、名录、专业资料、权利承继、时效及具体法律责任仍待核。",
       "historical": true,
       "partial_pending": true
     }
