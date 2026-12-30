@@ -50,7 +50,8 @@
     "epc-environmental-approval-acceptance-legal-sources.md": "4f8c239526f235dfd58fd7e04dc1b03858cc3667800c104ba650c8ef6e58aef2",
     "corporate-reorganization-tax-legal-sources.md": "1e6708cf4606ccd21f9d256260f6e166a25cba163a5f7bea84b72a972f95e460",
     "dispatch-outsourcing-liability-legal-sources.md": "7b9261d1c29db2f57392b62eb11619c34f1f9b91221c1d63c74026c73c69e7b1",
-    "security-priority-pledge-realization-legal-sources.md": "edddeda89753b264af761eba2472ce22931521f6417edb6e2bf78148d3d15452"
+    "security-priority-pledge-realization-legal-sources.md": "edddeda89753b264af761eba2472ce22931521f6417edb6e2bf78148d3d15452",
+    "air-cargo-document-packaging-legal-sources.md": "0cc8cbc1292257a72436b05958893c604e98379cfffe1411594018d11959a929"
   },
   "bindings": [
     {
@@ -5173,6 +5174,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第425、436—438、446条；法释〔2020〕28号第44条",
       "limitations": "仅核列明法源、担保物权公示和适用条件、不同顺位或实现触发及权利边界；实际权利设立、其他法定负担、债权时效、历史事实和具体责任待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "货物描述和交接记录不完整",
+      "row_sha256": "aab0c7f8dc167e21f9c42ed5130b9b0aa82e7e16e07c3bde8764a31036cbd580",
+      "source_doc": "air-cargo-document-packaging-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民用航空法（2025修订）第118—122、126—127、260、262条；2021修正第113—118、123条历史范围；民法典第825—826条",
+      "limitations": "仅核列明航空货运法源、单证效力、责任期间与普通包装因果条件；其他运输方式、国际条约、历史衔接、实际证据和具体赔偿责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "包装和装载责任边界不清",
+      "row_sha256": "3d176c34c2041a79bff403bee73f7f202eab7a67bb9e2d4fb11367a18f740202",
+      "source_doc": "air-cargo-document-packaging-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民用航空法（2025修订）第100、130—133、260、262条；2021修正第125—127条历史范围；民法典第827、832条",
+      "limitations": "仅核列明航空货运法源、单证效力、责任期间与普通包装因果条件；其他运输方式、国际条约、历史衔接、实际证据和具体赔偿责任仍待核。",
       "historical": true,
       "partial_pending": true
     }
