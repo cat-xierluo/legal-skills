@@ -69,7 +69,7 @@ subtitle: 专项服务
 
 ## 结构化 JSON 输入
 
-复杂表格或引文可将输入写成 `.json`，结构为 `{"cover": {...}, "blocks": [...]}`。`cover` 字段为 `lawFirm/title/subtitle/client/lawyer/date/badge`；`blocks` 的类型为 `h1`、`h2`、`body`（`text` 或 `runs: [{"t":"...","bold":true}]`）、`list`、`quote`（`label/lines`）、`table`（`headers/rows/widths/boldLastCol`）。`signature: false` 可关闭自动落款。JSON 的所有文本须来自方案内容和已核实资料，不能由排版器补造事实。
+复杂表格或引文可将输入写成 `.json`，结构为 `{"cover": {...}, "blocks": [...]}`。`cover` 字段为 `lawFirm/title/subtitle/client/lawyer/date/badge`；`blocks` 的类型为 `h1`、`h2`、`body`（`text` 或 `runs: [{"t":"...","bold":true}]`）、`list`、`quote`（`label/lines`）、`table`（`headers/rows/widths/boldLastCol`）。`signature: false` 可关闭自动落款。JSON 的所有文本须来自方案内容和已核实资料，不能由排版器补造事实。表格每行须与表头列数一致；单元格须使用字符串（含金额、比例），明确留空用空字符串。可选 `widths` 是与列数一致的正百分比数组，合计须为 100（允许 0.05 个百分点的舍入差）；省略时各列平分。Markdown 表格的分隔行和各数据行也须与表头列数一致。格式不符合时停止生成，避免在客户方案中遗漏费用或错配条件。
 
 ## 少量变量的 OOXML 模板通道
 
