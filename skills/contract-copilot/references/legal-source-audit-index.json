@@ -14,7 +14,8 @@
     "data-personal-information-legal-sources.md": "37e26d6e6a7e73d4ebda774326811564d554dc60b7e69b3a8451eee2111c092d",
     "technology-ip-legal-sources.md": "be46a44220eb2989a96218a844176f63a97a21a62ce661894365a100198ce9fd",
     "lending-financing-legal-sources.md": "8a73f50bccbf74ff4518f368950ac089ff41929143a632a850c52cc529186ba9",
-    "distribution-agency-legal-sources.md": "892d632020efdc33b3b65898d3a06ff619b3f250d830d39f4fee65d6b22adaa8"
+    "distribution-agency-legal-sources.md": "892d632020efdc33b3b65898d3a06ff619b3f250d830d39f4fee65d6b22adaa8",
+    "transport-storage-legal-sources.md": "c6d98215cbc4f27a94f027dd000bd79d3c3f0a645a5800d7b4f47e8d8b93f835"
   },
   "bindings": [
     {
@@ -2173,6 +2174,193 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第962条",
       "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "运输模式和合同性质识别错误",
+      "row_sha256": "f556fdd9d799bb9ed332252efa5ea8bf544757593d98ccf94c2c1563d3bee13d",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第809—813、834、838—842条；海商法（2025修订）第43—49、100—104条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "承运人资质和运输能力不足",
+      "row_sha256": "76fd57ee9bcff98867a47270782fc6551aad164c815761c8130f6559dff2a3d5",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "道路货物运输及站场管理规定（2026修正）第2、6—9、12、15、17、69条；危险化学品安全法第64—69条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "危险货物或特殊货物申报机制缺失",
+      "row_sha256": "f0df2e7e5f14f6c22935ab2d528ee1d28fc1d7ea2489662711ef69e44d83643e",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第825—828条；危险化学品安全法第2—5、64—69、121—127条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "运单、签收单和回单体系不完整",
+      "row_sha256": "5a6d85e2135b75aac3e7c0cd7db961ebd7faa1eda110e02d4276500de91e484c",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第830—831条；海商法（2025修订）第83—92条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "转运、分包和中途变更规则缺失",
+      "row_sha256": "c347bc38fa3a6d4614861ae4c7d9aeff642d5aa9a4c11be2ca6517614da351c8",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第834、838—842条；海商法（2025修订）第61—64、100—104条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "到货时限和顺延规则不清",
+      "row_sha256": "376561bee8b276f4e302134d660727c542e53d5e62486c661653f10a96da2ea4",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第811、590、830条；海商法（2025修订）第51、58、89条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "异常签收和拒收处理机制缺失",
+      "row_sha256": "f21ff7eea66b1ef2654e456d2233837656568e8b10a779da2cd43294af7c13e7",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第829—831、836—837、447—457条；海商法（2025修订）第93—96条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "货损赔偿口径不清",
+      "row_sha256": "113240fd7ea427501c4ea369af4d712fff35a44685c6e8ae3a1ace172af3301d",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第496—497、506、832—833条；铁路法第16—18条；海商法（2025修订）第45—60条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "海运特别赔偿限额与新旧法适用遗漏",
+      "row_sha256": "431fba420411608792eadcc3af66b1991e519851a13bdf338e72a87cdfa8ef21",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "海商法（2025修订）第43—60、83—92、100—104、284、293—294、306—307条；法释〔2026〕8号第1—4、6—10条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/transportation.md",
+      "risk": "运费、保险费和附加费用结算规则缺失",
+      "row_sha256": "31638648dfab2e79f74269d5ee8b241268b07ca4164d2fad00291b4927b1a151",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第835—837、447—457条；铁路法第17—18条；2020修正铁路运输损害赔偿解释",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/storage-custody.md",
+      "risk": "合同性质混淆（保管/租赁）",
+      "row_sha256": "a5484343813a94ad8199c70186fd5e0393813a942ea1d6ebdca112f146c71091",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第888—890、897、904—905、917—918条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/storage-custody.md",
+      "risk": "主体资质不足",
+      "row_sha256": "af1c88d356579068e8a53b3d803c969eb134be28f619ddee582ea4b2d1f4fc80",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "危险化学品安全法第2—5、53—55、121—127条；道路货物运输及站场管理规定（2026修正）第2、37—46条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/storage-custody.md",
+      "risk": "初始瑕疵未披露",
+      "row_sha256": "6200bb9cc655e8157132dec1084035a71f78b99d9376e6251d49da8e410afee3",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第893、907、917条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/storage-custody.md",
+      "risk": "危险品处理机制缺失",
+      "row_sha256": "6f5a300069f9e28b493df3434bfe934add0e216f65a3e47fa7236c11c215c852",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第906、912—913条；危险化学品安全法第34—43、53—55、121—127条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/storage-custody.md",
+      "risk": "责任限制过宽",
+      "row_sha256": "c939664f934a2f8cda565448843c3658431499d9f3caf07c377d662f58f09da6",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第496—497、506、897、917条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/storage-custody.md",
+      "risk": "出库授权不严",
+      "row_sha256": "94bf1afaec2502a2e314453be22ee32375ab1da1edca3cca838182c117a4e800",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第896、899—901、908—911、915条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/storage-custody.md",
+      "risk": "逾期提货处理缺失",
+      "row_sha256": "6d3ab1570df59af596e41c7911c30071578b08bcccfdd1af3e33e98d4a2ea2e6",
+      "source_doc": "transport-storage-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第899、902—903、914—918、447—457条；道路货物运输及站场管理规定（2026修正）第43条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、行业责任、准据法及具体法源经独立复审仍待核。",
       "historical": true,
       "partial_pending": true
     }

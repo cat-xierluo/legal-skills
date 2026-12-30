@@ -30,3 +30,5 @@ python3 scripts/reference_legal_source_inventory.py --json
 当前局部已核来源详见竞业限制专章、[商事四类主题](current-commercial-legal-sources.md)、[公司出资/股权](company-capital-legal-sources.md)、[保证/抵押/质押](guarantee-legal-sources.md)、[合同通则](general-contract-legal-sources.md)、[建设工程施工与分包](construction-legal-sources.md)、[动产买卖与网络消费](sale-consumer-legal-sources.md)、[住房租赁与物业服务](housing-property-legal-sources.md)及[劳动与超龄用工](labor-employment-legal-sources.md)。未登记的公开模板继续待核。
 
 第十三波后续研究：经销买卖、行纪、中介三个实际模板的新增精确绑定全部为部分待核；主线 #601/#603 与研究语料分开，采用需独立逐项审核。
+
+第十四波后续研究：运输和保管仓储两实际模板新增精确法源绑定全部部分待核，主线#601/#603与研究语料分别核，不覆盖独立采用线。
