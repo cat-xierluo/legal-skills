@@ -47,7 +47,8 @@
     "software-license-remedy-boundary-legal-sources.md": "25671c488aa3ab47c4b9426f2113cc6820372d51e1a58468150ee60e032cee03",
     "investment-access-security-review-legal-sources.md": "5da6543143d5cfe4ead63d6030d1e43d07d62c788235b355e0bbe4466f42b72e",
     "ecological-land-soil-liability-legal-sources.md": "a80e39e952359bba10bd01f429d11a043161a707fca98883b1bb3c63a9cb9e3e",
-    "epc-environmental-approval-acceptance-legal-sources.md": "4f8c239526f235dfd58fd7e04dc1b03858cc3667800c104ba650c8ef6e58aef2"
+    "epc-environmental-approval-acceptance-legal-sources.md": "4f8c239526f235dfd58fd7e04dc1b03858cc3667800c104ba650c8ef6e58aef2",
+    "corporate-reorganization-tax-legal-sources.md": "1e6708cf4606ccd21f9d256260f6e166a25cba163a5f7bea84b72a972f95e460"
   },
   "bindings": [
     {
@@ -5115,6 +5116,17 @@
       "checked_on": "2026-12-30",
       "verified_scope": "生态环境法典第162、174—175、1242条；法释〔2026〕15号第1—3条",
       "limitations": "仅核列明法源及建设单位、承包商职责、审批与合同验收时点；具体分类、历史规则、项目资料、地方要求、许可和实际责任待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/merger-division.md",
+      "risk": "税务和交割节点设计粗糙",
+      "row_sha256": "0f8f40dcd40d268c66c42011270d0d67bfd620e229b9dc6812bf5806effb4359",
+      "source_doc": "corporate-reorganization-tax-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "财政部 税务总局公告2026年第13号第二条、施行条款；国家税务总局公告2026年第13号第一至四条；财税〔2009〕59号及〔2014〕109号衔接范围；国家税务总局公告2011年第13号废止状态",
+      "limitations": "仅核所列税务规范性文件、适用税种、主体、重组日期及法定义务区别；事实、历史时点、各税种实体条件、申报及具体税务处理须人工核验。",
       "historical": true,
       "partial_pending": true
     }
