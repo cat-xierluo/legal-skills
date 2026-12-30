@@ -7,7 +7,8 @@
     "company-capital-legal-sources.md": "0eb3cd5e158f249ae2bb3481bad894875d03d620e1cb411790f44beec2b53ae9",
     "guarantee-legal-sources.md": "7faa7004eed72861a20153c5f7206d584c14afad0769e8c3551f3b4497942c2a",
     "general-contract-legal-sources.md": "a7d7aa0ce6c8194dc68b446424c0f434303bd6fdac11598e6f172bf7f21c2bed",
-    "construction-legal-sources.md": "12c8ef61f7666d8a6ea2fc270bc8c4773fdc88b3da4de783cf1fa8f477fb13a2"
+    "construction-legal-sources.md": "12c8ef61f7666d8a6ea2fc270bc8c4773fdc88b3da4de783cf1fa8f477fb13a2",
+    "sale-consumer-legal-sources.md": "da70145ea97313cc0a3f73325d9b819705b652f215b9cba090366c6175dc2e9b"
   },
   "bindings": [
     {
@@ -696,6 +697,105 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第793条；法释〔2020〕25号第43—44条；法释〔2026〕12号第3—4、6—8、23条",
       "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/01-sale/movables-sale.md",
+      "risk": "质量标准和验收路径不清",
+      "row_sha256": "7a0b49b715daf824b7bff6ce6526c6b7333b1b7eee67fc8434f2e088c7eca6f5",
+      "source_doc": "sale-consumer-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第510—511、615—623条；2020修正买卖解释第12条",
+      "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/01-sale/movables-sale.md",
+      "risk": "所有权和风险转移时点不清",
+      "row_sha256": "ed51e58ff5927d788b301767f0d7fab27039a90829072f9d489ee9417d98508b",
+      "source_doc": "sale-consumer-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第603—611、641条；2020修正买卖解释第9—11条",
+      "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/01-sale/movables-sale.md",
+      "risk": "售后和瑕疵处理机制缺失",
+      "row_sha256": "5c45f7a8f800774500887731e081f071268027d446c11ec5663421894f8dae11",
+      "source_doc": "sale-consumer-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第582—584、610、615—618、620—623条",
+      "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/01-sale/distribution-sale.md",
+      "risk": "订单、回款和库存记录不闭环",
+      "row_sha256": "0643e9c73ae3db56a3947055671f486480782704014738a8005089b55b1c1175",
+      "source_doc": "sale-consumer-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第620—623条",
+      "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/order-agreement.md",
+      "risk": "商品和适用场景未分类处理",
+      "row_sha256": "b88f89b6da2b440125d7f3ba807cb580239b3310a4541f175f771ddbdb95d0b8",
+      "source_doc": "sale-consumer-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第512条；消保法第24—25条；国务院令778号第19条",
+      "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/order-agreement.md",
+      "risk": "物流风险和签收规则不清",
+      "row_sha256": "eafab272fdfc491b66588dc60a0568c46ac2927eae5e0271eeab1aa111d3ff66",
+      "source_doc": "sale-consumer-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第512、604—611条；电子商务法第51条；法释〔2022〕8号第1条",
+      "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/order-agreement.md",
+      "risk": "消费者退货规则与商品类型不匹配",
+      "row_sha256": "2f43ac8526628fab9a3346fde23b7494a6f1cb0c442d1216d5d8119a8325d19e",
+      "source_doc": "sale-consumer-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "消保法第25条；国务院令778号第19条；法释〔2022〕8号第2—3条；退货暂行办法第6—9、20条",
+      "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/order-agreement.md",
+      "risk": "退款时限和责任划分不清",
+      "row_sha256": "8569cf38224acab1de3b31a7e97cab021c8dbf62a83a7228999e786ffe4313e9",
+      "source_doc": "sale-consumer-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "消保法第24—25条；国务院令778号第18条；退货暂行办法第10—18条",
+      "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/order-agreement.md",
+      "risk": "消费质量救济与无理由退货混同",
+      "row_sha256": "a5a8edd527531295c46440e7e45e786e9b112542ea86d495c6ee2fcca068e3b9",
+      "source_doc": "sale-consumer-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "消保法第23—25条；国务院令778号第18—19条",
+      "limitations": "仅核具体条文及列示条件；行业产品标准、个案证据、特别法及历史适用仍需复核。",
       "historical": true,
       "partial_pending": false
     }
