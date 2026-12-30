@@ -24,6 +24,7 @@ import subprocess
 import sys
 import sys as _chat_html_sys
 import tarfile
+import unicodedata
 import zipfile
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -41,7 +42,7 @@ from chat_html_extract import (  # noqa: E402
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-SKILL_VERSION = "0.17.3"
+SKILL_VERSION = "0.17.4"
 MISSING_REASON = "源文件未在本次扫描中发现"
 IDENTITY_REVIEW = "同路径历史材料内容变化或身份不唯一，需人工复核"
 READABLE_REVIEW = "主可读变体缺失、内容变化或无法核验，需人工复核"
@@ -303,7 +304,9 @@ def variant_id_for(material_id: str, kind: str = "original") -> str:
 
 
 def is_hidden(path: Path) -> bool:
-    return any(part.startswith(".") for part in path.parts if part not in ("", path.anchor))
+    # Directory traversal already checks every child. The selected root or
+    # runtime directory may itself be hidden; that does not hide its children.
+    return path.name.startswith(".")
 
 
 def is_relative_to_path(path: Path, base: Path) -> bool:
@@ -323,8 +326,31 @@ def ensure_within(base_dir: Path, target: Path) -> None:
 
 def validate_archive_member_name(member_name: str) -> None:
     member_path = PurePosixPath(member_name)
-    if member_path.is_absolute() or any(part in {"", ".."} for part in member_path.parts):
+    if ("\\" in member_name or "\x00" in member_name or _has_drive_prefix(member_name)
+            or member_path.is_absolute() or ".." in member_path.parts):
         raise ValueError(f"检测到危险归档路径: {member_name}")
+
+
+def _has_drive_prefix(member_name: str) -> bool:
+    return len(member_name) >= 2 and member_name[0].isascii() and member_name[0].isalpha() and member_name[1] == ":"
+
+
+def validate_archive_paths(members: list[tuple[str, bool]]) -> None:
+    """Refuse archive destinations that can collide on supported file systems."""
+    seen: dict[tuple[str, ...], tuple[tuple[str, ...], bool]] = {}
+    for name, is_directory in members:
+        validate_archive_member_name(name)
+        parts = PurePosixPath(name).parts
+        if not parts and not is_directory:
+            raise ValueError("归档文件缺少实际文件名")
+        for length in range(1, len(parts) + 1):
+            raw = parts[:length]
+            canonical = tuple(unicodedata.normalize("NFC", part.casefold()) for part in raw)
+            directory = length < len(parts) or is_directory
+            previous = seen.get(canonical)
+            if previous is not None and (previous != (raw, directory) or not directory):
+                raise ValueError("归档成员路径重复或别名冲突，禁止自动覆盖")
+            seen[canonical] = (raw, directory)
 
 
 def is_zip_symlink(member: zipfile.ZipInfo) -> bool:
@@ -342,12 +368,13 @@ def safe_extract_zip(zip_path: Path, target_dir: Path) -> None:
             raise ValueError(
                 f"压缩包展开体积超过限制: {expanded_bytes} > {MAX_ARCHIVE_EXPANDED_BYTES}"
             )
+        validate_archive_paths([(member.orig_filename, member.is_dir()) for member in members])
         for member in members:
-            validate_archive_member_name(member.filename)
             if is_zip_symlink(member):
                 raise ValueError(f"拒绝解压 zip 符号链接: {member.filename}")
             member_target = target_dir / member.filename
             ensure_within(target_dir, member_target)
+        for member in members:
             zf.extract(member, target_dir)
 
 
@@ -361,8 +388,8 @@ def safe_extract_tar(tar_path: Path, target_dir: Path) -> None:
             raise ValueError(
                 f"压缩包展开体积超过限制: {expanded_bytes} > {MAX_ARCHIVE_EXPANDED_BYTES}"
             )
+        validate_archive_paths([(member.name, member.isdir()) for member in members])
         for member in members:
-            validate_archive_member_name(member.name)
             if member.issym() or member.islnk() or member.isdev():
                 raise ValueError(f"拒绝解压 tar 特殊文件: {member.name}")
             member_target = target_dir / member.name
@@ -614,8 +641,6 @@ class MaterialScanner:
         )
 
     def should_skip(self, path: Path, skip_output_paths: bool) -> bool:
-        if not self.include_hidden and is_hidden(path):
-            return True
         if skip_output_paths:
             if path.name in GENERATED_SOURCE_FILES:
                 return True
@@ -755,7 +780,11 @@ class MaterialScanner:
         archive_depth: int,
         skip_output_paths: bool = True,
     ) -> None:
-        for path in sorted(directory.iterdir(), key=lambda item: (item.is_file(), item.name.lower())):
+        for path in sorted(directory.iterdir(), key=lambda item: (not item.is_symlink() and item.is_file(), item.name.lower())):
+            if not self.include_hidden and is_hidden(path):
+                continue
+            if path.is_symlink():
+                raise ValueError(f"拒绝扫描符号链接，请明确选择实际材料路径: {path.name}")
             if self.should_skip(path, skip_output_paths=skip_output_paths):
                 continue
             if not display_prefix:
@@ -900,7 +929,10 @@ class MaterialScanner:
         extracted = self.extract_archive(path, record.material_id)
         if extracted is None:
             record.status = "待外部解压"
-            record.note = "当前环境无法稳定解压该格式，需补装 unar 或 7z，或人工解压"
+            if combined_suffix(path) in {".rar", ".7z"}:
+                record.note = "当前环境无法稳定解压该格式，须人工确认解压方式"
+            else:
+                record.note = "自动解压未通过安全或格式校验；保留原包，人工复核，禁止绕过检查后覆盖文件"
             record.needs_human_review = True
             record.review_reasons = add_review_reason(record.review_reasons, "压缩包未能自动解压")
             self.add_processing_run(
@@ -1560,6 +1592,9 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     source = Path(args.source).expanduser()
+    if source.is_symlink():
+        print("错误：输入为符号链接，请明确选择实际材料路径", file=sys.stderr)
+        return 2
     if not source.exists():
         print(f"错误：输入路径不存在: {source}")
         return 1
