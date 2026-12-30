@@ -40,6 +40,7 @@ import shutil
 import sys
 import tempfile
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Callable
 
@@ -558,8 +559,14 @@ def fmt_date(s: str) -> str:
     if not s:
         return s
     m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", s.strip())
-    if m:
-        return f"{m.group(1)}年{int(m.group(2))}月{int(m.group(3))}日"
+    chinese_date = re.fullmatch(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", s.strip())
+    if m or chinese_date:
+        try:
+            day = date(*map(int, (m or chinese_date).groups()))
+        except ValueError as error:
+            raise ValueError("日期不是有效日历日期，请回到要素核对") from error
+        if m:
+            return f"{m.group(1)}年{day.month}月{day.day}日"
     return s
 
 
@@ -927,8 +934,8 @@ def build_rules_02_private_lending(tree_dir=None, elements=None, *, allow_unknow
         if not v:
             return False
         rate = v.get("数值", "")
-        unit = v.get("单位", "年")
-        if not rate:
+        unit = v.get("单位", "")
+        if not rate or not unit:
             return False
         # 模板原句: "利率□    %/ 年（季 / 月）（合同条款：第    条）"
         # 改后:     "利率{rate}% / {unit}（合同条款：第    条）"
@@ -1113,6 +1120,8 @@ def build_rules_02_private_lending(tree_dir=None, elements=None, *, allow_unknow
             raise ValueError("09 调解好处需为五项了解/不了解数组")
         if _get_path(elements, "事实与理由.借款利率.单位") and not _get_path(elements, "事实与理由.借款利率.数值"):
             raise ValueError("09 借款利率仅有单位、无数值，无法写入")
+        if _get_path(elements, "事实与理由.借款利率.数值") and not _get_path(elements, "事实与理由.借款利率.单位"):
+            raise ValueError("09 借款利率仅有数值、无单位，无法写入；请核对原文计息周期")
         return True
     rules.insert(0, validate_09)
     return rules
