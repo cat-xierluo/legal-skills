@@ -22,6 +22,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+
+      - name: Verify exact release source
+        run: bash skills/release-workflow/scripts/verify-release-source.sh "${RELEASE_TAG}" >> "${GITHUB_ENV}"
 
       - name: Build skill zips
         run: bash skills/release-workflow/scripts/build-zips.sh "${RELEASE_TAG}"
@@ -41,6 +45,9 @@ jobs:
           python3 skills/release-workflow/scripts/generate-release-notes.py \
             "${{ github.repository }}" \
             "${RELEASE_TAG}"
+
+      - name: Recheck release source before upload
+        run: bash skills/release-workflow/scripts/verify-release-source.sh "${RELEASE_TAG}"
 
       - name: Create release & upload
         uses: softprops/action-gh-release@d99959edae48b5ffffd7b00da66dcdb0a33a52ee  # v2.0.2
