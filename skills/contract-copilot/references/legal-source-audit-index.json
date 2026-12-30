@@ -12,7 +12,8 @@
     "housing-property-legal-sources.md": "9f2c835358f1ba746ce818b6b28ee153ea54a9115d8e84054309093d44bfc193",
     "labor-employment-legal-sources.md": "d18163efdda1989433b42a0d84e3f9d1f9437c2d87e682e5085bc7f0bec8b8d7",
     "data-personal-information-legal-sources.md": "37e26d6e6a7e73d4ebda774326811564d554dc60b7e69b3a8451eee2111c092d",
-    "technology-ip-legal-sources.md": "be46a44220eb2989a96218a844176f63a97a21a62ce661894365a100198ce9fd"
+    "technology-ip-legal-sources.md": "be46a44220eb2989a96218a844176f63a97a21a62ce661894365a100198ce9fd",
+    "lending-financing-legal-sources.md": "8a73f50bccbf74ff4518f368950ac089ff41929143a632a850c52cc529186ba9"
   },
   "bindings": [
     {
@@ -1854,6 +1855,182 @@
       "historical": true,
       "partial_pending": true,
       "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "借款来源或用途触及无效情形",
+      "row_sha256": "aff42de682fb8f08082cd06ba297d1007ac4ac9b3b2639d0274f1993ebed1ef5",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第144、146、153—154条；民间借贷司法解释（2020第二次修正）第10—13条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "出借主体与业务性质适用错误",
+      "row_sha256": "23f305ed3bf50ee546045bf7df42f0fa7214d549c1c3eafa3cde33f093820c08",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民间借贷司法解释（2020第二次修正）第1条；法释〔2020〕27号；金融监管总局令2024年第3号第2—3、48—49条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "借款真实交付关系不清",
+      "row_sha256": "f4884401006750e6c6e9aea56475aedcfb6a611d5d1ca9f4ef1b5fab3e492400",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第667—671、679条；民间借贷司法解释（2020第二次修正）第2、9、14—16条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "利率、费用与借款结构失衡",
+      "row_sha256": "2c9bc3208df89560298e4c829a991ae4c939ad9f5701da8c9435dc7c4c86896a",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第670、680条；民间借贷司法解释（2020第二次修正）第25—29、31条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "金融个人贷款综合融资成本明示缺失",
+      "row_sha256": "f21ed51033ffac5b32d73f39a9b2f2f2ca31b96d6406556db7fba38ecf4d4960",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "金规〔2026〕2号第1—5、8—11项；中国人民银行公告〔2021〕第3号；金融监管总局令2024年第3号第2—3、48—49条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "借款金额和实际出借金额不一致",
+      "row_sha256": "07d147c961151af29d88e29ac8a93b883d0409c87e62198899550b16fe1ae01e",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第670条；民间借贷司法解释（2020第二次修正）第26条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "还款期限和还款顺序不清",
+      "row_sha256": "fdd107db664b7a2b98bc0db700ee652223293c0db3dd4136c72718530e63ad2d",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第561、674—678条；民间借贷司法解释（2020第二次修正）第30条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "本息重结算或利息资本化突破保护",
+      "row_sha256": "3b5ac51960cb43c9cc042af3aa85c9e5fd2a2a220c5bc7c36287c91e1e8a6791",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民间借贷司法解释（2020第二次修正）第25—27、31条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "利息和违约责任叠加过度",
+      "row_sha256": "a1771ef6862cc2d561c5607db1150b8c308c5db21597723a2ab5bb7df1657941",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第676、680条；民间借贷司法解释（2020第二次修正）第24—25、28—29、31条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "历史借贷利率适用时点未核",
+      "row_sha256": "f69a9526cc795a72629dbdda3aa928c4a8340edef9a99cb8d5dadaf8346d4e2e",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民间借贷司法解释（2020第二次修正）第25、28—29、31条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "实现债权费用口径不清",
+      "row_sha256": "19b9127de21a30c15f853d77c8107702ad0fd2f06f8bc9a35ffe2bd094137154",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第561、584、691条；民间借贷司法解释（2020第二次修正）第29条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "借新还旧与新旧担保责任错配",
+      "row_sha256": "32f471de8fabdfe9de8d5266161bc46a05cc809a1475f45aa5f0e00855905ad7",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕28号第16条；民法典第695条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "提前到期和交叉违约机制缺失",
+      "row_sha256": "7bdcb5d236df3d94be3bdd0401af9babebea53a0d1ce4e42e65a957953333f14",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第672—673、675—678条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-debt-investment.md",
+      "risk": "交易实质与文本不一致",
+      "row_sha256": "3a04622ad774862f481158ec669a26a19f4265f581f2755896e647f46b589ccb",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第146、153、667条；民间借贷司法解释（2020第二次修正）第1、14条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-debt-investment.md",
+      "risk": "回报安排突破合规边界",
+      "row_sha256": "6ea93e56871fd40c023a0e035e82953c054c1a1f20bd78d9dfb7a48ae87191cc",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第146、153、585、667、680条；民间借贷司法解释（2020第二次修正）第1、25—29、31条；公司法第53、89、161—163、210—211、224—226条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-debt-investment.md",
+      "risk": "回购触发条件模糊",
+      "row_sha256": "84c05773baa717a14123cb60e4108b1cef22dd3d8acad8cb989a1b7532d8c4a4",
+      "source_doc": "lending-financing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第153、509条；公司法第53、89、161—163、210—211、224—226条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
     }
   ]
 }
