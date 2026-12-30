@@ -117,6 +117,15 @@ def inventory(root: Path = REF, as_of: date | None = None) -> dict:
             raise ValueError("核查日期无效") from exc
         if checked.isoformat() != item["checked_on"] or checked > as_of:
             raise ValueError("核查日期格式无效或晚于盘点日")
+        if "future_effective_on" in item:
+            try:
+                effective_on = date.fromisoformat(item["future_effective_on"])
+            except ValueError as exc:
+                raise ValueError("未来施行日期无效") from exc
+            if effective_on.isoformat() != item["future_effective_on"]:
+                raise ValueError("未来施行日期格式无效")
+            if effective_on <= checked or item.get("partial_pending") is not True:
+                raise ValueError("未来施行法源需晚于核查日且明确保留待核状态")
         if not re.fullmatch(r"[0-9a-f]{64}", item["row_sha256"]):
             raise ValueError("风险行核对摘要格式无效")
         bindings[key] = item
@@ -139,6 +148,9 @@ def inventory(root: Path = REF, as_of: date | None = None) -> dict:
                        verified_scope=binding["verified_scope"], checked_on=binding["checked_on"],
                        source_doc=binding["source_doc"], limitations=binding["limitations"],
                        time_status=HISTORICAL if binding.get("historical") else PARTIAL)
+            if "future_effective_on" in binding:
+                row["future_effective_on"] = binding["future_effective_on"]
+                row["future_source_status"] = "查验时已公布、尚未施行；到期人工复核"
     counts = Counter(row["status"] for row in rows)
     groups = {}
     for row in rows:
@@ -151,6 +163,7 @@ def inventory(root: Path = REF, as_of: date | None = None) -> dict:
         "status_counts": {key: counts[key] for key in (VERIFIED, PENDING, MISSING)},
         "source_group_counts": dict(sorted(groups.items())),
         "history_note_count": sum(row.get("time_status") == HISTORICAL for row in rows),
+        "future_effective_note_count": sum("future_effective_on" in row for row in rows),
         "unmatched_bindings": [list(key) for key in sorted(bindings.keys() - used)],
         "notice": "已核原文仅代表指定来源与精确风险行的人工核查记录，不自动判定适用、效力、结论或其他文字正确性；历史/地方/事实仍须复核。",
         "rows": rows,

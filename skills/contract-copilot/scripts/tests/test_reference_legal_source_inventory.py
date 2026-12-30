@@ -77,6 +77,31 @@ class SourceInventoryTests(unittest.TestCase):
         self.file.write_text(HEADER + "\n".join((self.b, self.c)), encoding="utf-8")
         self.assertEqual(inventory(self.root)["unmatched_bindings"], [["contract-types/demo/sample.md", "人工核验"]])
 
+    def test_future_effective_stays_pending_and_hash_bound(self):
+        # Effective date is relative to the recorded check, not wall clock.
+        self.data["bindings"][0].update(checked_on="2020-01-01",
+                                        future_effective_on="2021-01-01",
+                                        partial_pending=True)
+        self.save()
+        result = inventory(self.root)
+        self.assertEqual(result["future_effective_note_count"], 1)
+        self.assertEqual(result["rows"][0]["status"], "待核验")
+        self.assertEqual(result["rows"][0]["future_effective_on"], "2021-01-01")
+        self.assertEqual(result["rows"][0]["future_source_status"], "查验时已公布、尚未施行；到期人工复核")
+        self.page.write_text("来源已更改", encoding="utf-8")
+        result = inventory(self.root)
+        self.assertEqual(result["future_effective_note_count"], 0)
+        self.assertNotIn("future_effective_on", result["rows"][0])
+
+    def test_future_effective_requires_later_date_and_pending(self):
+        item = self.data["bindings"][0]
+        for future_on, pending in (("2026-12-30", True), ("2026-12-29", True),
+                                   ("2027-01-01", False), ("not-a-date", True)):
+            item.update(future_effective_on=future_on, partial_pending=pending)
+            self.save()
+            with self.subTest(future_on=future_on), self.assertRaises(ValueError):
+                inventory(self.root)
+
     def test_malformed_or_duplicate_row_is_not_silently_ignored(self):
         for text in (self.a + "\n" + self.a, self.a.rsplit("|", 2)[0] + "|"):
             self.file.write_text(HEADER + text, encoding="utf-8")
