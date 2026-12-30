@@ -119,13 +119,22 @@ def _int_attr(element, name: str, default: int = 0) -> int:
         return default
 
 
-def load_policy(policy_path: Path, template_name: str) -> dict[str, Any]:
+def load_policy(policy_path: Path, template_name: str, *,
+                patent_admin_annex_compatibility: bool = False) -> dict[str, Any]:
     raw = json.loads(policy_path.read_text(encoding="utf-8"))
     if raw.get("schema_version") != 1:
         raise ValueError(f"不支持的 layout policy schema: {raw.get('schema_version')!r}")
     policy = dict(raw.get("defaults") or {})
     policy.update((raw.get("templates") or {}).get(template_name, {}))
     policy["template_name"] = template_name
+    if patent_admin_annex_compatibility:
+        contract = policy.get("patent_admin_annex_compatibility")
+        if not isinstance(contract, dict):
+            raise ValueError("专利行政附件兼容模式仅支持明确配置的24/25起诉状模板")
+        section = policy.get("semantic_table_headers") or {}
+        policy["semantic_table_headers"] = {
+            **section, "contracts": [*(section.get("contracts") or []), contract],
+        }
     return policy
 
 
@@ -219,6 +228,18 @@ def _semantic_header_contracts(
                 f"表级合同 {anchor!r} 的 header_rows 必须是正整数，实际为 {header_rows!r}"
             )
             continue
+        oversized_column = raw.get("oversized_data_row_column_anchor")
+        if ("oversized_data_row_column_anchor" in raw
+                and (not isinstance(oversized_column, str)
+                     or not oversized_column.strip() or header_rows != 2)):
+            errors.append(f"表级合同 {anchor!r} 的高数据行合同要求两行表头及非空栏目锚点")
+            continue
+        titles = raw.get("column_titles")
+        if titles is not None and (not oversized_column or not isinstance(titles, list)
+                or len(titles) != 15 or any(not isinstance(t, str) or not _normalize_text(t) for t in titles)
+                or len({_normalize_text(t) for t in titles}) != 15):
+            errors.append(f"表级合同 {anchor!r} 的栏目标题必须为15个非空且唯一的字符串")
+            continue
         normalized = _normalize_text(anchor)
         if normalized in seen:
             errors.append(f"表级合同锚点 {anchor!r} 重复配置")
@@ -228,8 +249,85 @@ def _semantic_header_contracts(
             "anchor": anchor,
             "normalized_anchor": normalized,
             "header_rows": header_rows,
+            "oversized_data_row_column_anchor": oversized_column,
+            "column_titles": titles,
         })
     return contracts, errors
+
+
+def _semantic_header_matches(text: str, contract: dict[str, Any]) -> bool:
+    # 行政确权表的专利信息是民事表同段落的前缀，不能按子串定位。
+    if contract.get("oversized_data_row_column_anchor"):
+        return _normalize_text(text) == contract["normalized_anchor"]
+    return contract["anchor"] in text
+
+
+def _semantic_marker_error(rows) -> str | None:
+    """拒绝重复或非法的行属性，而不是只读取第一个节点。"""
+    for row in rows:
+        for tag in ("tblHeader", "cantSplit"):
+            markers = row.findall("./" + W + "trPr/" + W + tag)
+            if len(markers) > 1:
+                return f"行属性 {tag} 存在重复标记"
+            if markers and markers[0].get(W + "val", "1").lower() not in {"0", "1", "true", "false", "on", "off"}:
+                return f"行属性 {tag} 值无效"
+    return None
+
+
+def _semantic_header_split_error(rows, contract: dict[str, Any], policy: dict[str, Any]) -> str | None:
+    """只允许已知两表头+单个超高数据行、无纵合并的行政确权表自然分页。"""
+    column = contract.get("oversized_data_row_column_anchor")
+    if not column:
+        return None
+    if len(rows) != 3 or any(row.find(".//" + W + "vMerge") is not None for row in rows):
+        return "高数据行合同要求恰好三行且无纵向合并"
+    titles = contract.get("column_titles")
+    if titles is not None:
+        cells = rows[1].findall("./" + W + "tc")
+        actual = [_normalize_text("".join(t.text or "" for t in cell.iter(W + "t"))) for cell in cells]
+        if len(cells) != 15 or actual != [_normalize_text(t) for t in titles]:
+            return "第二行15列栏目标题缺失、重复或顺序不匹配"
+        if any(cell.find("./" + W + "tcPr/" + W + "gridSpan") is not None for cell in cells):
+            return "第二行栏目不允许合并列"
+    labels = [
+        _normalize_text("".join(t.text or "" for t in p.iter(W + "t")))
+        for p in rows[1].iter(W + "p")
+    ]
+    if labels.count(_normalize_text(column)) != 1:
+        return "第二行栏目锚点未唯一命中"
+    text = "".join(t.text or "" for t in rows[2].iter(W + "t"))
+    if len(text) < int(policy.get("long_row_split_min_chars", 300)):
+        return "第三行未达到高数据行分页阈值"
+    return None
+
+
+def _patent_admin_annex_margin(table):
+    """确认目标表独占已知行政附件横版节，返回可兼容调整的节边距。"""
+    body = table.getparent()
+    if body is None or body.tag != W + "body":
+        return None
+    children = list(body)
+    index = children.index(table)
+    for start, end, sect in _section_ranges(body):
+        if not start <= index < end:
+            continue
+        section_children = children[start:end]
+        titles = [
+            "".join(t.text or "" for t in p.iter(W + "t")).strip()
+            for p in section_children[:index - start] if p.tag == W + "p"
+        ]
+        size = sect.find("./" + W + "pgSz")
+        margin = sect.find("./" + W + "pgMar")
+        if (sum(child.tag == W + "tbl" for child in section_children) == 1
+                and titles.count("关联行政确权程序及有关行政诉讼案件信息表") == 1
+                and size is not None and size.get(W + "w") == "16838"
+                and size.get(W + "h") == "11906"
+                and margin is not None and margin.get(W + "top") == "400"
+                and margin.get(W + "bottom") in {"400", "1200"}
+                and margin.get(W + "footer") in {"0", "720"}):
+            return margin
+        return None
+    return None
 
 
 def _on_off_enabled(element) -> bool:
@@ -331,7 +429,7 @@ def audit_docx(docx_path: Path, policy: dict[str, Any]) -> dict[str, Any]:
         hits: list[tuple[Any, Any]] = []
         for paragraph in document.iter(W + "p"):
             text = "".join(node.text or "" for node in paragraph.iter(W + "t"))
-            if anchor not in text:
+            if not _semantic_header_matches(text, contract):
                 continue
             node = paragraph.getparent()
             row = table = None
@@ -378,6 +476,29 @@ def audit_docx(docx_path: Path, policy: dict[str, Any]) -> dict[str, Any]:
                 stage="docx", anchor=anchor, table=number,
             ))
             continue
+        split_error = _semantic_marker_error(rows) or _semantic_header_split_error(rows, contract, policy)
+        if split_error:
+            issues.append(_issue(
+                "ECG-LAYOUT-HEADER-REPEAT",
+                f"表 {number} 的语义表头合同 {anchor!r}：{split_error}",
+                stage="docx", anchor=anchor, table=number,
+            ))
+            continue
+        if contract.get("oversized_data_row_column_anchor"):
+            margin = _patent_admin_annex_margin(table)
+            if margin is None or margin.get(W + "bottom") != "1200":
+                issues.append(_issue(
+                    "ECG-LAYOUT-HEADER-REPEAT",
+                    f"表 {number} 的行政附件横版节需匹配已知结构并保留1200twips底边距",
+                    stage="docx", anchor=anchor, table=number,
+                ))
+            split = rows[2].find("./" + W + "trPr/" + W + "cantSplit")
+            if split is None or _on_off_enabled(split):
+                issues.append(_issue(
+                    "ECG-LAYOUT-HEADER-REPEAT",
+                    f"表 {number} 第三高数据行必须允许跨页，防止重复表头挤压正文",
+                    stage="docx", anchor=anchor, table=number, row=3,
+                ))
         measurements["semantic_header_tables"] += 1
         for row_index, target_row in enumerate(rows, 1):
             marker = target_row.find("./" + W + "trPr/" + W + "tblHeader")
@@ -979,6 +1100,58 @@ def _table_top_line(page, geometry: dict[str, Any]) -> str:
     return "".join(str(word[4]) for word in line)
 
 
+def _admin_header_columns_error(page, band: dict[str, Any], titles: list[str]) -> str | None:
+    """从续表前两条横线定位第二行，逐物理列检查文本；无法判定即拒绝。"""
+    left, right = band["columns"][0], band["columns"][-1]
+    lines = []
+    for drawing in page.get_drawings():
+        for item in drawing.get("items", []):
+            if item[0] == "l":
+                a, b = item[1], item[2]
+                if abs(a.y - b.y) <= .8:
+                    lines.append((min(a.x,b.x), max(a.x,b.x), (a.y+b.y)/2))
+            elif item[0] == "re":
+                r = item[1]
+                lines.extend([(r.x0,r.x1,r.y0), (r.x0,r.x1,r.y1)])
+    ys = _cluster_positions([y for x0,x1,y in lines if x1 > left and x0 < right
+                             and band["y0"] - 3 <= y <= band["y1"] + 3], 1.5)
+    boundaries = []
+    for y in ys:
+        segments = sorted((max(left,x0), min(right,x1)) for x0,x1,v in lines
+                          if abs(v-y) <= 2 and x1 > left and x0 < right)
+        reach = left
+        for a,b in segments:
+            if a > reach + 3: break
+            reach = max(reach,b)
+        if reach >= right - 3: boundaries.append(y)
+    if len(boundaries) < 3 or abs(boundaries[0] - band["y0"]) > 4:
+        return "无法定位表头两行的完整横线"
+    top, bottom = boundaries[1:3]
+    middle = (top + bottom) / 2
+    cols = _cluster_positions([x for x,y0,y1 in band["segments"]
+                               if y0 <= middle and y1 >= middle], 2.0)
+    if len(cols) != 16:
+        return f"第二行物理列边界数量为{len(cols)}，应为16"
+    column_chars = [[] for _ in range(15)]
+    for block in page.get_text("rawdict").get("blocks", []):
+        for line in block.get("lines", []):
+            for span in line.get("spans", []):
+                for ch in span.get("chars", []):
+                    x0,y0,x1,y1 = ch["bbox"]
+                    x,y = (x0+x1)/2, (y0+y1)/2
+                    if not top < y < bottom: continue
+                    for i in range(15):
+                        if cols[i] <= x < cols[i+1]:
+                            column_chars[i].append((y0,x0,ch.get("c", "")))
+                            break
+    for i, (items, expected) in enumerate(zip(column_chars, titles), 1):
+        items.sort(key=lambda item: (round(item[0] / 3), item[1]))
+        actual = _normalize_text("".join(item[2] for item in items))
+        if actual != _normalize_text(expected):
+            return f"第二行第{i}列标题不匹配：{actual!r}"
+    return None
+
+
 def _table_band_text(page, geometry: dict[str, Any]) -> str:
     """提取整个表格带文字，用于把语义锚点绑定到跨页候选带。"""
     columns = geometry["columns"]
@@ -1208,6 +1381,42 @@ def audit_pdf(
         continuation: dict[str, Any] | None = None
         previous_bottom = previous["bottom_band"] if previous else None
         active_anchors = previous.get("semantic_anchors", []) if previous else []
+        # 未触底的行政附件表头可能独占一页。先凭已绑定的表身份、外框与
+        # 元数据/栏目文字识别疑似续表，再独立检查网格；不能以网格正确作为
+        # 识别前提，否则漂移恰好会跳过后续全部表头检查。
+        if previous and previous_bottom is None and bands:
+            header_band = previous.get("nonbottom_header_band")
+            if header_band is not None:
+                prior_columns = header_band["columns"]
+                next_columns = bands[0]["columns"]
+                anchors = previous.get("nonbottom_header_anchors", [])
+                same_grid = (len(prior_columns) == len(next_columns)
+                             and all(abs(a - b) <= column_tolerance
+                                     for a, b in zip(prior_columns, next_columns)))
+                top = _normalize_text(_table_top_line(page, bands[0]))
+                band_text = _normalize_text(_table_band_text(page, bands[0]))
+                same_outer = (len(prior_columns) == len(next_columns) == 16
+                              and abs(prior_columns[0] - next_columns[0]) <= column_tolerance
+                              and abs(prior_columns[-1] - next_columns[-1]) <= column_tolerance)
+                semantic_evidence = any(
+                    contract.get("column_titles") and (
+                        top == contract["normalized_anchor"]
+                        or sum(_normalize_text(title) in band_text
+                               for title in contract["column_titles"] if len(_normalize_text(title)) >= 4) >= 3
+                    ) for contract in anchors
+                )
+                plausible = (same_outer and semantic_evidence
+                             and abs(previous["page_width"] - width) <= a4_tolerance
+                             and bands[0]["y0"] <= continuation_top)
+                if same_grid or plausible:
+                    previous_bottom = header_band
+                    active_anchors = anchors
+                    if plausible and not same_grid:
+                        issues.append(_issue(
+                            "ECG-LAYOUT-COLUMN-GRID",
+                            f"行政附件疑似续表第 {previous['page']}→{page_index} 页内部列线漂移",
+                            stage="rendered", page=page_index,
+                        ))
         if (previous_bottom is not None and bands
                 and abs(previous["page_width"] - width) <= a4_tolerance
                 and bands[0]["y0"] <= continuation_top):
@@ -1267,13 +1476,26 @@ def audit_pdf(
             actual_top = _table_top_line(page, continuation)
             normalized_top = _normalize_text(actual_top)
             for anchor in active_anchors:
-                if anchor["normalized_anchor"] not in normalized_top:
+                matches = (
+                    anchor["normalized_anchor"] == normalized_top
+                    if anchor.get("oversized_data_row_column_anchor")
+                    else anchor["normalized_anchor"] in normalized_top
+                )
+                if not matches:
                     issues.append(_issue(
                         "ECG-LAYOUT-HEADER-REPEAT",
                         f"语义表格 {anchor['anchor']!r} 跨页续接后，第 {page_index} 页"
                         f"顶部行 {actual_top!r} 未重复表题锚点",
                         stage="rendered", page=page_index, anchor=anchor["anchor"],
                     ))
+                if anchor.get("column_titles"):
+                    error = _admin_header_columns_error(page, continuation, anchor["column_titles"])
+                    if error:
+                        issues.append(_issue(
+                            "ECG-LAYOUT-HEADER-REPEAT",
+                            f"语义表格 {anchor['anchor']!r} 第 {page_index} 页：{error}",
+                            stage="rendered", page=page_index, anchor=anchor["anchor"],
+                        ))
 
         footer_words = []
         for word in words:
@@ -1281,6 +1503,22 @@ def audit_pdf(
             if y0 >= height - 70 and str(value).strip().isdigit():
                 footer_words.append((str(value).strip(), x0, x1))
         expected = str(start + page_index - 1)
+        if check_header and page_policy == "required":
+            opted = [contract for contract in semantic_contracts
+                     if contract.get("oversized_data_row_column_anchor")]
+            for band in bands:
+                top = _normalize_text(_table_top_line(page, band))
+                if not any(contract["normalized_anchor"] == top for contract in opted):
+                    continue
+                footer_y = [word[1] for word in words
+                            if str(word[4]).strip() == expected and word[1] >= height - 70
+                            and abs((word[0] + word[2]) / 2 - width / 2) <= page_number_tolerance]
+                if footer_y and min(footer_y) - band["y1"] < 10.0:
+                    issues.append(_issue(
+                        "ECG-LAYOUT-HEADER-REPEAT",
+                        f"第 {page_index} 页行政附件表格底线与页码不足10pt兼容验收间隔",
+                        stage="rendered", page=page_index,
+                    ))
         if page_policy == "required":
             matches = [item for item in footer_words if item[0] == expected]
             if not matches:
@@ -1334,7 +1572,11 @@ def audit_pdf(
             normalized_band = _normalize_text(_table_band_text(page, bottom_band))
             semantic_anchors = [
                 contract for contract in semantic_contracts
-                if contract["normalized_anchor"] in normalized_band
+                if (
+                    contract["normalized_anchor"] == _normalize_text(_table_top_line(page, bottom_band))
+                    if contract.get("oversized_data_row_column_anchor")
+                    else contract["normalized_anchor"] in normalized_band
+                )
             ]
             # 续页可能只有重复表头/数据，若锚点因渲染缺陷未出现，仍须把上一页
             # 绑定关系传到下一续页，避免只拦第一处而漏掉更后面的续页。
@@ -1344,7 +1586,20 @@ def audit_pdf(
                     item for item in active_anchors
                     if item["normalized_anchor"] not in known
                 )
+        nonbottom_header_band = None
+        nonbottom_header_anchors = []
+        if bottom_band is None and bands:
+            last_top = _normalize_text(_table_top_line(page, bands[-1]))
+            nonbottom_header_anchors = [
+                contract for contract in semantic_contracts
+                if contract.get("oversized_data_row_column_anchor")
+                and last_top == contract["normalized_anchor"]
+            ]
+            if nonbottom_header_anchors:
+                nonbottom_header_band = bands[-1]
         previous = {
+            "nonbottom_header_band": nonbottom_header_band,
+            "nonbottom_header_anchors": nonbottom_header_anchors,
             "page": page_index,
             "page_width": width,
             "bottom_band": bottom_band,
@@ -1514,13 +1769,18 @@ def main() -> int:
     parser.add_argument("--mode", choices=("docx", "rendered"), default="rendered")
     parser.add_argument("--soffice", type=Path)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--patent-admin-annex-compatibility", action="store_true",
+                        help="验证显式行政附件兼容模式输出（24/25）")
     args = parser.parse_args()
 
     if not args.docx.is_file():
         print(f"[layout-gate] 文件不存在: {args.docx}", file=sys.stderr)
         return 2
     try:
-        policy = load_policy(args.policy, args.template_name)
+        policy = load_policy(
+            args.policy, args.template_name,
+            patent_admin_annex_compatibility=args.patent_admin_annex_compatibility,
+        )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"[layout-gate] 策略读取失败: {exc}", file=sys.stderr)
         return 2

@@ -399,8 +399,9 @@ class RenderedLayoutGateTests(unittest.TestCase):
             top, bottom = row_lines[0], row_lines[-1]
             for y in row_lines:
                 page.draw_line(fitz.Point(columns[0], y), fitz.Point(columns[-1], y), width=0.8)
-            for x in columns:
-                page.draw_line(fitz.Point(x, top), fitz.Point(x, bottom), width=0.8)
+            for i, x in enumerate(columns):
+                y0 = row_lines[1] if spec.get("merge_first") and 0 < i < len(columns) - 1 else top
+                page.draw_line(fitz.Point(x, y0), fitz.Point(x, bottom), width=0.8)
             for x, y0, y1 in spec.get("partial_verticals", []):
                 page.draw_line(fitz.Point(x, y0), fitz.Point(x, y1), width=0.8)
             for x, y, text in spec.get("texts", []):
@@ -781,6 +782,107 @@ class RenderedLayoutGateTests(unittest.TestCase):
             semantic_policy,
         )
         self.assertIn("ECG-LAYOUT-HEADER-REPEAT", {item["code"] for item in report["issues"]})
+
+    def test_oversized_row_header_only_page_is_checked_on_same_grid(self):
+        policy = {
+            **copy.deepcopy(POLICY),
+            "semantic_table_headers": {"enabled": True, "contracts": [{
+                "anchor": "专利信息", "header_rows": 2,
+                "oversized_data_row_column_anchor": "请求人",
+            }]},
+        }
+        grid = [64.0, 297.64, 531.28]
+        first = {"columns": grid, "row_lines": [100.0, 140.0, 180.0],
+                 "texts": [(80, 130, "专利信息"), (80, 170, "请求人")]}
+        second = {"columns": grid, "row_lines": [100.0, 140.0, 180.0],
+                  "texts": [(80, 130, "示例数据"), (80, 170, "补充数据")]}
+        def header_issues(a, b):
+            report = audit_pdf(self.build_table_pdf([a, b]), policy)
+            return [i for i in report["issues"] if i["code"] == "ECG-LAYOUT-HEADER-REPEAT"]
+        self.assertTrue(header_issues(first, second))
+        repeated = {**second, "texts": [(80, 130, "专利信息"), (80, 170, "请求人")]}
+        self.assertEqual(header_issues(first, repeated), [])
+        different = {**second, "columns": [64.0, 230.0, 380.0, 531.28]}
+        self.assertEqual(header_issues(first, different), [])
+        prefix = {**first, "texts": [(80, 130, "专利信息及侵权产品"), (80, 170, "请求人")]}
+        self.assertEqual(header_issues(prefix, second), [])
+
+    def test_admin_each_continuation_requires_all_ordered_physical_columns(self):
+        titles = [f"C{i:02d}" for i in range(15)]
+        policy = {**copy.deepcopy(POLICY), "page_numbers": "forbidden", "semantic_table_headers": {"enabled": True, "contracts": [{
+            "anchor": "META", "header_rows": 2, "oversized_data_row_column_anchor": "C00", "column_titles": titles,
+        }]}}
+        grid = [65.0 + i * 31 for i in range(16)]
+        def spec(labels, bottom=790):
+            return {"columns": grid, "row_lines": [100, 140, 180, bottom], "merge_first": True,
+                    "texts": [(70, 125, "META")] + [(grid[i]+2, 165, v) for i,v in enumerate(labels) if v]}
+        def issues(pages):
+            result = audit_pdf(self.build_table_pdf(pages), policy)
+            return [i for i in result["issues"] if i["code"] == "ECG-LAYOUT-HEADER-REPEAT"]
+        good = spec(titles)
+        self.assertEqual(issues([good, good, good]), [])
+        for bad in ([""] * 15, titles[:5] + [""] + titles[6:],
+                    titles[:5] + [titles[4]] + titles[6:],
+                    titles[:4] + [titles[5], titles[4]] + titles[6:]):
+            with self.subTest(bad=bad):
+                failures = issues([good, good, spec(bad)])
+                self.assertTrue(any(item.get("page") == 3 for item in failures), failures)
+
+    def test_nonbottom_admin_header_suspect_continuation_checks_drift(self):
+        # 独审精确反例：第一页仅表头未触底，续页第7条竖线偏移8pt，
+        # 元数据相同而第6列标题为空，之前会绕过身份绑定和全部表头检查。
+        titles = list("ABCDEFGHIJKLMNO")
+        policy = {**copy.deepcopy(POLICY), "page_numbers": "forbidden",
+                  "semantic_table_headers": {"enabled": True, "contracts": [{
+                      "anchor": "META", "header_rows": 2,
+                      "oversized_data_row_column_anchor": "A", "column_titles": titles,
+                  }]}}
+        grid = [65.0 + i * 31 for i in range(16)]
+        shifted = grid.copy(); shifted[6] += 8
+        def spec(columns, labels, end, meta="META"):
+            return {"columns": columns, "row_lines": [100, 140, 180, end] if end > 180 else [100, 140, 180],
+                    "merge_first": True, "page_number": False,
+                    "texts": [(70, 125, meta)] + [(columns[i]+5, 165, v) for i, v in enumerate(labels) if v]}
+        def inspect(second):
+            return audit_pdf(self.build_table_pdf([spec(grid, titles, 180), second]), policy)
+        self.assertTrue(inspect(spec(grid, titles, 790))["ok"])
+        for labels in (titles[:5] + [""] + titles[6:],
+                       titles[:5] + [titles[4]] + titles[6:],
+                       titles[:4] + [titles[5], titles[4]] + titles[6:]):
+            with self.subTest(labels=labels):
+                report = inspect(spec(shifted, labels, 790))
+                self.assertFalse(report["ok"])
+                self.assertIn("ECG-LAYOUT-COLUMN-GRID", {i["code"] for i in report["issues"]})
+                self.assertIn("ECG-LAYOUT-HEADER-REPEAT", {i["code"] for i in report["issues"]})
+        same_missing = inspect(spec(grid, titles[:5] + [""] + titles[6:], 790))
+        self.assertIn("ECG-LAYOUT-HEADER-REPEAT", {i["code"] for i in same_missing["issues"]})
+        report = inspect(spec(shifted, titles, 790))
+        self.assertFalse(report["ok"], "即使标题完整，可信续表内部网格漂移也须拒绝")
+        self.assertIn("ECG-LAYOUT-COLUMN-GRID", {i["code"] for i in report["issues"]})
+        # 同外框15列但既无元数据也无栏目语义的不同表，不视为该附件续表。
+        unrelated = inspect(spec(shifted, [""] * 15, 790, meta="OTHER"))
+        self.assertNotIn("ECG-LAYOUT-COLUMN-GRID", {i["code"] for i in unrelated["issues"]})
+        self.assertNotIn("ECG-LAYOUT-HEADER-REPEAT", {i["code"] for i in unrelated["issues"]})
+        other_grid = [grid[0], 200.0, 350.0, grid[-1]]
+        unrelated = inspect(spec(other_grid, ["X", "Y", "Z"], 790, meta="OTHER"))
+        self.assertNotIn("ECG-LAYOUT-HEADER-REPEAT", {i["code"] for i in unrelated["issues"]})
+
+    def test_nonbottom_admin_shift_with_column_semantics_but_missing_metadata(self):
+        titles = [f"T{i:03d}" for i in range(15)]
+        policy = {**copy.deepcopy(POLICY), "page_numbers": "forbidden",
+                  "semantic_table_headers": {"enabled": True, "contracts": [{
+                      "anchor": "META", "header_rows": 2,
+                      "oversized_data_row_column_anchor": titles[0], "column_titles": titles,
+                  }]}}
+        grid = [65.0 + i * 31 for i in range(16)]
+        shifted = grid.copy(); shifted[6] += 8
+        def spec(columns, end, meta):
+            return {"columns": columns, "row_lines": [100, 140, 180, end] if end > 180 else [100, 140, 180],
+                    "merge_first": True, "page_number": False,
+                    "texts": [(70, 125, meta)] + [(columns[i]+2, 165, v) for i, v in enumerate(titles)]}
+        report = audit_pdf(self.build_table_pdf([spec(grid, 180, "META"), spec(shifted, 790, "OTHER")]), policy)
+        self.assertIn("ECG-LAYOUT-COLUMN-GRID", {i["code"] for i in report["issues"]})
+        self.assertIn("ECG-LAYOUT-HEADER-REPEAT", {i["code"] for i in report["issues"]})
 
     def test_rendered_header_repeat_is_scoped_to_semantic_contract(self):
         """回归（09-sample 真实误报复现）：无表级合同的普通跨页表不检查

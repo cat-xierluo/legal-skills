@@ -4,10 +4,12 @@ description: Use when converting 律师已写好的常规起诉状(md/docx)或�
 license: MIT
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.16.5"
+version: "0.16.8"
 ---
 
 # 要素式起诉状生成 Skill（elements-complaint-generator）
+
+行政附件兼容模式按模板合同核验15列标题及续页栏目；无法识别结构时失败关闭，正式渲染与目标编辑器仍需验证。
 
 ## 一、定位
 
@@ -23,7 +25,7 @@ version: "0.16.5"
 - **Agent 负责"抽取"**：读常规起诉状 → 按案由 Schema 产出 elements.json（人可复核）。语义理解是 LLM 强项，regex 只做兜底（`extract_from_markdown.py`）。
 - **代码负责"填充与客观版式门禁"**：`fill_template.py` 在模板 XML 上做 `<w:t>` 跨 run 精确替换，再由独立检查器验证结构和真实 PDF 几何；LLM 不直接修改 OOXML。
 
-### 1.2 当前范围（v0.16.3）
+### 1.2 当前范围（v0.16.8）
 
 | 维度 | 范围 |
 |---|---|
@@ -98,9 +100,12 @@ python scripts/fill_template.py \
 ```
 
 - 复制 templates/<树>/ → lxml 编辑 `<w:t>`（跨 run 精确替换，多 part 覆盖）→ 打包
+- 勾选仅在原框字符的 run 写入 `☑`，保留其他选项、字体 hint 和间距。通用布尔勾选仅接受明确 true / false，未知不推断为真；09 主问题 false 明确勾选「否」，枚举字段按原选项规则处理。
 - 通用规则（当事人/调解/具状）与案由规则分层复用（DEC-001/002 铁律）
 - `--verify-residual` 残留校验防旧案信息泄漏
 - 默认 `--layout-check rendered`：先在临时候选件上执行 DOCX 不变量检查，再用 LibreOffice 转 PDF 检查真实页面；任一步失败均非零退出，且不覆盖已有目标文件。
+- 可选 `--checkbox-symbol-compatibility`：仅在云端/LibreOffice 真实预览已发现狭窄表格单元格（含合并格）的纯是/否选项出现彩色符号回退或标签与框拆行时，经确认才启用。只给已选段的两个框绑定本机精确验证且同时覆盖 □/☑ 的非彩色符号字体，不改原缩进/表格/文本。未找到可验证字体时明确非零退出、保留已有输出，不静默降级。Word/WPS 目标默认不启用；启用后的不同主机字体 fallback 仍需在实际 Word/WPS 原生检查，不能据 alpha 预览声称跨平台验收。
+- 可选 `--patent-admin-annex-compatibility`：仅 24/25 民事起诉状在实际预览中发现行政确权附件缺少续页列标签时，经确认使用。该输出兼容模式默认不启用；不支持的模板或不匹配的三行/横版节结构非零退出，保留既有输出。只重复表内首两行、不复制表外题名，允许第三高数据行跨页，将该节底边距400→1200twips以分离页码和表线。独立版式门禁同样传入该参数；开发期云端四合成样本全部15列逐格核对、页数不变、目标表外其他页0.5×栅格像素相同、页码间隔实测超过10pt（仅本兼容验收阈值，不是通用Word标准）。正式 LibreOffice 与 Word/WPS 目标原生仍需复验；不可因开发版预览绕过正式渲染门禁。
 - `--layout-check docx` 只供开发期批量回归，不能据此交付；`--layout-check off` 仅用于定位门禁自身问题，不能据此声称版式通过。
 - 版式例外统一写入 `config/layout-policy.json`。当前仅 22 著作权法院基准件明确不带页码，禁止由全局规则自行补页码。
 
@@ -214,7 +219,7 @@ python scripts/pack_docx.py --tree templates/06-买卖合同纠纷-民事起诉�
 
 ## 十、版本
 
-- 当前版本：`0.16.3`（2026-12-26），变更见 [CHANGELOG](CHANGELOG.md)。
+- 当前版本：`0.16.8`（2026-12-30），变更见 [CHANGELOG](CHANGELOG.md)。
 - 0.16.1：修复09专用路径的当事人串栏、本金币种尾注、跨单元格利息、金额单位、布尔/枚举及调解错位；按回答行定位且拒绝未支持的主体/字段。逐栏真实OOXML与结构门禁回归独立于法律审阅；本次正式版PDF验收未运行，详见 [09修复验证边界](references/09-content-repair-validation.md)。
 - 0.16.0：新增 68 主文书长当事人/诉请/事实真实渲染矩阵与结构稳定指纹；修复长字段继承巨大右缩进导致裁切、终端空分节尾页、合法跨页网格细化、相邻单元格误报及 LibreOffice 字体替代漂移；300 字以上长行允许自然跨页；完整 204 次计量 0 失败、0 不稳定，状态为 `DOMAIN_VERIFIED`
 - 0.15.2：修复 E2E Harness 在仓库路径或伪产物文件名含空格时错误拆分路径的问题；伪产物清单改用 Bash 数组逐项恢复，并加入显式空格文件名回归，避免误删、错误移动和残留伪 DOCX
