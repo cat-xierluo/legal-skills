@@ -31,7 +31,7 @@
 | [legal-visualization](../../skills/legal-visualization/) | 生成时间线、主体关系、争点证据矩阵和庭审路线图；源码 v0.8.13 待发布 | [已发布 v0.8.2](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-visualization-0.8.2.zip) |
 | [elements-complaint-generator](../../skills/elements-complaint-generator/) | 把已写好的常规起诉状或答辩材料转成官方要素式示范文本结构；源码 v0.16.5 待发布 | [已发布 v0.16.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip) |
 | [legal-proposal-generator](../../skills/legal-proposal-generator/) | 把案件判断转成诉讼方案、建议书、咨询报告、结案汇报和客户沟通材料，可选设计版 HTML；源码 v0.6.4 待发布 | [已发布 v0.6.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-proposal-generator-0.6.0.zip) |
-| [md2word](../../skills/md2word/) | 把审定后的 Markdown 转成正式 Word 文档；源码 v1.3.10 待发布 | [已发布 v1.3.8](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/md2word-1.3.8.zip) |
+| [md2word](../../skills/md2word/) | 把审定后的 Markdown 转成正式 Word 文档；源码 v1.3.13 待发布 | [已发布 v1.3.8](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/md2word-1.3.8.zip) |
 
 ## 工作流
 
