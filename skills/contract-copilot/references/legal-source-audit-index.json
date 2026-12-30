@@ -23,7 +23,8 @@
     "marriage-family-gift-legal-sources.md": "f3aaa874d08018a18e936eb0857ca32e941a3d0805d4ed0720d556b8410476b0",
     "service-advertising-legal-sources.md": "5bc73ac9b24a02e63b279219465c6df4ac7f5a2f2be3b054c2d294b6c64ef582",
     "company-governance-incentive-legal-sources.md": "fd2813eb274e68f24842d601e8064b2e0b7ee0ae1d375248714b694c5fb50c31",
-    "employment-forms-legal-sources.md": "16ea344cddbeb257366da105fc274750e69353285adf4bda713585142493e6c7"
+    "employment-forms-legal-sources.md": "16ea344cddbeb257366da105fc274750e69353285adf4bda713585142493e6c7",
+    "land-exchange-acquisition-compensation-legal-sources.md": "cb66304237876f2129ef206db83698b7705bb38b123851c2b6ef21cbc663a6e8"
   },
   "bindings": [
     {
@@ -3789,6 +3790,204 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第509、563、566条；劳动合同法第7、26条",
       "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-exchange.md",
+      "risk": "交易实质识别错误",
+      "row_sha256": "b1aca23c1877ef84109eb15b5910513428fba48070f2b770ce3a148c2eeeddfa",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "土地管理法第56、63—64、74条；农村土地承包法第33—38条；民法典第334—335、353—355、647条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-exchange.md",
+      "risk": "主体权限不足",
+      "row_sha256": "49e326126857248c21d2d87175287fac282bdf9a6bceec78d8fbd37921819181",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第301条；土地管理法第63条；农村土地承包法第33—35条；农村集体经济组织法第5、8条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-exchange.md",
+      "risk": "税费分担模糊",
+      "row_sha256": "a8c9a6c064ada29cc13947a4291c7461422ab28402a7b4110dacb4244bfd39eb",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "契税法第1—5、9—12条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-exchange.md",
+      "risk": "先后顺序未设计",
+      "row_sha256": "9e000c1963c689bdea0b0e50c144fee4196f58796682fd3d71d79764e4c59a16",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第209、215、334—335、355条；农村土地承包法第33—35条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-exchange.md",
+      "risk": "登记失败退出机制缺失",
+      "row_sha256": "cfa026ed9d74dd1bf537268daa2fce3546bec9bf64e0e2f6e6640c92448908ee",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第215、502、563、566条；契税法第12条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-option.md",
+      "risk": "以意向协议替代法定程序",
+      "row_sha256": "dd5547fbbb7bad0a6b0f94a2c17d3b5d0241e9e85f24e3fb4852be9c3226333d",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第347条；土地管理法第53—56、63条；国土资源部令39第2、4、24条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-option.md",
+      "risk": "条件承诺超权限",
+      "row_sha256": "822bb5f7854eb66abdd41eb415d99d32e02d0993a4941ed6a6d2e7dbd8b77285",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "土地管理法第53—56、79条；法释〔2019〕17号第1、10—13条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-option.md",
+      "risk": "与后续正式文件衔接不清",
+      "row_sha256": "ad97d7c95f3d1b3d3a3699f8de0b548c2bb061f20d6e2f204bb5f0657e35d4f5",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第495、502条；国土资源部令39第6、9、20条；法释〔2019〕17号第1、13条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-option.md",
+      "risk": "失败情形补偿规则缺失",
+      "row_sha256": "9e8204fd9c4857339af6a139dac4cb340b2189c5e1d496d585355fee4977d9b2",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第153、500、502、563、566条；法释〔2019〕17号第12—15、19条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-option.md",
+      "risk": "排他条款过宽",
+      "row_sha256": "f3d6b0fdd07bd881000412f80f9dcb0ac06efb1ad89cbc83306d4db63a880507",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第153、347条；国土资源部令39第4、24条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/relocation-compensation.md",
+      "risk": "程序前提不足",
+      "row_sha256": "d014b62b5ac3da7504cd9c47a5b69fabffa5609e0b7c218fe83c8777d49ea3f7",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令590第8—15、25—27条；土地管理法第45—48条；国务院令743第26—32条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/relocation-compensation.md",
+      "risk": "签约主体不一致",
+      "row_sha256": "c3d00fb58acc0c8c604331a0b0932d9b953303706c48cafa6f60ebda57bb83f3",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令590第2、4—5、25—26条；国务院令743第29条；农村集体经济组织法第5、8条；法释〔2019〕17号第4—5条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/relocation-compensation.md",
+      "risk": "时间表缺失",
+      "row_sha256": "1e260c50e6f3605b008536dd11aca5c728800dc49e3023af6d55ee5885e49ee9",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令590第25、27条；土地管理法第47—48条；国务院令743第31—32条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/relocation-compensation.md",
+      "risk": "补偿项目遗漏",
+      "row_sha256": "a349092851c813de51880ecfa86d53d700bfc4b673480a3381274b723e61454b",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令590第17、19、23—25条；土地管理法第48条；国务院令743第32条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/relocation-compensation.md",
+      "risk": "支付条件单方倾斜",
+      "row_sha256": "c8d7d8ed3b178b0897de5bafbd2196c36c2ab4d3440637dbba4759faee9eb1de",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令590第27—28条；土地管理法第48条；国务院令743第32条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/relocation-compensation.md",
+      "risk": "安置标准不明确",
+      "row_sha256": "b2e390e36b68aad13aea95aed2d8c0e6e54269de49d3729516dfa35347e84dc7",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令590第21—22、25条；土地管理法第48条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/relocation-compensation.md",
+      "risk": "过渡费起止不清",
+      "row_sha256": "f8deff61a48e6bb336226008275be49e89199e37874f687d95fe5a0a2c29f2d2",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令590第22、25条；土地管理法第48条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/relocation-compensation.md",
+      "risk": "违约责任缺少分层",
+      "row_sha256": "db250153f49eaee6d4439b9ad7c11b27f2360de7b3a592511d3df1057d7ec169",
+      "source_doc": "land-exchange-acquisition-compensation-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2019〕17号第1—5、19、25—29条；国务院令590第25—28、35条",
+      "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
       "historical": true,
       "partial_pending": true
     }
