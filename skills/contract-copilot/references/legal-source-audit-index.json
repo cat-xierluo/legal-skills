@@ -49,7 +49,8 @@
     "ecological-land-soil-liability-legal-sources.md": "a80e39e952359bba10bd01f429d11a043161a707fca98883b1bb3c63a9cb9e3e",
     "epc-environmental-approval-acceptance-legal-sources.md": "4f8c239526f235dfd58fd7e04dc1b03858cc3667800c104ba650c8ef6e58aef2",
     "corporate-reorganization-tax-legal-sources.md": "1e6708cf4606ccd21f9d256260f6e166a25cba163a5f7bea84b72a972f95e460",
-    "dispatch-outsourcing-liability-legal-sources.md": "7b9261d1c29db2f57392b62eb11619c34f1f9b91221c1d63c74026c73c69e7b1"
+    "dispatch-outsourcing-liability-legal-sources.md": "7b9261d1c29db2f57392b62eb11619c34f1f9b91221c1d63c74026c73c69e7b1",
+    "security-priority-pledge-realization-legal-sources.md": "edddeda89753b264af761eba2472ce22931521f6417edb6e2bf78148d3d15452"
   },
   "bindings": [
     {
@@ -5150,6 +5151,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第465、506、1165、1191、1193条；劳动合同法第94条；法释〔2024〕12号第15、16、18、26条；法释〔2025〕12号第1—3条",
       "limitations": "仅核列明法源、实际关系和受损主体、过错范围及对外/内部责任的区别；具体劳动权益、损害事实、因果关系、历史适用、合同约定效力和责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/mortgage.md",
+      "risk": "抵押顺位和既有负担未披露",
+      "row_sha256": "164d8a1e48f6aae4a65dc288343ba9659bd9e868c3595230cfc9d63c68e9da30",
+      "source_doc": "security-priority-pledge-realization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第402—405、409、414—416、456条；法释〔2020〕28号第47、51、56—57条",
+      "limitations": "仅核列明法源、担保物权公示和适用条件、不同顺位或实现触发及权利边界；实际权利设立、其他法定负担、债权时效、历史事实和具体责任待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/pledge.md",
+      "risk": "实现质权触发和配合义务不足",
+      "row_sha256": "9f20ed3828a2531a2fbbfb79f5e66b0cca3c6d1c899a5fa2597cb9b63f03acce",
+      "source_doc": "security-priority-pledge-realization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第425、436—438、446条；法释〔2020〕28号第44条",
+      "limitations": "仅核列明法源、担保物权公示和适用条件、不同顺位或实现触发及权利边界；实际权利设立、其他法定负担、债权时效、历史事实和具体责任待核。",
       "historical": true,
       "partial_pending": true
     }
