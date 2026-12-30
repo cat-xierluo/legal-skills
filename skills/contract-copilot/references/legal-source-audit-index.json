@@ -40,7 +40,8 @@
     "electronic-order-price-performance-legal-sources.md": "b217e7d0f41863d46ae05a1001ea3b7309ae83fe732f7945a15345c373ea1564",
     "security-value-custody-proceeds-legal-sources.md": "23c442da22c2d94fdf68fc94e847dade3045813710aaa0a786befab348763174",
     "construction-safety-fees-lease-renovation-legal-sources.md": "f10835db7a9af36e29580391a52dc5df821a3bb9fb7599b40e4a03333ce4a8a7",
-    "housing-land-tax-obligation-legal-sources.md": "927cd8cf005134c3a265c3bb5fd0f1b024365ec1c201a78f0c16a49f08c5d38d"
+    "housing-land-tax-obligation-legal-sources.md": "927cd8cf005134c3a265c3bb5fd0f1b024365ec1c201a78f0c16a49f08c5d38d",
+    "capital-contribution-performance-legal-sources.md": "7cf37008540c1c3ec78bec8ded9738e7bab4e290f0fe676d41b541a3c28d881f"
   },
   "bindings": [
     {
@@ -4920,6 +4921,39 @@
       "checked_on": "2026-12-30",
       "verified_scope": "增值税法第3—4、8、10—11、17、28—29条及2026年第10号公告；契税法第1—4、9—12条；土地增值税暂行条例第2—4、6—8、10条；闲置土地处置办法第2、8、12、14—18、24条；财税〔2021〕8号",
       "limitations": "仅核列明正式来源和税费主体、适用时点及合同成本边界；实际计税、资格、历史时点、地方政策、欠费、手续及其他税费尚待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/capital-contribution.md",
+      "risk": "非货币出资作价虚高或虚低",
+      "row_sha256": "5a668c080625fe19a1a21f89fc616e897bd5ca085ab3620594e4b8d6b74cd4ca",
+      "source_doc": "capital-contribution-performance-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第48、50、98—99条；公司法司法解释（三）第9、15条",
+      "limitations": "仅核列明正式法源、角色、适用时点及具体条件。公司类型、资产权属、实际估值、事实时点、历史法、章程、程序和责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/capital-contribution.md",
+      "risk": "权属转移完成标准不清",
+      "row_sha256": "d6a378b05731433e9d09ce6f053422e2e72631ffab3dea82abbe4f07502656ae",
+      "source_doc": "capital-contribution-performance-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第49、98条；公司法司法解释（三）第10—11、20条",
+      "limitations": "仅核列明正式法源、角色、适用时点及具体条件。公司类型、资产权属、实际估值、事实时点、历史法、章程、程序和责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/capital-contribution.md",
+      "risk": "瑕疵出资责任不足",
+      "row_sha256": "9a883b71148e6c334671478fbe4ab965a2043fe71a56a814ee85e35130b5e56a",
+      "source_doc": "capital-contribution-performance-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第49—53、98—99、107、228条",
+      "limitations": "仅核列明正式法源、角色、适用时点及具体条件。公司类型、资产权属、实际估值、事实时点、历史法、章程、程序和责任仍待核。",
       "historical": true,
       "partial_pending": true
     }
