@@ -44,7 +44,8 @@
     "capital-contribution-performance-legal-sources.md": "7cf37008540c1c3ec78bec8ded9738e7bab4e290f0fe676d41b541a3c28d881f",
     "marital-income-housing-division-legal-sources.md": "7333831cec5c4a43df5b57e483731e5445f292b4cbe88d554a289c99b224e151",
     "copyright-commission-design-use-legal-sources.md": "9bb90bf496bc04755b4b4a9de873c816e920307aa9c60950d48de784839d02d2",
-    "software-license-remedy-boundary-legal-sources.md": "25671c488aa3ab47c4b9426f2113cc6820372d51e1a58468150ee60e032cee03"
+    "software-license-remedy-boundary-legal-sources.md": "25671c488aa3ab47c4b9426f2113cc6820372d51e1a58468150ee60e032cee03",
+    "investment-access-security-review-legal-sources.md": "5da6543143d5cfe4ead63d6030d1e43d07d62c788235b355e0bbe4466f42b72e"
   },
   "bindings": [
     {
@@ -5034,6 +5035,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第496—497、506、577、584—585、1185条；著作权法第54条；个人信息保护法第69条；法释〔2026〕7号第1—14条；著作权民事纠纷解释（2026修正）第25条",
       "limitations": "仅核列明来源、授权与合同计量、责任构成、法定限责及新旧时点；真实权属、使用、许可条款、故意、严重程度、证据、时效和具体赔偿仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/capital-contribution.md",
+      "risk": "出资主体资格受限",
+      "row_sha256": "5b5031cb4edf9f1a335f2f9208e973428a0a2f712b6621974241400846396b26",
+      "source_doc": "investment-access-security-review-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "外商投资法第2、4、28—36条；2024年第23号令；法释〔2019〕20号第1—7条；公务员法第59条第十六项；公职人员政务处分法第36条；民法典第153、502条",
+      "limitations": "仅核列明正式来源、准入及安全审查实际适用角色、合同效力和行政后果区别；主体、投资事实、时点、区域行业、具体清单、审查决定与其他监管待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/asset-acquisition.md",
+      "risk": "交割条件不可验证",
+      "row_sha256": "86b21fda5cb7736a090ddd691d081d4f91741bf28cc8930a9f047b5146ab228b",
+      "source_doc": "investment-access-security-review-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "外商投资法第33、35条；外商投资安全审查办法第2—4、6—10、12—14、16—18、21—22条",
+      "limitations": "仅核列明正式来源、准入及安全审查实际适用角色、合同效力和行政后果区别；主体、投资事实、时点、区域行业、具体清单、审查决定与其他监管待核。",
       "historical": true,
       "partial_pending": true
     }
