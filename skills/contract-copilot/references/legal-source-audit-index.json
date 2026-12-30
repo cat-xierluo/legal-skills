@@ -29,7 +29,8 @@
     "authority-disposition-security-legal-sources.md": "61b5c635a909ddc2ecb1a23f2159cb80b15b825600ac302f2e2b96a9961e56bc",
     "claim-period-notice-remedy-legal-sources.md": "4668462f1290b9c7f0cf38725f8e5dfb591467d3ce5cee2233143dee9fd8ecec",
     "content-platform-legal-sources.md": "34e4873a794ecc71ad88341f99feb704f7f382514591bed442cb32b43decf3f4",
-    "probation-capital-title-legal-sources.md": "66c99c7d7849d4f4b1fa467436a4b23ea55c12e1d0d6ab02b96d84eaf9ba03b2"
+    "probation-capital-title-legal-sources.md": "66c99c7d7849d4f4b1fa467436a4b23ea55c12e1d0d6ab02b96d84eaf9ba03b2",
+    "housing-price-planning-legal-sources.md": "9b83e68fe88806f18bff5c7233b43baf9ef316e2b79fb322d1cf85624f87c42b"
   },
   "bindings": [
     {
@@ -4598,6 +4599,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "公司法第34—35、55—56、86—87、157—160条；民法典第443、502条；法释〔2024〕7号时间效力规则",
       "limitations": "仅核本页正式原文的列明条件；真实用工或交易、主体、章程、历史时点、地方和特殊监管以及其他未核依据仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/secondhand-housing.md",
+      "risk": "阴阳合同或价款拆分安排失真",
+      "row_sha256": "b875ecf51f4c4ee31a66b71217ec4b08d35a1e911102543987724f8ef5e99de0",
+      "source_doc": "housing-price-planning-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第146、153、157、502、543条；合同编通则解释第13—16、69条；契税法第1、4、9、12、15、16条；税收征收管理法第25、35、63条",
+      "limitations": "仅核本页列明法定主体、事实与时间边界；实际交易、税种、主管机关材料、规划及历史地方规则仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-grant.md",
+      "risk": "土地用途与规划条件不清",
+      "row_sha256": "8ce07ad5219397597a36f64588472db78df572e2c591f0efcee1cbc3cf7c9330",
+      "source_doc": "housing-price-planning-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "城乡规划法第38—40、43、45条；民法典第348、350条；土地管理法第56条",
+      "limitations": "仅核本页列明法定主体、事实与时间边界；实际交易、税种、主管机关材料、规划及历史地方规则仍待核。",
       "historical": true,
       "partial_pending": true
     }
