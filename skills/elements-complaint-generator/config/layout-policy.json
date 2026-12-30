@@ -26,6 +26,11 @@
     "render_continuation_top_points": 160.0,
     "render_continuation_band_top_tolerance_points": 24.0,
     "min_glyph_survival_ratio": 0.995,
+    "checkbox_symbol_compatibility": {
+      "max_remaining_twips": 600,
+      "candidates": ["DejaVu Sans", "Noto Sans Symbols2", "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols"],
+      "reason": "仅 --checkbox-symbol-compatibility 显式开启。实测 06/09/22 的纯是/否已选段在原直接缩进下仅剩 422/423 twips；彩色符号回退导致标签和方框折行。只改已验证非彩色字体的两个方框 run，保留原行距、缩进、文字、网格及合并。无可验证字体时阻断该选项，默认流程不变；不同 Word/WPS 主机仍需复验。"
+    },
     "font_compatibility": {
       "enabled": true,
       "reason": "官方模板使用方正书宋_GBK 等商业字体；在缺少这些精确字体名的 LibreOffice/fontconfig 环境中会被模糊错配到无中文字形的拉丁字体（实测 Verdana，且裸名「黑体」「楷体」在本机 fontconfig 同样错配 Verdana），中文渲染为空白。STZhongsong、Kaiti SC 虽可被 fc-match 找到，但作为兼容替代名交给 LibreOffice 连续渲染时会分别漂移到华文楷体、娃娃体、华文宋体等不同字体并改变分页，因此标题和楷体旧名也统一优先归一到已验证稳定的 SimSun。候选链按交付环境常用字体排序，随后依次回退到本地化名、macOS 系统字体（Songti SC/Heiti SC 等）与 Source Han/Noto；生成时对每个候选用 fc-match 验证，选取首个 lang 覆盖中文的名字，把 rFonts 四槽（eastAsia/ascii/hAnsi/cs）中等于被映射原字体的属性全部改写为该替代名（仅动字体名，字号/加粗/其余属性不动，标题/正文/落款仍由字号、加粗和段落样式保持层级），并同步写入 fontTable altName。候选全部无法解析出中文覆盖字体时按 fail-closed 阻断生成。渲染验证由 layout_gate 的渲染器选址优先使用正式版 LibreOffice（headless 开发构建不暴露系统中文字体，不能作为中文视觉 oracle）。",
@@ -59,6 +64,13 @@
           }
         ]
       },
+      "patent_admin_annex_compatibility": {
+        "anchor": "专利名称：×××;专利号：×××;专利权人 / 被许可人：×××",
+        "header_rows": 2,
+        "oversized_data_row_column_anchor": "无效宣 告请求 人",
+        "column_titles": ["序号", "无效宣告请求人", "无效宣告的请求和理由", "无效宣告请求审查决定及作出时间", "无效宣告请求审查决定的结论", "是否提起行政诉讼", "一审案号", "一审当事人及委托诉讼代理人", "诉讼请求", "一审裁判结果", "一审裁判日期", "二审案号", "二审当事人及委托诉讼代理人", "二审裁判结果", "二审裁判日期"],
+        "reason": "仅显式开启 --patent-admin-annex-compatibility。保留外部行政附件标题，重复首两行，允许单个高数据行分页；只对该横版节输出底边距400→1200twips，避免页码压表线。不改源模板或默认输出，Word/WPS仍需验收。"
+      },
       "publication_mark_cleanup": {
         "enabled": true,
         "reason": "法院发放的基准件残留出版物页码，与页脚 PAGE 域构成双页码：398 为透明背景竖排图片（word/media/image1.png，经 document.xml.rels rId14 以 a:blip 引用，宿主 run 挂在“附件 3”标题段落），399 为旋转 90 度的 VML 文本框（宿主 run 在注释段落开头）。生成时按本策略精确清理；普通正文数字与非页码文本框不受影响。",
@@ -82,6 +94,13 @@
             "header_rows": 3
           }
         ]
+      },
+      "patent_admin_annex_compatibility": {
+        "anchor": "专利名称：×××;专利号：×××;专利权人 / 被许可人：×××",
+        "header_rows": 2,
+        "oversized_data_row_column_anchor": "无效宣 告请求 人",
+        "column_titles": ["序号", "无效宣告请求人", "无效宣告的请求和理由", "无效宣告请求审查决定及作出时间", "无效宣告请求审查决定的结论", "是否提起行政诉讼", "一审案号", "一审当事人及委托诉讼代理人", "诉讼请求", "一审裁判结果", "一审裁判日期", "二审案号", "二审当事人及委托诉讼代理人", "二审裁判结果", "二审裁判日期"],
+        "reason": "仅显式开启 --patent-admin-annex-compatibility。保留外部行政附件标题，重复首两行，允许单个高数据行分页；只对该横版节输出底边距400→1200twips，避免页码压表线。不改源模板或默认输出，Word/WPS仍需验收。"
       },
       "publication_mark_cleanup": {
         "enabled": true,

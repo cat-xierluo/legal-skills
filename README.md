@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.8（源码） | 修复13建设工程两项同锚布尔请求同时为真时第二处漏勾；逐项保留未知值与原 run 样式。源码待发布。 |
 | 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.1（源码） | 补充竞业、商事、公司、担保和合同通则的限定法源与风险行，明确待核范围及时间适用边界。源码待发布。 |
 | 2026-12-30 | 更新 | [md2word](skills/md2word/) | v1.3.13（源码） | 按表头与分隔行的外围竖线区分续行：无外框表接受同列数数据，空行终止；有外框或混合表要求数据行首尾外框；列数不符的行保留为正文。无外框表中相同列数的竖线正文需用空行分隔。源码待发布。 |
 | 2026-12-30 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.11（源码） | 发布构建与上传前校验目标 tag 指向精确 HEAD，并固定套件 SOURCE_REF；拒绝缺失、失配或构建输入状态变化。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.18（源码） | 合并指定 PDF 时不再跳过不存在或非 PDF 的输入，任一候选输入不可读或为空时停止，避免缺失附件仍提示成功。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-client-brief](skills/legal-client-brief/) | v1.1.3（源码） | 案例观察必须是独立无案例声明或逐案证据字段；空章节、无案例声明与案例/其它叙述混用不能跳过核验。保留模板注释及原有完整案例/无案例正例。源码待发布。 |
 | 2026-12-30 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.10（源码） | 补充国内商标异议跨期适用提示及官方衔接依据，在历史章节直接入口标明适用时点。源码待发布。 |
-| 2026-12-30 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.4（源码） | Word 方案渲染在生成前检查 Markdown 表格分隔行与结构化 JSON 表格列数、单元格类型及列宽百分比，避免收费、范围或条件在错列和缺列的表格中丢失。明确留空的单元格保留，不由排版器补造。源码待发布。 |
 
 </details>
 
@@ -361,8 +361,8 @@
 <td>专业·文书生成</td>
 <td style="word-break:break-word">把律师已写好的常规起诉状（md/docx）或对话描述转换为最高法 67 类官方要素式示范文本形态的 Word 文书</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.16.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a><br>源码 v0.16.5 待发布</td>
+<td style="text-align:center">v0.16.8</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a><br>源码 v0.16.8 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td>
 </tr>
 </tbody>

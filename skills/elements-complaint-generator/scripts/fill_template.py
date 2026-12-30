@@ -122,6 +122,13 @@ def replace_in_paragraph(p: Para, old: str, new: str, replace_count: int = -1) -
     """
     if old not in p.text:
         return False
+    # Checkbox-only edits must preserve the original character run and its rPr.
+    # The official templates often use different spacing/font hints for the square,
+    # adjacent space and the other option. Moving the whole match to the first run
+    # changes the printed option layout even if the text itself is unchanged.
+    checkbox_only = (len(old) == len(new) and old != new
+                     and all(a == b or (a == "□" and b == "☑")
+                             for a, b in zip(old, new)))
     changed = 0
     pos = 0
     while True:
@@ -131,6 +138,17 @@ def replace_in_paragraph(p: Para, old: str, new: str, replace_count: int = -1) -
         if idx < 0:
             break
         end = idx + len(old)
+        if checkbox_only:
+            for offset, (before, after) in enumerate(zip(old, new)):
+                if before != after:
+                    wt, local, _ = positions[idx + offset]
+                    current = wt.text or ""
+                    wt.text = current[:local] + after + current[local + 1:]
+            changed += 1
+            if 0 < replace_count <= changed:
+                break
+            pos = end
+            continue
         first_wt = positions[idx][0]
         last_wt = positions[end - 1][0]
         # 各 run 在 positions 中的起始索引（用于算 run 内偏移）
@@ -159,7 +177,7 @@ def replace_in_paragraph(p: Para, old: str, new: str, replace_count: int = -1) -
         if 0 < replace_count <= changed:
             break
         pos = idx + len(new)
-    if changed:
+    if changed and not checkbox_only:
         # 常规替换立即修正异常缩进；apply_rules 结束后还会基于整份文档
         # 差异兜底直接 p.text 写入和新插段落，覆盖所有规则实现形态。
         _normalize_long_text_capacity(p, str(new))
@@ -230,7 +248,10 @@ def check_box(p: Para, target_text: str, checked: bool) -> bool:
     if checked:
         new = target_text.replace("□", "☑", 1)
     else:
-        new = target_text
+        # 不勾选时只报告锚点存在，不重排任何原有 run。
+        return True
+    if new == target_text:
+        return True
     return replace_in_paragraph(p, target_text, new)
 
 
@@ -241,7 +262,6 @@ def replace_option_check(p: Para, option: str) -> bool:
     option: "了解" / "不了解" / "男" / "女" 等互为包含关系的选项。
     """
     old = f"{option}□"
-    new = f"{option}☑"
     while True:
         positions = _char_positions(p._p)
         text = "".join(c for _, _, c in positions)
@@ -256,30 +276,10 @@ def replace_option_check(p: Para, option: str) -> bool:
             if nxt < 0:
                 return False
             idx = nxt
-        end = idx + len(old)
-        # 以下与 replace_in_paragraph 的跨 run 拼接一致，作用于 [idx, end)
-        first_wt = positions[idx][0]
-        last_wt = positions[end - 1][0]
-        first_start = next(k for k, (wt, _, _) in enumerate(positions) if wt == first_wt)
-        last_start = next(k for k, (wt, _, _) in enumerate(positions) if wt == last_wt)
-        first_local = idx - first_start
-        last_local = (end - 1) - last_start
-        ft = first_wt.text or ""
-        if first_wt == last_wt:
-            first_wt.text = ft[:first_local] + new + ft[last_local + 1:]
-        else:
-            first_wt.text = ft[:first_local] + new
-            lt = last_wt.text or ""
-            last_wt.text = lt[last_local + 1:]
-            seen = set()
-            for k in range(idx, end):
-                wt = positions[k][0]
-                if wt == first_wt or wt == last_wt:
-                    continue
-                if wt in seen:
-                    continue
-                seen.add(wt)
-                wt.text = ""
+        # 只更新命中的框字符，选项文字及其 run/字体/间距完全不动。
+        wt, local, _ = positions[idx + len(option)]
+        text = wt.text or ""
+        wt.text = text[:local] + "☑" + text[local + 1:]
         return True
 
 
@@ -464,10 +464,15 @@ def make_fill_after_rule(path: str, title_text: str) -> RuleFunc:
 def make_checkbox_rule(path: str, match_text: str,
                         invert: bool = False,
                         occurrence: int = 0) -> RuleFunc:
-    """checkbox 规则：truthy 时把 match_text 的第一个 □ 改 ☑。"""
+    """checkbox 规则：明确布尔值 true 时把 match_text 的第一个 □ 改 ☑。
+
+    false 保留原框状态；未知或非布尔值不推断为真（枚举选项另有规则）。
+    """
     def rule(doc: DocParts, elements: dict) -> bool:
         value = _get_path(elements, path)
-        checked = bool(value)
+        if not isinstance(value, bool):
+            return False
+        checked = value
         if invert:
             checked = not checked
         matches = [p for p in iter_paragraphs(doc) if match_text in p.text]
@@ -2313,13 +2318,14 @@ def build_rules_28_tech(tree_dir=None, elements=None) -> list[RuleFunc]:
 def build_rules_13_construction(tree_dir=None, elements=None) -> list[RuleFunc]:
     sp = [
         make_date_interest_sentence("诉讼请求.工程款利息违约金", "迟延支付工程款的利息"),
-        make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□", occurrence=0),
+        # 先处理第二处：首处勾选会改变匹配文本，导致第二处索引漂移。
+        make_checkbox_rule("诉讼请求.超付利息至清偿", "实际清偿之日止：是□", occurrence=1),
         make_yes_no_pair("诉讼请求.担保权利", "是□ 内容：", "否□", "内容："),
         make_yes_no_pair("诉讼请求.连带责任", "责任主体姓名或者名称：", "否□", "责任主体姓名或者名称："),
         make_amount_sentence("诉讼请求.停工损失", "金额", prefix="停工损失金额"),
         make_amount_sentence("诉讼请求.赔偿金", "支付赔偿金", prefix="支付赔偿金"),
         make_text_replace_rule("诉讼请求.计算方式", "计算方式："),
-        make_checkbox_rule("诉讼请求.超付利息至清偿", "实际清偿之日止：是□", occurrence=1),
+        make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□", occurrence=0),
     ]
 
     def rule_13_chaofu(doc, elements):
@@ -3329,6 +3335,128 @@ def apply_font_compatibility(tree_dir: Path, policy: dict) -> dict:
     return stats
 
 
+def _find_checkbox_symbol_font(candidates: list[str]) -> str | None:
+    """只接受本机精确匹配、非彩色且同时覆盖空/勾选框的符号字体。"""
+    import subprocess
+    fc_match = shutil.which("fc-match")
+    if not fc_match:
+        return None
+    for name in candidates:
+        try:
+            proc = subprocess.run(
+                [fc_match, "-f", "%{family}|%{color}|%{charset}", "--", name],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if proc.returncode != 0:
+                continue
+            family, color, charset = proc.stdout.strip().split("|", 2)
+            if name.casefold() not in {f.strip().casefold() for f in family.split(",")} or color.casefold() != "false":
+                continue
+            coverage = []
+            for token in charset.split():
+                start, _, end = token.partition("-")
+                coverage.append((int(start, 16), int(end or start, 16)))
+            if all(any(lo <= point <= hi for lo, hi in coverage) for point in (0x25A1, 0x2611)):
+                return name
+        except (OSError, subprocess.SubprocessError, ValueError):
+            continue
+    return None
+
+
+def apply_checkbox_symbol_compatibility(tree_dir: Path, policy: dict) -> dict:
+    """可选：只处理已选中且狭窄的纯“是/否”表格段，不改原缩进及表格网格。
+
+    原模板部分合并格用直接右缩进将可用宽度压至 422/423 twips；
+    彩色 fallback 的勾选符号会把“是”或“否”拆成独立行。仅分离框字符的 run，
+    克隆原字体/字号/间距属性并指定已机检的非彩色符号字体，不动任何其他字符。
+    """
+    W = "{%s}" % W_NS
+    stats = {"targets": 0, "symbols": 0, "font": None, "ok": True, "reason": ""}
+    path = tree_dir / "word" / "document.xml"
+    tree = etree.parse(str(path))
+    section = policy.get("checkbox_symbol_compatibility") or {}
+    threshold = int(section.get("max_remaining_twips", 600))
+    targets = []
+    for p in tree.iter(f"{W}p"):
+        value = "".join(t.text or "" for t in p.iter(f"{W}t"))
+        if value.count("☑") != 1 or not re.fullmatch(r"是[□☑]\s+否[□☑]", value):
+            continue
+        parent = p.getparent()
+        if parent is None or parent.tag != f"{W}tc":
+            continue
+        ind = p.find(f"./{W}pPr/{W}ind")
+        width = parent.find(f"./{W}tcPr/{W}tcW")
+        if ind is None or width is None or width.get(f"{W}type") != "dxa":
+            continue
+        if any(ind.get(f"{W}{name}") is not None for name in ("leftChars", "rightChars", "start", "end", "startChars", "endChars")):
+            continue
+        try:
+            left = int(ind.get(f"{W}left", "0"))
+            right = int(ind.get(f"{W}right", "0"))
+            remaining = int(width.get(f"{W}w", "0")) - left - right
+        except ValueError:
+            continue
+        if left < 0 or right <= 0 or not 0 < remaining <= threshold:
+            continue
+        targets.append(p)
+    stats["targets"] = len(targets)
+    if not targets:
+        return stats
+    font = _find_checkbox_symbol_font(section.get("candidates") or [])
+    if not font:
+        stats.update(ok=False, reason="未找到经验证的非彩色符号字体（需同时覆盖 □/☑）；未启用不确定字体回退")
+        return stats
+    stats["font"] = font
+    for p in targets:
+        original = "".join(t.text or "" for t in p.iter(f"{W}t"))
+        symbol_runs = []
+        for run in p.findall(f"{W}r"):
+            if not any(ch in "".join(t.text or "" for t in run.iter(f"{W}t")) for ch in "□☑"):
+                continue
+            nodes = run.findall(f"{W}t")
+            if len(nodes) != 1 or any(child.tag not in (f"{W}rPr", f"{W}t") for child in run):
+                stats.update(ok=False, reason="临时符号字体策略遇到非简单选项 run；拒绝不完整重写")
+                return stats
+            symbol_runs.append(run)
+        if sum(("".join(t.text or "" for t in r.iter(f"{W}t"))).count(ch) for r in symbol_runs for ch in "□☑") != 2:
+            stats.update(ok=False, reason="选项的两个方框不在可保真的直接 run 内")
+            return stats
+        for run in symbol_runs:
+            content = run.find(f"{W}t").text or ""
+            pos = p.index(run)
+            for chunk in re.split(r"([□☑])", content):
+                if not chunk:
+                    continue
+                new_run = copy.deepcopy(run)
+                node = new_run.find(f"{W}t")
+                node.text = chunk
+                if chunk != chunk.strip():
+                    node.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+                if chunk in ("□", "☑"):
+                    rpr = new_run.find(f"{W}rPr")
+                    if rpr is None:
+                        rpr = etree.Element(f"{W}rPr")
+                        new_run.insert(0, rpr)
+                    rf = rpr.find(f"{W}rFonts")
+                    if rf is None:
+                        rf = etree.Element(f"{W}rFonts")
+                        style = rpr.find(f"{W}rStyle")
+                        rpr.insert(rpr.index(style) + 1 if style is not None else 0, rf)
+                    for attribute in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme", "csTheme"):
+                        rf.attrib.pop(f"{W}{attribute}", None)
+                    for slot in FONT_SLOTS:
+                        rf.set(f"{W}{slot}", font)
+                    stats["symbols"] += 1
+                p.insert(pos, new_run)
+                pos += 1
+            p.remove(run)
+        if "".join(t.text or "" for t in p.iter(f"{W}t")) != original:
+            stats.update(ok=False, reason="符号字体策略改变了模板文字，拒绝输出")
+            return stats
+    path.write_bytes(etree.tostring(tree, xml_declaration=True, encoding="UTF-8", standalone=True))
+    return stats
+
+
 def apply_publication_mark_cleanup(tree_dir: Path, policy: dict) -> dict:
     """按 config 策略清理模板残留的出版物页码（25-专利：430 图片 / 431 文本框）。
 
@@ -3469,6 +3597,8 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
     - 目标表行数不少于 header_rows（行数不足视为结构漂移）。
     定位失败一律记入 errors，由调用方 fail-closed 阻断生成，不做部分写入。
     原始 templates 树绝不改动：本函数只在生成流程复制出的临时树上执行。
+    行政确权表的标题在表外：以完整专利元数据段定位首行，重复两行表头，
+    仅已知无纵合并的第三个超高数据行可自然分页，避免单加表头造成裁切。
     无对应合同的模板（如 09）按空合同处理，文档零改动。
     """
     W = "{%s}" % W_NS
@@ -3476,7 +3606,14 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
     section = policy.get("semantic_table_headers") or {}
     if not section.get("enabled", True):
         return stats
-    contracts = section.get("contracts") or []
+    from layout_gate import (
+        _semantic_header_contracts, _semantic_header_matches,
+        _semantic_header_split_error, _semantic_marker_error, _patent_admin_annex_margin,
+    )
+    contracts, contract_errors = _semantic_header_contracts(policy)
+    if contract_errors:
+        stats["errors"].extend(contract_errors)
+        return stats
 
     document_path = tree_dir / "word" / "document.xml"
     if not document_path.exists():
@@ -3485,6 +3622,7 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
     if not contracts:
         return stats
     document = etree.parse(str(document_path))
+    split_changed = False
 
     def insert_before_first(parent, element, local_names):
         target_tags = {f"{W}{name}" for name in local_names}
@@ -3508,7 +3646,7 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
         hits: list[tuple] = []
         for p in document.iter(f"{W}p"):
             text = "".join(t.text or "" for t in p.iter(f"{W}t"))
-            if anchor not in text:
+            if not _semantic_header_matches(text, contract):
                 continue
             node = p.getparent()
             row = table = None
@@ -3546,6 +3684,31 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
                 f"目标表共 {len(rows)} 行，不足合同要求的 header_rows={header_rows}"
             )
             continue
+        split_error = _semantic_marker_error(rows) or _semantic_header_split_error(rows, contract, policy)
+        if split_error:
+            stats["errors"].append(f"表级合同 {anchor!r}：{split_error}")
+            continue
+        if contract.get("oversized_data_row_column_anchor"):
+            margin = _patent_admin_annex_margin(table)
+            if margin is None:
+                stats["errors"].append(f"表级合同 {anchor!r}：行政附件横版节结构不匹配")
+                continue
+            if margin.get(f"{W}bottom") != "1200":
+                margin.set(f"{W}bottom", "1200")
+                split_changed = True
+            trpr = rows[2].find(f"./{W}trPr")
+            if trpr is None:
+                trpr = etree.Element(f"{W}trPr")
+                rows[2].insert(0, trpr)
+            marker = trpr.find(f"./{W}cantSplit")
+            if marker is None:
+                marker = insert_before_first(
+                    trpr, etree.Element(f"{W}cantSplit"),
+                    ("trHeight", "tblHeader", "tblCellSpacing", "jc", "hidden", "ins", "del", "trPrChange"),
+                )
+            if marker.get(f"{W}val") != "0":
+                marker.set(f"{W}val", "0")
+                split_changed = True
         marked = 0
         for tr in rows[:header_rows]:
             trpr = tr.find(f"./{W}trPr")
@@ -3563,7 +3726,7 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
         stats["rows_marked"] += marked
         stats["contracts_applied"] += 1
 
-    if stats["rows_marked"]:
+    if not stats["errors"] and (stats["rows_marked"] or split_changed):
         document_path.write_bytes(
             etree.tostring(document, xml_declaration=True, encoding="UTF-8", standalone=True)
         )
@@ -3771,6 +3934,10 @@ def run_batch(args) -> int:
                 cmd += ["--verify-residual", args.verify_residual]
             if args.allow_unknown_fields:
                 cmd += ["--allow-unknown-fields"]
+            if args.checkbox_symbol_compatibility:
+                cmd += ["--checkbox-symbol-compatibility"]
+            if getattr(args, "patent_admin_annex_compatibility", False):
+                cmd += ["--patent-admin-annex-compatibility"]
             import subprocess
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
             if r.returncode == 0:
@@ -3806,6 +3973,15 @@ def main() -> int:
         "--allow-unknown-fields", action="store_true",
         help="放行未知/错位的业务字段路径（默认 fail-closed，仅限排查时使用，"
              "产物不得标记为可交付；不绕过09已知字段、主体形状与模板完整性检查）",
+    )
+    parser.add_argument(
+        "--checkbox-symbol-compatibility", action="store_true",
+        help="可选兼容策略：仅对狭窄纯是/否已选项的两个方框指定本机验证的非彩色符号字体；"
+             "不改缩进/网格，无可验证字体时拒绝出件。Word/WPS 原生需复验。",
+    )
+    parser.add_argument(
+        "--patent-admin-annex-compatibility", action="store_true",
+        help="显式兼容24/25行政确权附件：重复两行表头、自然分页并避免页码压线；默认关闭，原生Word/WPS需验收。",
     )
     parser.add_argument(
         "--batch", type=Path, default=None,
@@ -3882,7 +4058,14 @@ def main() -> int:
 
         from layout_gate import check as check_layout, load_policy
         policy_path = Path(__file__).resolve().parent.parent / "config/layout-policy.json"
-        layout_policy = load_policy(policy_path, tree_src.name)
+        try:
+            layout_policy = load_policy(
+                policy_path, tree_src.name,
+                patent_admin_annex_compatibility=args.patent_admin_annex_compatibility,
+            )
+        except (OSError, ValueError) as exc:
+            print(f"[fill_template] 阻断：{exc}，未发布输出", file=sys.stderr)
+            return 6
         layout_stats = merge_sections_and_normalize(parts, layout_policy)
         print(
             "[fill_template] 版式归一："
@@ -3916,6 +4099,15 @@ def main() -> int:
                 f"[fill_template] 字体兼容：CJK 引用替代 {font_stats['attribute_count']} 处，"
                 f"fontTable altName {font_stats['altname_count']} 项（{replaced}）"
             )
+        if args.checkbox_symbol_compatibility:
+            checkbox_stats = apply_checkbox_symbol_compatibility(tree_work, layout_policy)
+            if not checkbox_stats["ok"]:
+                print(f"[fill_template] 阻断：{checkbox_stats['reason']}，未发布输出", file=sys.stderr)
+                return 6
+            if checkbox_stats["targets"]:
+                print(f"[fill_template] 可选窄选项符号兼容：{checkbox_stats['targets']} 段、"
+                      f"{checkbox_stats['symbols']} 个方框，字体 {checkbox_stats['font']}；"
+                      "原缩进与表格不变，Word/WPS 原生待验")
         cleanup_stats = apply_publication_mark_cleanup(tree_work, layout_policy)
         if any(cleanup_stats[key] for key in (
             "textboxes_removed", "images_removed",
