@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "notice": "仅登记人工核对明确法源原文的局部范围；hash绑定不是自动法律有效性判定。",
+  "documents": {
+    "contract-types/09-employment/non-compete.md": "9664118e9da27d0cfa8e456dfc8e0de419e880c2431ab1d19f0516873b2537c0",
+    "current-commercial-legal-sources.md": "19703419f6966ad45f120e465fdf89e1efad97d9c7e6cbc8940fff73a9551824",
+    "company-capital-legal-sources.md": "0eb3cd5e158f249ae2bb3481bad894875d03d620e1cb411790f44beec2b53ae9"
+  },
+  "bindings": [
+    {
+      "file": "contract-types/09-employment/non-compete.md",
+      "risk": "适用主体超范围",
+      "row_sha256": "8affca7639a26ab3b9b67ad5c2614048e54ca7f0c1bab0d1a6d811d76186190e",
+      "source_doc": "contract-types/09-employment/non-compete.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法23、24条；法释〔2025〕12号第13条1款",
+      "limitations": "仅已核条号和本章适用前提；不替代事实、地方规则、程序及历史适用核对。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/09-employment/non-compete.md",
+      "risk": "竞业边界过宽",
+      "row_sha256": "c92c3065d89258b94bb306f0698d53b392ae08ca4b5207c8faa4af2ffbc59d83",
+      "source_doc": "contract-types/09-employment/non-compete.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法24条；法释〔2025〕12号第13条2款",
+      "limitations": "仅已核条号和本章适用前提；不替代事实、地方规则、程序及历史适用核对。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/09-employment/non-compete.md",
+      "risk": "与保密协议分工不清",
+      "row_sha256": "1d0b4dca3525d9791e0e704d66de0985fbcb4f081985d96d4f3f18aa20e7aed3",
+      "source_doc": "contract-types/09-employment/non-compete.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法23、24条；法释〔2025〕12号第14条",
+      "limitations": "仅已核条号和本章适用前提；不替代事实、地方规则、程序及历史适用核对。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/09-employment/non-compete.md",
+      "risk": "解除机制缺失",
+      "row_sha256": "cf8f6bf7adc7f2136971d3f0ea875e7924dd69ec89beda9da1da816a040f0c2d",
+      "source_doc": "contract-types/09-employment/non-compete.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕26号第38、39条",
+      "limitations": "仅已核条号和本章适用前提；不替代事实、地方规则、程序及历史适用核对。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/09-employment/non-compete.md",
+      "risk": "离职后补偿未约定",
+      "row_sha256": "d3b63671a979dfad4dedf0cf64af21d8baf7b95b5340fcb68484ea80d3b5487c",
+      "source_doc": "contract-types/09-employment/non-compete.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法23条；法释〔2020〕26号第36、37条",
+      "limitations": "仅已核条号和本章适用前提；不替代事实、地方规则、程序及历史适用核对。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/09-employment/non-compete.md",
+      "risk": "支付条件不清晰",
+      "row_sha256": "dbdce0bc1c7b8e40c7cc7b250015baba2b325657c9aa1730f6fa5710a1e6c691",
+      "source_doc": "contract-types/09-employment/non-compete.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕26号第37、38条",
+      "limitations": "仅已核条号和本章适用前提；不替代事实、地方规则、程序及历史适用核对。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/09-employment/non-compete.md",
+      "risk": "违约金明显失衡",
+      "row_sha256": "89f959848b4161d1fefdfa587a2be118652864fbbf588a069aa50c112e1657fe",
+      "source_doc": "contract-types/09-employment/non-compete.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法23、25、90条；法释〔2025〕12号第15条、法释〔2020〕26号第40条",
+      "limitations": "仅已核条号和本章适用前提；不替代事实、地方规则、程序及历史适用核对。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/09-employment/non-compete.md",
+      "risk": "举证路径缺失",
+      "row_sha256": "d84ee41a0ee0012b0bf0603565fbf52e3a33243ab5a2c8b7926f415a00a0b0af",
+      "source_doc": "contract-types/09-employment/non-compete.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2025〕12号第13、15条实体前提；程序性证据法源待核",
+      "limitations": "仅已核条号和本章适用前提；不替代事实、地方规则、程序及历史适用核对。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/employment-contract.md",
+      "risk": "竞业限制安排失衡",
+      "row_sha256": "f9c28af5a3c6e1fbaeef2f49982854233487e261dba3f6f1ad96da5a8f80f902",
+      "source_doc": "contract-types/09-employment/non-compete.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法23、24条；法释〔2025〕12号第13—15条、法释〔2020〕26号第36—40条",
+      "limitations": "仅已核条号和本章适用前提；不替代事实、地方规则、程序及历史适用核对。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/01-sale/movables-sale.md",
+      "risk": "付款条件和账期控制失衡",
+      "row_sha256": "3ad126d3dbc2bef53e32ec46a7ae182c5fed47ebb61d8d4a597119d01985504d",
+      "source_doc": "current-commercial-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令802号第2、3、9、10条及法释〔2024〕11号",
+      "limitations": "只核增补付款法源；原民法典概称、交易主体规模、特殊/历史规则与具体付款条件仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/general-service.md",
+      "risk": "服务标准和验收规则未成体系",
+      "row_sha256": "dbb937ef82e2564f942d98465fca392295d34ce52614e006d85972c57e4e17d2",
+      "source_doc": "current-commercial-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令802号第2、3、9、10条及法释〔2024〕11号",
+      "limitations": "只核增补付款法源；原民法典概称、交易主体规模、特殊/历史规则与具体付款条件仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/work-contract.md",
+      "risk": "验收标准和程序缺失",
+      "row_sha256": "e07ab809618801882fe211ce8f714348a5fde08c7c9008edef770b3a9cfe4ee7",
+      "source_doc": "current-commercial-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令802号第2、3、9、10条及法释〔2024〕11号",
+      "limitations": "只核增补付款法源；原民法典概称、交易主体规模、特殊/历史规则与具体付款条件仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "进度款、质保金和结算款节点模糊",
+      "row_sha256": "0aee828b18509c217a0d8050dc4dc4a79d3664a4b353e5cea7e7398a506e2046",
+      "source_doc": "current-commercial-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令802号第2、3、9、10条及法释〔2024〕11号",
+      "limitations": "只核增补付款法源；原民法典概称、交易主体规模、特殊/历史规则与具体付款条件仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/subcontracting.md",
+      "risk": "进度款、结算款和质保金口径不清",
+      "row_sha256": "24511b2df3e1b709ca1e0f6e01ac09d65a52f8ffac9e4f6bbc7468345dfa96e3",
+      "source_doc": "current-commercial-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令802号第2、3、9、10条及法释〔2024〕11号",
+      "limitations": "只核增补付款法源；原民法典概称、交易主体规模、特殊/历史规则与具体付款条件仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/land-grant.md",
+      "risk": "争议条款不可执行",
+      "row_sha256": "ccd76b572e7929c47c10e60b0b86b64c73561d1eae169236c36e752276266900",
+      "source_doc": "current-commercial-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2025仲裁法第3条；法释〔2019〕17号第1、2、7、26、28条",
+      "limitations": "仅行政协议分类和商事仲裁边界，具体土地性质、专门行政救济及历史适用待核。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/investment-agreement.md",
+      "risk": "争议条款不可执行",
+      "row_sha256": "8b794a1a621045b67855b5558279740d5413af7845560777b0fb4fb25e247b94",
+      "source_doc": "current-commercial-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2025仲裁法第3、27—31条",
+      "limitations": "只核可仲裁性/仲裁协议，不证明具体仲裁机构、历史程序或诉讼管辖。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/09-employment/confidentiality.md",
+      "risk": "保密信息定义过宽或过窄",
+      "row_sha256": "8a912a3dab04dfd940f45fa87d319aca63a513249c5052a34075f7e8568768c1",
+      "source_doc": "current-commercial-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2025反不正当竞争法第10条",
+      "limitations": "仅商业秘密要件；一般合同保密法源另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/confidentiality.md",
+      "risk": "救济手段单一",
+      "row_sha256": "086824af1a04ad7ef7ed637e97deeeb77d73b86d9493aef44aa91d3d0f2288a2",
+      "source_doc": "current-commercial-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2025反不正当竞争法第22、39条",
+      "limitations": "仅满足商业秘密侵权及各自条件时；合同救济、程序、金额和事实另核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/capital-contribution.md",
+      "risk": "认缴与实缴安排失真",
+      "row_sha256": "bcf231d80db51510a525ab9038a597f5d8927842513ff43ef30f9e9c3f72b1b4",
+      "source_doc": "company-capital-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2023修订公司法46、47、49、266条；国务院令784号第2—4条",
+      "limitations": "仅新设/存量与法定期限区分；登记、特殊监管、实际章程和事实另核。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/capital-increase.md",
+      "risk": "原股东优先认购权处理不足",
+      "row_sha256": "6899a3821acb3e1f848d063176d1f74febd0ca498268531e1ddeb9e46a941efa",
+      "source_doc": "company-capital-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2023修订公司法227、228条",
+      "limitations": "仅法定优先认缴/认购默认及例外；具体章程、决议、支付及异议另核。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-transfer.md",
+      "risk": "转让程序不符合法定要求",
+      "row_sha256": "85f74f5ae16d2aceb3877930ff3da200e807b895c658c66d10ab6dbc103d2f64",
+      "source_doc": "company-capital-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2023修订公司法84、86、87条；法释〔2024〕7号第1条",
+      "limitations": "仅有限责任公司转让默认程序；章程、特别交易、历史争议另核。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-transfer.md",
+      "risk": "陈述保证范围过窄",
+      "row_sha256": "d9b29db2fcabbccff23728702340e0e0676f5c6abd4294ce926693bdffa6f070",
+      "source_doc": "company-capital-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2023修订公司法88条、法释〔2024〕15号第88条1款时间规则",
+      "limitations": "仅出资状态披露相关法律风险，其他陈述保证与违约责任法源未核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-transfer.md",
+      "risk": "未缴或瑕疵出资转让责任未核",
+      "row_sha256": "1f74e0df7ca7f81ef28f2563adddf5cbe2ed5fd98b69183a6a2b2e24a18e493f",
+      "source_doc": "company-capital-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2023修订公司法88条；法释〔2024〕15号、〔7〕时点规则",
+      "limitations": "仅区分两款责任及第1款不溯及；公司类型、知情条件、时间和事实待核。",
+      "historical": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/capital-increase.md",
+      "risk": "付款节点和工商变更义务脱节",
+      "row_sha256": "850402630a49565524edda2ac7a0cffe14352a9b141acd9c254554018e191844",
+      "source_doc": "company-capital-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2023修订公司法228条；市场监管总局令95号公司登记管理实施办法第5、7条",
+      "limitations": "仅缴款与变更登记规则，一般验资/特殊监管、实际登记及历史适用另核。",
+      "historical": true
+    }
+  ]
+}

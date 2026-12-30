@@ -1,0 +1,99 @@
+"""Synthetic tests for offline reference coverage; no actual contract or legal judgment."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import hashlib
+import json
+import unittest
+import sys
+
+SKILL_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SKILL_ROOT / "scripts"))
+from reference_legal_source_inventory import inventory, read_rows  # noqa: E402
+sys.path.pop(0)
+
+
+def row(name, basis):
+    return f"| {name} | P1 | 后果 | 标准 | 措辞 | 示例 | {basis} | 整改 | 条款 |"
+
+
+class SourceInventoryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.file = self.root / "contract-types/demo/sample.md"
+        self.file.parent.mkdir(parents=True)
+        self.page = self.root / "sources.md"
+        self.page.write_text("合成来源页，已核限定条文", encoding="utf-8")
+        self.a = row("人工核验", "合成法第1条")
+        self.b = row("仅精确条号", "合成法第2条")
+        self.c = row("缺失引用", "待核验")
+        self.file.write_text("\n".join((self.a, self.b, self.c)), encoding="utf-8")
+        self.data = {
+            "schema_version": 1,
+            "documents": {"sources.md": hashlib.sha256(self.page.read_bytes()).hexdigest()},
+            "bindings": [{
+                "file": "contract-types/demo/sample.md", "risk": "人工核验",
+                "source_doc": "sources.md",
+                "row_sha256": hashlib.sha256(self.a.encode()).hexdigest(),
+                "checked_on": "2026-12-30", "verified_scope": "合成法第1条",
+                "limitations": "仅演示", "historical": True,
+            }],
+        }
+        self.save()
+
+    def save(self):
+        (self.root / "legal-source-audit-index.json").write_text(
+            json.dumps(self.data), encoding="utf-8")
+
+    def test_binding_not_regexp_proves_review(self):
+        result = inventory(self.root)
+        self.assertEqual(result["risk_rows"], 3)
+        self.assertEqual(result["status_counts"], {"已核原文": 1, "待核验": 1, "引用缺失": 1})
+        self.assertEqual(result["history_note_count"], 1)
+        self.assertEqual(result["rows"][0]["verified_scope"], "合成法第1条")
+        self.assertNotIn("verified_scope", result["rows"][1])
+
+    def test_changed_row_or_source_requires_recheck(self):
+        self.file.write_text("\n".join((self.a.replace("措辞", "更新措辞"), self.b, self.c)), encoding="utf-8")
+        result = inventory(self.root)
+        self.assertEqual(result["status_counts"]["已核原文"], 0)
+        self.file.write_text("\n".join((self.a, self.b, self.c)), encoding="utf-8")
+        self.page.write_text("来源页已更新", encoding="utf-8")
+        self.assertEqual(inventory(self.root)["status_counts"]["已核原文"], 0)
+
+    def test_partial_pending_and_removed_binding_not_promoted(self):
+        self.data["bindings"][0]["partial_pending"] = True
+        self.save()
+        result = inventory(self.root)
+        self.assertEqual(result["status_counts"]["已核原文"], 0)
+        self.assertEqual(result["rows"][0]["verified_scope"], "合成法第1条")
+        self.file.write_text("\n".join((self.b, self.c)), encoding="utf-8")
+        self.assertEqual(inventory(self.root)["unmatched_bindings"], [["contract-types/demo/sample.md", "人工核验"]])
+
+    def test_malformed_or_duplicate_row_is_not_silently_ignored(self):
+        for text in (self.a + "\n" + self.a, self.a.rsplit("|", 2)[0] + "|"):
+            self.file.write_text(text, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                read_rows(self.root)
+
+    def test_bundled_corpus_and_actual_company_routes(self):
+        result = inventory()
+        self.assertEqual(result["contract_type_files"], len(list((SKILL_ROOT / "references/contract-types").glob("*/*.md"))))
+        self.assertEqual(sum(result["status_counts"].values()), result["risk_rows"])
+        self.assertFalse(result["unmatched_bindings"])
+        for name in ("认缴与实缴安排失真", "原股东优先认购权处理不足",
+                     "转让程序不符合法定要求", "未缴或瑕疵出资转让责任未核"):
+            matches = [r for r in result["rows"] if r["risk"] == name
+                       and r["file"].startswith("contract-types/12-corporate-investment/")]
+            self.assertEqual(len(matches), 1)
+            self.assertEqual(matches[0]["source_doc"], "company-capital-legal-sources.md")
+            self.assertEqual(matches[0]["status"], "已核原文")
+        src = (SKILL_ROOT / "references/company-capital-legal-sources.md").read_text()
+        for value in ("法释〔2024〕15号", "2024-12-24", "第88条第一款", "第88条第二款",
+                      "2027-06-30", "2027-07-01", "实缴出资比例", "不作有效法源"):
+            self.assertIn(value, src)
+
+
+if __name__ == "__main__":
+    unittest.main()
