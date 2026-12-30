@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | 更新 | [legal-client-brief](skills/legal-client-brief/) | v1.1.3（源码） | 案例观察必须是独立无案例声明或逐案证据字段；空章节、无案例声明与案例/其它叙述混用不能跳过核验。保留模板注释及原有完整案例/无案例正例。源码待发布。 |
 | 2026-12-30 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.10（源码） | 补充国内商标异议跨期适用提示及官方衔接依据，在历史章节直接入口标明适用时点。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.4（源码） | Word 方案渲染在生成前检查 Markdown 表格分隔行与结构化 JSON 表格列数、单元格类型及列宽百分比，避免收费、范围或条件在错列和缺列的表格中丢失。明确留空的单元格保留，不由排版器补造。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.4（源码） | MinerU 轻量接口无法传递页范围；显式指定页码（含无效空参数）或配置非空页范围时，在配额/客户机/文件提交前停止，避免本地回退或显式轻量请求静默扩大为整份材料。正常全卷及已有 Token 页范围调度不变。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-30 | 更新 | [case-dashboard](skills/case-dashboard/) | v0.9.3（源码） | 和 case-progress 存量日历契约对齐：合法年月截止期限按原字面保留，活动期限标记日期待核、无剩余天数和正常/紧急等级，已完成/抵消不计入待核。焦点、概览、案件卡、详情及日历独立提示待核，日历不补具体日期。合法存量月不阻塞其他有效案件，非法日期仍明确报错。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.13（源码） | 从证据查到画面落点，核对连线途中误指与缺少依据时的表达。源码待发布。 |
 | 2026-12-30 | 更新 | [svg-article-illustrator](skills/svg-article-illustrator/) | v1.4.5（源码） | 可按成图核对连线、选中底色和动态过程，识别短暂误变。源码待发布。 |
-| 2026-12-29 | 更新 | [case-progress](skills/case-progress/) | v0.11.5（源码） | 新增任务的截止日参数只接收真实完整日历日期；省略保留 null。源码待发布。 |
 
 </details>
 
@@ -242,8 +242,8 @@
 <td>专业·行业追踪</td>
 <td style="word-break:break-word">面向既有客户按日、按周或按事件追踪增量，依据白名单信源起草简报、朋友圈和公众号三稿，校验窗口与案例，人工复核三稿事实、日期及 A4 PDF</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.1.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-client-brief-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.2 待发布</td>
+<td style="text-align:center">v1.1.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-client-brief-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.3 待发布</td>
 <td>不自动改名或外发；所属套件：<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a></td></tr>
 <tr>
 <td><a href="skills/legal-industry-report/"><strong>legal-industry-report</strong></a></td>

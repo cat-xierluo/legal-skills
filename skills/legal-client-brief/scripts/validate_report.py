@@ -150,9 +150,19 @@ def validate(
                 outside = sorted({item.isoformat() for item in change_dates if not start <= item <= end})
                 if outside:
                     findings.append({"id": "BRIEF-WINDOW", "message": f"重点变化出现窗口外日期: {', '.join(outside)}"})
-        case_text = _section(text, "案例观察")
-        if case_text and "本期未收录可核验案例" not in case_text:
-            blocks = re.split(r"(?m)^###\s+", case_text)[1:]
+        # 无案例与逐案核验是互斥的两种合法结构，不能用一句声明跳过整个章节。
+        case_text = re.sub(r"<!--.*?-->", "", _section(text, "案例观察"), flags=re.S).strip()
+        no_case = re.compile(r"本期未收录可核验案例[。.]?")
+        case_headings = re.findall(r"(?m)^##\s+([^\n]*案例观察[^\n]*)$", text)
+        if any("本期未收录可核验案例" in heading for heading in case_headings):
+            findings.append({"id": "BRIEF-CASE", "message": "无案例声明须放在案例观察正文中，不能嵌入标题"})
+        if no_case.fullmatch(case_text) is None:
+            if "本期未收录可核验案例" in case_text:
+                findings.append({"id": "BRIEF-CASE", "message": "无案例声明不能与其他案例观察内容并存"})
+            parts = re.split(r"(?m)^###\s+", case_text)
+            if parts[0].strip():
+                findings.append({"id": "BRIEF-CASE", "message": "首个案例标题前不能有未分条叙述"})
+            blocks = parts[1:]
             if not blocks:
                 findings.append({"id": "BRIEF-CASE", "message": "案例观察未分条，且未声明本期无可核验案例"})
             for index, block in enumerate(blocks, 1):
