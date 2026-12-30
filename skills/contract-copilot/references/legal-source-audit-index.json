@@ -27,7 +27,8 @@
     "land-exchange-acquisition-compensation-legal-sources.md": "cb66304237876f2129ef206db83698b7705bb38b123851c2b6ef21cbc663a6e8",
     "equipment-development-internal-contracting-legal-sources.md": "76341e9adbbcce08e754d411bf4bdd9036f1cf16b447825536ad10861b38029f",
     "authority-disposition-security-legal-sources.md": "61b5c635a909ddc2ecb1a23f2159cb80b15b825600ac302f2e2b96a9961e56bc",
-    "claim-period-notice-remedy-legal-sources.md": "4668462f1290b9c7f0cf38725f8e5dfb591467d3ce5cee2233143dee9fd8ecec"
+    "claim-period-notice-remedy-legal-sources.md": "4668462f1290b9c7f0cf38725f8e5dfb591467d3ce5cee2233143dee9fd8ecec",
+    "content-platform-legal-sources.md": "34e4873a794ecc71ad88341f99feb704f7f382514591bed442cb32b43decf3f4"
   },
   "bindings": [
     {
@@ -4475,6 +4476,94 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第562—567、584、591、851—858条；法释〔2023〕13号第52—54、60—66条",
       "limitations": "仅核本页正式原文所列适用条件；实际交易、到达和行权事实、合同性质、特别期限及历史适用仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/general-service.md",
+      "risk": "成果知识产权归属不明",
+      "row_sha256": "b25a11d97632fd0797c8685c0fb9ecfd46d5dc09850e96357e9b39df80538062",
+      "source_doc": "content-platform-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第10—20、26—29条",
+      "limitations": "仅核本页正式原文所列适用条件；实际服务、创作关系、权利链、平台角色、历史事实及其他法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/copyright.md",
+      "risk": "第三方素材或在先权利未披露",
+      "row_sha256": "fe8d465917168e02429819860a026689f1b3fee40f92ad5fc117a22cbb7d9f82",
+      "source_doc": "content-platform-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第16、24、38—39、42—44条；民法典第1018—1022条",
+      "limitations": "仅核本页正式原文所列适用条件；实际服务、创作关系、权利链、平台角色、历史事实及其他法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/copyright.md",
+      "risk": "作品侵权担保和历史争议责任未切分",
+      "row_sha256": "36f1e2818b769b7baf5a4d10ee20f57dc44cf8dbaadbdf2239f48f45d2c9ba6a",
+      "source_doc": "content-platform-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第52—54、56—59条",
+      "limitations": "仅核本页正式原文所列适用条件；实际服务、创作关系、权利链、平台角色、历史事实及其他法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/user-agreement.md",
+      "risk": "用户生成内容授权过度",
+      "row_sha256": "ea6db94fb3c23e1ce0fe494bc3dfb7425e529758b586be2c8fc2569e183215fb",
+      "source_doc": "content-platform-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第10、26—29条；民法典第496—498条",
+      "limitations": "仅核本页正式原文所列适用条件；实际服务、创作关系、权利链、平台角色、历史事实及其他法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/user-agreement.md",
+      "risk": "内容侵权和通知删除机制不清",
+      "row_sha256": "beab9e8a75ae250ef5da6eafdf2d095c90d5874868de7acfd78762a9b910d33c",
+      "source_doc": "content-platform-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1194—1197条；电子商务法第2、9、42—45条；法释〔2020〕9号第2—6项",
+      "limitations": "仅核本页正式原文所列适用条件；实际服务、创作关系、权利链、平台角色、历史事实及其他法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/user-agreement.md",
+      "risk": "单方变更权过宽",
+      "row_sha256": "b83794a4218d8c0623034ae22c9f4b5d691e402f176b341c346bff3f9ab9953c",
+      "source_doc": "content-platform-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "电子商务法第32—34条；网络交易平台规则监督管理办法第2—4、7—16、32条",
+      "limitations": "仅核本页正式原文所列适用条件；实际服务、创作关系、权利链、平台角色、历史事实及其他法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/user-agreement.md",
+      "risk": "封号、停用和申诉机制失衡",
+      "row_sha256": "a759e9f0b031c9e46ddf49a0a6a76ad7834196d2f9121cffb4911572b8b09161",
+      "source_doc": "content-platform-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "电子商务法第36条；网络交易平台规则监督管理办法第19—22条",
+      "limitations": "仅核本页正式原文所列适用条件；实际服务、创作关系、权利链、平台角色、历史事实及其他法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/user-agreement.md",
+      "risk": "争议解决和适用规则不清",
+      "row_sha256": "b1be9b4585b6ffed7aefacb0af17fa5618fc35998f21dd76da3442e67c56bd8f",
+      "source_doc": "content-platform-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "网络交易平台规则监督管理办法第21、30条；民法典第496—497条",
+      "limitations": "仅核本页正式原文所列适用条件；实际服务、创作关系、权利链、平台角色、历史事实及其他法律风险仍待核。",
       "historical": true,
       "partial_pending": true
     }
