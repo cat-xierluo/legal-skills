@@ -242,8 +242,8 @@
 <td>专业·行业追踪</td>
 <td style="word-break:break-word">面向既有客户按日、按周或按事件追踪增量，依据白名单信源起草简报、朋友圈和公众号三稿，校验窗口与案例，人工复核三稿事实、日期及 A4 PDF</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.1.2</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-client-brief-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.2 待发布</td>
+<td style="text-align:center">v1.1.3</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-client-brief-1.1.0.zip">已发布 v1.1.0</a><br>源码 v1.1.3 待发布</td>
 <td>不自动改名或外发；所属套件：<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a></td></tr>
 <tr>
 <td><a href="skills/legal-industry-report/"><strong>legal-industry-report</strong></a></td>

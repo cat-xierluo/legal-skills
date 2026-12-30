@@ -22,7 +22,7 @@
 
 | Skill | 在本套件中的作用 | 单独下载 |
 | :--- | :--- | :--- |
-| [legal-client-brief](../../skills/legal-client-brief/) | 面向既有客户生成每日、每周或事件触发的增量简报草稿及渠道稿；源码 v1.1.2 待发布 | [已发布 v1.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-client-brief-1.1.0.zip) |
+| [legal-client-brief](../../skills/legal-client-brief/) | 面向既有客户生成每日、每周或事件触发的增量简报草稿及渠道稿；源码 v1.1.3 待发布 | [已发布 v1.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-client-brief-1.1.0.zip) |
 | [legal-industry-report](../../skills/legal-industry-report/) | 面向月度、季度研究形成正式行业报告待复核稿；源码 v1.1.2 待发布 | [已发布 v1.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-industry-report-1.1.0.zip) |
 | [legal-research](../../skills/legal-research/) | 核验法规、政策与案例，形成可追溯研究依据；源码 v2.1.1 待发布 | [旧名历史包 v1.10.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip) |
 | [wechat-article-fetch](../../skills/wechat-article-fetch/) | 获取用户选定的公众号文章作为研究线索与材料；源码 v1.4.1 待发布 | [已发布 v1.4.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/wechat-article-fetch-1.4.0.zip) |

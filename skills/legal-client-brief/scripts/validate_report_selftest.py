@@ -108,6 +108,32 @@ def main() -> int:
             result = validate(example, "brief", whitelist, start, end)
             cases.append((f"正文示例{label} {day}", result, inside, None if inside else "BRIEF-WINDOW"))
 
+        # 仅比较结构与证据字段，不把合成案号当成真实案件。
+        no_case = "本期未收录可核验案例。"
+        good_case = """### 软件名争议：（2024）示例行再1号
+- 审理法院：虚构法院
+- 裁判日期：2026-08-27
+- 核验日期：2026-08-28
+- 核验链接：https://www.cac.gov.cn/a"""
+        incomplete = "### 软件名争议\n仅见报道，无案号与核验材料。"
+        for label, body, expected in (
+            ("独立无案例声明", no_case, True),
+            ("声明与模板注释", "<!-- 无案例时删除示例 -->\n" + no_case, True),
+            ("完整证据字段案例", good_case, True),
+            ("无案例声明后混入未核验案例", no_case + "\n" + incomplete, False),
+            ("未核验案例后混入声明", incomplete + "\n" + no_case, False),
+            ("声明与完整案例冲突", no_case + "\n" + good_case, False),
+            ("声明后附加未核验叙述", no_case + "仍称某公司被法院处罚。", False),
+            ("单独未核验案例", incomplete, False),
+            ("只留案例标题", "", False),
+            ("只留模板注释", "<!-- 待核 -->", False),
+        ):
+            example.write_text(BRIEF_OK.replace(no_case, body), encoding="utf-8")
+            result = validate(example, "brief", whitelist, "2026-08-24", "2026-08-30")
+            cases.append((label, result, expected, None if expected else "BRIEF-CASE"))
+        example.write_text(BRIEF_OK.replace(no_case + "\n", ""), encoding="utf-8")
+        cases.append(("案例节无正文直接接下一节", validate(example, "brief", whitelist, "2026-08-24", "2026-08-30"), False, "BRIEF-CASE"))
+
         failed = False
         for name, result, expected_pass, expected_id in cases:
             ids = {item["id"] for item in result.get("findings", [])}
