@@ -4,6 +4,10 @@
 
 > 写 Markdown，交付 Word。把标题、表格、图片、代码块和基础版式交给脚本处理，减少手动调格式。
 
+表格需包含相邻、同列数的表头和合法分隔行。没有合法表头和分隔行的竖线正文不视为表格；表头和分隔行均无外围竖线时，同列数续行视为表格数据；请用空行分隔之后的含竖线正文。表头或分隔行有外围竖线时，数据行须以未转义的 `|` 开头并结尾。列数不符的行保留为正文。表格单元格中的字面竖线写成 `\|`。正式文书交付前核对金额、条件等字段与源稿列位置一致。
+
+自动调用时检查退出码：0 表示命令成功，非零表示已检测到的错误或自动批量未全部完成。即使退出码为 0，仍需核对新产物和内容完整性。
+
 ## 典型场景
 
 ```text
@@ -66,6 +70,7 @@ python scripts/md2word.py input.md output.docx --preset legal
 # 使用自定义配置
 python scripts/md2word.py input.md output.docx --config my-config.yaml
 
+# 合并显式选定的多章；任何所选章缺失/不可读取即失败，不覆盖 Word
 # 合并多章；每章的本地相对图片仍按该章文件所在目录解析
 python scripts/md2word.py --book ch01.md ch02.md -o book.docx --preset book-publish
 ```
