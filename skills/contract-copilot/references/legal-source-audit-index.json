@@ -6,7 +6,8 @@
     "current-commercial-legal-sources.md": "19703419f6966ad45f120e465fdf89e1efad97d9c7e6cbc8940fff73a9551824",
     "company-capital-legal-sources.md": "0eb3cd5e158f249ae2bb3481bad894875d03d620e1cb411790f44beec2b53ae9",
     "guarantee-legal-sources.md": "7faa7004eed72861a20153c5f7206d584c14afad0769e8c3551f3b4497942c2a",
-    "general-contract-legal-sources.md": "a7d7aa0ce6c8194dc68b446424c0f434303bd6fdac11598e6f172bf7f21c2bed"
+    "general-contract-legal-sources.md": "a7d7aa0ce6c8194dc68b446424c0f434303bd6fdac11598e6f172bf7f21c2bed",
+    "construction-legal-sources.md": "12c8ef61f7666d8a6ea2fc270bc8c4773fdc88b3da4de783cf1fa8f477fb13a2"
   },
   "bindings": [
     {
@@ -532,6 +533,171 @@
       "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
       "historical": true,
       "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "招投标或合同效力基础存在瑕疵",
+      "row_sha256": "2e11568a84b89b2b645253a8808d4c0e5552fbb4d20085b5e969507f359c3dd1",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕25号第1—3条；法释〔2026〕12号第1—2、23条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "承包人资质和项目经理配置不足",
+      "row_sha256": "5d6ce9dd0d83b25821d86381be6155bd33c78eac2ab57e1600294dd1c64eaa9b",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕25号第1、4—5、7条；法释〔2026〕12号第3—4条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "结算审核流程和时限缺失",
+      "row_sha256": "4227fe1c3adf90966df2636eb4c8257e8f639121bf7169550de1cd599e9155a1",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕25号第21条；法释〔2026〕12号第13条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "工期顺延事由未覆盖典型场景",
+      "row_sha256": "964b6a80fe9ee4f93d9275ed1f15bcc826fc102b06e8d46eb690a61cf9b5c029",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕25号第8—11条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "现场签证和变更留痕不足",
+      "row_sha256": "91087c069c80fc732f94f819b25c16fa5c344394cc28afa5af186b3a18a25755",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕25号第19—20条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "计价模式和调价机制不清",
+      "row_sha256": "c78942671252cf527ff342affe19d6515b54cd76b800d0f139be5ca01685f14a",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2026〕12号第9—10条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "质量责任和缺陷修复机制不足",
+      "row_sha256": "7099eafca1666939ac76d29e543fc9a33b7adbe27257fd5dc64e793acb15c7a8",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕25号第12—18条；法释〔2026〕12号第16条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "工程价款优先受偿主体、范围和期间未核",
+      "row_sha256": "89838b36925d703b73d19946a2096a9f2d6611795e9a553547a94d368ecfad10",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第807条；法释〔2020〕25号第35、38—42条；法释〔2026〕12号第17—21、23条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/11-construction/construction.md",
+      "risk": "解除或无效未完工的质保金起算未核",
+      "row_sha256": "99de796d872bd83cc001eee40f040d902faa7edc378be87122c54b37cd9e4377",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕25号第17条；法释〔2026〕12号第14、23条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/11-construction/subcontracting.md",
+      "risk": "分包合法性不足",
+      "row_sha256": "f495b3dc2788d2870c4f2148556d93c72ade09a72c428281b67400075282f72c",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第791、793、806条；法释〔2020〕25号第1、5条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/11-construction/subcontracting.md",
+      "risk": "分包人资质与工程类型不匹配",
+      "row_sha256": "a203b7e2e52bb90d4cad59ba2f55643dfea95385db09b12689a6257f1713cbaf",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2020〕25号第1、4—5条；法释〔2026〕12号第3条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/subcontracting.md",
+      "risk": "总包责任链被错误切断",
+      "row_sha256": "7fe398adf83bd5212928dec85ac7e00af94f282e18a6b36399aa52bf8e424af2",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第791条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/11-construction/subcontracting.md",
+      "risk": "农民工工资和实名制管理不到位",
+      "row_sha256": "0172b0a0aa6c30a39a5afb8ab936689839b50c21dc5670f925d79de1260488ae",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令724号第24、26、28—31、35—37条；法释〔2026〕12号第8条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/11-construction/subcontracting.md",
+      "risk": "分包解除和清退机制缺失",
+      "row_sha256": "5f5c0e67de1eb9b9d7f4f0623671540480c727afcc9de0f25d22b5460958e8e6",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第793、806条；法释〔2026〕12号第10—12、14—15条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/subcontracting.md",
+      "risk": "违法转包分包折价补偿请求对象未核",
+      "row_sha256": "1994a03e427e89f149d412608f38790c19a62f75f7b7bd2e47f104041d492f13",
+      "source_doc": "construction-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第793条；法释〔2020〕25号第43—44条；法释〔2026〕12号第3—4、6—8、23条",
+      "limitations": "仅核指定条号及法定条件；具体资质/项目、证据、行业地方规则与时间适用仍需复核。",
+      "historical": true,
+      "partial_pending": false
     }
   ]
 }
