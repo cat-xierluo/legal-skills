@@ -124,12 +124,12 @@
     }
     .deadline-item:hover { background: var(--bg-card-hover); transform: translateY(-2px); }
     .deadline-item.red { border-left-color: var(--warn-red); }
-    .deadline-item.yellow { border-left-color: var(--warn-yellow); }
+    .deadline-item.yellow, .deadline-item.pending { border-left-color: var(--warn-yellow); }
     .deadline-item .dl-name { font-size: 0.85rem; font-weight: 500; margin-bottom: 4px; }
     .deadline-item .dl-meta { font-size: 0.72rem; color: var(--text-muted); display: flex; justify-content: space-between; }
     .deadline-item .dl-days { font-weight: 700; }
     .deadline-item.red .dl-days { color: var(--warn-red); }
-    .deadline-item.yellow .dl-days { color: var(--warn-yellow); }
+    .deadline-item.yellow .dl-days, .deadline-item.pending .dl-days { color: var(--warn-yellow); }
 
     /* ---- 组件设计系统（M6-3）：分段页签 / 按钮 / 焦点 / 空态 ---- */
     button:focus-visible, input:focus-visible, .case-card:focus-visible {
@@ -207,7 +207,7 @@
     .cbadge { font-size: 0.7rem; border-radius: 6px; padding: 2px 8px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-secondary); }
     .cbadge.hearing { border-color: rgba(74,124,159,.45); color: #4a7c9f; }
     .cbadge.red { border-color: rgba(239,68,68,.5); color: var(--warn-red); font-weight: 600; }
-    .cbadge.stale { border-color: rgba(234,179,8,.5); color: var(--warn-yellow); }
+    .cbadge.stale, .cbadge.pending { border-color: rgba(234,179,8,.5); color: var(--warn-yellow); }
     .closed-group { margin-top: 26px; }
     .closed-head {
       display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--text-muted);
@@ -257,7 +257,7 @@
     .d-dlwrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
     .d-dlcard { display: flex; gap: 13px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-left-width: 4px; border-radius: 10px; padding: 12px 14px; }
     .d-dlcard.red { border-left-color: var(--warn-red); }
-    .d-dlcard.yellow { border-left-color: var(--warn-yellow); }
+    .d-dlcard.yellow, .d-dlcard.pending { border-left-color: var(--warn-yellow); }
     .d-dlcard.green { border-left-color: var(--ok-green); }
     .d-dlcard.none { opacity: 0.65; }
     .d-dlnum { min-width: 60px; text-align: center; align-self: center; }
@@ -808,6 +808,7 @@
     <div class="top-bar">
       <h1>案件管理</h1>
       <div class="meta">
+        <span id="stat-pending-deadlines" style="color:var(--warn-yellow)"></span>
         <span id="updated-time"></span>
         <button class="refresh-btn" id="refresh-btn" onclick="refreshAll()">↻ 刷新</button>
       </div>
@@ -819,6 +820,10 @@
     <div class="view-panel on" id="panel-focus">      <div class="focus-sec">
         <div class="focus-title">🔴 紧急期限 <span class="cnt" id="focus-red-cnt">0</span></div>
         <div class="deadline-bar" id="deadline-bar" style="margin-bottom:0"></div>
+      </div>
+      <div class="focus-sec">
+        <div class="focus-title">⚠ 法定期限日期待核 <span class="cnt" id="focus-pending-cnt">0</span></div>
+        <div class="deadline-bar" id="focus-pending-deadlines" style="margin-bottom:0"></div>
       </div>
       <div class="focus-sec">
         <div class="focus-title">⚖ 近期开庭（60 天内） <span class="cnt" id="focus-hearing-cnt">0</span></div>
@@ -856,6 +861,7 @@
     <!-- 日历（月视图 + 当月清单） -->
     <div class="view-panel" id="panel-cal">
       <div class="cal-status" id="cal-status" style="display:none"></div>
+      <div id="cal-pending-deadlines" style="color:var(--warn-yellow);margin-bottom:8px"></div>
       <div class="cal-wrap">
         <div class="cal-head">
           <h3 id="cal-title">—</h3>
@@ -932,6 +938,8 @@
         document.getElementById('stat-todo').textContent = d.totals.todo;
         document.getElementById('stat-progress').textContent = d.totals.in_progress;
         document.getElementById('stat-done').textContent = d.totals.done;
+        const pendingCount = d.totals.pending_deadlines || 0;
+        document.getElementById('stat-pending-deadlines').textContent = pendingCount ? `期限日期待核 ${pendingCount} 项` : '';
         renderTodoBoard([...d.kanban.in_progress, ...d.kanban.todo, ...d.kanban.done]);
         document.getElementById('updated-time').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN');
       } catch (e) {
@@ -994,20 +1002,23 @@
       navN.classList.toggle('show', over.length + week.length > 0);
     }
 
-    function renderDeadlines(deadlines) {
-      const bar = document.getElementById('deadline-bar');
+    function renderDeadlines(deadlines, targetId = 'deadline-bar', emptyText = '无近期期限预警') {
+      const bar = document.getElementById(targetId);
       if (!deadlines || deadlines.length === 0) {
-        bar.innerHTML = '<div class="empty-hint" style="padding:8px 0">无近期期限预警</div>';
+        bar.innerHTML = `<div class="empty-hint" style="padding:8px 0">${escapeHtml(emptyText)}</div>`;
         return;
       }
       bar.innerHTML = deadlines.map(d => {
         const dl = d.days_left;
         let txt;
-        if (dl < 0) txt = `逾期 ${-dl} 天`;
+        if (d.date_pending) txt = '日期待核';
+        else if (dl == null) txt = '日期未知';
+        else if (dl < 0) txt = `逾期 ${-dl} 天`;
         else if (dl === 0) txt = '今天到期';
         else if (dl === 1) txt = '明天到期';
         else txt = `剩 ${dl} 天`;
-        return `<div class="deadline-item ${d.level}" onclick="openCase('${d.case_id}')" title="${escapeHtml(d.case_short)}">
+        const action = d.date_pending ? 'showCase' : 'openCase';
+        return `<div class="deadline-item ${d.level}" onclick="${action}('${d.case_id}')" title="${escapeHtml(d.case_short)}">
           <div class="dl-name">${escapeHtml(d.name)} · ${escapeHtml(d.case_short)}</div>
           <div class="dl-meta"><span>${escapeHtml(d.end_date)}</span><span class="dl-days">${txt}</span></div>
         </div>`;
@@ -1059,6 +1070,9 @@
     function renderCal() {
       if (!CAL || !CAL.days) return;
       document.getElementById('cal-title').textContent = `${calY} 年 ${calM} 月`;
+      const pendingCount = CAL.pending_deadline_count || 0;
+      document.getElementById('cal-pending-deadlines').textContent = pendingCount
+        ? `${pendingCount} 项期限日期待核，未放入具体日期格，请在今日焦点或案件详情核对。` : '';
       const first = new Date(calY, calM - 1, 1);
       const startDow = (first.getDay() + 6) % 7;               /* 周一开头 */
       const dim = new Date(calY, calM, 0).getDate();
@@ -1234,6 +1248,9 @@
       document.getElementById('focus-red-cnt').textContent = red.length + ' 项';
       renderDeadlines(red.length ? red : (FOCUS.all || []));
       if (!red.length) document.getElementById('deadline-bar').innerHTML = '<div class="empty-hint" style="padding:8px 0">✅ 无紧急期限</div>';
+      const pending = FOCUS.pending_deadlines || [];
+      document.getElementById('focus-pending-cnt').textContent = (FOCUS.pending_deadline_count ?? pending.length) + ' 项';
+      renderDeadlines(pending, 'focus-pending-deadlines', '无法定期限日期待核');
       const hs = FOCUS.hearings_upcoming || [];
       document.getElementById('focus-hearing-cnt').textContent = hs.length + ' 场';
       document.getElementById('focus-hearings').innerHTML = hs.length ? hs.map((h, i) => `
@@ -1284,6 +1301,7 @@
       const nd = c.nearest_deadline;
       const nh = c.next_hearing;
       const badges = [];
+      if (c.pending_deadline_count > 0) badges.push(`<span class="cbadge pending">⚠ ${c.pending_deadline_count} 项期限日期待核</span>`);
       if (nh) badges.push(`<span class="cbadge hearing">⚖ 开庭 ${escapeHtml(nh.date)}（${nh.days_left}天后）</span>`);
       if (nd && nd.level === 'red') badges.push(`<span class="cbadge red">⏰ ${escapeHtml(nd.name)} ${nd.days_left < 0 ? '逾期' + (-nd.days_left) + '天' : nd.days_left + '天内'}</span>`);
       else if (nd) badges.push(`<span class="cbadge">⏰ ${escapeHtml(nd.name)} ${nd.days_left < 0 ? '逾期' + (-nd.days_left) + '天' : '剩' + nd.days_left + '天'}</span>`);
@@ -1398,11 +1416,12 @@
       const dlHtml = dls.length ? `<div class="d-dlwrap">${dls.map(d => {
         const lv = d.level || 'none';
         const dl2 = d.days_left;
-        const num = d.status === 'done' ? '✓' : dl2 == null ? '—' : dl2;
-        const unit = d.status === 'done' ? '已完成' : dl2 == null ? '' : '天' + (dl2 < 0 ? '（逾期）' : '');
+        const num = d.offset ? '—' : d.status === 'done' ? '✓' : d.date_pending ? '待核' : dl2 == null ? '—' : dl2;
+        const unit = d.offset ? '已抵消' : d.status === 'done' ? '已完成' : d.date_pending ? '日期待核' : dl2 == null ? '' : '天' + (dl2 < 0 ? '（逾期）' : '');
+        const note = d.offset ? ' · 已抵消' : d.status === 'done' ? ' · 已完成' : d.date_pending ? ' · 台账仅有月份' : '';
         return `<div class="d-dlcard ${lv}"><div class="d-dlnum"><b>${escapeHtml(String(num))}</b><span>${unit}</span></div>
           <div><div style="font-weight:600">${escapeHtml(d.name)}</div>
-          <div style="font-size:.75rem;color:var(--text-muted);margin-top:3px">截止 ${escapeHtml(d.end_date)}${d.status === 'done' ? ' · 已完成' : ''}</div></div></div>`;
+          <div style="font-size:.75rem;color:var(--text-muted);margin-top:3px">截止 ${escapeHtml(d.end_date)}${note}</div></div></div>`;
       }).join('')}</div>` : '<div class="empty-hint">无期限记录</div>';
       const hearingTable = hs.length ? `<div class="d-card" style="margin-top:12px"><h4>开庭与听证</h4><table class="d-table">
         <tr><th>日期</th><th>类型</th><th>事项</th><th>地点</th><th>状态</th><th>文书</th></tr>
