@@ -32,7 +32,8 @@
     "probation-capital-title-legal-sources.md": "66c99c7d7849d4f4b1fa467436a4b23ea55c12e1d0d6ab02b96d84eaf9ba03b2",
     "housing-price-planning-legal-sources.md": "9b83e68fe88806f18bff5c7233b43baf9ef316e2b79fb322d1cf85624f87c42b",
     "trademark-authority-special-equipment-legal-sources.md": "62ea1bd7ef4a515237ec8861de29c3f3681780a5339679e1ec3645f693a56faa",
-    "housing-nature-lease-gift-title-legal-sources.md": "8b2a124fcf97c1d1df5f19abd8cb128404f87b923a60c210051f5e86278638ce"
+    "housing-nature-lease-gift-title-legal-sources.md": "8b2a124fcf97c1d1df5f19abd8cb128404f87b923a60c210051f5e86278638ce",
+    "brokerage-commission-epc-legal-sources.md": "1fd44616a3f7ad3b5fbef8af98b87b48a397473c994f722d68207069d3ec3966"
   },
   "bindings": [
     {
@@ -4691,6 +4692,39 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第153、157、301、305—306、311、538—542、657—658、1060、1062—1065条；城市房地产管理法第37—38条；合同编通则解释第18—19、69条；婚姻家庭编解释（二）第7、23条",
       "limitations": "仅核列明权源、主体及法律效果条件；实际房屋、地方政策、共有及赠与事实、债权、历史时点和其他事项仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/brokerage.md",
+      "risk": "中介业务资质或合规边界不清",
+      "row_sha256": "62a60ee74c1c36ef5a2295b12bcbc89059910b0e20fa541d2dcf72cc5c2d7e12",
+      "source_doc": "brokerage-commission-epc-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第153、961、966条；人力资源市场暂行条例第14、18—22、26—27条；人力资源服务机构管理规定第5、9—12、16、21、27—28条；房地产经纪管理办法第7—14、16、20条；金融产品网络营销管理办法第2—8、20—25、32—39条",
+      "limitations": "仅核列明正式规则和角色、许可及资料义务；实际行业、资金权属及交易、审批、履约归责和历史地方规则仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/commission-agency.md",
+      "risk": "行纪人履约能力和资金隔离不足",
+      "row_sha256": "1fc70f872b7cfc3bf52486cce01ae622f1285b13c9740b601d87f327cf4b69f0",
+      "source_doc": "brokerage-commission-epc-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第924、927、951、953、958—960条；非银行支付机构监督管理条例第2、6、10、21、27—30条；金融产品网络营销管理办法第20条；房地产经纪管理办法第24—25条；住房租赁条例第2、25、36、49条",
+      "limitations": "仅核列明正式规则和角色、许可及资料义务；实际行业、资金权属及交易、审批、履约归责和历史地方规则仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/epc-contract.md",
+      "risk": "发包人要求书不完整",
+      "row_sha256": "2a9894bac320b520d30957febf7a755ec56df074a2952452ea6e0926f1075909",
+      "source_doc": "brokerage-commission-epc-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "建市规〔2019〕12号第2—3、6—9、13、15条；建设工程质量管理条例第9、10、14、16条；民法典第795、803—805条",
+      "limitations": "仅核列明正式规则和角色、许可及资料义务；实际行业、资金权属及交易、审批、履约归责和历史地方规则仍待核。",
       "historical": true,
       "partial_pending": true
     }
