@@ -36,7 +36,8 @@
     "brokerage-commission-epc-legal-sources.md": "1fd44616a3f7ad3b5fbef8af98b87b48a397473c994f722d68207069d3ec3966",
     "food-storage-hourly-wage-legal-sources.md": "ccc19db43657893b15660c66c489e23d21db49a8bffdcf3d10c8d96dbd3cfe95",
     "ip-enforcement-standing-legal-sources.md": "3347d6b9f89179c898ec97165829035acec00f3871681a7ab0d3df1559c51479",
-    "housing-delivery-property-handover-legal-sources.md": "34247fb9b1288c1289baac506306dff72e2b3de3a1f795db8881f853538e78b2"
+    "housing-delivery-property-handover-legal-sources.md": "34247fb9b1288c1289baac506306dff72e2b3de3a1f795db8881f853538e78b2",
+    "electronic-order-price-performance-legal-sources.md": "b217e7d0f41863d46ae05a1001ea3b7309ae83fe732f7945a15345c373ea1564"
   },
   "bindings": [
     {
@@ -4794,6 +4795,39 @@
       "checked_on": "2026-12-30",
       "verified_scope": "物业管理条例第28—31、36、38条；物业承接查验办法第2、6、8—11、14、17、19—30、32—36、38—40、45条",
       "limitations": "仅核明确正式法源、角色及资料义务；实际物业、地方规则、当前工程许可标准、历史事实、验收和民事救济仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/order-agreement.md",
+      "risk": "商家拒单或取消权过宽",
+      "row_sha256": "6f7edf4368a4d1166930ed1046e8eab6ac9b50335086cd38086ede4075835b0e",
+      "source_doc": "electronic-order-price-performance-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第491、496—498、509、562—566、577—580条；电子商务法第2、9、20、37—38、48—50条；法释〔2022〕8号第1、4条",
+      "limitations": "仅核列明正式法源和程序、适用角色及真实价格证据；实际成立、授权、消费者身份、交易习惯、异常事实、历史适用及救济仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/order-agreement.md",
+      "risk": "订单协议与商品页、促销规则脱节",
+      "row_sha256": "d0c28d3731282a993a499d1e39dd6ed6d22caa5855d8c271bd2f0f72668986e1",
+      "source_doc": "electronic-order-price-performance-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "消保法实施条例第9、10、12、17条；互联网平台价格行为规则第2、4、7、10—12、18—19、27、29条",
+      "limitations": "仅核列明正式法源和程序、适用角色及真实价格证据；实际成立、授权、消费者身份、交易习惯、异常事实、历史适用及救济仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/order-agreement.md",
+      "risk": "价格错误和促销口径处理缺失",
+      "row_sha256": "3581f3cdae1db54e501da7c5fdccb3dd4a9d042df8f2f64e106864c27105071e",
+      "source_doc": "electronic-order-price-performance-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第147、152、157条；法释〔2022〕6号第19条；明码标价和禁止价格欺诈规定第13、16—21条",
+      "limitations": "仅核列明正式法源和程序、适用角色及真实价格证据；实际成立、授权、消费者身份、交易习惯、异常事实、历史适用及救济仍待核。",
       "historical": true,
       "partial_pending": true
     }
