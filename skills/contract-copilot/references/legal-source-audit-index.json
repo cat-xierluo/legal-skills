@@ -10,7 +10,8 @@
     "construction-legal-sources.md": "12c8ef61f7666d8a6ea2fc270bc8c4773fdc88b3da4de783cf1fa8f477fb13a2",
     "sale-consumer-legal-sources.md": "da70145ea97313cc0a3f73325d9b819705b652f215b9cba090366c6175dc2e9b",
     "housing-property-legal-sources.md": "9f2c835358f1ba746ce818b6b28ee153ea54a9115d8e84054309093d44bfc193",
-    "labor-employment-legal-sources.md": "d18163efdda1989433b42a0d84e3f9d1f9437c2d87e682e5085bc7f0bec8b8d7"
+    "labor-employment-legal-sources.md": "d18163efdda1989433b42a0d84e3f9d1f9437c2d87e682e5085bc7f0bec8b8d7",
+    "data-personal-information-legal-sources.md": "37e26d6e6a7e73d4ebda774326811564d554dc60b7e69b3a8451eee2111c092d"
   },
   "bindings": [
     {
@@ -1339,6 +1340,226 @@
       "limitations": "仅核明确条号及主体条件；其他实际关系、事实、历史时间及经办另核。",
       "historical": true,
       "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "收集范围与处理目的过于概括",
+      "row_sha256": "a72d06d41408a90478239661cd3dd7b2db7a0acb0f0bb0352655e0a3b989a445",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第5—6、13—18条；网络数据安全管理条例第21—22条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "敏感个人信息未单独突出",
+      "row_sha256": "7b42868421775774ff4a89bc93c1fe139f066124effa2ab20ee718a2452ddecf",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第13—14、28—32、55—56条；网络数据安全管理条例第22条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "共享、委托处理和跨境传输混写",
+      "row_sha256": "61e2cbfa0fbbadc63894d3f0e68a44a76b930a4591423a92e56cbbbcca7271c3",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第13、20—23、38—39、55、59、73条；网络数据安全管理条例第12条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "数据出境法定条件与豁免未核",
+      "row_sha256": "fbdf111c50c8fef2139c52095e3be789c37205f38ff5e7b7f726c0201d84e760",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第13、38—41、55条；网络数据安全管理条例第35—38条；网信办令16号第2—13条；两部门令20号第5—8条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "隐私政策与产品实际权限申请不一致",
+      "row_sha256": "3c6142d1812330c801ff52f0c9d983724dcb38910e05be3cc6a116cb54db1746",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第5—6、13—18条；网络数据安全管理条例第21—22条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "更新和通知机制不明确",
+      "row_sha256": "be0d9291ab7a7d7099eb3032d2a6c3a2f215134167346dec1db3a8ac7a36f9c2",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第14、17—18条；网络数据安全管理条例第22条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "用户权利描述停留在原则层面",
+      "row_sha256": "28bc63ee024691a6840a285336ba63309a895c0944eab70c2897237b8b228972",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第15、44—50条；网络数据安全管理条例第23—25条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "响应时限和拒绝条件不清",
+      "row_sha256": "d007dd9698baec04772741f8565e0eed597f8ded8c725511f29b2ce8595357ff",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第45—50条；网络数据安全管理条例第23—25条；未成年人网络保护条例第34条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "保存期限和删除规则缺失",
+      "row_sha256": "79b948e312eebd1b53544ba251c2ac2791b3c20bd1c79672ff6ec75a3d85f551",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第19、47条；网络数据安全管理条例第24条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "安全措施表述过虚",
+      "row_sha256": "31290908769b090a485b115364b203e93c918e0304c510ed78d69cb692983d39",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第51、57条；数据安全法第27、29条；网络数据安全管理条例第9—11条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "第三方 SDK、插件和合作方披露不足",
+      "row_sha256": "a293decf78e5a7749c1e2335966448031386cd937b8e3ce27794ca07c7700172",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第17、20—23、55、59条；网络数据安全管理条例第12、21条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "未成年人信息处理规则缺失",
+      "row_sha256": "f9a9db9aa022e499495f7f9df897db718fd6bc06ff733336365b15e0451dd913",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第28—32条；网络数据安全管理条例第21—22条；未成年人网络保护条例第31—38条；网信办2025-12-29报送公告",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "自动化决策及定向推送权利缺失",
+      "row_sha256": "c44fdf84b0334c465bcbe540c6668c748b4539ba8325d3d392244a5b95d574bd",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第24、55条；网络数据安全管理条例第42条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/privacy-policy.md",
+      "risk": "个人信息影响评估与审计记录缺失",
+      "row_sha256": "b5d25ddee45683f240c107590288bb1fc2886d0d4e6f900bf5fb5efd9c72727d",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第54—56条；网络数据安全管理条例第27条；网信办令18号第3—5、12、19条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/07-internet/user-agreement.md",
+      "risk": "协议与隐私政策、社区规则脱节",
+      "row_sha256": "632e64a93b296a5eb2bfea3f2fa50ca97bc7a0da2f7c5b7a5bbe7ea1a1f09d30",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第13—18条；网络数据安全管理条例第21—23条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/software-license.md",
+      "risk": "数据处理和安全责任切分不足",
+      "row_sha256": "33a522e6da28135e0a17a0ce28e24bbfbd632070bb913ef90e9d794f45c962eb",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第13、20—23、55、59、73条；数据安全法第27、30、32条；网络数据安全管理条例第12、29—33条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/software-license.md",
+      "risk": "终止后的停服、迁移和残存使用规则缺失",
+      "row_sha256": "ae0d39efb9828e8d0f19d16f88faf8135c8b246d7699a65a4fcefa0f41fcda2a",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第19、21、45、47条；网络数据安全管理条例第24—25条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/software-license.md",
+      "risk": "网络安全运维事件报告与协助缺失",
+      "row_sha256": "62481fb4acce4a2d95055f841c34851144b4685956e2dde41ce2a9155961b66c",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "修正网络安全法第24、27条；国家网络安全事件报告管理办法第4—5条；数据安全法第29条；网络数据安全管理条例第10—11条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/general-service.md",
+      "risk": "数据使用边界不清",
+      "row_sha256": "4fe125c963271ec3df023df472d3f69e10820aa1d3cd5cea1e3fec47ed4d966e",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第13、20—23、55、59条；数据安全法第27、32条；网络数据安全管理条例第12、31条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/business-outsourcing.md",
+      "risk": "外包人员侵权和保密责任传导不足",
+      "row_sha256": "0aa88f42a6d5c18836a61cc39bc146c095e47cf03c9ad6ca2e75c3bc95584350",
+      "source_doc": "data-personal-information-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "个人信息保护法第20—23、51、55、59条；网络数据安全管理条例第12条；数据安全法第27条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；行业特别规则、历史、实际产品和数据流待核。",
+      "historical": true,
+      "partial_pending": true
     }
   ]
 }
