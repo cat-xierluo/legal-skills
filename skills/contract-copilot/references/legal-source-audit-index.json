@@ -48,7 +48,8 @@
     "investment-access-security-review-legal-sources.md": "5da6543143d5cfe4ead63d6030d1e43d07d62c788235b355e0bbe4466f42b72e",
     "ecological-land-soil-liability-legal-sources.md": "a80e39e952359bba10bd01f429d11a043161a707fca98883b1bb3c63a9cb9e3e",
     "epc-environmental-approval-acceptance-legal-sources.md": "4f8c239526f235dfd58fd7e04dc1b03858cc3667800c104ba650c8ef6e58aef2",
-    "corporate-reorganization-tax-legal-sources.md": "1e6708cf4606ccd21f9d256260f6e166a25cba163a5f7bea84b72a972f95e460"
+    "corporate-reorganization-tax-legal-sources.md": "1e6708cf4606ccd21f9d256260f6e166a25cba163a5f7bea84b72a972f95e460",
+    "dispatch-outsourcing-liability-legal-sources.md": "7b9261d1c29db2f57392b62eb11619c34f1f9b91221c1d63c74026c73c69e7b1"
   },
   "bindings": [
     {
@@ -5137,6 +5138,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "财政部 税务总局公告2026年第13号第二条、施行条款；国家税务总局公告2026年第13号第一至四条；财税〔2009〕59号及〔2014〕109号衔接范围；国家税务总局公告2011年第13号废止状态",
       "limitations": "仅核所列税务规范性文件、适用税种、主体、重组日期及法定义务区别；事实、历史时点、各税种实体条件、申报及具体税务处理须人工核验。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/labor-dispatch.md",
+      "risk": "对外连带责任与内部追偿机制缺失",
+      "row_sha256": "aad6b74b8374d9774f9e106b8946a970f2f0434a406bc8693b1f99e53b2a3417",
+      "source_doc": "dispatch-outsourcing-liability-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第92条；民法典第178、465、1191条；法释〔2024〕12号第16、26条",
+      "limitations": "仅核列明法源、实际关系和受损主体、过错范围及对外/内部责任的区别；具体劳动权益、损害事实、因果关系、历史适用、合同约定效力和责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/business-outsourcing.md",
+      "risk": "风险隔离和追偿机制不足",
+      "row_sha256": "e3148658171c6bf4900c1dee67ecf0ca66daeb466f798715a873feda8772ce43",
+      "source_doc": "dispatch-outsourcing-liability-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第465、506、1165、1191、1193条；劳动合同法第94条；法释〔2024〕12号第15、16、18、26条；法释〔2025〕12号第1—3条",
+      "limitations": "仅核列明法源、实际关系和受损主体、过错范围及对外/内部责任的区别；具体劳动权益、损害事实、因果关系、历史适用、合同约定效力和责任仍待核。",
       "historical": true,
       "partial_pending": true
     }
