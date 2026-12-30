@@ -15,6 +15,8 @@ python scripts/fill_template.py \
 python scripts/fill_template.py --batch 目录/ --output 目录/
 ```
 
+如云端 LibreOffice 预览确认窄是/否选项框发生彩色符号回退或标签与方框拆行，可明确选择 `--checkbox-symbol-compatibility`。仅更换已选狭窄表格单元格（含合并格）中两个框的本机验证符号字体，默认不启用；无可验证字体会拒绝生成，真实 Word/WPS 仍须复验。
+
 ## 覆盖范围
 
 | 层级 | 案由数 | 说明 |

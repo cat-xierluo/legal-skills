@@ -3334,6 +3334,128 @@ def apply_font_compatibility(tree_dir: Path, policy: dict) -> dict:
     return stats
 
 
+def _find_checkbox_symbol_font(candidates: list[str]) -> str | None:
+    """只接受本机精确匹配、非彩色且同时覆盖空/勾选框的符号字体。"""
+    import subprocess
+    fc_match = shutil.which("fc-match")
+    if not fc_match:
+        return None
+    for name in candidates:
+        try:
+            proc = subprocess.run(
+                [fc_match, "-f", "%{family}|%{color}|%{charset}", "--", name],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if proc.returncode != 0:
+                continue
+            family, color, charset = proc.stdout.strip().split("|", 2)
+            if name.casefold() not in {f.strip().casefold() for f in family.split(",")} or color.casefold() != "false":
+                continue
+            coverage = []
+            for token in charset.split():
+                start, _, end = token.partition("-")
+                coverage.append((int(start, 16), int(end or start, 16)))
+            if all(any(lo <= point <= hi for lo, hi in coverage) for point in (0x25A1, 0x2611)):
+                return name
+        except (OSError, subprocess.SubprocessError, ValueError):
+            continue
+    return None
+
+
+def apply_checkbox_symbol_compatibility(tree_dir: Path, policy: dict) -> dict:
+    """可选：只处理已选中且狭窄的纯“是/否”表格段，不改原缩进及表格网格。
+
+    原模板部分合并格用直接右缩进将可用宽度压至 422/423 twips；
+    彩色 fallback 的勾选符号会把“是”或“否”拆成独立行。仅分离框字符的 run，
+    克隆原字体/字号/间距属性并指定已机检的非彩色符号字体，不动任何其他字符。
+    """
+    W = "{%s}" % W_NS
+    stats = {"targets": 0, "symbols": 0, "font": None, "ok": True, "reason": ""}
+    path = tree_dir / "word" / "document.xml"
+    tree = etree.parse(str(path))
+    section = policy.get("checkbox_symbol_compatibility") or {}
+    threshold = int(section.get("max_remaining_twips", 600))
+    targets = []
+    for p in tree.iter(f"{W}p"):
+        value = "".join(t.text or "" for t in p.iter(f"{W}t"))
+        if value.count("☑") != 1 or not re.fullmatch(r"是[□☑]\s+否[□☑]", value):
+            continue
+        parent = p.getparent()
+        if parent is None or parent.tag != f"{W}tc":
+            continue
+        ind = p.find(f"./{W}pPr/{W}ind")
+        width = parent.find(f"./{W}tcPr/{W}tcW")
+        if ind is None or width is None or width.get(f"{W}type") != "dxa":
+            continue
+        if any(ind.get(f"{W}{name}") is not None for name in ("leftChars", "rightChars", "start", "end", "startChars", "endChars")):
+            continue
+        try:
+            left = int(ind.get(f"{W}left", "0"))
+            right = int(ind.get(f"{W}right", "0"))
+            remaining = int(width.get(f"{W}w", "0")) - left - right
+        except ValueError:
+            continue
+        if left < 0 or right <= 0 or not 0 < remaining <= threshold:
+            continue
+        targets.append(p)
+    stats["targets"] = len(targets)
+    if not targets:
+        return stats
+    font = _find_checkbox_symbol_font(section.get("candidates") or [])
+    if not font:
+        stats.update(ok=False, reason="未找到经验证的非彩色符号字体（需同时覆盖 □/☑）；未启用不确定字体回退")
+        return stats
+    stats["font"] = font
+    for p in targets:
+        original = "".join(t.text or "" for t in p.iter(f"{W}t"))
+        symbol_runs = []
+        for run in p.findall(f"{W}r"):
+            if not any(ch in "".join(t.text or "" for t in run.iter(f"{W}t")) for ch in "□☑"):
+                continue
+            nodes = run.findall(f"{W}t")
+            if len(nodes) != 1 or any(child.tag not in (f"{W}rPr", f"{W}t") for child in run):
+                stats.update(ok=False, reason="临时符号字体策略遇到非简单选项 run；拒绝不完整重写")
+                return stats
+            symbol_runs.append(run)
+        if sum(("".join(t.text or "" for t in r.iter(f"{W}t"))).count(ch) for r in symbol_runs for ch in "□☑") != 2:
+            stats.update(ok=False, reason="选项的两个方框不在可保真的直接 run 内")
+            return stats
+        for run in symbol_runs:
+            content = run.find(f"{W}t").text or ""
+            pos = p.index(run)
+            for chunk in re.split(r"([□☑])", content):
+                if not chunk:
+                    continue
+                new_run = copy.deepcopy(run)
+                node = new_run.find(f"{W}t")
+                node.text = chunk
+                if chunk != chunk.strip():
+                    node.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+                if chunk in ("□", "☑"):
+                    rpr = new_run.find(f"{W}rPr")
+                    if rpr is None:
+                        rpr = etree.Element(f"{W}rPr")
+                        new_run.insert(0, rpr)
+                    rf = rpr.find(f"{W}rFonts")
+                    if rf is None:
+                        rf = etree.Element(f"{W}rFonts")
+                        style = rpr.find(f"{W}rStyle")
+                        rpr.insert(rpr.index(style) + 1 if style is not None else 0, rf)
+                    for attribute in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme", "csTheme"):
+                        rf.attrib.pop(f"{W}{attribute}", None)
+                    for slot in FONT_SLOTS:
+                        rf.set(f"{W}{slot}", font)
+                    stats["symbols"] += 1
+                p.insert(pos, new_run)
+                pos += 1
+            p.remove(run)
+        if "".join(t.text or "" for t in p.iter(f"{W}t")) != original:
+            stats.update(ok=False, reason="符号字体策略改变了模板文字，拒绝输出")
+            return stats
+    path.write_bytes(etree.tostring(tree, xml_declaration=True, encoding="UTF-8", standalone=True))
+    return stats
+
+
 def apply_publication_mark_cleanup(tree_dir: Path, policy: dict) -> dict:
     """按 config 策略清理模板残留的出版物页码（25-专利：430 图片 / 431 文本框）。
 
@@ -3776,6 +3898,8 @@ def run_batch(args) -> int:
                 cmd += ["--verify-residual", args.verify_residual]
             if args.allow_unknown_fields:
                 cmd += ["--allow-unknown-fields"]
+            if args.checkbox_symbol_compatibility:
+                cmd += ["--checkbox-symbol-compatibility"]
             import subprocess
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
             if r.returncode == 0:
@@ -3811,6 +3935,11 @@ def main() -> int:
         "--allow-unknown-fields", action="store_true",
         help="放行未知/错位的业务字段路径（默认 fail-closed，仅限排查时使用，"
              "产物不得标记为可交付；不绕过09已知字段、主体形状与模板完整性检查）",
+    )
+    parser.add_argument(
+        "--checkbox-symbol-compatibility", action="store_true",
+        help="可选兼容策略：仅对狭窄纯是/否已选项的两个方框指定本机验证的非彩色符号字体；"
+             "不改缩进/网格，无可验证字体时拒绝出件。Word/WPS 原生需复验。",
     )
     parser.add_argument(
         "--batch", type=Path, default=None,
@@ -3921,6 +4050,15 @@ def main() -> int:
                 f"[fill_template] 字体兼容：CJK 引用替代 {font_stats['attribute_count']} 处，"
                 f"fontTable altName {font_stats['altname_count']} 项（{replaced}）"
             )
+        if args.checkbox_symbol_compatibility:
+            checkbox_stats = apply_checkbox_symbol_compatibility(tree_work, layout_policy)
+            if not checkbox_stats["ok"]:
+                print(f"[fill_template] 阻断：{checkbox_stats['reason']}，未发布输出", file=sys.stderr)
+                return 6
+            if checkbox_stats["targets"]:
+                print(f"[fill_template] 可选窄选项符号兼容：{checkbox_stats['targets']} 段、"
+                      f"{checkbox_stats['symbols']} 个方框，字体 {checkbox_stats['font']}；"
+                      "原缩进与表格不变，Word/WPS 原生待验")
         cleanup_stats = apply_publication_mark_cleanup(tree_work, layout_policy)
         if any(cleanup_stats[key] for key in (
             "textboxes_removed", "images_removed",
