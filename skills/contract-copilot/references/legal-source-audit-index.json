@@ -34,7 +34,8 @@
     "trademark-authority-special-equipment-legal-sources.md": "62ea1bd7ef4a515237ec8861de29c3f3681780a5339679e1ec3645f693a56faa",
     "housing-nature-lease-gift-title-legal-sources.md": "8b2a124fcf97c1d1df5f19abd8cb128404f87b923a60c210051f5e86278638ce",
     "brokerage-commission-epc-legal-sources.md": "1fd44616a3f7ad3b5fbef8af98b87b48a397473c994f722d68207069d3ec3966",
-    "food-storage-hourly-wage-legal-sources.md": "ccc19db43657893b15660c66c489e23d21db49a8bffdcf3d10c8d96dbd3cfe95"
+    "food-storage-hourly-wage-legal-sources.md": "ccc19db43657893b15660c66c489e23d21db49a8bffdcf3d10c8d96dbd3cfe95",
+    "ip-enforcement-standing-legal-sources.md": "3347d6b9f89179c898ec97165829035acec00f3871681a7ab0d3df1559c51479"
   },
   "bindings": [
     {
@@ -4748,6 +4749,28 @@
       "checked_on": "2026-12-30",
       "verified_scope": "劳动合同法第72条；最低工资规定第2、3、5—7、11、12条",
       "limitations": "仅核特定正式规则及角色、适用时点和工资组成；实际货物、业务、适用地方标准、历史事实及其他监管仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/patent.md",
+      "risk": "维权权能和协作机制不清",
+      "row_sha256": "ed25963f6225c4941dfb2b44bca5a8b0c3e8ac0c8ee3205699de76db2b244bae",
+      "source_doc": "ip-enforcement-standing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "专利法第65、66、72—74条；专利纠纷行政裁决和调解办法第2、12、14、17条；知识产权行为保全司法解释第2、4、7、11条",
+      "limitations": "仅核明确正式法源、主体及相应程序范围；实际许可、有效权利、待处理事实、历史适用及新法后程序仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/trademark-license.md",
+      "risk": "侵权维权和协作机制不足",
+      "row_sha256": "ff6e3d8d193c6b9cbf0a535c61bf5c0341e3a688aa5f9350678ddb1fec0ef12f",
+      "source_doc": "ip-enforcement-standing-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2019商标法第60、65、66条；商标民事纠纷司法解释（2020修正）第3、4条；知识产权行为保全司法解释第2条；2027未来规范不作为当前根据",
+      "limitations": "仅核明确正式法源、主体及相应程序范围；实际许可、有效权利、待处理事实、历史适用及新法后程序仍待核。",
       "historical": true,
       "partial_pending": true
     }
