@@ -19,7 +19,8 @@
     "trademark-judicial-time-sources.md": "58338ab205f6e7cc513dab7e384be41cdbae4ca103089681af833a748dfa604c",
     "corporate-reorganization-legal-sources.md": "2e93b4bab98cc39f83cec90dd9a8499711ab159c64ccdd6bac09dc19cc1f09d2",
     "realestate-sale-land-legal-sources.md": "588ee21932504ee1a1033dea540ac9c3dc618ba57814f048840221cae10044db",
-    "engineering-roles-legal-sources.md": "7c84f4dabbee8f65e60d9ef1bb11741ddfd2010e249655e639a567f8243731a2"
+    "engineering-roles-legal-sources.md": "7c84f4dabbee8f65e60d9ef1bb11741ddfd2010e249655e639a567f8243731a2",
+    "marriage-family-gift-legal-sources.md": "f3aaa874d08018a18e936eb0857ca32e941a3d0805d4ed0720d556b8410476b0"
   },
   "bindings": [
     {
@@ -2949,6 +2950,204 @@
       "checked_on": "2026-12-30",
       "verified_scope": "建筑法第35条；质量管理条例第67条；民法典第506、796条",
       "limitations": "仅核本页正式原文所列适用条件；具体项目类型、行业资质、历史事实与全部合同风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/divorce-agreement.md",
+      "risk": "生效条件与登记程序脱节",
+      "row_sha256": "012358cdfe9fc834a7c7d1dfed3b7e535e7f6ed3fb8f85803a383ef1bf123108",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1076—1080条；婚姻登记条例第13—16条；婚姻家庭编解释（一）第69条、解释（二）第2条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/divorce-agreement.md",
+      "risk": "子女安排缺乏未成年人视角",
+      "row_sha256": "f5f0a97619e5d827f95a82e3b4a41eccad00c1d00433ba075be3323292a8ff8b",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1084—1086条；婚姻家庭编解释（二）第12—14条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/divorce-agreement.md",
+      "risk": "抚养费和教育医疗分担口径不清",
+      "row_sha256": "dee5d09c0141bf15f253f2f5217b92b511a22ef37103d09d55d1758dec771b9f",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1067、1085条；婚姻家庭编解释（一）第41—42条、解释（二）第16—17条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/divorce-agreement.md",
+      "risk": "债务内部承担与对外责任混淆",
+      "row_sha256": "87b1ef99bb5fe34f1477af34dfcadf606b62abb3d8e2f68bc1fcf6ee8ed506c1",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第538—539、1064、1089条；婚姻家庭编解释（一）第35条、解释（二）第3条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/divorce-agreement.md",
+      "risk": "隐匿、转移财产责任不足",
+      "row_sha256": "77b0e40f7192e2a530ddc1a433b9570acaf8f7f44e222b88637f728b5b88baf9",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1066、1092、157条；婚姻家庭编解释（二）第6—7条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/divorce-agreement.md",
+      "risk": "协议变更和未履行的救济路径不清",
+      "row_sha256": "2943f8b29707ffda12edb71d20557d6de5c18232dfe45522bd32ecd5ba6e105b",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "婚姻家庭编解释（一）第68—70条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/marital-property.md",
+      "risk": "约定形式或主体不完备",
+      "row_sha256": "12cabff86df69e548f6a5ba87985de206d585b5d423c6c2bb019e1b8dffc91eb",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1062—1065条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/marital-property.md",
+      "risk": "内部约定与对外效力混淆",
+      "row_sha256": "61fc2cc69cb28b0637805a71101ab81d0ed5d8ed54c7a4949ffd2d0566995b42",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1064—1065条；婚姻家庭编解释（一）第37条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/marital-property.md",
+      "risk": "财产范围表述过于笼统",
+      "row_sha256": "4116dc199e9653f093d7ee7b339e9d69c99631619f025d43e51f837c2de3cec4",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1062—1065条；婚姻家庭编解释（一）第29、31条、解释（二）第8条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/marital-property.md",
+      "risk": "特定财产归属与处分规则不足",
+      "row_sha256": "b40d389dbc603863fded1a0f690fc14d94e0d3dd9a91139f75f6223f0ff844b6",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "婚姻家庭编解释（一）第28、32条、解释（二）第5、9—10条；民法典第658、1087条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/marital-property.md",
+      "risk": "债权人告知或公示机制缺失",
+      "row_sha256": "02defe3bad59221608aa48480ee3205627fcdecc0aa3a01c6690c03e7d8867c9",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1064—1065条；婚姻家庭编解释（一）第37条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/gift.md",
+      "risk": "赠与性质与撤销规则理解错误",
+      "row_sha256": "84bac85716cbfde935cbd046a4f058f83a1019fa831af0154b88a1d337f0d881",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第657—661条；婚姻家庭编解释（二）第5、20条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/gift.md",
+      "risk": "任意撤销和法定撤销边界模糊",
+      "row_sha256": "a687509f8ebdfc0118c11f87ce29f064812b2821bd911441aa82ec31b83269ab",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第658、663—666条；婚姻家庭编解释（二）第20条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/gift.md",
+      "risk": "婚姻财产和个人财产归属表述不足",
+      "row_sha256": "1e3a000caed415325d7f1e53fc25c84488c8ba557a6f74a8b2c1210227230ecb",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1062—1063条；婚姻家庭编解释（一）第29条、解释（二）第8、20条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/legacy-support.md",
+      "risk": "协议性质和优先效力未明确",
+      "row_sha256": "bf6d98af6c92d06100338dfb9009e5ff2c4532ad7f16e9ae04e1f708ac4dbe25",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1123、1158条；继承编解释（一）第3条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/legacy-support.md",
+      "risk": "被扶养财产范围和处分资格不清",
+      "row_sha256": "dfc77400081e4241863fd798edd00cf558446bad460a156773c9a5c834c83908",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1122、1153、1158—1159、1162条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/legacy-support.md",
+      "risk": "扶养义务严重不履行时缺少退出机制",
+      "row_sha256": "875d832e5dc5270ccee2cfc410bea700ad19d0432d0527e82fb297b291bd0497",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "继承编解释（一）第40条；民法典第1158条",
+      "limitations": "仅核本页正式原文所列适用条件；具体身份、意愿、权属、历史事实和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/08-marriage-family/divorce-agreement.md",
+      "risk": "离婚协议给予子女财产的履行及撤销边界未核",
+      "row_sha256": "9f121ecc1301973975efa60c219c6a8fdfa6ef0b03cd239a5d5c8b7ba2e594e0",
+      "source_doc": "marriage-family-gift-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "婚姻家庭编解释（二）第20条；民法典第522条第2款、第1087条",
+      "limitations": "仅核明确上述正式原文及法定条件；具体身份、意愿、权属、历史事实和其他法律风险仍待核。",
       "historical": true,
       "partial_pending": true
     }
