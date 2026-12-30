@@ -999,10 +999,18 @@ def _nearby_artifact_components(
     return artifacts
 
 
+def _supported_line_bands(mask: np.ndarray, *, axis: int, minimum: int) -> int:
+    """Count separate bands with enough continuous rule pixels along an axis."""
+    supported = np.count_nonzero(mask, axis=axis) >= minimum
+    starts = supported & ~np.r_[False, supported[:-1]]
+    return int(np.count_nonzero(starts))
+
+
 def _structural_table_components(
-    image: Image.Image, primary: list[dict[str, int]]
+    image: Image.Image, primary: list[dict[str, int]], *,
+    crop_guard_tables: list[dict[str, int]] | None = None,
 ) -> list[dict[str, int]]:
-    """Find sparse line networks left by blank tables below or beside text."""
+    """Find sparse table networks and optionally collect wider crop-risk evidence."""
     image_array = np.asarray(image)
     gray = cv2.cvtColor(image_array, cv2.COLOR_RGB2GRAY)
     ink = cv2.adaptiveThreshold(
@@ -1027,22 +1035,28 @@ def _structural_table_components(
         right, bottom = left + component_width, top + component_height
         horizontal_overlap = min(text_right, right) - max(text_left, left)
         density = area / max(component_width * component_height, 1)
-        if (
-            component_width < text_width * 0.45
-            or component_height < height * 0.08
-            or component_width / max(component_height, 1) < 1.2
-            or horizontal_overlap < component_width * 0.35
-            or density > 0.35
-        ):
-            continue
-        extends_subject = (
-            bottom > text_bottom + height * 0.02
-            or right > text_right + width * 0.02
-            or left < text_left - width * 0.02
-        )
-        touches_frame_side = left <= 2 or top <= 2 or right >= width - 3
         bbox_area_ratio = component_width * component_height / (width * height)
-        if not extends_subject or touches_frame_side or bbox_area_ratio > 0.3:
+        touches_frame_side = left <= 2 or top <= 2 or right >= width - 3
+        near_subject = (
+            component_width >= text_width * 0.45
+            and component_height >= height * 0.08
+            and component_width >= component_height * 1.2
+            and horizontal_overlap >= component_width * 0.35
+            and not touches_frame_side
+            and bbox_area_ratio <= 0.3
+            and (
+                bottom > text_bottom + height * 0.02
+                or right > text_right + width * 0.02
+                or left < text_left - width * 0.02
+            )
+        )
+        # A sparse grid can straddle the crop even when it does not overlap
+        # the dominant text cluster enough to be considered part of it.
+        guard_candidate = (
+            crop_guard_tables is not None
+            and component_width >= 25 and component_height >= 25
+        )
+        if density > 0.35 or not (near_subject or guard_candidate):
             continue
         component_mask = (labels == index).astype(np.uint8)
         vertical_kernel = max(25, round(component_height * 0.3))
@@ -1053,17 +1067,52 @@ def _structural_table_components(
         )
         if np.count_nonzero(vertical_support) < 50:
             continue
-        components.append({
+        component = {
             "left": left,
             "top": top,
             "width": component_width,
             "height": component_height,
             "area": area,
-        })
+        }
+        if near_subject:
+            components.append(component)
+        if guard_candidate:
+            horizontal_kernel = max(25, round(component_width * 0.3))
+            horizontal_support = cv2.morphologyEx(
+                component_mask, cv2.MORPH_OPEN,
+                cv2.getStructuringElement(cv2.MORPH_RECT, (horizontal_kernel, 1)),
+            )
+            # A simple outline or a photograph border has only two lines
+            # along each axis. Require supported internal rules as well.
+            horizontal_bands = _supported_line_bands(
+                horizontal_support, axis=1, minimum=horizontal_kernel,
+            )
+            vertical_bands = _supported_line_bands(
+                vertical_support, axis=0, minimum=vertical_kernel,
+            )
+            if (
+                min(horizontal_bands, vertical_bands) >= 2
+                and max(horizontal_bands, vertical_bands) >= 3
+            ):
+                crop_guard_tables.append(component)
     return components
 
 
-def detect_content_subject(image: Image.Image) -> dict | None:
+def _outside_text_fraction(
+    components: list[dict[str, int]], bounds: tuple[int, int, int, int],
+) -> float:
+    """Upper bound on detected line-mask ink the proposed crop could discard."""
+    left, top, right, bottom = bounds
+    discarded = 0
+    for item in components:
+        overlap_width = max(0, min(right, item["left"] + item["width"]) - max(left, item["left"]))
+        overlap_height = max(0, min(bottom, item["top"] + item["height"]) - max(top, item["top"]))
+        outside_area = item["width"] * item["height"] - overlap_width * overlap_height
+        discarded += min(item["area"], outside_area)
+    return discarded / sum(item["area"] for item in components)
+
+
+def detect_content_subject(image: Image.Image, *, diagnostics: dict | None = None) -> dict | None:
     """Find a reliable visible text block when the full paper edge is absent."""
     max_detection_size = 1200
     scale = min(1.0, max_detection_size / max(image.size))
@@ -1100,7 +1149,10 @@ def detect_content_subject(image: Image.Image) -> dict | None:
         and item["width"] >= 10
         and item["height"] >= 10
     ]
-    structural_tables = _structural_table_components(resized, primary)
+    crop_guard_tables = []
+    structural_tables = _structural_table_components(
+        resized, primary, crop_guard_tables=crop_guard_tables,
+    )
 
     width, height = resized.size
     margin_x = round(width * 0.035)
@@ -1175,6 +1227,30 @@ def detect_content_subject(image: Image.Image) -> dict | None:
         or not 0.35 <= aspect_ratio <= 2.8
         or not 0.15 <= area_ratio <= 0.92
     ):
+        return None
+
+    # A dominant text cluster can be only one part of the same document.
+    # Check the proposed crop after adding seals and tables, before warping.
+    bounds = (left, top, right, bottom)
+    outside_fraction = _outside_text_fraction(components, bounds)
+    rejection_reason = None
+    if outside_fraction >= 0.05:
+        rejection_reason = "outside_text"
+    elif any(
+        item["left"] < left - 2 or item["left"] + item["width"] > right + 2
+        or item["top"] < top - 2 or item["top"] + item["height"] > bottom + 2
+        for item in crop_guard_tables
+    ):
+        rejection_reason = "outside_table"
+    if rejection_reason is not None:
+        if diagnostics is not None:
+            diagnostics.update(
+                status="rejected_crop",
+                reason=rejection_reason,
+                candidate_bbox=list(bounds),
+                detection_size=list(resized.size),
+                outside_text_fraction=round(outside_fraction, 4),
+            )
         return None
 
     quad = np.float32([
@@ -2100,6 +2176,7 @@ def normalize_photo_pdf(
 
     photo = load_photo(source_path)
     content_subject = None
+    subject_diagnostics = {}
     completed_edge = None
     if quad is not None:
         detected_quad = _manual_quad(quad, photo.size)
@@ -2115,7 +2192,7 @@ def normalize_photo_pdf(
             quad_source = "paper_edges"
         else:
             quad_source = "full_image"
-            content_subject = detect_content_subject(photo)
+            content_subject = detect_content_subject(photo, diagnostics=subject_diagnostics)
             if content_subject is not None:
                 detected_quad = content_subject["quad"]
                 quad_source = "content_subject"
@@ -2144,7 +2221,7 @@ def normalize_photo_pdf(
             key: value for key, value in content_subject.items() if key != "quad"
         }
     else:
-        quad_meta["content_subject"] = {"status": "not_detected"}
+        quad_meta["content_subject"] = subject_diagnostics or {"status": "not_detected"}
     preview_size = _contained_size(paper_size, (1600, 1600)) if max(paper_size) > 1600 else paper_size
     preview_matrix = _resize_matrix(paper_size, preview_size) @ paper_matrix
     preview = Image.fromarray(_warp_image(photo, preview_matrix, preview_size))
@@ -2404,6 +2481,8 @@ def main() -> int:
         "id_card_edges": "身份证四边检测: 成功",
     }
     print(quad_message.get(quad_source, f"{subject}四边检测: 失败，保留整幅图像"))
+    if report["quad"]["content_subject"].get("status") == "rejected_crop":
+        print("待复核: 文字或表格可能超出候选裁切框，已保留整幅图像")
     print(f"粗方向旋转: {report['rotation_clockwise']}°（{report['rotation_reason']}）")
     print(f"表框校正: {report['table_alignment']['status']}")
     text_report = report["text_deskew"]
