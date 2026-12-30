@@ -22,7 +22,8 @@
     "engineering-roles-legal-sources.md": "7c84f4dabbee8f65e60d9ef1bb11741ddfd2010e249655e639a567f8243731a2",
     "marriage-family-gift-legal-sources.md": "f3aaa874d08018a18e936eb0857ca32e941a3d0805d4ed0720d556b8410476b0",
     "service-advertising-legal-sources.md": "5bc73ac9b24a02e63b279219465c6df4ac7f5a2f2be3b054c2d294b6c64ef582",
-    "company-governance-incentive-legal-sources.md": "fd2813eb274e68f24842d601e8064b2e0b7ee0ae1d375248714b694c5fb50c31"
+    "company-governance-incentive-legal-sources.md": "fd2813eb274e68f24842d601e8064b2e0b7ee0ae1d375248714b694c5fb50c31",
+    "employment-forms-legal-sources.md": "16ea344cddbeb257366da105fc274750e69353285adf4bda713585142493e6c7"
   },
   "bindings": [
     {
@@ -3579,6 +3580,215 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第580条；公司法第162—163、210—212、224—226条；证券发行与承销管理办法第38条",
       "limitations": "仅核本页正式原文所列适用条件；具体公司类型、实际交易主体、历史事实、证券税务特别条件及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/internship.md",
+      "risk": "学生身份和实习性质未核清",
+      "row_sha256": "6a0bc00e5e33548761df3dfd4e11e058674ab0e25c80b0746079e47e2bf4ce62",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第2、7、10、26条；教职成〔2021〕4号第2、49条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/internship.md",
+      "risk": "实习内容与教育目标脱节",
+      "row_sha256": "1fb71270eaf0256a6a2123259d0fa0aa6a6d69de7ae884666db6c09388e14a44",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "教职成〔2021〕4号第8、12、49条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/internship.md",
+      "risk": "学校或教育管理链条缺失",
+      "row_sha256": "c9535d02b7b9a8ff1e266d11b54b022d230787d9446d8eb1e7bcffac9174c706",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "教职成〔2021〕4号第8、10—15、49条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/internship.md",
+      "risk": "实习时长和工时控制失衡",
+      "row_sha256": "017df35ba286366f99a3da32c610c93484ba4d7d702e9672a078dbb1b91777a7",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "教职成〔2021〕4号第16—17、49条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/internship.md",
+      "risk": "实习补贴工资化表述",
+      "row_sha256": "af90748bdfa96a143b6d0aea1ad67ff4b3c706047da6e0fe465208aabd495425",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "教职成〔2021〕4号第18、20条；劳动合同法第7、30条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/internship.md",
+      "risk": "实习安全保障和保险安排不足",
+      "row_sha256": "ad2037ac26ba6d2d2f1745d17a887d1559296a14c07068312ab2f89d8560231c",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "教职成〔2021〕4号第30—36条；民法典第506条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/internship.md",
+      "risk": "毕业后继续使用但未转劳动合同",
+      "row_sha256": "2d4e0ae81cef94594ee36e3a4bc212818b8089425314a7482ccbc45af02caefd",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第7、10、69条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/part-time-employment.md",
+      "risk": "工作时长超出非全日制边界",
+      "row_sha256": "3b91e3de3bc6e964835d3884556dbf9bab1323a2a83f3601995291642221d0a9",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第68条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/part-time-employment.md",
+      "risk": "计酬方式不符合法定要求",
+      "row_sha256": "3c7fa16913662c0b80f887745ffbc2bcbd4ed8a5135c34acaf2bbed390f795ba",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第68、72条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/part-time-employment.md",
+      "risk": "误用全日制管理逻辑",
+      "row_sha256": "e7a3e41460b11dc9bfd17e3de2161921216927f2c923627546ae96cb20adc24e",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第69条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/part-time-employment.md",
+      "risk": "报酬结算和扣减机制不清",
+      "row_sha256": "aee4915764ec2ef447f667284708b3dee2cbf23002695a54a435db3c8c1800bd",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第30、72条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/part-time-employment.md",
+      "risk": "非全日制约定试用期",
+      "row_sha256": "f89aae552c452a1da874ec75ef3cd48468604f7ed3200a2b07d5002e81a4ec2a",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第70条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/part-time-employment.md",
+      "risk": "工伤保险和多重用工规则处理不足",
+      "row_sha256": "937d1d7e8bc1b24d65d67f7a8b2bb7f0b372493baa81f6c0f0a8da5f669a3db8",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "社会保险法第10、23、33条；人社部令第13号第9条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/part-time-employment.md",
+      "risk": "终止规则套用全日制经济补偿逻辑",
+      "row_sha256": "d74ac190cdf3ef6efba1a488af8ae929014559d5b667e3f4f67ba2d85fa6bd64",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第71—72条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/personal-service.md",
+      "risk": "劳务关系被反认定为劳动关系",
+      "row_sha256": "40a1cdc9a6766fe341c4bdd7b0346fec9750dcbad62b0028be865a7ffc9ccf1f",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第2、7、10、26条；劳社部发〔2005〕12号第1—2项；法释〔2025〕12号第1—3条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/personal-service.md",
+      "risk": "报酬模式工资化",
+      "row_sha256": "9d37057b2c122116d2bd3e9e11c7b1e22168e5fbda267a204f6b637fabb29928",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第7、30条；劳社部发〔2005〕12号第1项",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/personal-service.md",
+      "risk": "人身损害责任直接套用工伤逻辑",
+      "row_sha256": "294b54c2739f660c5bee028e649dd873f68ead06644127256249cd6b87515c96",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第506、1191—1193条；劳动合同法第7条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/personal-service.md",
+      "risk": "劳务致第三人损害责任不清",
+      "row_sha256": "be5ce6e04122d6dccf85c38654e54b1e06382971c262adad00398240e0b517c0",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第1191—1193条",
+      "limitations": "仅核本页列明正式原文条件；实际服务性质、角色、事实和特别法仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/personal-service.md",
+      "risk": "解除规则劳动化或完全留白",
+      "row_sha256": "673e153a3161fdc4eca1f4c8b2f2f9a4849965697ae2c959d8da60403c242732",
+      "source_doc": "employment-forms-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第509、563、566条；劳动合同法第7、26条",
+      "limitations": "仅核本页正式原文所列适用条件；真实教育或就业性质、主体、历史事实、地方工资与参保规定及全部法律风险仍待核。",
       "historical": true,
       "partial_pending": true
     }
