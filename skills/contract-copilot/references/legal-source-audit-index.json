@@ -28,7 +28,8 @@
     "equipment-development-internal-contracting-legal-sources.md": "76341e9adbbcce08e754d411bf4bdd9036f1cf16b447825536ad10861b38029f",
     "authority-disposition-security-legal-sources.md": "61b5c635a909ddc2ecb1a23f2159cb80b15b825600ac302f2e2b96a9961e56bc",
     "claim-period-notice-remedy-legal-sources.md": "4668462f1290b9c7f0cf38725f8e5dfb591467d3ce5cee2233143dee9fd8ecec",
-    "content-platform-legal-sources.md": "34e4873a794ecc71ad88341f99feb704f7f382514591bed442cb32b43decf3f4"
+    "content-platform-legal-sources.md": "34e4873a794ecc71ad88341f99feb704f7f382514591bed442cb32b43decf3f4",
+    "probation-capital-title-legal-sources.md": "66c99c7d7849d4f4b1fa467436a4b23ea55c12e1d0d6ab02b96d84eaf9ba03b2"
   },
   "bindings": [
     {
@@ -4564,6 +4565,39 @@
       "checked_on": "2026-12-30",
       "verified_scope": "网络交易平台规则监督管理办法第21、30条；民法典第496—497条",
       "limitations": "仅核本页正式原文所列适用条件；实际服务、创作关系、权利链、平台角色、历史事实及其他法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/employment-contract.md",
+      "risk": "试用期设计违法",
+      "row_sha256": "e1dc30de7f689dd7fa6fee7a1a38d56ea349939496c36dd25a287348901ff96c",
+      "source_doc": "probation-capital-title-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第19—21、39、40、83条；劳动合同法实施条例第14—15条",
+      "limitations": "仅核本页正式原文的列明条件；真实用工或交易、主体、章程、历史时点、地方和特殊监管以及其他未核依据仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/capital-increase.md",
+      "risk": "增资程序不完整",
+      "row_sha256": "c32d8dcec5af07287732c20ef29ac9aa0fbcc8b8c1125e426f4a83454bcc7f98",
+      "source_doc": "probation-capital-title-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第34—35、59—60、66、116、146、151—153条；法释〔2024〕7号时间效力规则",
+      "limitations": "仅核本页正式原文的列明条件；真实用工或交易、主体、章程、历史时点、地方和特殊监管以及其他未核依据仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-transfer.md",
+      "risk": "股权权属链存在瑕疵",
+      "row_sha256": "11ab8c7c850b86bed8f57fb6650ce0c2652d278be5bab3b05d2d28d8bd092768",
+      "source_doc": "probation-capital-title-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第34—35、55—56、86—87、157—160条；民法典第443、502条；法释〔2024〕7号时间效力规则",
+      "limitations": "仅核本页正式原文的列明条件；真实用工或交易、主体、章程、历史时点、地方和特殊监管以及其他未核依据仍待核。",
       "historical": true,
       "partial_pending": true
     }
