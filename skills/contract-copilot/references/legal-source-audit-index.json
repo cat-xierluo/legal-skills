@@ -42,7 +42,8 @@
     "construction-safety-fees-lease-renovation-legal-sources.md": "f10835db7a9af36e29580391a52dc5df821a3bb9fb7599b40e4a03333ce4a8a7",
     "housing-land-tax-obligation-legal-sources.md": "927cd8cf005134c3a265c3bb5fd0f1b024365ec1c201a78f0c16a49f08c5d38d",
     "capital-contribution-performance-legal-sources.md": "7cf37008540c1c3ec78bec8ded9738e7bab4e290f0fe676d41b541a3c28d881f",
-    "marital-income-housing-division-legal-sources.md": "7333831cec5c4a43df5b57e483731e5445f292b4cbe88d554a289c99b224e151"
+    "marital-income-housing-division-legal-sources.md": "7333831cec5c4a43df5b57e483731e5445f292b4cbe88d554a289c99b224e151",
+    "copyright-commission-design-use-legal-sources.md": "9bb90bf496bc04755b4b4a9de873c816e920307aa9c60950d48de784839d02d2"
   },
   "bindings": [
     {
@@ -4987,6 +4988,39 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第209、214—217、229、232、406、551、1087条；婚姻家庭编解释（一）第27、76—79条；物权编解释（一）第7—8条",
       "limitations": "仅核列明正式来源及财产类型、取得时点与权属、贷款和法定登记条件。真实婚姻、资产、历史适用、收益、抵押、债务及相关文书、第三人权利待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/copyright.md",
+      "risk": "使用范围和授权场景描述不完整",
+      "row_sha256": "c15bac3cf2461abdeb2779bad828fc6cfc66282b95c5234d43a41c48b03d4e18",
+      "source_doc": "copyright-commission-design-use-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第19、26—29条；著作权民事纠纷解释（2026修正）第15、27—28条",
+      "limitations": "仅核列明正式法源、权利关系、特定目的、书面形式与成立条件及修改程序；实际作品、创作关系、权项、履行、授权链、时间效力、项目资质和审批待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/04-ip/copyright.md",
+      "risk": "合同、交付稿件和登记材料脱节",
+      "row_sha256": "10b7adc8e7ec7aebf9cce77547cd9b45cca5f66f6329acc1cd106df3a66ee407",
+      "source_doc": "copyright-commission-design-use-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第20、27、29条；民法典第469、490、502条；著作权民事纠纷解释（2026修正）第6、20、27—28条",
+      "limitations": "仅核列明正式法源、权利关系、特定目的、书面形式与成立条件及修改程序；实际作品、创作关系、权项、履行、授权链、时间效力、项目资质和审批待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/survey-design.md",
+      "risk": "设计文件著作权和项目使用权不清",
+      "row_sha256": "46b01f6083aadd469bf57955aad292edd011c5316d5198cb7a3318bcaca14e64",
+      "source_doc": "copyright-commission-design-use-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "著作权法第3、18—20、26—29条；著作权民事纠纷解释（2026修正）第15、27—28条；建设工程勘察设计管理条例第28条",
+      "limitations": "仅核列明正式法源、权利关系、特定目的、书面形式与成立条件及修改程序；实际作品、创作关系、权项、履行、授权链、时间效力、项目资质和审批待核。",
       "historical": true,
       "partial_pending": true
     }
