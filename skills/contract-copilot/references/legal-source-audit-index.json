@@ -13,7 +13,8 @@
     "labor-employment-legal-sources.md": "d18163efdda1989433b42a0d84e3f9d1f9437c2d87e682e5085bc7f0bec8b8d7",
     "data-personal-information-legal-sources.md": "37e26d6e6a7e73d4ebda774326811564d554dc60b7e69b3a8451eee2111c092d",
     "technology-ip-legal-sources.md": "be46a44220eb2989a96218a844176f63a97a21a62ce661894365a100198ce9fd",
-    "lending-financing-legal-sources.md": "8a73f50bccbf74ff4518f368950ac089ff41929143a632a850c52cc529186ba9"
+    "lending-financing-legal-sources.md": "8a73f50bccbf74ff4518f368950ac089ff41929143a632a850c52cc529186ba9",
+    "distribution-agency-legal-sources.md": "892d632020efdc33b3b65898d3a06ff619b3f250d830d39f4fee65d6b22adaa8"
   },
   "bindings": [
     {
@@ -2029,6 +2030,149 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第153、509条；公司法第53、89、161—163、210—211、224—226条",
       "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、金融产品与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/distribution-sale.md",
+      "risk": "合同性质混同（经销/代理/特许经营）",
+      "row_sha256": "c14283128dbf0b1852081a510f42329770b56149bca8692ff14533c0174a7537",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第161—172、503、595、919—926、951、958、961条；商业特许经营管理条例第2—3条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/distribution-sale.md",
+      "risk": "特许经营资格和备案未核",
+      "row_sha256": "abfc271c31af7a1fdd5a11343a2d7d8b4356997b3d53a5a59d6eab35819004a5",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "商业特许经营管理条例第3、7—8、24—25、33条；民法典第153条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/distribution-sale.md",
+      "risk": "特许披露和退出条件缺失",
+      "row_sha256": "bdd05b479100986c53799294d6ba4c685242af48fce5b91fcaf8e371f6ccbf31",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "商业特许经营管理条例第11—17、20—23条；商务部令2012年第2号第4—9条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/distribution-sale.md",
+      "risk": "限价与渠道控制触及竞争风险",
+      "row_sha256": "502037d9ba97c11850dc802341c6ec88fbbbb158803beb4f3c6109896902d91b",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "反垄断法第16—20条；禁止垄断协议规定（111号修改）第14—19条；法释〔2024〕6号第21—27、48条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/distribution-sale.md",
+      "risk": "窜货和低价冲击处理机制缺失",
+      "row_sha256": "4d2e02a05f0c708f5117e339f6c8ebfa7e13fb02bf067351cf08640e473dda5a",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "反垄断法第18—20条；禁止垄断协议规定（111号修改）第14—19条；法释〔2024〕6号第23、48条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/commission-agency.md",
+      "risk": "合同性质混同（行纪/委托/中介）",
+      "row_sha256": "3dfa63fbd28884be58c04c8afb47db84129dc4975635a4b407fdc136b8288b1c",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第161—172、919—926、951、958、961条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/commission-agency.md",
+      "risk": "交易权限和底线控制缺失",
+      "row_sha256": "e60c457e405a3360cda2b219007f44c8e13df6ce27cd9a340e06dd753a1bf633",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第955、958条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/commission-agency.md",
+      "risk": "第三方资信审核责任不足",
+      "row_sha256": "fb2384ba815b028eda466f714f0ef153b85d650d8f13d87f04d818b2362f3a3d",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第958条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/commission-agency.md",
+      "risk": "介入权使用条件不清",
+      "row_sha256": "7111d75d1dc25a2ebae1cce58a521fe67cf904a9d5782485cca71fa316913093",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第955—956条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/commission-agency.md",
+      "risk": "报酬和必要费用口径不清",
+      "row_sha256": "899cb3c66699e036e74e78fb9c90b84f945c569cbbafa37eb3bc7662b72c9832",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第952、959—960条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/brokerage.md",
+      "risk": "报酬触发条件不清",
+      "row_sha256": "a15b8c28f5af36635043dd8e66a96a67aab9e6732ba54d3903e592f2ce314656",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第510、961—964条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/brokerage.md",
+      "risk": "“跳单”条款口径模糊",
+      "row_sha256": "abb33d74516a336cff48c778081211386ab48538b37359fa174624f8f0acdf5b",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第965—966条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/brokerage.md",
+      "risk": "中介故意隐瞒或虚假信息的责任漏核",
+      "row_sha256": "c832110fe61c6e386e54c180e16368fe5f0effbcd4f70228e0f6d02cf37317b8",
+      "source_doc": "distribution-agency-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第962条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、市场证据、行业义务与具体法源经独立复审仍待核。",
       "historical": true,
       "partial_pending": true
     }
