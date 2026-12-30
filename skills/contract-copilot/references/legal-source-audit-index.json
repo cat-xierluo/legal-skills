@@ -31,7 +31,8 @@
     "content-platform-legal-sources.md": "34e4873a794ecc71ad88341f99feb704f7f382514591bed442cb32b43decf3f4",
     "probation-capital-title-legal-sources.md": "66c99c7d7849d4f4b1fa467436a4b23ea55c12e1d0d6ab02b96d84eaf9ba03b2",
     "housing-price-planning-legal-sources.md": "9b83e68fe88806f18bff5c7233b43baf9ef316e2b79fb322d1cf85624f87c42b",
-    "trademark-authority-special-equipment-legal-sources.md": "62ea1bd7ef4a515237ec8861de29c3f3681780a5339679e1ec3645f693a56faa"
+    "trademark-authority-special-equipment-legal-sources.md": "62ea1bd7ef4a515237ec8861de29c3f3681780a5339679e1ec3645f693a56faa",
+    "housing-nature-lease-gift-title-legal-sources.md": "8b2a124fcf97c1d1df5f19abd8cb128404f87b923a60c210051f5e86278638ce"
   },
   "bindings": [
     {
@@ -4657,6 +4658,39 @@
       "checked_on": "2026-12-30",
       "verified_scope": "特种设备安全法第2、14、18—25、45、50—53、55、64、74—82、93、97、100条；市场监管总局公告2021年第41号附件1—4；民法典第153、770、772条",
       "limitations": "仅核本页列明正式规则及适用条件；实际权源及授权、继受、适用目录及监管资料、历史与未来时间效力、其他行业和未核事项仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/commercial-housing.md",
+      "risk": "房屋性质和交易限制未披露",
+      "row_sha256": "ff40356815cd5f1912c4546f3beb2b393d2ad9434da783db0880b8acafa3ebde",
+      "source_doc": "housing-nature-lease-gift-title-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第350、354、359条；城市房地产管理法第22—23、41—43条；暂行条例第10、12、22条；商品房销售管理办法第16、26—27条；建住房〔2007〕258号第2、7、24—30、33、46、48—49条",
+      "limitations": "仅核列明权源、主体及法律效果条件；实际房屋、地方政策、共有及赠与事实、债权、历史时点和其他事项仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "出租人处分权或出租资格不完整",
+      "row_sha256": "f25ea9eb92f3013c94a17f4311fa3125166b05a9ff72d4831aaa102dc9b17e0c",
+      "source_doc": "housing-nature-lease-gift-title-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第161、171—172、300—301、703、708、716—719、723—724条；城市房地产管理法第53—56条；住房租赁条例第2、9、14、49—50条",
+      "limitations": "仅核列明权源、主体及法律效果条件；实际房屋、地方政策、共有及赠与事实、债权、历史时点和其他事项仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/gift.md",
+      "risk": "赠与财产权属或处分资格不清",
+      "row_sha256": "6dda66eb82503eb7961a871577df637964e1cded84243611dde434d7b912c4b2",
+      "source_doc": "housing-nature-lease-gift-title-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第153、157、301、305—306、311、538—542、657—658、1060、1062—1065条；城市房地产管理法第37—38条；合同编通则解释第18—19、69条；婚姻家庭编解释（二）第7、23条",
+      "limitations": "仅核列明权源、主体及法律效果条件；实际房屋、地方政策、共有及赠与事实、债权、历史时点和其他事项仍待核。",
       "historical": true,
       "partial_pending": true
     }
