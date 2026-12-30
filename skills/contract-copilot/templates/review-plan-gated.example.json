@@ -1,0 +1,146 @@
+{
+  "_comment": "启用交付分拣的审查计划示例（review_gate_version: 1）。条款为虚构内容，需配合同名原文才能在 Word 中定位批注；字段说明见 scripts/README.md“交付分拣”。脚本会用 scripts/tests/test_delivery_gate.py 校验这份示例，改字段时两处一起改。R001 的金额尚未核对，所以只批注、不直接替换。 本示例金额待核，计划所写有条件可签在脚本运行时转为结论待定，须律师核实事实与前提。",
+  "review_gate_version": 1,
+  "meta": {
+    "contract_name": "测试设备采购合同",
+    "client_name": "甲公司",
+    "party_role": "甲方",
+    "review_intensity": "常规",
+    "preassessment": {
+      "contract_category": "买卖合同",
+      "contract_type": "设备采购合同",
+      "party_role": "甲方",
+      "review_stage": "谈判修订",
+      "template_origin": "对方模板",
+      "complexity": "低",
+      "chars": 300,
+      "expected_items": {
+        "low": 1,
+        "high": 4,
+        "basis": "篇幅约三百字的采购合同，对方模板，谈判修订阶段；同类合同通常正文一到四条"
+      }
+    }
+  },
+  "summary": {
+    "contract_type": "设备采购合同",
+    "parties": {
+      "party_a": "甲公司",
+      "party_b": "乙公司"
+    },
+    "overall_risk": "中风险",
+    "core_conclusion": "有条件可签",
+    "signing_preconditions": [
+      "核对设备清单、明细合计与大写金额并统一合同总价",
+      "约定未交付时的解除及限期退款机制"
+    ]
+  },
+  "findings": [
+    {
+      "id": "R001",
+      "kind": "text_defect",
+      "issue_class": "must_fix",
+      "risk_level": "P0",
+      "title": "合同总价与明细合计不一致",
+      "clause": "第二条",
+      "risk": "合同总价写为壹拾万元，明细合计为玖万伍仟元，正确总价尚待核实",
+      "suggestion": "核对后统一",
+      "legal_basis": "《民法典》第四百七十条",
+      "fact_status": "pending",
+      "action": "comment",
+      "target_text": "壹拾万元",
+      "signing_critical": true,
+      "signing_precondition": "核对设备清单、明细合计与大写金额并统一合同总价",
+      "signing_fact_review": {
+        "confirmed": true,
+        "reviewer": "示例律师",
+        "evidence_reference": "虚构材料：总价与设备清单核验记录第1项",
+        "gap": "合同总价写为壹拾万元，明细合计为玖万伍仟元，正确总价尚待核实",
+        "condition": "核对设备清单、明细合计与大写金额并统一合同总价",
+        "reason": "签署前对照设备清单、明细和总价并确认一致，处理本项金额矛盾。"
+      }
+    },
+    {
+      "id": "R002",
+      "kind": "adverse_term",
+      "issue_class": "material",
+      "risk_level": "P1",
+      "title": "全额预付后没有交付保障",
+      "clause": "第三条",
+      "risk": "付款后对方不发货时缺乏制约",
+      "suggestion": "增加解除和限期退款安排",
+      "legal_basis": "《民法典》第五百六十三条",
+      "action": "comment",
+      "target_text": "收到全部货款后发货",
+      "signing_critical": false,
+      "signing_critical_reason": "该项风险由已列明的违约机制处理，拟议条款事实不影响识别风险"
+    },
+    {
+      "id": "R003",
+      "kind": "mechanism_suggestion",
+      "issue_class": "optional",
+      "risk_level": "P2",
+      "title": "建议补充逾期交货违约金",
+      "clause": "第三条",
+      "risk": "未约定逾期交货违约金时，可结合适用法律与事实评估救济",
+      "suggestion": "可约定按日计算的逾期交货违约金",
+      "legal_basis": "《民法典》第五百八十五条",
+      "action": "insert",
+      "target_text": "收到全部货款后发货",
+      "insert_text": "乙方逾期交货的，每逾期一日按合同总价的万分之五向甲方支付违约金。",
+      "recommended_text": "乙方逾期交货的，每逾期一日按合同总价的万分之五向甲方支付违约金。"
+    },
+    {
+      "id": "R004",
+      "kind": "material_gap",
+      "risk_level": "P2",
+      "title": "设备清单未提供",
+      "missing": "附件一设备清单",
+      "check": "型号、数量与总价是否对应"
+    },
+    {
+      "id": "R005",
+      "kind": "formal",
+      "issue_class": "optional",
+      "risk_level": "P2",
+      "title": "交付地址空白",
+      "clause": "第五条",
+      "risk": "交付地址留空",
+      "suggestion": "签署前补齐交付地址"
+    },
+    {
+      "id": "R006",
+      "kind": "formal",
+      "issue_class": "optional",
+      "risk_level": "P2",
+      "title": "签署日期空白",
+      "clause": "第六条",
+      "risk": "签署日期留空"
+    },
+    {
+      "id": "R007",
+      "kind": "formal",
+      "issue_class": "optional",
+      "risk_level": "P2",
+      "title": "“地直”应为“地址”",
+      "clause": "第四条",
+      "risk": "错别字",
+      "suggestion": "改为“地址”",
+      "fact_status": "verified",
+      "fact_evidence": "第四条“交货地直”中的“直”是错字，此处应为“交货地址”。",
+      "action": "replace",
+      "tag": "w:r",
+      "target_text": "地直",
+      "replacement_text": "地址"
+    },
+    {
+      "id": "R008",
+      "kind": "commercial",
+      "issue_class": "optional",
+      "risk_level": "P2",
+      "title": "税率口径",
+      "clause": "第二条",
+      "risk": "适用 13% 税率",
+      "suggestion": "可确认是否适用简易计税"
+    }
+  ]
+}

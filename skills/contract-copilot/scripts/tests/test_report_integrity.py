@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -386,6 +387,8 @@ class ReportIntegrityTests(unittest.TestCase):
                 json.dumps({"meta": {"contract_name": "测试合同"}, "summary": {}, "findings": []}, ensure_ascii=False),
                 encoding="utf-8",
             )
+            config_dir = root / "config"
+            config_dir.mkdir()
             result = subprocess.run(
                 [
                     sys.executable,
@@ -404,6 +407,11 @@ class ReportIntegrityTests(unittest.TestCase):
                     "--no-validate",
                 ],
                 cwd=SKILL_ROOT,
+                env=dict(
+                    os.environ,
+                    CONTRACT_COPILOT_CONFIG_DIR=str(config_dir),
+                    CONTRACT_COPILOT_REVIEW_MEMORY=str(config_dir / "review_memory.json"),
+                ),
                 capture_output=True,
                 text=True,
             )

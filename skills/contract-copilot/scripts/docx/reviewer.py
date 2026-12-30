@@ -44,6 +44,7 @@ except ImportError:
     raise SystemExit(1)
 
 from .document import Document, DocxXMLEditor
+from .utilities import NodeLookupError
 
 MAX_VISIBLE_CHANGE_SEGMENTS = 6
 MERGEABLE_EQUAL_SEGMENT_LENGTH = 1
@@ -643,14 +644,26 @@ class ContractReviewer:
         return self.replace_text_via_paragraph(old_text, new_text, occurrence, comment_text)
 
     def replace_text_via_paragraph(self, old_text, new_text, occurrence=None, comment_text=None):
+        # 下面几处都是定位阶段的失败：抛出时文档还没有被改动
         matches = self._locate_text_occurrences_in_paragraphs(old_text)
         if not matches:
-            raise ValueError("target text not found in any paragraph")
-        if occurrence is None and len(matches) != 1:
-            raise ValueError("Multiple paragraph matches found; specify occurrence")
+            raise NodeLookupError(
+                f"Node not found: <w:p> containing '{old_text}'. "
+                "Text may be split across elements or use different wording."
+            )
+        if occurrence is None and len(matches) > 1:
+            raise NodeLookupError(
+                "Multiple paragraph matches found for spanning text. "
+                "Add occurrence or selector to narrow the search."
+            )
+
         index = 1 if occurrence is None else int(occurrence)
-        if not 1 <= index <= len(matches):
-            raise ValueError("Occurrence out of range for target text")
+        if index < 1 or index > len(matches):
+            raise NodeLookupError(
+                f"Occurrence {index} out of range for spanning text. "
+                f"Only {len(matches)} match(es) found."
+            )
+
         match = matches[index - 1]
         paragraph = match["paragraph"]
         current = paragraph

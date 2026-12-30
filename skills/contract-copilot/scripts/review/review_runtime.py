@@ -330,6 +330,26 @@ def _resolve_parties(summary: dict[str, Any], meta: dict[str, Any]) -> tuple[str
     return "", ""
 
 
+def resolve_party_sources(summary: dict[str, Any], meta: dict[str, Any]) -> tuple[str, str]:
+    """合并双方所有显式来源，拒绝同一方存在不同名称。"""
+    aliases = (("party_a", "party_a_name", "甲方"), ("party_b", "party_b_name", "乙方"))
+    resolved = []
+    for keys in aliases:
+        values = []
+        for container in (summary, meta):
+            nested = container.get("parties")
+            for source in (container, nested if isinstance(nested, dict) else {}):
+                for key in keys:
+                    value = source.get(key)
+                    if isinstance(value, str) and value.strip() and value.strip() not in ("待补充", "未提及/待补充", "待确认"):
+                        values.append(value.strip())
+        distinct = list(dict.fromkeys(values))
+        if len(distinct) > 1:
+            raise ValueError(f"{keys[0]} 主体来源互相矛盾，请核实合同主体")
+        resolved.append(distinct[0] if distinct else "")
+    return resolved[0], resolved[1]
+
+
 def infer_client_name(
     summary: dict[str, Any],
     meta: dict[str, Any],
