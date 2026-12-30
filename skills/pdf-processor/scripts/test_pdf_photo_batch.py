@@ -90,6 +90,37 @@ class PhotoBatchTest(unittest.TestCase):
                     self.assertAlmostEqual(page.rect.width * 25.4 / 72, 297, places=2)
                     self.assertAlmostEqual(page.rect.height * 25.4 / 72, 210, places=2)
 
+    def test_batch_lists_rejected_crop_pages_and_keeps_page_order(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            root = Path(tempdir)
+            clean = make_partial_page("plain")
+            clean.save(root / "page-1.png")
+            ambiguous = Image.new("RGB", (1200, 800), "steelblue")
+            draw = ImageDraw.Draw(ambiguous)
+            for y in range(120, 530, 50):
+                draw.rectangle((620, y, 940, y + 20), fill="black")
+            for y in (120, 170):
+                draw.rectangle((80, y, 270, y + 20), fill="black")
+            ambiguous.save(root / "page-2.png")
+            clean.save(root / "page-3.png")
+            output = root / "merged.pdf"
+            report_path = root / "report.json"
+
+            report = photo_batch.normalize_photo_batch(
+                [str(root)], output, dpi=80, rotation="0", report_file=report_path,
+            )
+            self.assertEqual(report["review_pages"], [2])
+            self.assertEqual(json.loads(report_path.read_text())["review_pages"], [2])
+            self.assertEqual(
+                [item["quad"]["source"] for item in report["photos"]],
+                ["content_subject", "full_image", "content_subject"],
+            )
+            self.assertEqual(report["photos"][1]["quad"]["content_subject"]["reason"], "outside_text")
+            with fitz.open(output) as doc:
+                self.assertEqual(len(doc), 3)
+                pix = doc[1].get_pixmap(dpi=80)
+                self.assertGreater(pix.width, pix.height)
+
     def test_batch_does_not_write_partial_pdf_when_any_page_fails(self):
         with tempfile.TemporaryDirectory() as tempdir:
             root = Path(tempdir)

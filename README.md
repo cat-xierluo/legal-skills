@@ -40,12 +40,12 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.19（源码） | 拍照件主体裁切增加框外文字和表格检查，疑似误裁时保留整图并提示复核页码。源码待发布。 |
 | 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.8（源码） | 修复13建设工程两项同锚布尔请求同时为真时第二处漏勾；逐项保留未知值与原 run 样式。源码待发布。 |
 | 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.1（源码） | 补充竞业、商事、公司、担保和合同通则的限定法源与风险行，明确待核范围及时间适用边界。源码待发布。 |
 | 2026-12-30 | 更新 | [md2word](skills/md2word/) | v1.3.13（源码） | 按表头与分隔行的外围竖线区分续行：无外框表接受同列数数据，空行终止；有外框或混合表要求数据行首尾外框；列数不符的行保留为正文。无外框表中相同列数的竖线正文需用空行分隔。源码待发布。 |
 | 2026-12-30 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.11（源码） | 发布构建与上传前校验目标 tag 指向精确 HEAD，并固定套件 SOURCE_REF；拒绝缺失、失配或构建输入状态变化。源码待发布。 |
 | 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.5（源码） | 跨逗号待核的本金和利率保留待核；直接抚养及探望的否定、待核或冲突不写成肯定事实。源码待发布。 |
-| 2026-12-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.18（源码） | 合并指定 PDF 时不再跳过不存在或非 PDF 的输入，任一候选输入不可读或为空时停止，避免缺失附件仍提示成功。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-client-brief](skills/legal-client-brief/) | v1.1.3（源码） | 案例观察必须是独立无案例声明或逐案证据字段；空章节、无案例声明与案例/其它叙述混用不能跳过核验。保留模板注释及原有完整案例/无案例正例。源码待发布。 |
 | 2026-12-30 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.10（源码） | 补充国内商标异议跨期适用提示及官方衔接依据，在历史章节直接入口标明适用时点。源码待发布。 |
 
@@ -477,8 +477,8 @@
 <td>工具·PDF处理</td>
 <td style="word-break:break-word">PDF 处理工具，支持拍照件单张或批量规整合并、扫描件预处理、OCR 双层 PDF 生成、页码添加、PDF 合并、解密、水印去除和压缩</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.18.18</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/pdf-processor-2.18.8.zip">已发布 v2.18.8</a><br>源码 v2.18.18 待发布</td>
+<td style="text-align:center">v2.18.19</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/pdf-processor-2.18.8.zip">已发布 v2.18.8</a><br>源码 v2.18.19 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-material-evidence/">法律材料与证据处理</a></td>
 </tr>
 <tr>

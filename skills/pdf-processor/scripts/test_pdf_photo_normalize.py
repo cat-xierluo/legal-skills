@@ -543,23 +543,67 @@ class PhotoNormalizeTest(unittest.TestCase):
         self.assertLessEqual(right, 940)
         self.assertLessEqual(bottom, 560)
 
-    def test_content_subject_prefers_dominant_page_in_overlapping_photo(self):
-        subject = photo_normalize.detect_content_subject(make_overlapping_document_photo())
-
-        self.assertIsNotNone(subject)
-        self.assertEqual(subject["secondary_component_count"], 2)
-        left, _, right, _ = subject["bbox"]
-        self.assertGreaterEqual(left, 550)
-        self.assertLessEqual(right, 1000)
-
-    def test_content_subject_excludes_stamp_on_overlapping_page(self):
+    def test_content_subject_rejects_unverified_secondary_text_cluster(self):
+        # Two clusters without a reliable paper boundary may be one form.
+        diagnostics = {}
         subject = photo_normalize.detect_content_subject(
-            make_overlapping_document_photo_with_secondary_stamp()
+            make_overlapping_document_photo(), diagnostics=diagnostics,
         )
+        self.assertIsNone(subject)
+        self.assertEqual(diagnostics["status"], "rejected_crop")
+        self.assertEqual(diagnostics["reason"], "outside_text")
+        self.assertGreater(diagnostics["outside_text_fraction"], 0.1)
 
+    def test_content_subject_fallback_preserves_secondary_text_and_stamp(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            root = Path(tempdir)
+            source = root / "overlap.png"
+            make_overlapping_document_photo_with_secondary_stamp().save(source)
+            with patch.object(photo_normalize, "_detect_document_quad", return_value=(None, None)):
+                report = photo_normalize.normalize_photo_pdf(
+                    source, root / "output.pdf", rotation="0", page_size="original",
+                    dpi=120, report_file=root / "report.json",
+                )
+
+            self.assertEqual(report["quad"]["source"], "full_image")
+            self.assertEqual(report["quad"]["content_subject"]["reason"], "outside_text")
+            self.assertEqual(report["quad"]["detected_size"], (1200, 800))
+            self.assertEqual(report["content_size"], report["output_size"])
+            with fitz.open(root / "output.pdf") as doc:
+                rendered = doc[0].get_pixmap(dpi=120)
+                pixels = np.frombuffer(rendered.samples, dtype=np.uint8).reshape(
+                    rendered.height, rendered.width, 3,
+                )
+            self.assertLess(pixels[125:135, 100:250].mean(), 45)
+            self.assertLess(pixels[130:141, 650:900].mean(), 45)
+            red = pixels[220:380, 95:255].astype(np.int16)
+            self.assertGreater(((red[:, :, 0] - red[:, :, 1]) > 40).sum(), 100)
+
+    def test_content_subject_rejects_blank_table_outside_crop(self):
+        for table_left, table_right in ((65, 535), (65, 810), (0, 470), (65, 220)):
+            with self.subTest(table_left=table_left, table_right=table_right):
+                image = Image.new("RGB", (1200, 800), "white")
+                draw = ImageDraw.Draw(image)
+                for y in range(120, 550, 50):
+                    draw.rectangle((690, y, 1100, y + 20), fill="black")
+                for y in (440, 510, 580, 650, 720):
+                    draw.line((table_left, y, table_right, y), fill="black", width=3)
+                for x in (table_left, (table_left + table_right) // 2, table_right):
+                    draw.line((x, 440, x, 720), fill="black", width=3)
+
+                diagnostics = {}
+                subject = photo_normalize.detect_content_subject(image, diagnostics=diagnostics)
+                self.assertIsNone(subject)
+                self.assertEqual(diagnostics["reason"], "outside_table")
+                self.assertLess(diagnostics["outside_text_fraction"], 0.05)
+
+    def test_content_subject_does_not_mistake_background_outline_for_table(self):
+        image = make_partial_document_photo()
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((3, 3, 1196, 796), outline="black", width=3)
+        subject = photo_normalize.detect_content_subject(image)
         self.assertIsNotNone(subject)
-        self.assertEqual(subject["artifact_component_count"], 0)
-        self.assertGreaterEqual(subject["bbox"][0], 550)
+        self.assertLess(subject["bbox"][2] - subject["bbox"][0], 650)
 
     def test_content_subject_keeps_text_at_the_frame_bottom(self):
         subject = photo_normalize.detect_content_subject(

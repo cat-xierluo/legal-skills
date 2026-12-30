@@ -169,6 +169,12 @@ def normalize_photo_batch(
             "photos": page_reports,
             "dpi": dpi,
         }
+        review_pages = [
+            item["page_number"] for item in page_reports
+            if item["quad"]["content_subject"].get("status") == "rejected_crop"
+        ]
+        if review_pages:
+            final_report["review_pages"] = review_pages
         if quad_path is not None:
             final_report["quad_file"] = str(quad_path)
         staged_report = temporary_root / "report.json"
@@ -294,6 +300,9 @@ def main() -> int:
         parser.error(str(exc))
     print("拍照件批量规整合并完成")
     print(f"照片数量: {report['photo_count']}；PDF 页数: {report['page_count']}")
+    if report.get("review_pages"):
+        pages = "、".join(str(page) for page in report["review_pages"])
+        print(f"待复核页: {pages}（检测到误裁风险，已保留整幅图像）")
     sources = [Path(item) for item in args.input]
     print(f"输入: {', '.join(str(source) for source in sources)}")
     print(f"输出文件: {args.output}")
