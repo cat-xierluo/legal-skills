@@ -112,16 +112,25 @@ class RapidOCRBackend:
 
         if source.suffix == ".pdf":
             document = pdfium.PdfDocument(source.path)
-            total_pages = len(document)
-            page_numbers = (
-                parse_pages_spec(options.pages, total_pages) if options.pages else list(range(1, total_pages + 1))
-            )
-            scale = self.dpi / 72.0
-            for page_no in page_numbers:
-                page = document[page_no - 1]
-                bitmap = page.render(scale=scale)
-                page_images.append((page_no, bitmap.to_pil().convert("RGB")))
-            document.close()
+            try:
+                total_pages = len(document)
+                # 页选择器统一返回 0-based 索引；仅展示与元数据使用原始 1-based 页号。
+                page_indices = (
+                    parse_pages_spec(options.pages, total_pages) if options.pages else list(range(total_pages))
+                )
+                scale = self.dpi / 72.0
+                for page_index in page_indices:
+                    page = document[page_index]
+                    try:
+                        bitmap = page.render(scale=scale)
+                        try:
+                            page_images.append((page_index + 1, bitmap.to_pil().convert("RGB")))
+                        finally:
+                            bitmap.close()
+                    finally:
+                        page.close()
+            finally:
+                document.close()
         else:
             page_images.append((1, Image.open(source.path).convert("RGB")))
 
@@ -134,9 +143,8 @@ class RapidOCRBackend:
             rows = _parse_result(result)
             rows = [row for row in rows if row[1] >= self.min_score and row[0].strip()]
             lines = _rows_to_sorted_lines(rows)
-            for line in lines:
-                markdown_blocks.append(normalize_cjk_spacing(line["text"]))
-            markdown_blocks.append("")  # 页边界空行：阻断后处理把跨页内容串成一段
+            # 各页先形成独立文字块，页间保留空行，阻断后处理跨页串段。
+            markdown_blocks.append("\n".join(normalize_cjk_spacing(line["text"]) for line in lines))
             page_stats.append(
                 {
                     "page": page_no,
@@ -149,7 +157,7 @@ class RapidOCRBackend:
         # 行级保守输出（每视觉行一行）：段落合并交给统一后处理链的
         # 硬换行整理（与 PDF 文本层直读分支行为对称），其编号/标签/标题
         # 保留规则比纯几何段落判定可靠。
-        markdown = "\n".join(block for block in markdown_blocks if block)
+        markdown = "\n\n".join(block for block in markdown_blocks if block)
         markdown += "\n" if markdown else ""
         metadata = {
             "engine": _RAPID_FLAVOR,
