@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.5（源码） | 跨逗号待核的本金和利率保留待核；直接抚养及探望的否定、待核或冲突不写成肯定事实。源码待发布。 |
 | 2026-12-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.18（源码） | 合并指定 PDF 时不再跳过不存在或非 PDF 的输入，任一候选输入不可读或为空时停止，避免缺失附件仍提示成功。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-client-brief](skills/legal-client-brief/) | v1.1.3（源码） | 案例观察必须是独立无案例声明或逐案证据字段；空章节、无案例声明与案例/其它叙述混用不能跳过核验。保留模板注释及原有完整案例/无案例正例。源码待发布。 |
 | 2026-12-30 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.10（源码） | 补充国内商标异议跨期适用提示及官方衔接依据，在历史章节直接入口标明适用时点。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-30 | 更新 | [legal-ocr](skills/legal-ocr/) | v1.6.4（源码） | MinerU 轻量接口无法传递页范围；显式指定页码（含无效空参数）或配置非空页范围时，在配额/客户机/文件提交前停止，避免本地回退或显式轻量请求静默扩大为整份材料。正常全卷及已有 Token 页范围调度不变。源码待发布。 |
 | 2026-12-30 | 更新 | [legal-material-organizer](skills/legal-material-organizer/) | v0.17.4（源码） | 默认隐藏工作目录下的已解压材料也会纳入清单，仍按选项筛选包内隐藏项。源码待发布。 |
 | 2026-12-30 | 更新 | [case-dashboard](skills/case-dashboard/) | v0.9.3（源码） | 和 case-progress 存量日历契约对齐：合法年月截止期限按原字面保留，活动期限标记日期待核、无剩余天数和正常/紧急等级，已完成/抵消不计入待核。焦点、概览、案件卡、详情及日历独立提示待核，日历不补具体日期。合法存量月不阻塞其他有效案件，非法日期仍明确报错。源码待发布。 |
-| 2026-12-30 | 更新 | [legal-visualization](skills/legal-visualization/) | v0.8.13（源码） | 从证据查到画面落点，核对连线途中误指与缺少依据时的表达。源码待发布。 |
 
 </details>
 
@@ -361,8 +361,8 @@
 <td>专业·文书生成</td>
 <td style="word-break:break-word">把律师已写好的常规起诉状（md/docx）或对话描述转换为最高法 67 类官方要素式示范文本形态的 Word 文书</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.16.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a><br>源码 v0.16.3 待发布</td>
+<td style="text-align:center">v0.16.5</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a><br>源码 v0.16.5 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td>
 </tr>
 </tbody>
