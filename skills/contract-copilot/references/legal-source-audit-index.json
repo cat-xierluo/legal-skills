@@ -5,7 +5,8 @@
     "contract-types/09-employment/non-compete.md": "9664118e9da27d0cfa8e456dfc8e0de419e880c2431ab1d19f0516873b2537c0",
     "current-commercial-legal-sources.md": "19703419f6966ad45f120e465fdf89e1efad97d9c7e6cbc8940fff73a9551824",
     "company-capital-legal-sources.md": "0eb3cd5e158f249ae2bb3481bad894875d03d620e1cb411790f44beec2b53ae9",
-    "guarantee-legal-sources.md": "7faa7004eed72861a20153c5f7206d584c14afad0769e8c3551f3b4497942c2a"
+    "guarantee-legal-sources.md": "7faa7004eed72861a20153c5f7206d584c14afad0769e8c3551f3b4497942c2a",
+    "general-contract-legal-sources.md": "a7d7aa0ce6c8194dc68b446424c0f434303bd6fdac11598e6f172bf7f21c2bed"
   },
   "bindings": [
     {
@@ -388,6 +389,149 @@
       "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
       "historical": true,
       "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/order-agreement.md",
+      "risk": "订单成立时点不明确",
+      "row_sha256": "ac69ca83ed6c6a921ce99c1efa5c07a643476aae68370eebf65c04ce2f64a4c7",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第491条；电子商务法第49—50条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/user-agreement.md",
+      "risk": "条款并入和同意机制不稳",
+      "row_sha256": "305c573c62105ebc29c564124b43aee8baaeeb739150fe4c517b3a0e7b1a19a1",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第496—498条；法释〔2023〕13号第9—10条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/07-internet/user-agreement.md",
+      "risk": "重条款显著提示不足",
+      "row_sha256": "bdde06c6dbc81aa869f7c234b276375965c4b25af0a6043820ae7828197da84e",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第496—497条；法释〔2023〕13号第9—10条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/movables-sale.md",
+      "risk": "合同性质识别错误",
+      "row_sha256": "4ae16f871dae61b14858da1b6cd4790bd4c96a4ec90e9debc6dc9c1e79034e52",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2023〕13号第15条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/movables-sale.md",
+      "risk": "标的权属或合法性存在瑕疵",
+      "row_sha256": "2213a2fd97c1f1ca0146097daec6ff8d612c93a6b0cf00f6a0966e937141b982",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2023〕13号第19条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/movables-sale.md",
+      "risk": "单据链不完整",
+      "row_sha256": "a1c74e302c81cf5df4f6fad5fe930cf027af3118d770e43812e251dae6b92131",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2023〕13号第26条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/movables-sale.md",
+      "risk": "延迟交货和连续供货中断责任不足",
+      "row_sha256": "e8436fedfa9fafb008912169a1153a2dfa940a644ad7386da6227e4c38a38234",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第584—585条；法释〔2023〕13号第60—65条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/03-service/general-service.md",
+      "risk": "合同性质识别错误",
+      "row_sha256": "a215009f386a25238535923b245c658686f932dfc6a51e5a0666171423c34f01",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "法释〔2023〕13号第15条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/general-service.md",
+      "risk": "解除后费用和交接安排缺失",
+      "row_sha256": "37680539af651467b7d70e040817ee6e47398f9bbc98f09507333773b6dd2a13",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第562—567条；法释〔2023〕13号第52—54条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "押金退还条件过于模糊",
+      "row_sha256": "2269eb7415a85e0fe4dffaf7dd76aae8928f02d99bada2f73e518c4c8b2c0615",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第586—588条；法释〔2023〕13号第67—68条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "解约和腾退机制缺失",
+      "row_sha256": "d1c12cf31aee723f8be297eed396fb87d133be8bfa952453e8d5b4cb5ff1277c",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第562—567、584条；法释〔2023〕13号第52—54、61条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/secondhand-housing.md",
+      "risk": "违约责任不区分交易阶段",
+      "row_sha256": "64743575f136b22f08e68a6b183893dc1f3ba5932b88c91a8a1adb4722f1d766",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第584—585条；法释〔2023〕13号第64—66条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/secondhand-housing.md",
+      "risk": "贷款与交易结构不匹配",
+      "row_sha256": "083bc52e49c209b32bc83b627be515c6ede23351c7e1c6eac4e0f2b4659f19f0",
+      "source_doc": "general-contract-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第586—588条；法释〔2023〕13号第67—68条",
+      "limitations": "仅核所列条文的限定规则；特别法、具体事实、程序及历史适用仍待核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
     }
   ]
 }
