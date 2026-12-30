@@ -4,7 +4,8 @@
   "documents": {
     "contract-types/09-employment/non-compete.md": "9664118e9da27d0cfa8e456dfc8e0de419e880c2431ab1d19f0516873b2537c0",
     "current-commercial-legal-sources.md": "19703419f6966ad45f120e465fdf89e1efad97d9c7e6cbc8940fff73a9551824",
-    "company-capital-legal-sources.md": "0eb3cd5e158f249ae2bb3481bad894875d03d620e1cb411790f44beec2b53ae9"
+    "company-capital-legal-sources.md": "0eb3cd5e158f249ae2bb3481bad894875d03d620e1cb411790f44beec2b53ae9",
+    "guarantee-legal-sources.md": "7faa7004eed72861a20153c5f7206d584c14afad0769e8c3551f3b4497942c2a"
   },
   "bindings": [
     {
@@ -255,6 +256,138 @@
       "verified_scope": "2023修订公司法228条；市场监管总局令95号公司登记管理实施办法第5、7条",
       "limitations": "仅缴款与变更登记规则，一般验资/特殊监管、实际登记及历史适用另核。",
       "historical": true
+    },
+    {
+      "file": "contract-types/05-guarantee/guarantee.md",
+      "risk": "保证方式约定不明",
+      "row_sha256": "676b62fdad0e0018760a1a40ec8b00d973142c47ac6316366d566d45d4eb7b9d",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第686—688条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/05-guarantee/guarantee.md",
+      "risk": "主债务和担保结构不匹配",
+      "row_sha256": "458e695ec915ab240343216fcc4e1a2eacda6fd18c07dc9b761acd8c7864f5df",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第695条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/05-guarantee/guarantee.md",
+      "risk": "保证期间设置不当",
+      "row_sha256": "ddecc391805ffc1f89e1c5b28f6be3edd1b94bc9e41642a6d8680cf1f0b5fcc3",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第692—695条；法释〔2020〕28号第27、30、32、34条；法释〔2020〕15号第27条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/05-guarantee/guarantee.md",
+      "risk": "一般保证的先诉抗辩处理不当",
+      "row_sha256": "ded23276b5dda670500cc86daac6332ae959ec80818e7fa81f3128f74c7eaf3f",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第687、693、694条；法释〔2020〕28号第25—27条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/05-guarantee/guarantee.md",
+      "risk": "连带责任保证触发条件写法含混",
+      "row_sha256": "6faa5a01ec35417c8054f8714df24416ed92eaac84fded148a9cdb1596d93134",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第688、693、694条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/05-guarantee/mortgage.md",
+      "risk": "登记路径和资料义务不清",
+      "row_sha256": "322294c62729a98c03ff47d40184804370ed412831997b8d8812f5ab6e58a2dc",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第402—404、445条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/05-guarantee/mortgage.md",
+      "risk": "流押条款或变相流押安排",
+      "row_sha256": "10360896d150c0753008690b6ae34fd66e08a031e78d1ec86b8cc90650587865",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第401、410条；法释〔2020〕15号第7条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/05-guarantee/pledge.md",
+      "risk": "设立方式与质押类型不匹配",
+      "row_sha256": "2ac092f469a5f3be86db0d6e7cde9c760aa27870d026743fb484ecf95fc96fcd",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第429、440—441、443—445条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/05-guarantee/pledge.md",
+      "risk": "占有或控制留痕不足",
+      "row_sha256": "a1608ef6c6be96f6e362fe2a83ecbee1f05b06a15ab4282429ff1c6822c770dc",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第429、445条；法释〔2020〕28号第55、61条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/pledge.md",
+      "risk": "动产未完成有效交付",
+      "row_sha256": "d208d3fc61526bbb7d1a0eae7a2c18d2104a3732d8bf15da65997ceada3f4f94",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第429条；法释〔2020〕28号第55条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
+    },
+    {
+      "file": "contract-types/05-guarantee/pledge.md",
+      "risk": "权利质押登记或背书瑕疵",
+      "row_sha256": "1fee37357b7c791f7f0b7c8228e8bf775b741cdcbcf9132e82618d9dd20f58c6",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第440—441、443—445条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/pledge.md",
+      "risk": "流质或变相流质条款",
+      "row_sha256": "03c7da85519816466b0d29cc2ad473e7fa53c34fb43a92ea84361f7c4a0ea5e8",
+      "source_doc": "guarantee-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第428条；法释〔2020〕15号第7条",
+      "limitations": "仅核所列条文及法定条件；其他特别法、事实证据、程序与历史时间适用另核，不是整行法律审查。",
+      "historical": true,
+      "partial_pending": false
     }
   ]
 }
