@@ -46,7 +46,8 @@
     "copyright-commission-design-use-legal-sources.md": "9bb90bf496bc04755b4b4a9de873c816e920307aa9c60950d48de784839d02d2",
     "software-license-remedy-boundary-legal-sources.md": "25671c488aa3ab47c4b9426f2113cc6820372d51e1a58468150ee60e032cee03",
     "investment-access-security-review-legal-sources.md": "5da6543143d5cfe4ead63d6030d1e43d07d62c788235b355e0bbe4466f42b72e",
-    "ecological-land-soil-liability-legal-sources.md": "a80e39e952359bba10bd01f429d11a043161a707fca98883b1bb3c63a9cb9e3e"
+    "ecological-land-soil-liability-legal-sources.md": "a80e39e952359bba10bd01f429d11a043161a707fca98883b1bb3c63a9cb9e3e",
+    "epc-environmental-approval-acceptance-legal-sources.md": "4f8c239526f235dfd58fd7e04dc1b03858cc3667800c104ba650c8ef6e58aef2"
   },
   "bindings": [
     {
@@ -5091,6 +5092,29 @@
       "checked_on": "2026-12-30",
       "verified_scope": "生态环境法典第439—442、1054、1065—1066、1242条；法释〔2026〕15号第1—5、12—13条；民法典第60、67条",
       "limitations": "仅核列明现行法源、历史时点、地块用途、负责主体和法定条件；实际污染、名录、专业资料、权利承继、时效及具体法律责任仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/epc-contract.md",
+      "risk": "设计审批和优化责任未切分",
+      "row_sha256": "744f381504f5bc5b46231150021f9c1ffe5b386ade39a5228cfa1ee2feeebc69",
+      "source_doc": "epc-environmental-approval-acceptance-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "生态环境法典第95、98—102、105—109、1242条；生态环境部令第16号、第41号（未来）；法释〔2026〕15号第1—3条",
+      "limitations": "仅核列明法源及建设单位、承包商职责、审批与合同验收时点；具体分类、历史规则、项目资料、地方要求、许可和实际责任待核。",
+      "historical": true,
+      "partial_pending": true,
+      "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/11-construction/epc-contract.md",
+      "risk": "竣工和性能考核标准不清",
+      "row_sha256": "db65cca181199d8b52fbeaa48ce53e81c98eec12ce747ce3f21b7c17714efae2",
+      "source_doc": "epc-environmental-approval-acceptance-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "生态环境法典第162、174—175、1242条；法释〔2026〕15号第1—3条",
+      "limitations": "仅核列明法源及建设单位、承包商职责、审批与合同验收时点；具体分类、历史规则、项目资料、地方要求、许可和实际责任待核。",
       "historical": true,
       "partial_pending": true
     }
