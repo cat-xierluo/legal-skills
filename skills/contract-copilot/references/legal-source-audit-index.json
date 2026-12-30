@@ -25,7 +25,8 @@
     "company-governance-incentive-legal-sources.md": "fd2813eb274e68f24842d601e8064b2e0b7ee0ae1d375248714b694c5fb50c31",
     "employment-forms-legal-sources.md": "16ea344cddbeb257366da105fc274750e69353285adf4bda713585142493e6c7",
     "land-exchange-acquisition-compensation-legal-sources.md": "cb66304237876f2129ef206db83698b7705bb38b123851c2b6ef21cbc663a6e8",
-    "equipment-development-internal-contracting-legal-sources.md": "76341e9adbbcce08e754d411bf4bdd9036f1cf16b447825536ad10861b38029f"
+    "equipment-development-internal-contracting-legal-sources.md": "76341e9adbbcce08e754d411bf4bdd9036f1cf16b447825536ad10861b38029f",
+    "authority-disposition-security-legal-sources.md": "61b5c635a909ddc2ecb1a23f2159cb80b15b825600ac302f2e2b96a9961e56bc"
   },
   "bindings": [
     {
@@ -4275,6 +4276,116 @@
       "checked_on": "2026-12-30",
       "verified_scope": "民法典第791条；建筑法第26—29条",
       "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/guarantee.md",
+      "risk": "保证人资格或内部授权存在瑕疵",
+      "row_sha256": "d1d608467fa468fb20aa14dff79a3dddefd12d85cb3736df9d173a87c4a6bd6e",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第61、504、683条；公司法第15条；法释〔2020〕28号第5—11、17条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/guarantee.md",
+      "risk": "反担保或补强安排缺失",
+      "row_sha256": "9f17970e9de6c9a09fd6feb1d3d74c6157398598467a450e1c4e4e8815af6bc7",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第689、700条；法释〔2020〕28号第13、18—19条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/mortgage.md",
+      "risk": "抵押物范围或权属存在瑕疵",
+      "row_sha256": "2d19d11395f5089006fd9e28533453e3a7d8c547e16ed68e586b9864532e8ab4",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第301、311、395—399条；法释〔2020〕28号第37条；法释〔2023〕13号第18—19条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/mortgage.md",
+      "risk": "抵押物描述不充分",
+      "row_sha256": "4231b42e045d4301f6b477d64adbc2eb239869731e970a300207ff1975d744eb",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第396、400、402—403条；法释〔2020〕28号第53条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/mortgage.md",
+      "risk": "抵押期间使用、出租和处分限制不清",
+      "row_sha256": "46f2cf3ba69d5d71bfa49a1abca6feb267b12068f7cef781fe4b1384b459a8f6",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第405—406、408条；法释〔2020〕28号第43、54、56条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/05-guarantee/pledge.md",
+      "risk": "质押标的范围或权属存在瑕疵",
+      "row_sha256": "48b5cc0c65d0fd41e77fb980e81ab38b7c1d3bef8afe83c0fbc79280915bd15b",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第311、425—429、440—445条；法释〔2023〕13号第19条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/06-lending-gift/private-lending.md",
+      "risk": "担保文件与借款合同未同步生效",
+      "row_sha256": "09a460715c9677b5fe77f30b9627a89cc97321c1b61d04eb0e2f8bd7c4b6a99b",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第388、402—403、429、679条；法释〔2020〕28号第2、46条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/equity-debt-investment.md",
+      "risk": "担保文件不完整",
+      "row_sha256": "5e9eaed0ae57babfadedecc7b6cc06e11d6a298a84ffd07015c0d324b3aefc61",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第388、402—403、429、440—445条；公司法第15条；法释〔2020〕28号第7—12、46条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/investment-agreement.md",
+      "risk": "主体授权链不完整",
+      "row_sha256": "618a5b5953a01aaf35bd7e5e98ea2d0be5dc324e5f5a8e9484a73fc4c2740366",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第61、162、165、170—172、504条；公司法第11、15条；法释〔2022〕6号第27—29条；法释〔2023〕13号第20—23条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/capital-contribution.md",
+      "risk": "出资财产不合法或不可出资",
+      "row_sha256": "5f73f3a6b720a0fa28133d12f7fc939b49392d77256477a737a77ffc8f7e23a3",
+      "source_doc": "authority-disposition-security-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第48—49条；国务院令746第13条",
+      "limitations": "仅核本页正式原文所列适用条件；真实公司类型、权限及善意证据、财产负担、历史时点和全部法律风险仍待核。",
       "historical": true,
       "partial_pending": true
     }
