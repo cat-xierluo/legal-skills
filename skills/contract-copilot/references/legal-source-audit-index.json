@@ -16,7 +16,8 @@
     "lending-financing-legal-sources.md": "8a73f50bccbf74ff4518f368950ac089ff41929143a632a850c52cc529186ba9",
     "distribution-agency-legal-sources.md": "892d632020efdc33b3b65898d3a06ff619b3f250d830d39f4fee65d6b22adaa8",
     "transport-storage-legal-sources.md": "c6d98215cbc4f27a94f027dd000bd79d3c3f0a645a5800d7b4f47e8d8b93f835",
-    "trademark-judicial-time-sources.md": "58338ab205f6e7cc513dab7e384be41cdbae4ca103089681af833a748dfa604c"
+    "trademark-judicial-time-sources.md": "58338ab205f6e7cc513dab7e384be41cdbae4ca103089681af833a748dfa604c",
+    "corporate-reorganization-legal-sources.md": "2e93b4bab98cc39f83cec90dd9a8499711ab159c64ccdd6bac09dc19cc1f09d2"
   },
   "bindings": [
     {
@@ -2376,6 +2377,171 @@
       "historical": true,
       "partial_pending": true,
       "future_effective_on": "2027-01-01"
+    },
+    {
+      "file": "contract-types/12-corporate-investment/merger-division.md",
+      "risk": "法定程序链条不完整",
+      "row_sha256": "a2526e9ff3d70649267f26ef410dc8b3f012dbf483d4d77e61e917268a495b33",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第66、116、218—223条；法释〔2024〕7号第1—2、7—8条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/merger-division.md",
+      "risk": "债权人保护安排不足",
+      "row_sha256": "e47d71ad86fa9303059ae4567e74f5e01a93398453a071807a36e2c03c640556",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第220—223条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/merger-division.md",
+      "risk": "交易结构与监管要求不匹配",
+      "row_sha256": "7dcb68c4a5b5c1ee0f72f1c0e6b3e217714b990fff10e1396fd745c6424318e0",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "反垄断法第25—32、35—38、58条；国务院令773号第2—4条；总局令67号第4—13条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/merger-division.md",
+      "risk": "债务承继规则写得过粗",
+      "row_sha256": "a67e5ccaece86b013e3d6301166fc052d8720134b4b1b0e95aa7a4afc00b1fa4",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第67条；公司法第221—223条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/merger-division.md",
+      "risk": "换股比例和对价依据不清",
+      "row_sha256": "c72bd1a3250ddf0a1d052b10818edd212c7be19669f35ff2f63c5e5750279507",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第89、161—162、219条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/merger-division.md",
+      "risk": "员工安置安排不足",
+      "row_sha256": "979ce38dccc72a9150dbb42e5178a7bbe8f9d5094b8a2b4d11b3992c08640690",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "劳动合同法第33—35、36—47条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/merger-division.md",
+      "risk": "存量争议和或有负债分担不清",
+      "row_sha256": "56e422a18975c9ae4a57e020a3996a01d18354f75add5ea9ab06959ef107650a",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "公司法第220—223条；民法典第67、465条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/asset-acquisition.md",
+      "risk": "资产边界识别错误",
+      "row_sha256": "74c15cf007649fbd2609a5e1ccb87d6fe88cc91248491ab2ca7d3577d9420e74",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第209、214—215、224—225、406条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/asset-acquisition.md",
+      "risk": "隐性负债承接不清",
+      "row_sha256": "c12872fc4f401aea4b5f23801bd4528806ce7054eccb7d4109b5399fcb4d12c2",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第545—556条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/asset-acquisition.md",
+      "risk": "程序合规不足",
+      "row_sha256": "1ed4866b4fa8bb5a58299841280157ddfa3b32439d1d8914fb1900965da86a1e",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "反垄断法第25—32、38条；国务院令773号第2—4条；总局令67号第4—13条；民法典第502条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/asset-acquisition.md",
+      "risk": "主交易合同与配套文本脱节",
+      "row_sha256": "774c94f64fb8a6230dbb9cb450d64aa2e68253d690f79b24145e31c10210e3b2",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第502、545—556条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/asset-acquisition.md",
+      "risk": "过渡期责任未约定",
+      "row_sha256": "6da4e6c11e045717932d205d67a894307119ae4a032857c0fda724f7d8184903",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "反垄断法第26、30—32、58条；总局令67号第8条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/investment-agreement.md",
+      "risk": "交易结构与目的不匹配",
+      "row_sha256": "a5b1c7778f8c6c4dec35e084a29e444b795a0a1837af31b2eada2e5ee094b7b2",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "反垄断法第25条；总局令67号第4—5条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/investment-agreement.md",
+      "risk": "程序性审查不足",
+      "row_sha256": "ed67585ef7aee5b6768aef6c94776b15dc8ddc26c6bd4576e6aed03d26ec9d77",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "反垄断法第25—32、38、58条；国务院令773号第2—4条；总局令67号第8—13条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/12-corporate-investment/investment-agreement.md",
+      "risk": "先决条件过宽或过窄",
+      "row_sha256": "d94187180eba6ebb8f9dad39bbf50b434500a61f6bd78cf7cfd5eb69d1fec2b8",
+      "source_doc": "corporate-reorganization-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "反垄断法第26、28—32、35—38条；总局令67号第8条；民法典第502条",
+      "limitations": "仅核列明正式原文及主体、时间、事实条件；本轮仅核所列原文；其他事实、历史、公司主体、市场与行业数据及具体法源经独立复审仍待核。",
+      "historical": true,
+      "partial_pending": true
     }
   ]
 }
