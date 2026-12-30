@@ -64,6 +64,12 @@
           }
         ]
       },
+      "patent_admin_annex_compatibility": {
+        "anchor": "专利名称：×××;专利号：×××;专利权人 / 被许可人：×××",
+        "header_rows": 2,
+        "oversized_data_row_column_anchor": "无效宣 告请求 人",
+        "reason": "仅显式开启 --patent-admin-annex-compatibility。保留外部行政附件标题，重复首两行，允许单个高数据行分页；只对该横版节输出底边距400→1200twips，避免页码压表线。不改源模板或默认输出，Word/WPS仍需验收。"
+      },
       "publication_mark_cleanup": {
         "enabled": true,
         "reason": "法院发放的基准件残留出版物页码，与页脚 PAGE 域构成双页码：398 为透明背景竖排图片（word/media/image1.png，经 document.xml.rels rId14 以 a:blip 引用，宿主 run 挂在“附件 3”标题段落），399 为旋转 90 度的 VML 文本框（宿主 run 在注释段落开头）。生成时按本策略精确清理；普通正文数字与非页码文本框不受影响。",
@@ -87,6 +93,12 @@
             "header_rows": 3
           }
         ]
+      },
+      "patent_admin_annex_compatibility": {
+        "anchor": "专利名称：×××;专利号：×××;专利权人 / 被许可人：×××",
+        "header_rows": 2,
+        "oversized_data_row_column_anchor": "无效宣 告请求 人",
+        "reason": "仅显式开启 --patent-admin-annex-compatibility。保留外部行政附件标题，重复首两行，允许单个高数据行分页；只对该横版节输出底边距400→1200twips，避免页码压表线。不改源模板或默认输出，Word/WPS仍需验收。"
       },
       "publication_mark_cleanup": {
         "enabled": true,

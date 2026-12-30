@@ -4,7 +4,7 @@ description: Use when converting 律师已写好的常规起诉状(md/docx)或�
 license: MIT
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.16.7"
+version: "0.16.8"
 ---
 
 # 要素式起诉状生成 Skill（elements-complaint-generator）
@@ -103,6 +103,7 @@ python scripts/fill_template.py \
 - `--verify-residual` 残留校验防旧案信息泄漏
 - 默认 `--layout-check rendered`：先在临时候选件上执行 DOCX 不变量检查，再用 LibreOffice 转 PDF 检查真实页面；任一步失败均非零退出，且不覆盖已有目标文件。
 - 可选 `--checkbox-symbol-compatibility`：仅在云端/LibreOffice 真实预览已发现狭窄表格单元格（含合并格）的纯是/否选项出现彩色符号回退或标签与框拆行时，经确认才启用。只给已选段的两个框绑定本机精确验证且同时覆盖 □/☑ 的非彩色符号字体，不改原缩进/表格/文本。未找到可验证字体时明确非零退出、保留已有输出，不静默降级。Word/WPS 目标默认不启用；启用后的不同主机字体 fallback 仍需在实际 Word/WPS 原生检查，不能据 alpha 预览声称跨平台验收。
+- 可选 `--patent-admin-annex-compatibility`：仅 24/25 民事起诉状在实际预览中发现行政确权附件缺少续页列标签时，经确认使用。该输出兼容模式默认不启用；不支持的模板或不匹配的三行/横版节结构非零退出，保留既有输出。只重复表内首两行、不复制表外题名，允许第三高数据行跨页，将该节底边距400→1200twips以分离页码和表线。独立版式门禁同样传入该参数；开发期云端四合成样本全部15列逐格核对、页数不变、目标表外其他页0.5×栅格像素相同、页码间隔实测超过10pt（仅本兼容验收阈值，不是通用Word标准）。正式 LibreOffice 与 Word/WPS 目标原生仍需复验；不可因开发版预览绕过正式渲染门禁。
 - `--layout-check docx` 只供开发期批量回归，不能据此交付；`--layout-check off` 仅用于定位门禁自身问题，不能据此声称版式通过。
 - 版式例外统一写入 `config/layout-policy.json`。当前仅 22 著作权法院基准件明确不带页码，禁止由全局规则自行补页码。
 

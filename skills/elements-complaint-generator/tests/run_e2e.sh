@@ -262,6 +262,8 @@ PYEOF
   run_stage checkbox-run-preservation.log python3 -B tests/test_checkbox_run_preservation.py
   run_stage checkbox-symbol-compatibility.log python3 -B tests/test_checkbox_symbol_compatibility.py
   run_stage layout-gate-cases.log python3 -B tests/test_layout_gate.py
+  run_stage semantic-header-generation.log python3 -B tests/test_semantic_header_generation.py
+  run_stage semantic-header-gate.log python3 -B tests/test_semantic_header_gate.py
 
   echo "[e2e] ========== 候选件失败关闭 =========="
   run_stage fail-closed.log python3 -B tests/test_fail_closed.py

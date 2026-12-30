@@ -782,6 +782,30 @@ class RenderedLayoutGateTests(unittest.TestCase):
         )
         self.assertIn("ECG-LAYOUT-HEADER-REPEAT", {item["code"] for item in report["issues"]})
 
+    def test_oversized_row_header_only_page_is_checked_on_same_grid(self):
+        policy = {
+            **copy.deepcopy(POLICY),
+            "semantic_table_headers": {"enabled": True, "contracts": [{
+                "anchor": "专利信息", "header_rows": 2,
+                "oversized_data_row_column_anchor": "请求人",
+            }]},
+        }
+        grid = [64.0, 297.64, 531.28]
+        first = {"columns": grid, "row_lines": [100.0, 140.0, 180.0],
+                 "texts": [(80, 130, "专利信息"), (80, 170, "请求人")]}
+        second = {"columns": grid, "row_lines": [100.0, 140.0, 180.0],
+                  "texts": [(80, 130, "示例数据"), (80, 170, "补充数据")]}
+        def header_issues(a, b):
+            report = audit_pdf(self.build_table_pdf([a, b]), policy)
+            return [i for i in report["issues"] if i["code"] == "ECG-LAYOUT-HEADER-REPEAT"]
+        self.assertTrue(header_issues(first, second))
+        repeated = {**second, "texts": [(80, 130, "专利信息"), (80, 170, "请求人")]}
+        self.assertEqual(header_issues(first, repeated), [])
+        different = {**second, "columns": [64.0, 230.0, 380.0, 531.28]}
+        self.assertEqual(header_issues(first, different), [])
+        prefix = {**first, "texts": [(80, 130, "专利信息及侵权产品"), (80, 170, "请求人")]}
+        self.assertEqual(header_issues(prefix, second), [])
+
     def test_rendered_header_repeat_is_scoped_to_semantic_contract(self):
         """回归（09-sample 真实误报复现）：无表级合同的普通跨页表不检查
         重复表头；同一 PDF 只有在锚点合同明确指向该表时才拦截。"""

@@ -14,6 +14,9 @@
 from __future__ import annotations
 
 import shutil
+import json
+import subprocess
+import zipfile
 import sys
 import tempfile
 import unittest
@@ -32,6 +35,12 @@ TEMPLATE_25 = SKILL_DIR / "templates" / "25-侵害外观设计专利权纠纷-�
 TEMPLATE_09 = SKILL_DIR / "templates" / "09-民间借贷纠纷-民事起诉状"
 POLICY_PATH = SKILL_DIR / "config" / "layout-policy.json"
 ANCHOR = "关联民事案件信息表"
+ADMIN_ANCHOR = "专利名称：×××;专利号：×××;专利权人 / 被许可人：×××"
+ADMIN_COLUMN = "无效宣 告请求 人"
+ADMIN_CONTRACT = {
+    "anchor": ADMIN_ANCHOR, "header_rows": 2,
+    "oversized_data_row_column_anchor": ADMIN_COLUMN,
+}
 
 _DOCUMENT_XML = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -104,11 +113,15 @@ class PolicyWiringTests(unittest.TestCase):
             policy = load_policy(POLICY_PATH, name)
             section = policy.get("semantic_table_headers") or {}
             self.assertTrue(section.get("enabled"), name)
-            self.assertEqual(
-                section.get("contracts"),
-                [{"anchor": ANCHOR, "header_rows": 3}],
-                name,
-            )
+            self.assertEqual(section.get("contracts"), [{"anchor": ANCHOR, "header_rows": 3}])
+            optin = load_policy(POLICY_PATH, name, patent_admin_annex_compatibility=True)
+            contracts = optin["semantic_table_headers"]["contracts"]
+            self.assertEqual(len(contracts), 2)
+            self.assertEqual({k: contracts[1][k] for k in ADMIN_CONTRACT}, ADMIN_CONTRACT)
+
+    def test_unconfigured_template_optin_rejected(self):
+        with self.assertRaisesRegex(ValueError, "仅支持"):
+            load_policy(POLICY_PATH, TEMPLATE_09.name, patent_admin_annex_compatibility=True)
 
     def test_09_has_no_contract(self):
         for name in (TEMPLATE_09.name, "09-民间借贷纠纷-民事答辩状"):
@@ -132,7 +145,7 @@ class RealTemplateTests(unittest.TestCase):
     def _apply_on_copy(self, template_dir: Path) -> tuple[Path, dict]:
         tree = self.root / f"tree-{template_dir.name[:2]}"
         shutil.copytree(template_dir, tree)
-        policy = load_policy(POLICY_PATH, template_dir.name)
+        policy = load_policy(POLICY_PATH, template_dir.name, patent_admin_annex_compatibility=True)
         stats = apply_semantic_table_headers(tree, policy)
         return tree, stats
 
@@ -141,8 +154,8 @@ class RealTemplateTests(unittest.TestCase):
             with self.subTest(template=template.name):
                 tree, stats = self._apply_on_copy(template)
                 self.assertEqual(stats["errors"], [])
-                self.assertEqual(stats["contracts_applied"], 1)
-                self.assertEqual(stats["rows_marked"], 3)
+                self.assertEqual(stats["contracts_applied"], 2)
+                self.assertEqual(stats["rows_marked"], 5)
                 doc = etree.parse(str(tree / "word" / "document.xml"))
                 target = None
                 for tbl in doc.iter(f"{W}tbl"):
@@ -165,6 +178,42 @@ class RealTemplateTests(unittest.TestCase):
                     "仅首部连续 3 行声明 tblHeader，数据行不受影响",
                 )
 
+    def test_admin_two_headers_and_data_row_natural_split(self):
+        for template in (TEMPLATE_24, TEMPLATE_25):
+            with self.subTest(template=template.name):
+                tree, stats = self._apply_on_copy(template)
+                self.assertEqual(stats["errors"], [])
+                doc = etree.parse(str(tree / "word" / "document.xml"))
+                original = etree.parse(str(template / "word" / "document.xml"))
+                text = lambda node: "".join(t.text or "" for t in node.iter(f"{W}t"))
+                def admin_rows(document):
+                    hits = [
+                        table.findall(f"./{W}tr") for table in document.iter(f"{W}tbl")
+                        if any(text(p) == ADMIN_ANCHOR for p in table.iter(f"{W}p"))
+                    ]
+                    self.assertEqual(len(hits), 1)
+                    return hits[0]
+                rows = admin_rows(doc)
+                before = admin_rows(original)
+                self.assertEqual(len(rows), 3)
+                self.assertEqual([r.find(f"./{W}trPr/{W}tblHeader") is not None for r in rows],
+                                 [True, True, False])
+                self.assertEqual(rows[2].find(f"./{W}trPr/{W}cantSplit").get(f"{W}val"), "0")
+                self.assertEqual([text(r) for r in rows], [text(r) for r in before])
+                original_margins = [dict(m.attrib) for m in original.iter(f"{W}pgMar")]
+                current_margins = [dict(m.attrib) for m in doc.iter(f"{W}pgMar")]
+                deltas = [(a, b) for a, b in zip(original_margins, current_margins) if a != b]
+                self.assertEqual(len(deltas), 1)
+                a, b = deltas[0]
+                self.assertEqual(a.pop(f"{W}bottom"), "400")
+                self.assertEqual(b.pop(f"{W}bottom"), "1200")
+                self.assertEqual(a, b)
+                for tag in ("tcW", "gridSpan", "vMerge", "trHeight"):
+                    self.assertEqual(
+                        [[dict(e.attrib) for e in row.iter(f"{W}{tag}")] for row in rows],
+                        [[dict(e.attrib) for e in row.iter(f"{W}{tag}")] for row in before],
+                    )
+
     def test_trpr_child_order_remains_schema_valid(self):
         """tblHeader 必须位于 cantSplit/trHeight 之后（CT_TrPr schema 顺序）。"""
         tree, _ = self._apply_on_copy(TEMPLATE_25)
@@ -186,9 +235,9 @@ class RealTemplateTests(unittest.TestCase):
 
     def test_apply_is_idempotent(self):
         tree, first = self._apply_on_copy(TEMPLATE_25)
-        self.assertEqual(first["rows_marked"], 3)
+        self.assertEqual(first["rows_marked"], 5)
         before = (tree / "word" / "document.xml").read_bytes()
-        policy = load_policy(POLICY_PATH, TEMPLATE_25.name)
+        policy = load_policy(POLICY_PATH, TEMPLATE_25.name, patent_admin_annex_compatibility=True)
         second = apply_semantic_table_headers(tree, policy)
         self.assertEqual(second["errors"], [])
         self.assertEqual(second["rows_marked"], 0, "已声明的行不得重复写入")
@@ -209,6 +258,80 @@ class RealTemplateTests(unittest.TestCase):
             self.assertEqual(
                 Path(rel_path).read_bytes(), content, f"原始模板被改动: {rel_path}"
             )
+
+
+class OptInCliTests(unittest.TestCase):
+    """真实 CLI：默认不启用、长字段不动、批量透传及不支持模板失败关闭。"""
+
+    def _run(self, *args):
+        return subprocess.run(
+            [sys.executable, "-B", str(SKILL_DIR / "scripts/fill_template.py"),
+             *map(str, args)], capture_output=True, text=True,
+        )
+
+    def _parts(self, path):
+        with zipfile.ZipFile(path) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def test_true_cli_default_and_optin_preserve_all_noncompatibility_xml(self):
+        from smoke_render_longtext import build_stress_elements
+        from layout_gate import _patent_admin_annex_margin
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for template, case in ((TEMPLATE_24, "24-patent"), (TEMPLATE_25, "25-design-patent")):
+                values, _ = build_stress_elements(template)
+                for mode, elements in (("short", {}), ("long", values)):
+                    with self.subTest(case=case, mode=mode):
+                        input_path = root / "synthetic.json"
+                        input_path.write_text(json.dumps(elements, ensure_ascii=False), encoding="utf-8")
+                        outputs = [root / f"{case}-{mode}-{suffix}.docx"
+                                   for suffix in ("default", "optin")]
+                        for index, output in enumerate(outputs):
+                            flags = ["--patent-admin-annex-compatibility"] if index else []
+                            result = self._run("--case-type", case, "--elements", input_path,
+                                               "--output", output, "--layout-check", "docx", *flags)
+                            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                            self.assertIn("DOCX_VERIFIED", result.stdout)
+                        before, after = map(self._parts, outputs)
+                        self.assertEqual(before.keys(), after.keys())
+                        self.assertEqual([k for k in before if before[k] != after[k]], ["word/document.xml"])
+                        docs = [etree.fromstring(parts["word/document.xml"]) for parts in (before, after)]
+                        tables = [next(t for t in doc.iter(f"{W}tbl")
+                                       if any("".join(x.text or "" for x in p.iter(f"{W}t")) == ADMIN_ANCHOR
+                                              for p in t.iter(f"{W}p"))) for doc in docs]
+                        rows = [table.findall(f"./{W}tr") for table in tables]
+                        self.assertEqual([r.find(f"./{W}trPr/{W}tblHeader") is not None for r in rows[0]], [False]*3)
+                        self.assertEqual([r.find(f"./{W}trPr/{W}tblHeader") is not None for r in rows[1]], [True, True, False])
+                        # 还原特定三类修改后，整份document.xml逐字节一致。
+                        for r in rows[1][:2]:
+                            marker = r.find(f"./{W}trPr/{W}tblHeader")
+                            marker.getparent().remove(marker)
+                        new_split = rows[1][2].find(f"./{W}trPr/{W}cantSplit")
+                        new_split.attrib.pop(f"{W}val")
+                        margin = _patent_admin_annex_margin(tables[1])
+                        self.assertEqual(margin.get(f"{W}bottom"), "1200")
+                        margin.set(f"{W}bottom", "400")
+                        self.assertEqual(etree.tostring(docs[0]), etree.tostring(docs[1]))
+
+    def test_batch_optin_and_unsupported_preserves_existing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inputs = root / "inputs"
+            inputs.mkdir()
+            (inputs / "synthetic-elements.json").write_text(
+                json.dumps({"case_type": "24-patent", "elements": {}}), encoding="utf-8")
+            result = self._run("--batch", inputs, "--output", root / "output", "--layout-check", "docx",
+                               "--patent-admin-annex-compatibility")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            doc = etree.fromstring(self._parts(next((root / "output").glob("*.docx")))["word/document.xml"])
+            self.assertEqual(len(list(doc.iter(f"{W}tblHeader"))), 5)
+            existing = root / "existing.docx"
+            existing.write_bytes(b"previous-synthetic-artifact")
+            result = self._run("--case-type", "06-sale", "--elements", inputs / "synthetic-elements.json",
+                               "--output", existing, "--layout-check", "docx", "--patent-admin-annex-compatibility")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("仅支持", result.stderr)
+            self.assertEqual(existing.read_bytes(), b"previous-synthetic-artifact")
 
 
 class FailClosedTests(unittest.TestCase):
@@ -290,6 +413,43 @@ class FailClosedTests(unittest.TestCase):
         self.assertEqual(stats["errors"], [])
         self.assertEqual(stats["rows_marked"], 3)
         self.assertEqual(_tbl_header_flags(tree), [[True, True, True]])
+
+    def test_admin_strict_shape_blocks_drift_and_does_not_partially_write(self):
+        good_data = "测试数据" * 100
+        for name, rows in (
+            ("prefix_only", [ADMIN_ANCHOR + "；被诉侵权产品名称", ADMIN_COLUMN, good_data]),
+            ("wrong_label", [ADMIN_ANCHOR, "非栏目", good_data]),
+            ("short_data", [ADMIN_ANCHOR, ADMIN_COLUMN, "短数据"]),
+            ("extra_row", [ADMIN_ANCHOR, ADMIN_COLUMN, good_data, good_data]),
+        ):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                tree = make_document(Path(directory), tables=[
+                    _table([ANCHOR, "栏目标题", "数据行", "数据行"]),
+                    _table(rows),
+                ])
+                path = tree / "word" / "document.xml"
+                before = path.read_bytes()
+                policy = header_policy()
+                policy["semantic_table_headers"]["contracts"].append(ADMIN_CONTRACT)
+                stats = self._apply(tree, policy)
+                self.assertTrue(stats["errors"])
+                self.assertEqual(path.read_bytes(), before)
+
+    def test_admin_rejects_vertical_merge(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tree = make_document(Path(directory), tables=[
+                _table([ADMIN_ANCHOR, ADMIN_COLUMN, "数据" * 200]),
+            ])
+            path = tree / "word" / "document.xml"
+            document = etree.parse(str(path))
+            etree.SubElement(document.find(f".//{W}tcPr"), f"{W}vMerge")
+            document.write(str(path))
+            before = path.read_bytes()
+            policy = header_policy()
+            policy["semantic_table_headers"]["contracts"] = [ADMIN_CONTRACT]
+            stats = self._apply(tree, policy)
+            self.assertTrue(any("纵向合并" in error for error in stats["errors"]))
+            self.assertEqual(path.read_bytes(), before)
 
     def test_no_contract_is_noop(self):
         """无合同（09 场景）：文档零改动。"""

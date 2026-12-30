@@ -149,7 +149,7 @@ class SemanticHeaderDocxGateTests(unittest.TestCase):
             with self.subTest(template=template.name):
                 tree = self.root / template.name[:2]
                 shutil.copytree(template, tree)
-                policy = load_policy(POLICY_PATH, template.name)
+                policy = load_policy(POLICY_PATH, template.name, patent_admin_annex_compatibility=True)
                 stats = apply_semantic_table_headers(tree, policy)
                 self.assertEqual(stats["errors"], [])
                 path = self.root / f"{template.name[:2]}.docx"
@@ -158,6 +158,24 @@ class SemanticHeaderDocxGateTests(unittest.TestCase):
                         if file.is_file():
                             archive.write(file, file.relative_to(tree).as_posix())
                 self.assertEqual(header_issues(path, policy), [])
+                # 先只加表头、但不允许单一高数据行分页会裁切内容；静态门禁须阻断。
+                document = etree.parse(str(tree / "word" / "document.xml"))
+                admin = [
+                    t for t in document.iter(W + "tbl")
+                    if any("".join(x.text or "" for x in p.iter(W + "t"))
+                           == "专利名称：×××;专利号：×××;专利权人 / 被许可人：×××"
+                           for p in t.iter(W + "p"))
+                ]
+                self.assertEqual(len(admin), 1)
+                rows = admin[0].findall("./" + W + "tr")
+                rows[2].find("./" + W + "trPr/" + W + "cantSplit").set(W + "val", "1")
+                document.write(str(tree / "word" / "document.xml"))
+                with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+                    for file in tree.rglob("*"):
+                        if file.is_file():
+                            archive.write(file, file.relative_to(tree).as_posix())
+                issues = header_issues(path, policy)
+                self.assertTrue(any("必须允许跨页" in item["message"] for item in issues))
 
 
 if __name__ == "__main__":

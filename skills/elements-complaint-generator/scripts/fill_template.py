@@ -3596,6 +3596,8 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
     - 目标表行数不少于 header_rows（行数不足视为结构漂移）。
     定位失败一律记入 errors，由调用方 fail-closed 阻断生成，不做部分写入。
     原始 templates 树绝不改动：本函数只在生成流程复制出的临时树上执行。
+    行政确权表的标题在表外：以完整专利元数据段定位首行，重复两行表头，
+    仅已知无纵合并的第三个超高数据行可自然分页，避免单加表头造成裁切。
     无对应合同的模板（如 09）按空合同处理，文档零改动。
     """
     W = "{%s}" % W_NS
@@ -3603,7 +3605,14 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
     section = policy.get("semantic_table_headers") or {}
     if not section.get("enabled", True):
         return stats
-    contracts = section.get("contracts") or []
+    from layout_gate import (
+        _semantic_header_contracts, _semantic_header_matches,
+        _semantic_header_split_error, _patent_admin_annex_margin,
+    )
+    contracts, contract_errors = _semantic_header_contracts(policy)
+    if contract_errors:
+        stats["errors"].extend(contract_errors)
+        return stats
 
     document_path = tree_dir / "word" / "document.xml"
     if not document_path.exists():
@@ -3612,6 +3621,7 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
     if not contracts:
         return stats
     document = etree.parse(str(document_path))
+    split_changed = False
 
     def insert_before_first(parent, element, local_names):
         target_tags = {f"{W}{name}" for name in local_names}
@@ -3635,7 +3645,7 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
         hits: list[tuple] = []
         for p in document.iter(f"{W}p"):
             text = "".join(t.text or "" for t in p.iter(f"{W}t"))
-            if anchor not in text:
+            if not _semantic_header_matches(text, contract):
                 continue
             node = p.getparent()
             row = table = None
@@ -3673,6 +3683,31 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
                 f"目标表共 {len(rows)} 行，不足合同要求的 header_rows={header_rows}"
             )
             continue
+        split_error = _semantic_header_split_error(rows, contract, policy)
+        if split_error:
+            stats["errors"].append(f"表级合同 {anchor!r}：{split_error}")
+            continue
+        if contract.get("oversized_data_row_column_anchor"):
+            margin = _patent_admin_annex_margin(table)
+            if margin is None:
+                stats["errors"].append(f"表级合同 {anchor!r}：行政附件横版节结构不匹配")
+                continue
+            if margin.get(f"{W}bottom") != "1200":
+                margin.set(f"{W}bottom", "1200")
+                split_changed = True
+            trpr = rows[2].find(f"./{W}trPr")
+            if trpr is None:
+                trpr = etree.Element(f"{W}trPr")
+                rows[2].insert(0, trpr)
+            marker = trpr.find(f"./{W}cantSplit")
+            if marker is None:
+                marker = insert_before_first(
+                    trpr, etree.Element(f"{W}cantSplit"),
+                    ("trHeight", "tblHeader", "tblCellSpacing", "jc", "hidden", "ins", "del", "trPrChange"),
+                )
+            if marker.get(f"{W}val") != "0":
+                marker.set(f"{W}val", "0")
+                split_changed = True
         marked = 0
         for tr in rows[:header_rows]:
             trpr = tr.find(f"./{W}trPr")
@@ -3690,7 +3725,7 @@ def apply_semantic_table_headers(tree_dir: Path, policy: dict) -> dict:
         stats["rows_marked"] += marked
         stats["contracts_applied"] += 1
 
-    if stats["rows_marked"]:
+    if not stats["errors"] and (stats["rows_marked"] or split_changed):
         document_path.write_bytes(
             etree.tostring(document, xml_declaration=True, encoding="UTF-8", standalone=True)
         )
@@ -3900,6 +3935,8 @@ def run_batch(args) -> int:
                 cmd += ["--allow-unknown-fields"]
             if args.checkbox_symbol_compatibility:
                 cmd += ["--checkbox-symbol-compatibility"]
+            if getattr(args, "patent_admin_annex_compatibility", False):
+                cmd += ["--patent-admin-annex-compatibility"]
             import subprocess
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
             if r.returncode == 0:
@@ -3940,6 +3977,10 @@ def main() -> int:
         "--checkbox-symbol-compatibility", action="store_true",
         help="可选兼容策略：仅对狭窄纯是/否已选项的两个方框指定本机验证的非彩色符号字体；"
              "不改缩进/网格，无可验证字体时拒绝出件。Word/WPS 原生需复验。",
+    )
+    parser.add_argument(
+        "--patent-admin-annex-compatibility", action="store_true",
+        help="显式兼容24/25行政确权附件：重复两行表头、自然分页并避免页码压线；默认关闭，原生Word/WPS需验收。",
     )
     parser.add_argument(
         "--batch", type=Path, default=None,
@@ -4016,7 +4057,14 @@ def main() -> int:
 
         from layout_gate import check as check_layout, load_policy
         policy_path = Path(__file__).resolve().parent.parent / "config/layout-policy.json"
-        layout_policy = load_policy(policy_path, tree_src.name)
+        try:
+            layout_policy = load_policy(
+                policy_path, tree_src.name,
+                patent_admin_annex_compatibility=args.patent_admin_annex_compatibility,
+            )
+        except (OSError, ValueError) as exc:
+            print(f"[fill_template] 阻断：{exc}，未发布输出", file=sys.stderr)
+            return 6
         layout_stats = merge_sections_and_normalize(parts, layout_policy)
         print(
             "[fill_template] 版式归一："
