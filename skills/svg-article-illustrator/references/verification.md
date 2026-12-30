@@ -22,6 +22,8 @@ Hard Fail：结构/时码/资源校验失败、当前输出未测却声明布局
 
 ## 命令
 
+核对工具的回归在 `scripts/` 下运行 `python3 -B -m unittest test_check_states test_state_probes`。浏览器测试跳过时，几何和时间均未验证。[反例测试](../scripts/test_state_probes.py)只保留致错条件与可通过的近例。核查改错终点、路径穿过其他候选、缺依据仍连线、答复接错问题、原话缺失后仍配对、短暂反转和底色错位。另核多轮复位、同步变化、描线途中与纸稿。测试中的图形和时点不参与选图。
+
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_svg_motion.py
 PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_svg_motion.py --browser-fixture /tmp/svg-browser-test
