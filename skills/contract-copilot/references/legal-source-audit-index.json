@@ -24,7 +24,8 @@
     "service-advertising-legal-sources.md": "5bc73ac9b24a02e63b279219465c6df4ac7f5a2f2be3b054c2d294b6c64ef582",
     "company-governance-incentive-legal-sources.md": "fd2813eb274e68f24842d601e8064b2e0b7ee0ae1d375248714b694c5fb50c31",
     "employment-forms-legal-sources.md": "16ea344cddbeb257366da105fc274750e69353285adf4bda713585142493e6c7",
-    "land-exchange-acquisition-compensation-legal-sources.md": "cb66304237876f2129ef206db83698b7705bb38b123851c2b6ef21cbc663a6e8"
+    "land-exchange-acquisition-compensation-legal-sources.md": "cb66304237876f2129ef206db83698b7705bb38b123851c2b6ef21cbc663a6e8",
+    "equipment-development-internal-contracting-legal-sources.md": "76341e9adbbcce08e754d411bf4bdd9036f1cf16b447825536ad10861b38029f"
   },
   "bindings": [
     {
@@ -3988,6 +3989,292 @@
       "checked_on": "2026-12-30",
       "verified_scope": "法释〔2019〕17号第1—5、19、25—29条；国务院令590第25—28、35条",
       "limitations": "仅核本页正式原文所列适用条件；土地权属、行为性质、行政程序、地方补偿税费标准、历史事实及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/equipment-lease.md",
+      "risk": "设备权属或合规状态不清",
+      "row_sha256": "fd33bbaaf31dd3a6538272de2fec8b468071ef7f953cafee807a5a4c6b792cc7",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "特种设备安全法第2、28—29、100条；建设部令166第2、5—9条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/equipment-lease.md",
+      "risk": "租赁范围与服务范围混同",
+      "row_sha256": "260dbbf11f6c6ef181568e9c5e32da19f4479f238f024a1c20602c48987e82f1",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第703、735—737条；建设部令166第10—11、21—25条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/equipment-lease.md",
+      "risk": "设备清单、进退场单据和验收资料不完整",
+      "row_sha256": "e41732e8771db4f4ba0ba45e947071f65ce6c28104603f6093b4030d2d8f0354",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第708条；建设部令166第16—17条；国务院令393第34—35条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/equipment-lease.md",
+      "risk": "维保记录和异常报修机制缺失",
+      "row_sha256": "af2a57c8cb317301f3fba8f2fbab7c957caa41d851d5c0b6d32c5ebbcb0d5e37",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第712—714、750条；特种设备安全法第29条；建设部令166第18—19条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/equipment-lease.md",
+      "risk": "计费起止和停机规则不清",
+      "row_sha256": "e72cec8cfad7b89db4fcd6de33bbee7e491235878bb62b921c2f73da927327d8",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第708、713、729、731、751、754、756条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/equipment-lease.md",
+      "risk": "操作人员资质和指挥链不清",
+      "row_sha256": "c458b4ba30ffaa67050b768812d3a8a552157c61ce88b2b9514e6f2d9cecba81",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "建设部令166第24—25条；住建部令60第2—3、20—29、45条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/equipment-lease.md",
+      "risk": "设备损坏和第三人事故责任边界不清",
+      "row_sha256": "cec68ab11f315fc36bba51bee0b5805f21d350652e050b2b036f0aa92036556f",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第506、711—714、749—751条；安全生产法第49、103条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/equipment-lease.md",
+      "risk": "返还标准和验收机制不明",
+      "row_sha256": "1a3d03723589e4a914aabc7d869949066aa7cacdd4b049a1f51abd661124e858",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第710、733、757—760条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/equipment-lease.md",
+      "risk": "保险安排和理赔协作缺失",
+      "row_sha256": "f23a5d5a940a855b6d791fd2fe210c91cbad61b8f3873ead5108570228effc7a",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "安全生产法第51—52条；民法典第506条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/entrusted-construction.md",
+      "risk": "代建边界被写成联建或合作开发",
+      "row_sha256": "5b0e488f652c6d5cbfec9ac40fd884155e7bd0c5da22cdac722f551f39cecc2c",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第142、146、919、928条；2020修正国有土地使用权合同纠纷解释第12、21—24条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/entrusted-construction.md",
+      "risk": "项目前提条件和权属基础不足",
+      "row_sha256": "d8e44a113e2b3b4474ae2268d3615694d34cf3c6b0381112f9412ce906669968",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令712第2、9、20—22条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/entrusted-construction.md",
+      "risk": "授权范围和决策权限不清",
+      "row_sha256": "07a4ea69ab0c340be1fd1eac8f0977dc768f5c9eeb0aae5aed3a15bfa4abb28b",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第162、165、171—172、925—926条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/entrusted-construction.md",
+      "risk": "资金支付和超支审批机制缺失",
+      "row_sha256": "ba6328e54994c12d4f74db07c3845c4fdaf514f2d5b282bd8c1452ae88213ed5",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第921—924条；国务院令712第12、21—23条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/entrusted-construction.md",
+      "risk": "项目中途停建或委托终止后无退出机制",
+      "row_sha256": "f62432caf025f3b2d2149aec5f4837a6d1b92006260f671d45343bd5d8c1dcf1",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第927—929、933条；国务院令712第20—25条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/entrusted-construction.md",
+      "risk": "代建失职责任和限责边界不清",
+      "row_sha256": "5177cab797a2c397b6c37cbb823aaadef3fb6f19bd4b82cde6c1921ecb42c816",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第506、929条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/joint-construction.md",
+      "risk": "联建实质被改性",
+      "row_sha256": "d9522c179ec8756818566a9507fc28e99132965db29960bc55ecb3e0d3f104a7",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2020修正国有土地使用权合同纠纷解释第12、21—24条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/joint-construction.md",
+      "risk": "土地权属和开发资质路径不清",
+      "row_sha256": "f01883381037c030f7ef9dabf397e9100f63c27cac0f017ba4769ba147f59510",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2020修正国有土地使用权合同纠纷解释第13、16条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/joint-construction.md",
+      "risk": "土地作价和现金出资口径不清",
+      "row_sha256": "7653f5bf9bfd770525bbf4a0d3f94ffb2116c024e2a3223d7525d9569808748f",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2020修正国有土地使用权合同纠纷解释第19—20条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/joint-construction.md",
+      "risk": "风险共担机制停留口号",
+      "row_sha256": "3dba4e2a8d7d0774ae4ee626be5578c3dc0ad83e3bddbd5d65981ac68b29353a",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2020修正国有土地使用权合同纠纷解释第14—15、17—18条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/joint-construction.md",
+      "risk": "固定收益或回购条款改性风险",
+      "row_sha256": "9dad70154e9ba8393f70267caca90e03b29e596d92b23bee39eb6f418283649a",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2020修正国有土地使用权合同纠纷解释第21—24条；民法典第142、146条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/10-real-estate/joint-construction.md",
+      "risk": "监管、审批和税务变化应对不足",
+      "row_sha256": "6d1cb085d9740a927fb72f0a6a20e71c898566aa9e2233b97331365d7959750e",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "2020修正国有土地使用权合同纠纷解释第13、16条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/internal-contracting.md",
+      "risk": "内部承包边界失真",
+      "row_sha256": "b4920d8ef0f406f2d91db7a975bc64e1e3e9c9e1b0ba523568209b70dc90b44e",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "建筑法第26—29条；民法典第791条；法释〔2025〕12号第1—3条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/internal-contracting.md",
+      "risk": "对外责任归属不清",
+      "row_sha256": "a0549d878555b9bbabe64049d449b5845dcad720410c92a5a5f0d079196c112a",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "建筑法第44—45、55条；国务院令393第21—25条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/internal-contracting.md",
+      "risk": "收益分配触发条件不清",
+      "row_sha256": "955bdb0c090f362eeb89b18b8ac850c71a8b8334a32d55acce71ac88a71d4d85",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令724第24、28—31、35—36条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/internal-contracting.md",
+      "risk": "安全责任条款空泛",
+      "row_sha256": "30915e8a9a6d8441049244659b2416d3717a58ea5d24844fbcb0ea93d7406eee",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "国务院令393第21—25条；住建部令60第20—29条；安全生产法第48—49、51—52条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/11-construction/internal-contracting.md",
+      "risk": "分包边界约束不足",
+      "row_sha256": "519dccc4e96aa99825190fb7312cf859fee0311dfed4b13dede73734d1ab68a1",
+      "source_doc": "equipment-development-internal-contracting-legal-sources.md",
+      "checked_on": "2026-12-30",
+      "verified_scope": "民法典第791条；建筑法第26—29条",
+      "limitations": "仅核本页正式原文所列适用条件；设备种类、资质、真实合同与投资用工主体、历史时点、地方特别规则及全部风险仍待核。",
       "historical": true,
       "partial_pending": true
     }
