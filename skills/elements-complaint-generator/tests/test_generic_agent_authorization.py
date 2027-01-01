@@ -32,6 +32,22 @@ def generate(case_type, authorization, directory, stem):
         return etree.fromstring(archive.read("word/document.xml"))
 
 
+def run_agent(agent, directory, stem, case_type="44"):
+    source = directory / f"{stem}.json"
+    output = directory / f"{stem}.docx"
+    source.write_text(json.dumps({"当事人": {"委托诉讼代理人": [agent]}},
+                                 ensure_ascii=False), encoding="utf-8")
+    result = subprocess.run([sys.executable, "-B", str(SKILL / "scripts/fill_template.py"),
+                             "--case-type", case_type, "--elements", str(source),
+                             "--output", str(output), "--layout-check", "docx"],
+                            capture_output=True, text=True, timeout=90)
+    root = None
+    if result.returncode == 0:
+        with zipfile.ZipFile(output) as archive:
+            root = etree.fromstring(archive.read("word/document.xml"))
+    return result, root
+
+
 def paragraph_text(paragraph):
     return "".join(node.text or "" for node in paragraph.iter(W + "t"))
 
@@ -53,7 +69,7 @@ class GenericAgentAuthorization(unittest.TestCase):
                 self.assertIn("特别授权□", base_text)
                 self.assertIn("姓名：合成代理人", "".join(
                     paragraph_text(p) for p in baseline.iter(W + "p")))
-                for i, value in enumerate((True, False, "未知", "false", "true", 1, 0, None, "", MISSING)):
+                for i, value in enumerate((True, False, "未知", "false", "true", "是", [], {}, 1, 0, None, "", MISSING)):
                     with self.subTest(case=case, value=value):
                         actual = generate(case, value, directory, f"{case}-{i}")
                         expected = base_text.replace("特别授权□", "特别授权☑") if value is True else base_text
@@ -66,6 +82,25 @@ class GenericAgentAuthorization(unittest.TestCase):
                         # Reverting the sole approved character must restore the entire
                         # document XML: run/style/space, grids/merges and all other content.
                         self.assertEqual(etree.tostring(actual), etree.tostring(baseline))
+
+    def test_non_boolean_and_identity_less_true_warn_instead_of_silent_blank(self):
+        with tempfile.TemporaryDirectory(prefix="ecg-agent-warning-") as tmp:
+            directory = Path(tmp)
+            for i, value in enumerate(("是", [], {})):
+                with self.subTest(value=value):
+                    result, root = run_agent(
+                        {"姓名": "合成代理人", "特别授权": value}, directory, f"warn-{i}")
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("警告", result.stderr)
+                    self.assertIn("特别授权", result.stderr)
+                    self.assertIn("待核", result.stderr)
+                    self.assertIn("特别授权□", paragraph_text(authority_paragraph(root)))
+            result, root = run_agent({"特别授权": True}, directory, "no-identity")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("警告", result.stderr)
+            self.assertIn("姓名/单位/职务/联系电话均为空", result.stderr)
+            self.assertIn("待核", result.stderr)
+            self.assertIn("特别授权□", paragraph_text(authority_paragraph(root)))
 
 
 if __name__ == "__main__":
