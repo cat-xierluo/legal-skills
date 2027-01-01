@@ -47,7 +47,7 @@
 | 2027-01-01 | 更新 | [patent-analysis](skills/patent-analysis/) | v2.2.2（源码） | FTO 检索增加 IPC 2027.01 版本对照，按技术特征核对新旧分类号与关键词。数据库重分类覆盖不明时，保留检索缺口并暂停整体低风险判断。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-download](skills/patent-download/) | v2.7.3（源码） | 仅在本次独立目录中核对公告号对应的 PDF 文件及文件头，成功后原子替换。下载失败保留已有文件，避免把其他专利或旧文件报作成功。源码待发布。 |
 | 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.5（源码） | 补充抵押顺位与质权实现、航空货运、经销返利、住房销售及资金监管、商业秘密与客户信息的法源。9 项风险仍需结合个案复核。源码待发布。 |
-| 2027-01-01 | 更新 | [invoice-organizer](skills/invoice-organizer/) | v0.1.3（源码） | 批量提取显式报告缺失或不可用输入，目录一级接受大小写 PDF 扩展名，同一规范路径只提取一次；不完整退出 1。源码待发布。 |
+| 2027-01-01 | 更新 | [invoice-organizer](skills/invoice-organizer/) | v0.1.4（源码） | 买方仅筛选候选项目，逐张核对唯一归属；待核票据不归档、不计入项目合计，只出待核预览。源码待发布。 |
 
 </details>
 
@@ -728,10 +728,10 @@
 <tr>
 <td><a href="skills/invoice-organizer/"><strong>invoice-organizer</strong></a></td>
 <td>通用·报销整理</td>
-<td style="word-break:break-word">整理一批发票/票据 PDF（增值税普通发票、铁路电子客票、住宿交通餐饮等），按购买方抬头匹配所属案件项目，向上回溯读取项目上下文自动填补事由，复制归档（原件不动）并出具报销清单（可切换消费清单/对账流水）</td>
+<td style="word-break:break-word">整理一批发票/票据 PDF（增值税普通发票、铁路电子客票、住宿交通餐饮等），按购买方筛选候选项目、逐张核对唯一归属，从已确认项目上下文填补事由，复制归档（原件不动）并出具报销清单（可切换消费清单/对账流水）；归属待核时不归档</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.1.3</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/invoice-organizer-0.1.1.zip">已发布 v0.1.1</a><br>源码 v0.1.3 待发布</td>
+<td style="text-align:center">v0.1.4</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/invoice-organizer-0.1.1.zip">已发布 v0.1.1</a><br>源码 v0.1.4 待发布</td>
 <td></td>
 </tr>
 </tbody>
