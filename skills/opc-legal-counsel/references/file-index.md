@@ -13,7 +13,7 @@
 | `references/data-compliance.md` | 数据角色、目的、权限、共享和事故响应 |
 | `references/ip.md` | 权利来源、授权、成果归属、保护和投诉 |
 | `references/employment.md` | 实际用工管理、报酬、成果和离职交接 |
-| `references/regulatory.md` | 准入、宣传、交易公平和监管响应 |
+| `references/regulatory.md` | 准入、宣传、交易公平、涉企收费和监管响应 |
 | `references/disputes.md` | 请求、证据、期限、资产与程序策略 |
 
 ## 专项叠加

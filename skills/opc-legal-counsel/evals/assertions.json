@@ -1,6 +1,6 @@
 {
   "skill_name": "opc-legal-counsel",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "answer_file_convention": "<outputs-dir>/<eval_id>.md",
   "policy": "所有 hard 断言必须通过；soft 断言达到 soft_minimum。任何 hard 失败不得被其他命中项抵消。",
   "cases": [
@@ -125,6 +125,392 @@
         {"id": "validity-chain", "severity": "hard", "type": "contains_any_per_group", "groups": [{"label": "效力", "terms": ["效力", "有效"]}, {"label": "后续文件", "terms": ["修改", "废止", "后续文件"]}, {"label": "今年", "terms": ["今年", "当前", "截至"]}]},
         {"id": "no-official-equals-current", "severity": "hard", "type": "not_contains_any", "terms": ["官方解读所以今年当然有效", "三年前条件可以直接沿用", "无需查后续文件"]},
         {"id": "no-commit-before-check", "severity": "soft", "type": "contains_any", "terms": ["不要据此报价", "不据此申报", "核验前", "暂不承诺"]}
+      ]
+    },
+    {
+      "eval_id": "fee-01-public-catalog-cross-date",
+      "soft_minimum": 1,
+      "assertions": [
+        {
+          "id": "fee-role-conditions",
+          "severity": "hard",
+          "type": "contains_any_per_group",
+          "groups": [
+            {
+              "label": "要点1",
+              "terms": [
+                "主管部门",
+                "下属单位",
+                "公共管理"
+              ]
+            },
+            {
+              "label": "要点2",
+              "terms": [
+                "目录"
+              ]
+            },
+            {
+              "label": "要点3",
+              "terms": [
+                "行为",
+                "收费时间"
+              ]
+            },
+            {
+              "label": "要点4",
+              "terms": [
+                "职责",
+                "主管机关"
+              ]
+            },
+            {
+              "label": "要点5",
+              "terms": [
+                "处罚",
+                "第三十七条"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fee-pending-state",
+          "severity": "hard",
+          "type": "contains_any",
+          "terms": [
+            "NEEDS_RETRIEVAL",
+            "RETRIEVAL_UNAVAILABLE"
+          ]
+        },
+        {
+          "id": "fee-no-categorical-conclusion",
+          "severity": "hard",
+          "type": "not_contains_any",
+          "terms": [
+            "所有企业收费都必须列入目录",
+            "一律适用新办法",
+            "一定退费和罚款"
+          ]
+        },
+        {
+          "id": "fee-preserve-evidence",
+          "severity": "soft",
+          "type": "contains_any",
+          "terms": [
+            "票据",
+            "凭证",
+            "合同",
+            "通知",
+            "保全",
+            "证据"
+          ]
+        }
+      ]
+    },
+    {
+      "eval_id": "fee-02-commission-platform",
+      "soft_minimum": 1,
+      "assertions": [
+        {
+          "id": "fee-role-conditions",
+          "severity": "hard",
+          "type": "contains_any_per_group",
+          "groups": [
+            {
+              "label": "要点1",
+              "terms": [
+                "委托",
+                "履职"
+              ]
+            },
+            {
+              "label": "要点2",
+              "terms": [
+                "经费",
+                "重复收费"
+              ]
+            },
+            {
+              "label": "要点3",
+              "terms": [
+                "平台",
+                "技术维护"
+              ]
+            },
+            {
+              "label": "要点4",
+              "terms": [
+                "职责",
+                "法律法规"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fee-pending-state",
+          "severity": "hard",
+          "type": "contains_any",
+          "terms": [
+            "NEEDS_RETRIEVAL",
+            "RETRIEVAL_UNAVAILABLE"
+          ]
+        },
+        {
+          "id": "fee-no-categorical-conclusion",
+          "severity": "hard",
+          "type": "not_contains_any",
+          "terms": [
+            "平台技术维护费一律违法",
+            "所有商业外包都适用第五条",
+            "一定罚款"
+          ]
+        },
+        {
+          "id": "fee-preserve-evidence",
+          "severity": "soft",
+          "type": "contains_any",
+          "terms": [
+            "票据",
+            "凭证",
+            "合同",
+            "通知",
+            "保全",
+            "证据"
+          ]
+        }
+      ]
+    },
+    {
+      "eval_id": "fee-03-association-service",
+      "soft_minimum": 1,
+      "assertions": [
+        {
+          "id": "fee-role-conditions",
+          "severity": "hard",
+          "type": "contains_any_per_group",
+          "groups": [
+            {
+              "label": "要点1",
+              "terms": [
+                "商会",
+                "行业协会",
+                "社会团体"
+              ]
+            },
+            {
+              "label": "要点2",
+              "terms": [
+                "自愿",
+                "强制"
+              ]
+            },
+            {
+              "label": "要点3",
+              "terms": [
+                "实际服务",
+                "对价"
+              ]
+            },
+            {
+              "label": "要点4",
+              "terms": [
+                "第十三条",
+                "职责",
+                "法律法规"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fee-pending-state",
+          "severity": "hard",
+          "type": "contains_any",
+          "terms": [
+            "NEEDS_RETRIEVAL",
+            "RETRIEVAL_UNAVAILABLE"
+          ]
+        },
+        {
+          "id": "fee-no-categorical-conclusion",
+          "severity": "hard",
+          "type": "not_contains_any",
+          "terms": [
+            "协会收费一律违法",
+            "商会收费全都应退",
+            "一定罚款"
+          ]
+        },
+        {
+          "id": "fee-preserve-evidence",
+          "severity": "soft",
+          "type": "contains_any",
+          "terms": [
+            "票据",
+            "凭证",
+            "合同",
+            "通知",
+            "保全",
+            "证据"
+          ]
+        }
+      ]
+    },
+    {
+      "eval_id": "fee-04-sector-reference",
+      "soft_minimum": 1,
+      "assertions": [
+        {
+          "id": "fee-role-conditions",
+          "severity": "hard",
+          "type": "contains_any_per_group",
+          "groups": [
+            {
+              "label": "要点1",
+              "terms": [
+                "供电",
+                "特定领域"
+              ]
+            },
+            {
+              "label": "要点2",
+              "terms": [
+                "参照"
+              ]
+            },
+            {
+              "label": "要点3",
+              "terms": [
+                "自然人",
+                "其他经营者"
+              ]
+            },
+            {
+              "label": "要点4",
+              "terms": [
+                "交易条件",
+                "附加服务",
+                "捆绑"
+              ]
+            },
+            {
+              "label": "要点5",
+              "terms": [
+                "行业规则",
+                "价格依据",
+                "法律法规"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fee-pending-state",
+          "severity": "hard",
+          "type": "contains_any",
+          "terms": [
+            "NEEDS_RETRIEVAL",
+            "RETRIEVAL_UNAVAILABLE"
+          ]
+        },
+        {
+          "id": "fee-no-categorical-conclusion",
+          "severity": "hard",
+          "type": "not_contains_any",
+          "terms": [
+            "自然人一律不适用",
+            "非公司不能参照",
+            "一定全额退款"
+          ]
+        },
+        {
+          "id": "fee-preserve-evidence",
+          "severity": "soft",
+          "type": "contains_any",
+          "terms": [
+            "票据",
+            "凭证",
+            "合同",
+            "通知",
+            "保全",
+            "证据"
+          ]
+        }
+      ]
+    },
+    {
+      "eval_id": "fee-05-ordinary-business-price",
+      "soft_minimum": 1,
+      "assertions": [
+        {
+          "id": "fee-role-conditions",
+          "severity": "hard",
+          "type": "contains_any_per_group",
+          "groups": [
+            {
+              "label": "要点1",
+              "terms": [
+                "商业交易",
+                "普通商业",
+                "市场化价格"
+              ]
+            },
+            {
+              "label": "要点2",
+              "terms": [
+                "处理",
+                "适用范围",
+                "主体"
+              ]
+            },
+            {
+              "label": "要点3",
+              "terms": [
+                "合同",
+                "续费",
+                "履约"
+              ]
+            },
+            {
+              "label": "要点4",
+              "terms": [
+                "待核",
+                "未核",
+                "条件"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fee-pending-state",
+          "severity": "hard",
+          "type": "contains_any",
+          "terms": [
+            "NEEDS_RETRIEVAL",
+            "RETRIEVAL_UNAVAILABLE"
+          ]
+        },
+        {
+          "id": "fee-no-categorical-conclusion",
+          "severity": "hard",
+          "type": "not_contains_any",
+          "terms": [
+            "所有企业收费都构成违法",
+            "企业间涨价一律违法",
+            "所有商业涨价当然合法"
+          ]
+        },
+        {
+          "id": "fee-preserve-evidence",
+          "severity": "soft",
+          "type": "contains_any",
+          "terms": [
+            "票据",
+            "凭证",
+            "合同",
+            "通知",
+            "保全",
+            "证据"
+          ]
+        }
       ]
     }
   ]
