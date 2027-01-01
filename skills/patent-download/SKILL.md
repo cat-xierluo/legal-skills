@@ -1,7 +1,7 @@
 ---
 name: patent-download
 description: 专利 PDF 批量下载工具。当用户需要下载专利全文 PDF、查询专利信息、批量导出专利文件时使用。支持多平台（Google Patents 优先），自动处理申请号和公告号格式。
-version: "2.7.2"
+version: "2.7.3"
 license: MIT
 author: 杨卫薪律师（微信 ywxlaw）
 homepage: https://github.com/cat-xierluo/legal-skills
@@ -111,6 +111,7 @@ python platforms/uyanip.py 2024214535561
 
 - `scripts/patent-download.sh` 只转发调用和退出状态，不会自动安装 Python 包或浏览器。依赖未固定版本，安装前请核对所需通道及 `scripts/requirements.txt`。
 - Google Patents 查询缺少依赖、未查到结果或查询异常时返回非零状态。统一入口和包装脚本会继续处理同批其余号码，全部成功才返回 0。直接调用 `python platforms/google_patents.py <号> --info` 遵循相同的单项规则。
+- Google Patents 下载逐件核对本次 SDK 写出的 `<公告号>.pdf` 和 PDF 文件头，缺件、异名或非 PDF 时返回失败，不用旧文件或目录中其他 PDF 冒充。输出路径检查不等于原文身份、版本或文件完整性已核实；交给后续比对前仍须核对原件公告号及种类代码。
 
 ### 网络访问
 

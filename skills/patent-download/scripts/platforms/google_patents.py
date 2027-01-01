@@ -22,6 +22,7 @@ Google Patents 平台模块
 import os
 import re
 import sys
+from tempfile import TemporaryDirectory
 from typing import Optional, List, Tuple
 
 
@@ -228,30 +229,40 @@ def download_patent(
         _print_not_found_hint(patent_number)
         return None
 
-    # 用公告号下载
+    # 用公告号下载。SDK 0.4.3 将传入的号用作 <patent_number>.pdf。
+    # 每件使用独立的临时目录，防止旧件或并发任务被误当成本次产物。
     try:
-        os.makedirs(output_dir, exist_ok=True)
-        success_dl = downloader.download_patent(actual_pub, output_dir)
-
-        if success_dl:
-            # 查找下载的 PDF
-            pdf_files = [f for f in os.listdir(output_dir) if f.lower().endswith('.pdf')]
-            if pdf_files:
-                latest = max(
-                    [os.path.join(output_dir, f) for f in pdf_files],
-                    key=os.path.getmtime
-                )
-                size_kb = os.path.getsize(latest) / 1024
-                print(f"✅ 下载成功: {latest}")
-                print(f"   📏 大小: {size_kb:.1f} KB")
-                print(f"   🔗 公告号: {actual_pub}（原始输入: {patent_number}）")
-                return latest
-            else:
-                print(f"✅ 下载完成（已保存到: {output_dir}）")
-                return os.path.join(output_dir, f"{actual_pub}.pdf")
-        else:
-            print("❌ 下载失败")
+        if not actual_pub or os.path.basename(actual_pub) != actual_pub or "\\" in actual_pub:
+            print("❌ 公告号不能作为本次输出文件名，请重新核对。")
             return None
+        output_dir = os.path.expanduser(output_dir)
+        os.makedirs(output_dir, exist_ok=True)
+        filename = f"{actual_pub}.pdf"
+        target = os.path.join(output_dir, filename)
+
+        with TemporaryDirectory(prefix=".patent-download-", dir=output_dir) as staging:
+            success_dl = downloader.download_patent(actual_pub, staging)
+            if not success_dl:
+                print("❌ 下载失败")
+                return None
+
+            downloaded = os.path.join(staging, filename)
+            if os.path.islink(downloaded) or not os.path.isfile(downloaded):
+                print(f"❌ SDK 未在本次目录写入预期文件：{filename}。请核对 SDK 输出，不以其他 PDF 充当本件。")
+                return None
+            with open(downloaded, "rb") as pdf:
+                if pdf.read(5) != b"%PDF-":
+                    print(f"❌ 本次预期文件缺少 PDF 文件头：{filename}")
+                    return None
+                size_kb = os.fstat(pdf.fileno()).st_size / 1024
+            # 仅在本次产物通过检查后，原子替换同名目标；失败保留已有文件。
+            os.replace(downloaded, target)
+
+        print(f"✅ 下载成功: {target}")
+        print(f"   📏 大小: {size_kb:.1f} KB")
+        print(f"   🔗 公告号: {actual_pub}（原始输入: {patent_number}）")
+        print("   ℹ️  已核本次文件路径与 PDF 文件头；原文公告号、版本及完整性仍须复核。")
+        return target
     except Exception as e:
         print(f"❌ 下载出错: {e}")
         return None
