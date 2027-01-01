@@ -1958,10 +1958,50 @@ def build_rules_16_securities_fraud(tree_dir=None, elements=None) -> list[RuleFu
     ], elements)
 
 
-def _insurance_common() -> list[RuleFunc]:
-    """保险类案由（17/18/20）共用：保险金句 + 费用两段式 + 管辖/保全。"""
+def _insurance_common(claim_name: str) -> list[RuleFunc]:
+    """保险类案由（17/18/20）共用：原第1诉请金额 + 费用两段式 + 管辖/保全。"""
+    def rule_claim_amount(doc, elements):
+        value = _get_path(elements, "诉讼请求.保险金")
+        if _is_empty_value(value):
+            return False
+        if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+            raise ValueError("保险诉请金额应为金额文本或数值")
+        amount = str(value).strip()
+        if amount.endswith("元"):
+            amount = amount[:-1].rstrip()
+        if not amount:
+            raise ValueError("保险诉请金额为空，请回到要素核对")
+
+        # 结构化键仍是保险金；17/18原问题为“理赔款”，20为“保险金”。
+        # 不全局搜索“保险金”子串，以免误覆盖“保险金额”等事实字段。
+        w = "{%s}" % W_NS
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        label = f"1. {claim_name}"
+        tree = doc.parts.get("word/document.xml")
+        candidates = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        candidates.append(cells[1])
+        if len(candidates) != 1:
+            raise ValueError(f"保险诉请问题行应唯一：{label}")
+        # 只匹配本回答格的直接金额段；人身保险的细明含嵌套表，不触及。
+        pattern = re.escape(f"支付{claim_name}") + r"(?P<amount>\s+)元（人民币，下同；如外币需特别注明）"
+        paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+        matches = [(p, m) for p in paragraphs if (m := re.fullmatch(pattern, p.text))]
+        if len(matches) != 1:
+            raise ValueError(f"保险诉请金额占位结构不匹配：{label}")
+        p, match = matches[0]
+        if not replace_in_paragraph(p, match.group("amount"), f" {amount} ", replace_count=1):
+            raise ValueError(f"保险诉请金额未实际填入：{label}")
+        return True
+
+    rule_claim_amount.__name__ = "amt[诉讼请求.保险金]"
     return [
-        make_amount_sentence("诉讼请求.保险金", "保险金"),
+        rule_claim_amount,
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
         make_yes_no_pair("诉讼请求.实现债权费用", "是□ 费用明细：", "否□", "费用明细："),
         make_checkbox_rule("诉讼请求.是否主张诉讼费用", "是□ 否□", occurrence=0),
@@ -1976,17 +2016,17 @@ def _insurance_common() -> list[RuleFunc]:
 
 def build_rules_17_property_loss(tree_dir=None, elements=None) -> list[RuleFunc]:
     """17 财产损失保险。"""
-    return _generic_plus(tree_dir, _insurance_common(), elements)
+    return _generic_plus(tree_dir, _insurance_common("理赔款"), elements)
 
 
 def build_rules_18_liability(tree_dir=None, elements=None) -> list[RuleFunc]:
     """18 责任保险。"""
-    return _generic_plus(tree_dir, _insurance_common(), elements)
+    return _generic_plus(tree_dir, _insurance_common("理赔款"), elements)
 
 
 def build_rules_20_personal(tree_dir=None, elements=None) -> list[RuleFunc]:
     """20 人身保险。"""
-    return _generic_plus(tree_dir, _insurance_common(), elements)
+    return _generic_plus(tree_dir, _insurance_common("保险金"), elements)
 
 
 def build_rules_19_guarantee(tree_dir=None, elements=None) -> list[RuleFunc]:

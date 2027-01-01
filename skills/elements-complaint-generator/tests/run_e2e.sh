@@ -179,10 +179,10 @@ CHECKS = {
     "tests/output/14-property.docx": ["截至2026年8月31日止，尚欠物业费 24000 元", "截至2026年8月31日止，欠逾期物业费的违约金 3600 元"],
     "tests/output/12-lease-finance.docx": ["违约金 32000 元", "滞纳金 15000 元", "判令解除融资租赁合同☑"],
     "tests/output/16-securities-fraud.docx": ["投资差额损失 500000 元", "费用明细：律师费 30000 元"],
-    "tests/output/17-property-loss.docx": ["保险金 120000 元"],
-    "tests/output/18-liability.docx": ["保险金 80000 元"],
+    "tests/output/17-property-loss.docx": ["支付理赔款 120000 元（人民币，下同；如外币需特别注明）"],
+    "tests/output/18-liability.docx": ["支付理赔款 80000 元（人民币，下同；如外币需特别注明）"],
     "tests/output/19-guarantee.docx": ["截至2026年8月17日止，保险费、违约金等共计 12000 元"],
-    "tests/output/20-personal.docx": ["保险金 200000 元"],
+    "tests/output/20-personal.docx": ["支付保险金 200000 元（人民币，下同；如外币需特别注明）"],
     "tests/output/25-design-patent.docx": ["经济损失 150000 元", "律师费 15000 元 律师费凭证：有☑"],
     "tests/output/29-unfair-competition.docx": ["经济损失 200000 元", "律师费 20000 元 律师费凭证：有☑"],
     "tests/output/30-civil-monopoly.docx": ["经济损失 300000 元", "律师费☑"],
@@ -266,6 +266,7 @@ PYEOF
   run_stage labor-claim-checkboxes.log python3 -B tests/test_labor_claim_checkboxes.py
   run_stage traffic-claim-answer-cells.log python3 -B tests/test_traffic_claim_answer_cells.py
   run_stage sale-remedy-checkboxes.log python3 -B tests/test_sale_remedy_checkboxes.py
+  run_stage insurance-claim-answer-cells.log python3 -B tests/test_insurance_claim_answer_cells.py
   run_stage checkbox-symbol-compatibility.log python3 -B tests/test_checkbox_symbol_compatibility.py
   run_stage layout-gate-cases.log python3 -B tests/test_layout_gate.py
   run_stage semantic-header-generation.log python3 -B tests/test_semantic_header_generation.py
