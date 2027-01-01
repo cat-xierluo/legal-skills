@@ -26,7 +26,7 @@
 | [legal-industry-report](../../skills/legal-industry-report/) | 面向月度、季度研究形成正式行业报告待复核稿；源码 v1.1.2 待发布 | [已发布 v1.1.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-industry-report-1.1.0.zip) |
 | [legal-research](../../skills/legal-research/) | 核验法规、政策与案例，形成可追溯研究依据；源码 v2.1.1 待发布 | [旧名历史包 v1.10.1](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip) |
 | [wechat-article-fetch](../../skills/wechat-article-fetch/) | 获取用户选定的公众号文章作为研究线索与材料；源码 v1.4.1 待发布 | [已发布 v1.4.0](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/wechat-article-fetch-1.4.0.zip) |
-| [legal-text-format](../../skills/legal-text-format/) | 规范法律文本的标点、层级和表达格式；源码 v1.2.5 待发布 | [已发布 v1.2.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-text-format-1.2.3.zip) |
+| [legal-text-format](../../skills/legal-text-format/) | 规范法律文本的标点、层级和表达格式；源码 v1.2.6 待发布 | [已发布 v1.2.3](https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-text-format-1.2.3.zip) |
 
 ## 建议使用方式
 

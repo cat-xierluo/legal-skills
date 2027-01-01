@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-01 | 更新 | [legal-text-format](skills/legal-text-format/) | v1.2.6（源码） | 案例正文中的编号、缩进、引用及小数保持原层级。仅在标题形态和后续起始段落同时符合时提升层级，排除“涉及本案”和“案例分析如下”等正文。源码待发布。 |
 | 2027-01-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.11（源码） | 补充动态商标的申请时间、视频、静态帧、描述和声明要求。动态与声音分别审查，任一部分不符合注册规定时不能认定组合符合。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-analysis](skills/patent-analysis/) | v2.2.2（源码） | FTO 检索增加 IPC 2027.01 版本对照，按技术特征核对新旧分类号与关键词。数据库重分类覆盖不明时，保留检索缺口并暂停整体低风险判断。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-download](skills/patent-download/) | v2.7.3（源码） | 仅在本次独立目录中核对公告号对应的 PDF 文件及文件头，成功后原子替换。下载失败保留已有文件，避免把其他专利或旧文件报作成功。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2027-01-01 | 更新 | [invoice-organizer](skills/invoice-organizer/) | v0.1.3（源码） | 批量提取显式报告缺失或不可用输入，目录一级接受大小写 PDF 扩展名，同一规范路径只提取一次；不完整退出 1。源码待发布。 |
 | 2026-12-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.19（源码） | 拍照件主体裁切增加框外文字和表格检查，疑似误裁时保留整图并提示复核页码。源码待发布。 |
 | 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.8（源码） | 修复13建设工程两项同锚布尔请求同时为真时第二处漏勾；逐项保留未知值与原 run 样式。源码待发布。 |
-| 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.1（源码） | 补充竞业、商事、公司、担保和合同通则的限定法源与风险行，明确待核范围及时间适用边界。源码待发布。 |
 
 </details>
 
@@ -258,8 +258,8 @@
 <td>通用·文书</td>
 <td style="word-break:break-word">将法律文本（法律条文或法律案例）转换为规范的 Markdown 格式，采用 archive 归档结构存储。推荐与 <a href="skills/wechat-article-fetch/"><strong>wechat-article-fetch</strong></a> 配合使用实现完整工作流</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.2.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-text-format-1.2.3.zip">已发布 v1.2.3</a><br>源码 v1.2.5 待发布</td>
+<td style="text-align:center">v1.2.6</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-text-format-1.2.3.zip">已发布 v1.2.3</a><br>源码 v1.2.6 待发布</td>
 <td>所属套件：<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a></td>
 </tr>
 <tr>

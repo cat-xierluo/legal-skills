@@ -70,7 +70,7 @@ def _normalize_punctuation(text):
 def _normalize_prose_punctuation(text):
     """Normalize prose without corrupting numbers, URLs or Markdown syntax."""
     protected = re.compile(
-        r'(?m:^\s*(?:[０-９0-9]+|[一二三四五六七八九十]+)[.、])'
+        r'(?m:^[^\S\r\n]*(?:>[^\S\r\n]*)*(?:[０-９0-9]+|[一二三四五六七八九十]+)[.、])'
         r'|`+[^`\n]*`+'
         r'|!?\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)'
         r'|[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}'
@@ -91,7 +91,7 @@ def _normalize_prose_punctuation(text):
     cursor = 0
     for match in protected.finditer(text):
         value = match.group()
-        if re.fullmatch(r'[０-９0-9一二三四五六七八九十\s.,、]+', value):
+        if re.fullmatch(r'[０-９0-9一二三四五六七八九十\s>.,、]+', value):
             value = value.translate(digits)
         result.extend((prose(text[cursor:match.start()]), value))
         cursor = match.end()
@@ -121,6 +121,55 @@ def _collapse_blank_lines(text):
             result.append('')
             previous_blank = True
     return '\n'.join(result)
+
+
+
+# A case opening section provides structural evidence for a new case. Later
+# sections (裁判结果/典型意义) may immediately follow an ordinary numbered item.
+_CASE_OPENING_SECTION = re.compile(
+    r'^(?:案情摘要|基本案情|简要案情|案号|案例索引|案情与裁判|入选理由)$'
+)
+_NUMBERED_CASE_PREFIX = re.compile(
+    r'^(?:[0-9]+(?:[.。]\s+|、\s*)|[一二三四五六七八九十]+、\s*)(.+)$'
+)
+
+
+def _numbered_case_title(lines, index):
+    """Promote only a clear unindented numbered title before an opening section.
+
+    Decimal/date/version prefixes, indented lists and uncertain enumerations
+    stay in the original body. This is structural evidence, not case validation.
+    """
+    line = lines[index]
+    if line and line[0].isspace():
+        return False
+    match = _NUMBERED_CASE_PREFIX.fullmatch(line.strip())
+    if not match:
+        return False
+    title = match[1].strip()
+    # A bare item number isn't evidence that text is a case name. Support the
+    # common name + subtitle form without interpreting ordinary full sentences.
+    if not re.search(r'(?:案|纠纷)(?:[—–-]+.+)?$', title):
+        return False
+    # References to the current case are ordinary prose, not a case name.
+    if re.search(r'(?:本案|此案|该案)(?:[—–-]+.+)?$', title):
+        return False
+    if any(c in title for c in "。！？；"):
+        return False
+    for following_index in range(index + 1, len(lines)):
+        following = lines[following_index]
+        if not following.strip():
+            continue
+        if following[0].isspace() or following.startswith(">"):
+            return False
+        section = following.strip()
+        section = re.sub(r'^#{2,3}\s+', '', section)
+        if section.startswith("**") and section.endswith("**"):
+            section = section[2:-2].strip()
+        if section.startswith("【") and section.endswith("】"):
+            section = section[1:-1].strip()
+        return bool(_CASE_OPENING_SECTION.fullmatch(section))
+    return False
 
 
 def format_text(text, court_name, source_url, title, keep_from_marker=None):
@@ -219,14 +268,12 @@ def format_text(text, court_name, source_url, title, keep_from_marker=None):
                     result_lines.append(f'\n## {stripped}\n')
                     is_case_title = True
         
-        # Pattern: numbered case like "1." or "一、" at start
-        elif re.match(r'^\d+[.。、]', stripped) or re.match(r'^[一二三四五六七八九十]+[.。、]', stripped):
-            # Clean up and add
-            case_name = stripped
-            if case_name and len(case_name) > 2:
-                result_lines.append(f'\n## {case_name}\n')
-                is_case_title = True
-        
+        # Numbered case titles require adjacent case-opening evidence. Bare
+        # numbered prose stays untouched, including its list indentation.
+        elif _numbered_case_title(lines, i):
+            result_lines.append(f'\n## {stripped}\n')
+            is_case_title = True
+
         # Section headers (案情摘要, 裁判结果, 典型意义, 基本案情, etc.)
         elif stripped in ['案情摘要', '基本案情', '裁判结果', '典型意义', '裁判内容', '【案情摘要】', '【基本案情】', '【裁判结果】', '【典型意义】', '【裁判内容】']:
             section_name = re.sub(r'【|】', '', stripped)
