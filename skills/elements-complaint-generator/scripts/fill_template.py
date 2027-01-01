@@ -1147,6 +1147,58 @@ def build_rules_05_divorce(tree_dir=None, elements=None) -> list[RuleFunc]:
 
     # --- 诉讼请求（05 特定）---
     sq = "诉讼请求"
+
+    def rule_divorce_relief(doc, elements):
+        names = ("离婚损害赔偿", "离婚经济补偿", "离婚经济帮助")
+        values = [_get_path(elements, f"{sq}.{name}") for name in names]
+        states = [v.get("勾选") if isinstance(v, dict) else None for v in values]
+        # Schema 为 bool；兼容原文档明确允许的精确选项名，不把其他字符串、数值或缺省推为布尔。
+        selected = [state is True or (isinstance(state, str) and state == name)
+                    for name, state in zip(names, states)]
+        none = all(state is False for state in states)
+        if not any(selected) and not none:
+            return False
+
+        w = "{%s}" % W_NS
+        label = "7. 离婚损害赔偿／离婚经济补偿／离婚经济帮助"
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        candidates = []
+        tree = doc.parts.get("word/document.xml")
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        candidates.append(cells[1])
+        if len(candidates) != 1:
+            raise ValueError(f"05 救济问题行应唯一：{label}")
+        paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+        expected = ["无此问题□", *(name + "□金额：" for name in names)]
+        if [normalize(p.text) for p in paragraphs] != expected:
+            raise ValueError(f"05 救济回答结构不匹配：{label}")
+        if none:
+            if not replace_option_check(paragraphs[0], "无此问题"):
+                raise ValueError("05 救济总框未实际勾选")
+            return True
+
+        for name, value, chosen, paragraph in zip(names, values, selected, paragraphs[1:]):
+            if not chosen:
+                continue
+            if not replace_option_check(paragraph, name):
+                raise ValueError(f"05 救济分项未实际勾选：{name}")
+            amount = value.get("金额")
+            if _is_empty_value(amount):
+                continue
+            if not isinstance(amount, (str, int, float)) or isinstance(amount, bool):
+                raise ValueError("05 救济金额应为金额文本或数值")
+            if isinstance(amount, float) and not math.isfinite(amount):
+                raise ValueError("05 救济金额须为有限数值")
+            amount = str(amount)
+            if amount.strip() and not replace_in_paragraph(paragraph, "金额：", f"金额：{amount}", replace_count=1):
+                raise ValueError(f"05 救济金额未实际填入：{name}")
+        return True
+
     rules += [
         # 1. 解除婚姻关系（具体主张占位替换）
         make_text_replace_rule(f"{sq}.解除婚姻关系.具体主张", "（具体主张）", append=False),
@@ -1183,12 +1235,7 @@ def build_rules_05_divorce(tree_dir=None, elements=None) -> list[RuleFunc]:
         make_pick_option_rule(f"{sq}.探望权.行使主体", "探望权行使主体", ("原告", "被告")),
         make_text_replace_rule(f"{sq}.探望权.行使方式", "行使方式："),
         # 7. 离婚损害赔偿／经济补偿／经济帮助
-        make_pick_option_rule(f"{sq}.离婚损害赔偿.勾选", "离婚损害赔偿□", ("离婚损害赔偿",)),
-        make_text_replace_rule(f"{sq}.离婚损害赔偿.金额", "金额：", occurrence=0),
-        make_pick_option_rule(f"{sq}.离婚经济补偿.勾选", "离婚经济补偿□", ("离婚经济补偿",)),
-        make_text_replace_rule(f"{sq}.离婚经济补偿.金额", "金额：", occurrence=1),
-        make_pick_option_rule(f"{sq}.离婚经济帮助.勾选", "离婚经济帮助□", ("离婚经济帮助",)),
-        make_text_replace_rule(f"{sq}.离婚经济帮助.金额", "金额：", occurrence=2),
+        rule_divorce_relief,
         # 8. 诉讼费用（第一处"是□ 否□"）
         make_checkbox_rule(f"{sq}.是否主张诉讼费用", "是□ 否□", occurrence=0),
         # 9. 其他请求（标题后空段）

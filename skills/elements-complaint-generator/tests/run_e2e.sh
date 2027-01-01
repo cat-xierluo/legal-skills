@@ -207,6 +207,7 @@ CHECKS = {
         "透支金额：本金 80000 元", "违约责任：按最低还款额未还部分 5% 收取违约金",
     ],
     "tests/output/05-sample.docx": [
+        "无此问题☑ 离婚损害赔偿□ 金额： 离婚经济补偿□ 金额： 离婚经济帮助□ 金额：",
         "姓名：王五", "姓名：赵六", "孙律师", "出生日期：1988年2月15日", "出生日期：1990年4月28日",
         "民族：汉", "证件号码：110105880215002", "证件号码：110105900428003",
         "判决准予原告与被告离婚。", "有财产☑", "无债务☑", "有此问题☑",
@@ -269,6 +270,7 @@ PYEOF
   run_stage insurance-claim-answer-cells.log python3 -B tests/test_insurance_claim_answer_cells.py
   run_stage lease-termination-checkbox.log python3 -B tests/test_lease_termination_checkbox.py
   run_stage property-claim-slots.log python3 -B tests/test_property_claim_slots.py
+  run_stage divorce-relief-checkboxes.log python3 -B tests/test_divorce_relief_checkboxes.py
   run_stage checkbox-symbol-compatibility.log python3 -B tests/test_checkbox_symbol_compatibility.py
   run_stage layout-gate-cases.log python3 -B tests/test_layout_gate.py
   run_stage semantic-header-generation.log python3 -B tests/test_semantic_header_generation.py
