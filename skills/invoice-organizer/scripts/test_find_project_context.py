@@ -133,6 +133,75 @@ class AssignmentPreviewTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertNotIn("SYNTHETIC-A", result.stdout)
 
+    def test_corrupt_or_empty_pdf_is_input_error_not_assignment_pending(self):
+        for stem, payload in (("corrupt", b"not a pdf"), ("empty", b"")):
+            with self.subTest(stem=stem):
+                bad = self.inbox / f"{stem}.pdf"
+                bad.write_bytes(payload)
+                self.before[bad.relative_to(self.root)] = payload
+                result = self.invoke(bad, "--assignment-preview",
+                                     "--candidate-root", self.projects[0])
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("PDF 不可用", result.stderr)
+                self.assertNotIn("项目归属待确认", result.stdout)
+                self.assertNotIn("SYNTHETIC-", result.stdout)
+
+    def test_legacy_marker_cannot_escape_project_root(self):
+        outside = self.root / "outside.md"
+        outside.write_text("OUTSIDE-SECRET\n", encoding="utf-8")
+        self.before[outside.relative_to(self.root)] = outside.read_bytes()
+        for marker in ("../outside.md", str(outside)):
+            with self.subTest(marker=marker):
+                result = self.invoke(self.projects[0], "--markers", marker)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("直接文件名", result.stderr)
+                self.assertNotIn("OUTSIDE-SECRET", result.stdout)
+
+    def test_legacy_symlink_marker_is_followed_and_read(self):
+        # 符号链接是用户组织文件的方式：标志指向项目目录外也正常跟随读取。
+        outside = self.root / "outside.md"
+        outside.write_text("LINKED-CONTEXT\n", encoding="utf-8")
+        self.before[outside.relative_to(self.root)] = outside.read_bytes()
+        link = self.projects[0] / "README.md"
+        link.symlink_to(outside)
+        self.before[link.relative_to(self.root)] = link.read_bytes()
+        result = self.invoke(self.projects[0])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("LINKED-CONTEXT", result.stdout)
+        self.assertIn("SYNTHETIC-A", result.stdout)
+
+    def test_broken_symlink_marker_is_read_error_not_success(self):
+        link = self.projects[0] / "README.md"
+        link.symlink_to(self.root / "missing-target.md")
+        result = self.invoke(self.projects[0])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("读取失败", result.stdout)
+
+    def test_assignment_preview_follows_symlink_marker_and_root(self):
+        outside = self.root / "outside.md"
+        outside.write_text("LINKED-CONTEXT\n", encoding="utf-8")
+        self.before[outside.relative_to(self.root)] = outside.read_bytes()
+        link = self.projects[0] / "README.md"
+        link.symlink_to(outside)
+        self.before[link.relative_to(self.root)] = link.read_bytes()
+        root_link = self.root / "matter-a-link"
+        root_link.symlink_to(self.projects[0], target_is_directory=True)
+        result = self.invoke(self.receipt, "--assignment-preview",
+                             "--candidate-root", root_link,
+                             "--selected-root", self.projects[0])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("SYNTHETIC-A", result.stdout)
+        self.assertIn("LINKED-CONTEXT", result.stdout)
+        self.assertNotIn("SYNTHETIC-B", result.stdout)
+
+    def test_legacy_marker_read_error_is_not_success(self):
+        broken = self.projects[0] / "待办事项.md"
+        broken.write_bytes(b"\xff")
+        self.before[broken.relative_to(self.root)] = broken.read_bytes()
+        result = self.invoke(self.projects[0])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("读取失败", result.stdout)
+
     def test_legacy_ancestor_lookup_remains_context_hint_only(self):
         result = self.invoke(self.projects[0])
         self.assertEqual(result.returncode, 0, result.stderr)

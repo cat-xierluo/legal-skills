@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 从给定路径向上回溯项目上下文，或预览明确选定的候选项目。
-仅供报销信息核对，不判定票据实际归属，不读取 PDF 内容或复制文件。
+仅供报销信息核对，不判定票据实际归属，不读取 PDF 正文（仅核文件头）或复制文件。
 纯标准库，无外部依赖。
 """
 import argparse
@@ -28,14 +28,26 @@ def find_project_root(start: Path, markers, max_up=8):
     return None, None
 
 
+def validate_markers(markers):
+    if not markers or any(not m or Path(m).name != m or m in (".", "..") for m in markers):
+        print("输入错误：项目标志必须是项目根的直接文件名。", file=sys.stderr)
+        raise SystemExit(1)
+
+
 def assignment_root(start: Path, candidate_paths, selected_path, markers):
     """仅核对显式候选和选定路径；不搜索客户、不猜测业务归属。"""
     if not start.is_file() or start.suffix.lower() != ".pdf":
         print("输入错误：项目归属预览须提供一张现有 PDF。", file=sys.stderr)
         raise SystemExit(1)
-    if not markers or any(not m or Path(m).name != m or m in (".", "..") for m in markers):
-        print("输入错误：项目标志必须是项目根的直接文件名。", file=sys.stderr)
+    try:
+        with start.open("rb") as stream:
+            header = stream.read(5)
+    except OSError:
+        header = b""
+    if header != b"%PDF-":
+        print("输入错误：项目归属预览的输入 PDF 不可用（文件头不是 %PDF-）。", file=sys.stderr)
         raise SystemExit(1)
+    validate_markers(markers)
 
     candidates = {}
     for path in candidate_paths:
@@ -45,7 +57,7 @@ def assignment_root(start: Path, candidate_paths, selected_path, markers):
             print(f"候选项目根不可用: {path}", file=sys.stderr)
             raise SystemExit(1)
         # A candidate is the actual root supplied by the caller, not an ancestor.
-        marker = next((root / m for m in markers if (root / m).is_file() and not (root / m).is_symlink()), None)
+        marker = next((root / m for m in markers if (root / m).is_file()), None)
         if not root.is_dir() or marker is None:
             print(f"候选不是有效项目根: {path}", file=sys.stderr)
             raise SystemExit(1)
@@ -99,6 +111,7 @@ def main():
         if not start.exists():
             print(f"❌ 路径不存在: {start}")
             raise SystemExit(1)
+        validate_markers(args.markers)
         root, marker = find_project_root(start, args.markers, args.max_up)
         if not root:
             print(f"未在 {start} 向上 {args.max_up} 层内识别到项目根（标志: {args.markers}）。")
@@ -110,18 +123,17 @@ def main():
     print(f"命中标志: {marker.name}")
     print()
 
-    # 输出项目根下所有命中的标志文件内容
-    found = [root / m for m in args.markers if (root / m).is_file()]
+    # 输出项目根下所有命中的标志文件内容。符号链接是用户组织文件的方式，
+    # 正常跟随读取（包括指向项目目录外的目标）；断链标志也列入，
+    # 读取失败时报错退出 1，不静默跳过或报成功。
+    found = [root / m for m in args.markers if (root / m).is_file() or (root / m).is_symlink()]
     for f in found:
         print(f"========== {f.name} ==========")
         try:
-            if args.assignment_preview and f.is_symlink():
-                raise OSError("不读取符号链接标志文件")
             print(f.read_text(encoding="utf-8"))
         except (OSError, UnicodeError) as e:
             print(f"[读取失败: {e}]")
-            if args.assignment_preview:
-                raise SystemExit(1)
+            raise SystemExit(1)
         print()
 
     if args.list_dir:
