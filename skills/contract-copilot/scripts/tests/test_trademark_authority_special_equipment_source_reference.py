@@ -16,9 +16,9 @@ class TrademarkAuthoritySpecialEquipmentSources(unittest.TestCase):
         self.assertEqual(len(rows), 3)
         self.assertEqual(len({r["file"] for r in rows}), 3)
         self.assertTrue(all(r["status"] == "待核验" and r["level"] == "P0" for r in rows))
-        future = [r for r in rows if r.get("future_effective_on")]
-        self.assertEqual(len(future), 2)
-        self.assertTrue(all(r["future_effective_on"] == "2027-01-01" and "到期人工复核" in r["future_source_status"] for r in future))
+        rechecked = [r for r in rows if r.get("checked_on") == "2027-01-01"]
+        self.assertEqual(len(rechecked), 2)
+        self.assertTrue(all("future_effective_on" not in r and r["status"] == "待核验" for r in rechecked))
         self.assertFalse(result["unmatched_bindings"])
         for name in ("technology-ip-legal-sources.md", "trademark-judicial-time-sources.md", "equipment-development-internal-contracting-legal-sources.md"):
             self.assertTrue(any(r.get("source_doc") == name for r in result["rows"]))
@@ -26,7 +26,7 @@ class TrademarkAuthoritySpecialEquipmentSources(unittest.TestCase):
     def test_trademark_authority(self):
         ref = ROOT / "references"
         doc = (ref / "trademark-authority-special-equipment-legal-sources.md").read_text()
-        for text in ("继承等非协议转让", "不能要求继承一概补签", "不是2027才出现的新要求", "不得许可给非集体成员", "不得在自己提供的商品上使用", "许可后3个月备案", "不能自动断定合同无效", "2027-01-01才施行"):
+        for text in ("继承等非协议转让", "不能要求继承一概补签", "不是2027才出现的新要求", "不得许可给非集体成员", "不得在自己提供的商品上使用", "许可后3个月备案", "不能自动断定合同无效", "已自2027-01-01施行"):
             self.assertIn(text, doc)
         for filename, risk, text in (("trademark-assignment.md", "权属链和处分资格不完整", "继承等移转凭证明或法律文书"), ("trademark-license.md", "许可主体授权链不完整", "集体商标不得许可非成员")):
             row = next(line for line in (ref / "contract-types/04-ip" / filename).read_text().splitlines() if line.startswith("| " + risk + " |"))
