@@ -57,7 +57,8 @@
     "trade-secret-customer-information-return-legal-sources.md": "0303510dca27898faf2071a9a9c4eefd475f136ff6f5a2bc6cfe588f63f38c6c",
     "divorce-asset-disclosure-legal-sources.md": "06c1af9e8986ddb7714d9b91a693abecf4f9763d1ba1beef6845644acee73477",
     "technology-development-object-legal-sources.md": "c58e441efecf9cdf332dee963bd456e2b6c69804bd769f115ec5d266ae091cca",
-    "work-contract-output-standard-legal-sources.md": "66a91a56601afa12841d2c81cf28a0c0bc5d4598548a883e461e1866bf54998e"
+    "work-contract-output-standard-legal-sources.md": "66a91a56601afa12841d2c81cf28a0c0bc5d4598548a883e461e1866bf54998e",
+    "distribution-handoff-legal-sources.md": "d22b723f3d68754262697dbde65625e42a1b926f7903557ee3da0508efd72e35"
   },
   "bindings": [
     {
@@ -5288,6 +5289,17 @@
       "checked_on": "2027-01-01",
       "verified_scope": "民法典第509、510—511、770、771、780、776、779、781条；标准化法（2017修订）第2、21、25—27、36—38、45条；83号令第7—8、12、14—16、30、33、35—36条；产品质量法第2、26、40条；旧合同法第61—62、251—252、257、260—262条，旧标准化法第7、14条及旧13号令第14—16条历史范围；法释〔2020〕15号第1—5、28条",
       "limitations": "仅核列明正式法源、质量补充顺序、必要成果资料、强制标准及企业委托加工的公开角色和时间；具体实际标准版本、项目资料、特殊行业/出口、历史、权属、验收、民事行政责任及证据仍待核，不自动判定。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/01-sale/distribution-sale.md",
+      "risk": "客户资料和售后责任交接不足",
+      "row_sha256": "5fe62e662b399c63bc9fa64fdc0d38c557906c00bab1d2c2890e963a63831bc5",
+      "source_doc": "distribution-handoff-legal-sources.md",
+      "checked_on": "2027-01-01",
+      "verified_scope": "民法典第551、555、558条；消保法第2、24、26、29、40条；778号第12、18、21、23条；个保法第4、6、13、17—19、20—23、47、55—56条；790号第12条；旧合同法第84、88、92条及时间效力第1条",
+      "limitations": "仅核正式原文及不同主体、权利义务与时间条件；消费者用途、售后义务、实际处理角色、合法基础、同意及告知事实、字段必要性、行业及历史规则、具体责任仍待核；不能仅凭内部签署或交接认合规或外部责任移转。",
       "historical": true,
       "partial_pending": true
     }
