@@ -2,7 +2,7 @@
 name: legal-case-analysis
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.4.1"
+version: "1.4.2"
 license: CC-BY-NC
 description: 综合案件研判与单项法律争点分析。用于根据已整理可读材料中的事实、证据和法源判断请求与抗辩、评估风险、制定诉讼或非诉策略，或就一个明确争点出具备忘录。覆盖起诉状证据初评、庭审复盘和上诉再审综合研判。单纯的材料入库、判决解读或法源检索分别按相应工作处理。
 ---
@@ -46,7 +46,7 @@ description: 综合案件研判与单项法律争点分析。用于根据已整�
 6. 每个重要结论都应对应事实来源、证据来源或检索依据。
 7. 材料未提及的信息，标注“未提及”或“待补充”，不得自行补全。
 8. 对争议材料同时评价真实性、关联性、合法性和证明目的。
-9. 对涉及时效、期间、新旧法、司法解释变化的问题，必须单独校验。
+9. 对涉及时效、期间、新旧法、司法解释变化的问题，必须按[时间效力检查](references/time-effectiveness-check.md)单独校验；有专门过渡条款时，区分事实时点与裁判程序状态后再确定个案适用。
 10. **不得凭记忆写出具体法条条号、司法解释全称或案号**。具体引用须有可回查的已核法源；无法核实的依据写明待检索命题。现有材料只支持一般规则或法律名称时，注明依据及使用边界。这条适用于报告全文，不限于管辖章节——凭记忆的条号看起来最专业，却是最危险的错误。
 
 ## 输入
@@ -109,7 +109,7 @@ description: 综合案件研判与单项法律争点分析。用于根据已整�
 - `references/issue-spotting.md`：法律问题识别和问题树拆解规则，含权利束型案由的权项穷尽规则（人身权项/财产权项分列）、程序路径（主/并行/后续）识别规则与管辖分析衔接。
 - `references/legal-research-bridge.md`：法律检索衔接规则。
 - `references/legal-research-result-ingestion.md`：回填现有存档与本次检索结果（状态标记、来源等级、时间效力核验）。
-- `references/time-effectiveness-check.md`：多时间基准下的新旧法切换与时效检查固定输出表。
+- `references/time-effectiveness-check.md`：多时间基准下的新旧法切换、程序过渡条件与时效检查固定输出表。
 - `references/argument-risk-assessment.md`：论证和风险评估规则。
 - `references/anonymization-output.md`：脱敏输出模式的触发、字段清单（含地域/住所地与组合识别风险）、保留项与边界（用于课程/竞赛/公开演示）。
 
