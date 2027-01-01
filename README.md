@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.2（源码） | 区分规范生效、事实时点与程序过渡条件，补法释〔2026〕21号跨年一审、二审、终审再审及待核边界。源码待发布。 |
 | 2026-12-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.19（源码） | 拍照件主体裁切增加框外文字和表格检查，疑似误裁时保留整图并提示复核页码。源码待发布。 |
 | 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.8（源码） | 修复13建设工程两项同锚布尔请求同时为真时第二处漏勾；逐项保留未知值与原 run 样式。源码待发布。 |
 | 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.1（源码） | 补充竞业、商事、公司、担保和合同通则的限定法源与风险行，明确待核范围及时间适用边界。源码待发布。 |
@@ -47,11 +48,6 @@
 | 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.3（源码） | 吸收第二十八至三十八波法源核查：试用期、增资决议与股权权属、二手房多合同价款与土地出让规划条件、商标主体与特种设备承揽、商品房性质与出租权源与赠与处分、中介行纪与EPC发包、食品仓储与非全日制工资、专利商标维权主体、商品房交付与前期物业承接、电子订单价格与促销承诺、担保物保管与收益、建设安全费用与租赁装修审批；新增11份来源页与对应精确绑定，均保留待核状态。源码待发布。 |
 | 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.4（源码） | 吸收第三十九至四十八波法源核查：存量住房与土地交易税费、非货币出资作价与瑕疵责任、婚后收益与离婚房屋权属、委托作品与工程设计权属、软件许可与知识产权惩罚性赔偿、出资准入与资产收购安全审查、生态环境法典与建设用地历史责任、EPC环评审批与环保验收、合并分立税务与交割、劳务派遣与业务外包责任；新增10份来源页与对应精确绑定（法源页48份、绑定464条），均保留待核状态。源码待发布。 |
 | 2026-12-30 | 更新 | [md2word](skills/md2word/) | v1.3.13（源码） | 按表头与分隔行的外围竖线区分续行：无外框表接受同列数数据，空行终止；有外框或混合表要求数据行首尾外框；列数不符的行保留为正文。无外框表中相同列数的竖线正文需用空行分隔。源码待发布。 |
-| 2026-12-30 | 更新 | [release-workflow](skills/release-workflow/) | v1.6.11（源码） | 发布构建与上传前校验目标 tag 指向精确 HEAD，并固定套件 SOURCE_REF；拒绝缺失、失配或构建输入状态变化。源码待发布。 |
-| 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.5（源码） | 跨逗号待核的本金和利率保留待核；直接抚养及探望的否定、待核或冲突不写成肯定事实。源码待发布。 |
-| 2026-12-30 | 更新 | [legal-client-brief](skills/legal-client-brief/) | v1.1.3（源码） | 案例观察必须是独立无案例声明或逐案证据字段；空章节、无案例声明与案例/其它叙述混用不能跳过核验。保留模板注释及原有完整案例/无案例正例。源码待发布。 |
-| 2026-12-30 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.10（源码） | 补充国内商标异议跨期适用提示及官方衔接依据，在历史章节直接入口标明适用时点。源码待发布。 |
-| 2026-12-30 | 更新 | [legal-proposal-generator](skills/legal-proposal-generator/) | v0.6.4（源码） | Word 方案渲染在生成前检查 Markdown 表格分隔行与结构化 JSON 表格列数、单元格类型及列宽百分比，避免收费、范围或条件在错列和缺列的表格中丢失。明确留空的单元格保留，不由排版器补造。源码待发布。 |
 
 </details>
 
@@ -220,8 +216,8 @@
 <td>通用·分析</td>
 <td style="word-break:break-word">综合研判事实证据、请求与抗辩，按原争点接回法源及适用限制，为庭审准备和文书论证提供依据</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.4.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.1 待发布</td>
+<td style="text-align:center">v1.4.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.2 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/express-tracking/"><strong>express-tracking</strong></a></td>
