@@ -260,6 +260,7 @@ PYEOF
   echo "[e2e] ========== 版式门禁最小正反例 =========="
   run_stage private-lending-content.log python3 -B tests/test_private_lending_content.py
   run_stage checkbox-run-preservation.log python3 -B tests/test_checkbox_run_preservation.py
+  run_stage generic-agent-authorization.log python3 -B tests/test_generic_agent_authorization.py
   run_stage checkbox-symbol-compatibility.log python3 -B tests/test_checkbox_symbol_compatibility.py
   run_stage layout-gate-cases.log python3 -B tests/test_layout_gate.py
   run_stage semantic-header-generation.log python3 -B tests/test_semantic_header_generation.py

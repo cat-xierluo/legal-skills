@@ -314,7 +314,7 @@ def build_generic_rules(tree_dir: Path, elements: dict | None = None) -> list[Ru
                         v = ag.get(f)
                         if v and label in q.text:
                             hit = replace_in_paragraph(q, label, f"{label}{v}") or hit
-                    if "代理权限" in t and ag.get("特别授权"):
+                    if "代理权限" in t and ag.get("特别授权") is True:
                         hit = replace_in_paragraph(q, "特别授权□", "特别授权☑") or hit
                     if "无□" in t and q is not p:
                         break
