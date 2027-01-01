@@ -56,7 +56,8 @@
     "housing-sales-system-fund-supervision-legal-sources.md": "7194678fa98a46e8eb460df7dea739b7b88cad9f3182d7a9e2e31ff5808fdb27",
     "trade-secret-customer-information-return-legal-sources.md": "0303510dca27898faf2071a9a9c4eefd475f136ff6f5a2bc6cfe588f63f38c6c",
     "divorce-asset-disclosure-legal-sources.md": "06c1af9e8986ddb7714d9b91a693abecf4f9763d1ba1beef6845644acee73477",
-    "technology-development-object-legal-sources.md": "c58e441efecf9cdf332dee963bd456e2b6c69804bd769f115ec5d266ae091cca"
+    "technology-development-object-legal-sources.md": "c58e441efecf9cdf332dee963bd456e2b6c69804bd769f115ec5d266ae091cca",
+    "work-contract-output-standard-legal-sources.md": "66a91a56601afa12841d2c81cf28a0c0bc5d4598548a883e461e1866bf54998e"
   },
   "bindings": [
     {
@@ -5276,6 +5277,17 @@
       "checked_on": "2027-01-01",
       "verified_scope": "民法典第845、851—856、858、148、152、157条及第155、199条；技术合同解释（2020修正）第9、11、17—19、46条；法释〔2022〕6号第21、39条；旧合同法第54—55、58、324、330—332条、旧技术合同解释第9条、旧民法总则第148、152、157条及法释〔2020〕15号第1—5、28条",
       "limitations": "仅核列明正式法源及技术目标、约定附件、验收和交付、特定订约欺诈与撤销及实际履行清算的不同条件，实际技术性质、项目与费用、意思表示、历史及权属、特殊行业、证据、效力、责任与期间仍待核。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/03-service/work-contract.md",
+      "risk": "成果目标与技术资料不完整",
+      "row_sha256": "8aa84c7d19b4826f186dbb03d5d34b2656b760196c52ca4f9fd53b46732d8e3c",
+      "source_doc": "work-contract-output-standard-legal-sources.md",
+      "checked_on": "2027-01-01",
+      "verified_scope": "民法典第509、510—511、770、771、780、776、779、781条；标准化法（2017修订）第2、21、25—27、36—38、45条；83号令第7—8、12、14—16、30、33、35—36条；产品质量法第2、26、40条；旧合同法第61—62、251—252、257、260—262条，旧标准化法第7、14条及旧13号令第14—16条历史范围；法释〔2020〕15号第1—5、28条",
+      "limitations": "仅核列明正式法源、质量补充顺序、必要成果资料、强制标准及企业委托加工的公开角色和时间；具体实际标准版本、项目资料、特殊行业/出口、历史、权属、验收、民事行政责任及证据仍待核，不自动判定。",
       "historical": true,
       "partial_pending": true
     }
