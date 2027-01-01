@@ -57,6 +57,23 @@ class CoverageReviewTest(unittest.TestCase):
         self.assertTrue(self.check_rows({"充分性": "部分充分"}))
         self.assertFalse(self.check_rows({"充分性": "部分充分", "缺口与下一步": "仅核旧版，补核新版"}))
 
+    def test_pending_source_requires_a_locator_even_with_verified_source(self):
+        summary = {"充分性": "部分充分", "可用结论及理由": "仅核旧版",
+                   "缺口与下一步": "补核新版"}
+        issues = self.check_rows(summary, {
+            **summary, "核验状态": "已检索待校验", "来源定位": "  ", "适用时点": "",
+        }, expected=["R1"])
+        self.assertTrue(any("未校验" in issue and "来源定位" in issue for issue in issues))
+
+    def test_pending_only_requires_locator_but_not_known_effective_date(self):
+        pending = {"核验状态": "已检索待校验", "适用时点": "",
+                   "充分性": "不足", "可用结论及理由": "",
+                   "缺口与下一步": "只有摘要，回查原文"}
+        self.assertEqual(self.check_rows({**pending, "来源定位": "合成查询Q1第3条摘要"}), [])
+        self.assertTrue(self.check_rows({**pending, "来源定位": ""}))
+        # No search has been performed; no source locator is invented.
+        self.assertEqual(self.check_rows({**pending, "核验状态": "未检索", "来源定位": ""}), [])
+
     def test_empty_or_ambiguous_input(self):
         self.assertTrue(self.check_rows())
         with self.assertRaises(ValueError):

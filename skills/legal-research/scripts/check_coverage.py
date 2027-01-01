@@ -45,6 +45,8 @@ def audit(stream, expected=()):
                 verified.add(key)
             else:
                 issues.append(f"{key} 第 {line} 行已校准来源缺定位或适用时点")
+        if status == "已检索待校验" and not row["来源定位"]:
+            issues.append(f"{key} 第 {line} 行尚未校验的来源缺来源定位")
         if status == "已检索未命中" and not row["来源定位"]:
             issues.append(f"{key} 第 {line} 行未命中须在来源定位栏写检索表达和范围")
         if rating != "充分" and not row["缺口与下一步"]:
