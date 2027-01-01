@@ -1874,11 +1874,63 @@ def build_rules_07_house_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
 
 
 def build_rules_11_lease(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """11 房屋租赁：迟延租金利息句 + 解除合同 + 管辖/保全。"""
+    """11 房屋租赁：迟延租金利息句 + 原第4题解除合同及确认日期 + 管辖/保全。"""
+    def rule_termination(doc, elements):
+        v = _get_path(elements, "诉讼请求.解除合同")
+        if not isinstance(v, dict) or not isinstance(v.get("勾选"), bool):
+            return False
+        state = v["勾选"]
+
+        # 日期只有明确请求解除时才写；缺省保持原占位，不从日期推断请求。
+        confirmed_date = None
+        raw_date = v.get("确认合同于")
+        if state and not _is_empty_value(raw_date):
+            if not isinstance(raw_date, str):
+                raise ValueError("11 解除合同确认日期应为有效日历日期")
+            if raw_date.strip():
+                formatted = fmt_date(raw_date.strip())
+                match = re.fullmatch(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", formatted)
+                if not match:
+                    raise ValueError("11 解除合同确认日期应为有效日历日期")
+                confirmed_date = f"{match.group(1)}年{int(match.group(2))}月{int(match.group(3))}日"
+
+        w = "{%s}" % W_NS
+        label = "4. 请求解除合同"
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        tree = doc.parts.get("word/document.xml")
+        cells = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                row_cells = row.findall(w + "tc")
+                if len(row_cells) == 2:
+                    title = "".join(t.text or "" for t in row_cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        cells.append(row_cells[1])
+        if len(cells) != 1:
+            raise ValueError(f"11 解除合同问题行应唯一：{label}")
+        paragraphs = [Para(p) for p in cells[0].findall(Wp)]
+        positives = [(p, m) for p in paragraphs
+                     if (m := re.fullmatch(r"是□\s+确认合同于(?P<date>\s+年\s+月\s+日)解除", p.text))]
+        negatives = [p for p in paragraphs if p.text.strip() == "否□"]
+        if len(paragraphs) != 2 or len(positives) != 1 or len(negatives) != 1:
+            raise ValueError(f"11 解除合同回答结构不匹配：{label}")
+        if positives[0][0] is not paragraphs[0] or negatives[0] is not paragraphs[1]:
+            raise ValueError(f"11 解除合同回答结构不匹配：{label}")
+        if state:
+            p, match = positives[0]
+            if not replace_option_check(p, "是"):
+                raise ValueError("11 未实际勾选请求解除合同")
+            if confirmed_date is not None:
+                if not replace_in_paragraph(p, match.group("date"), f" {confirmed_date}", replace_count=1):
+                    raise ValueError("11 未实际填写解除合同确认日期")
+        elif not replace_option_check(negatives[0], "否"):
+            raise ValueError("11 未实际勾选不请求解除合同")
+        return True
+
     return _generic_plus(tree_dir, [
         make_date_interest_sentence("诉讼请求.迟延租金利息", "迟延支付租金的利息"),
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
-        make_yes_no_pair("诉讼请求.解除合同", "是□ 确认合同于", "否□", "确认合同于"),
+        rule_termination,
         make_yes_no_pair("诉讼请求.担保权利", "是□ 内容：", "否□", "内容："),
         make_yes_no_pair("诉讼请求.实现债权费用", "是□ 内容：", "否□", "内容："),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
