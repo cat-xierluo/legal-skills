@@ -34,6 +34,7 @@ import argparse
 import copy
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -1961,11 +1962,104 @@ def _date_amount_inplace(path: str, ctx: str) -> RuleFunc:
 
 
 def build_rules_14_property(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """14 物业：带日期金额句（原地保留"截至…止"前缀）。"""
+    """14 物业：原第1/2题日期、金额占位与第2/3题独立选项。"""
+    w = "{%s}" % W_NS
+    normalize = lambda text: re.sub(r"\s+", "", text)
+
+    def answer_paragraphs(doc, label, expected_count):
+        candidates = []
+        tree = doc.parts.get("word/document.xml")
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        candidates.append(cells[1])
+        if len(candidates) != 1:
+            raise ValueError(f"14 问题行应唯一：{label}")
+        paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+        if len(paragraphs) != expected_count:
+            raise ValueError(f"14 回答占位结构不匹配：{label}")
+        return paragraphs
+
+    def write_blank(p, start, end, value):
+        # 只编辑实际占位空白的字符范围；年/月/日、币种和其余文字保持原 run。
+        cursor = 0
+        inserted = False
+        for node in p._p.iter(Wt):
+            old = node.text or ""
+            next_cursor = cursor + len(old)
+            if start < next_cursor and cursor < end:
+                a, b = max(0, start - cursor), min(len(old), end - cursor)
+                node.text = old[:a] + (value if not inserted else "") + old[b:]
+                inserted = True
+            cursor = next_cursor
+        if not inserted:
+            raise ValueError("14 未实际填入回答占位")
+
+    def make_amount_row(path, label, name, count):
+        def rule(doc, elements):
+            v = _get_path(elements, path)
+            if not isinstance(v, dict):
+                return False
+            raw_date, raw_amount = v.get("截至日期"), v.get("金额")
+            if _is_empty_value(raw_date) and _is_empty_value(raw_amount):
+                return False
+            p = answer_paragraphs(doc, label, count)[0]
+            pattern = r"截至(?P<year>\s+)年(?P<month>\s+)月(?P<day>\s+)日止，" + re.escape(name) + r"(?P<amount>\s+)元"
+            match = re.fullmatch(pattern, p.text)
+            if not match:
+                raise ValueError(f"14 回答占位结构不匹配：{label}")
+            edits = []
+            if not _is_empty_value(raw_date):
+                if not isinstance(raw_date, str):
+                    raise ValueError("14 截至日期应为有效日历日期")
+                if raw_date.strip():
+                    formatted = fmt_date(raw_date.strip())
+                    d = re.fullmatch(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", formatted)
+                    if not d:
+                        raise ValueError("14 截至日期应为有效日历日期")
+                    for slot, value in (("year", d.group(1)), ("month", str(int(d.group(2)))), ("day", str(int(d.group(3))))):
+                        edits.append((*match.span(slot), value))
+            if not _is_empty_value(raw_amount):
+                if not isinstance(raw_amount, (str, int, float)) or isinstance(raw_amount, bool):
+                    raise ValueError("14 金额字段应为金额文本或数值")
+                if isinstance(raw_amount, float) and not math.isfinite(raw_amount):
+                    raise ValueError("14 数值型金额须为有限数值")
+                amount = str(raw_amount).strip()
+                if amount.endswith("元"):
+                    amount = amount[:-1].rstrip()
+                if not amount:
+                    raise ValueError("14 金额字段为空，请回到要素核对")
+                edits.append((*match.span("amount"), f" {amount} "))
+            # 从右向左写；更长的金额或日期不会改变先前占位的偏移。
+            for start, end, value in sorted(edits, reverse=True):
+                write_blank(p, start, end, value)
+            return bool(edits)
+
+        rule.__name__ = f"damt[{path}]"
+        return rule
+
+    def make_choice_row(path, label, count, index, expected):
+        def rule(doc, elements):
+            value = _get_path(elements, path)
+            if not isinstance(value, bool):
+                return False
+            paragraph = answer_paragraphs(doc, label, count)[index]
+            if normalize(paragraph.text) != expected:
+                raise ValueError(f"14 回答占位结构不匹配：{label}")
+            if not replace_option_check(paragraph, "是" if value else "否"):
+                raise ValueError(f"14 未实际勾选：{label}")
+            return True
+        rule.__name__ = f"property_choice[{path}]"
+        return rule
+
     return _generic_plus(tree_dir, [
-        _date_amount_inplace("诉讼请求.尚欠物业费", "尚欠物业费"),
-        _date_amount_inplace("诉讼请求.违约金", "欠逾期物业费的违约金"),
-        make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
+        make_amount_row("诉讼请求.尚欠物业费", "1. 物业费", "尚欠物业费", 1),
+        make_amount_row("诉讼请求.违约金", "2. 违约金", "欠逾期物业费的违约金", 2),
+        make_choice_row("诉讼请求.请求至实际清偿之日", "2. 违约金", 2, 1, "是否请求支付至实际清偿之日止：是□否□"),
+        make_choice_row("诉讼请求.是否主张诉讼费用", "3. 是否主张诉讼费用", 1, 0, "是□否□"),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
         make_text_replace_rule("约定管辖.合同条款及内容", "合同条款及内容："),
         make_checkbox_rule("诉前保全.是否已经诉前保全", "保全法院："),
