@@ -1,4 +1,4 @@
-"""Check safety fee, renovation approval and future-rule boundaries."""
+"""Check safety fee, renovation approval and effective-date boundaries."""
 from pathlib import Path
 import sys
 import unittest
@@ -15,16 +15,16 @@ class ConstructionSafetyFeesLeaseRenovation(unittest.TestCase):
         rows = [r for r in result["rows"] if r.get("source_doc") == "construction-safety-fees-lease-renovation-legal-sources.md"]
         self.assertEqual(len(rows), 2)
         self.assertTrue(all(r["status"] == "待核验" and r["level"] == "P1" for r in rows))
-        future = [r for r in rows if r.get("future_effective_on")]
-        self.assertEqual(len(future), 1)
-        self.assertEqual(future[0]["future_effective_on"], "2027-01-01")
-        self.assertIn("到期人工复核", future[0]["future_source_status"])
+        self.assertFalse(any("future_effective_on" in r for r in rows))
+        rechecked = [r for r in rows if r.get("checked_on") == "2027-01-01"]
+        self.assertEqual(len(rechecked), 1)
+        self.assertEqual(rechecked[0]["risk"], "安全责任和安全费用安排笼统")
         self.assertFalse(result["unmatched_bindings"])
 
     def test_safety_fee(self):
         ref = ROOT / "references"
         doc = (ref / "construction-safety-fees-lease-renovation-legal-sources.md").read_text()
-        for marker in ("已完成招投标且签约", "工程开工日一个月内向承包单位支付至少50%", "分包工程开工日一个月内将该费用至少50%直接付给分包单位", "分包单位不重复提取", "不是合同总价的50%", "应急〔2026〕98号", "明确2027-01-01施行，查核日尚未生效", "不以其作为2026年安全费用"):
+        for marker in ("已完成招投标且签约", "工程开工日一个月内向承包单位支付至少50%", "分包工程开工日一个月内将该费用至少50%直接付给分包单位", "分包单位不重复提取", "不是合同总价的50%", "应急〔2026〕98号", "第60条明确2027-01-01施行", "不另设安全生产费用费率", "不直接追溯认定既往违法或合同无效"):
             self.assertIn(marker, doc)
         row = next(x for x in (ref / "contract-types/11-construction/construction.md").read_text().splitlines() if x.startswith("| 安全责任和安全费用安排笼统 |"))
         self.assertIn("不以合同分配免除法定职责", row)

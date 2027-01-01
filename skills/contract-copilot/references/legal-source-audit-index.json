@@ -39,7 +39,7 @@
     "housing-delivery-property-handover-legal-sources.md": "34247fb9b1288c1289baac506306dff72e2b3de3a1f795db8881f853538e78b2",
     "electronic-order-price-performance-legal-sources.md": "b217e7d0f41863d46ae05a1001ea3b7309ae83fe732f7945a15345c373ea1564",
     "security-value-custody-proceeds-legal-sources.md": "23c442da22c2d94fdf68fc94e847dade3045813710aaa0a786befab348763174",
-    "construction-safety-fees-lease-renovation-legal-sources.md": "f10835db7a9af36e29580391a52dc5df821a3bb9fb7599b40e4a03333ce4a8a7",
+    "construction-safety-fees-lease-renovation-legal-sources.md": "748873f2b3b4373d1d42cebb3622e9b27d56286f98904d2e36819cd48d3e1073",
     "housing-land-tax-obligation-legal-sources.md": "927cd8cf005134c3a265c3bb5fd0f1b024365ec1c201a78f0c16a49f08c5d38d",
     "capital-contribution-performance-legal-sources.md": "7cf37008540c1c3ec78bec8ded9738e7bab4e290f0fe676d41b541a3c28d881f",
     "marital-income-housing-division-legal-sources.md": "7333831cec5c4a43df5b57e483731e5445f292b4cbe88d554a289c99b224e151",
@@ -4884,14 +4884,13 @@
     {
       "file": "contract-types/11-construction/construction.md",
       "risk": "安全责任和安全费用安排笼统",
-      "row_sha256": "0afa4fe065671d2d7f8fc7fc83f8231841a813af7c1658a4bc769f85cff109a3",
+      "row_sha256": "7ff3179fc174dd4f80ae96d8d3b6e0710353de74503462eaf21a9a5f5fda0a9b",
       "source_doc": "construction-safety-fees-lease-renovation-legal-sources.md",
-      "checked_on": "2026-12-30",
-      "verified_scope": "建设工程安全生产管理条例第2、4、7—9、14、21—24条；财资〔2022〕136号第16—19条；应急〔2026〕98号第二、三、四部分；国务院令853仅登记未来生效时点",
-      "limitations": "仅核列明正式法源、角色及费用和审批适用范围；实际工程、用途、地方规则、专业资质、监管程序和历史适用待核。未来法规仅核公布与时间。",
+      "checked_on": "2027-01-01",
+      "verified_scope": "建设工程安全生产管理条例第2、4、7—9、14、21—24条；财资〔2022〕136号第16—19条；应急〔2026〕98号第二、三、四部分；国务院令853号第2、4、10、13、15—19、26、35—36、60条；行政处罚法第37条",
+      "limitations": "本次人工复核国务院令853号已施行及所列责任、资金、治理与监管条款，既有费用来源保留原核查范围；具体工程、监管部门、行业标准、历史衔接、合同与法律责任及证据仍待独立核验，不自动晋级。",
       "historical": true,
-      "partial_pending": true,
-      "future_effective_on": "2027-01-01"
+      "partial_pending": true
     },
     {
       "file": "contract-types/02-lease/property-lease.md",

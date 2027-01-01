@@ -20,7 +20,6 @@ class TrademarkEffective2027(unittest.TestCase):
         self.assertEqual(len(rows), 12)
         self.assertTrue(all(r["status"] == "待核验" for r in rows))
         self.assertFalse(any("future_effective_on" in r for r in rows))
-        self.assertEqual(result["future_effective_note_count"], 1)
         self.assertFalse(result["unmatched_bindings"])
 
     def test_current_law_and_historical_trigger_remain_distinct(self):
