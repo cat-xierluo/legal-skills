@@ -285,7 +285,7 @@ def make_commit_pack(root, folder: Path, commits, baseline, fetch_missing):
             env=env, timeout=300,
         )
     if result.returncode:
-        raise RuntimeError(result.stderr.decode(errors="replace").strip())
+        raise RuntimeError(result.stderr.decode(errors="replace").strip() or f"pack-objects failed with exit {result.returncode}")
     index = pack.with_suffix(".idx")
     run(["git", "index-pack", str(pack)])
     run(["git", "verify-pack", "-s", str(index)])
@@ -298,6 +298,51 @@ def make_commit_pack(root, folder: Path, commits, baseline, fetch_missing):
         if not ancestor(root, commit, baseline):
             raise RuntimeError(f"Recovery pack does not cover commit {commit}")
     return packed
+
+
+def identity(root, branch):
+    return (root, branch["branch"], branch["tip"])
+
+
+def outcome_record(repository, branch, phase, reason):
+    return {"repository": repository["name"], "root": repository["root"],
+            "branch": branch["branch"], "tip": branch["tip"],
+            "phase": phase, "reason": reason or f"Unreported {phase} failure"}
+
+
+def unique_identities(rows):
+    identities = [identity(row["root"], row) for row in rows]
+    if len(identities) != len(set(identities)):
+        raise RuntimeError("Duplicate receipt identity")
+    return set(identities)
+
+
+def validate_prepared(manifest, prepared):
+    """Bind each prepared or held identity to exactly one frozen manifest item."""
+    if manifest["source_sha256"] != prepared["source_sha256"]:
+        raise RuntimeError("Prepared manifest digest differs from approved manifest")
+    expected = {identity(repo["root"], branch): (repo, branch)
+                for repo in manifest["repositories"] for branch in repo["branches"]}
+    ready = []
+    for root, record in prepared["repositories"].items():
+        if record["root"] != root or not record["branches"]:
+            raise RuntimeError("Prepared repository identity is inconsistent")
+        for branch in record["branches"]:
+            key = identity(root, branch)
+            repo, original = expected.get(key, (None, None))
+            if repo is None or record["name"] != repo["name"] or any(
+                    branch.get(k) != v for k, v in original.items()):
+                raise RuntimeError("Prepared candidate differs from approved manifest")
+            ready.append(key)
+    held = prepared["retained_during_prepare"]
+    held_ids = unique_identities(held)
+    for row in held:
+        repo, _ = expected.get(identity(row["root"], row), (None, None))
+        if repo is None or row["repository"] != repo["name"] or row["phase"] != "prepare" or not row["reason"]:
+            raise RuntimeError("Invalid preparation retention receipt")
+    if len(ready) != len(set(ready)) or set(ready) & held_ids or set(ready) | held_ids != set(expected):
+        raise RuntimeError("Preparation receipts do not partition approved manifest")
+    return expected, set(ready), held_ids
 
 
 def prepare(args):
@@ -348,19 +393,22 @@ def prepare(args):
                 prepared["repositories"][root] = record
                 print(f"PREPARED {repository['name']} {len(record['branches'])}", flush=True)
             except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
-                completed = {item["branch"] for item in record["branches"]}
-                retained.extend({"repository": repository["name"], "branch": item["branch"], "reason": str(error)}
-                                for item in pending if item["branch"] not in completed)
+                # A repository is only prepared after the recovery pack succeeds.
+                # Earlier inspected branches in the same failed cohort are held too.
+                retained.extend(outcome_record(repository, item, "prepare", str(error))
+                                for item in pending)
                 print(f"RETAINED {repository['name']} {error}", flush=True)
         shutil.copyfile(manifest_path, recovery / "manifest.json")
         (recovery / "manifest.sha256").write_text(manifest["source_sha256"] + "\n")
-        write_json(recovery / "prepared.json", prepared | {"retained_during_prepare": retained})
-        if retained:
-            raise RuntimeError(f"{len(retained)} targets were retained during preparation")
+        receipt = prepared | {"retained_during_prepare": retained}
+        validate_prepared(manifest, receipt)
+        write_json(recovery / "prepared.json", receipt)
     except Exception:
-        if not prepared["repositories"]:
-            shutil.rmtree(recovery, ignore_errors=True)
+        # Preserve incomplete recovery evidence without creating an apply-ready receipt.
+        print("RECOVERY_INCOMPLETE: keep evidence for diagnosis; do not apply", file=sys.stderr)
         raise
+    if retained:
+        raise RuntimeError(f"{len(retained)} targets were retained during preparation")
 
 
 def verify_recovery(recovery: Path, prepared, max_age_seconds=None):
@@ -395,11 +443,18 @@ def check_approval(approval: Path, manifest_sha256):
 def apply_cleanup(args):
     recovery = args.recovery.expanduser().resolve(strict=True)
     prepared = json.loads((recovery / "prepared.json").read_text())
-    manifest = json.loads((recovery / "manifest.json").read_text())
+    manifest = load_manifest(recovery / "manifest.json")
     verify_recovery(recovery, prepared, args.max_age_seconds)
+    validate_prepared(manifest, prepared)
     check_approval(args.approval.expanduser().resolve(strict=True), prepared["source_sha256"])
+    if (recovery / "result.json").exists():
+        raise RuntimeError("Cleanup result already exists; do not replay")
+    # Exclusive journal creation prevents replay even after an interrupted action.
+    journal = recovery / "operations.jsonl"
+    with journal.open("x"):
+        pass
     repository_by_root = {item["root"]: item for item in manifest["repositories"]}
-    result = {"completed": [], "retained": prepared.get("retained_during_prepare", [])}
+    result = {"completed": [], "retained": list(prepared["retained_during_prepare"]), "uncertain": []}
     for root, record in prepared["repositories"].items():
         repository = repository_by_root[root]
         prepared_branches = {item["branch"]: item for item in record["branches"]}
@@ -410,32 +465,43 @@ def apply_cleanup(args):
             pulls = [] if args.skip_pr_check else open_pull_requests(root, repository)
             pull_names = {pull["headRefName"] for pull in pulls} | {pull["baseRefName"] for pull in pulls}
         except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
-            result["retained"].extend({"repository": record["name"], "branch": item["branch"], "reason": str(error)}
+            result["retained"].extend(outcome_record(repository, item, "before_action", str(error))
                                       for item in record["branches"])
             continue
+        stop = False
         for branch in record["branches"]:
             name = branch["branch"]
             try:
+                if stop:
+                    raise RuntimeError("Stopped after an indeterminate action in this repository")
                 if name in pull_names:
                     raise RuntimeError(f"Branch participates in an open PR: {name}")
                 state, _ = check_branch(root, common, repository, branch, registers, 0)
                 if state != prepared_branches[name]["reflog"]:
                     raise RuntimeError(f"Reflog changed after preparation: {name}")
                 ref = f"refs/heads/{name}"
+            except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                result["retained"].append(outcome_record(repository, branch, "before_action", str(error)))
+                continue
+            try:
                 git(root, "update-ref", "--no-deref", "-d", ref, branch["tip"])
                 if git(root, "show-ref", "--verify", "--quiet", ref, allowed=(0, 1)).returncode == 0:
                     raise RuntimeError(f"Branch still exists: {name}")
                 item = {"repository": record["name"], "root": root, "branch": name, "tip": branch["tip"]}
-                result["completed"].append(item)
-                with (recovery / "operations.jsonl").open("a") as receipt:
+                with journal.open("a") as receipt:
                     receipt.write(json.dumps(item, ensure_ascii=False) + "\n")
+                    receipt.flush()
+                    os.fsync(receipt.fileno())
+                result["completed"].append(item)
             except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
-                result["retained"].append({"repository": record["name"], "branch": name, "reason": str(error)})
+                # An action may already have happened; never count it as untouched.
+                result["uncertain"].append(outcome_record(repository, branch, "after_attempt", str(error)))
+                stop = True
         count = sum(item["root"] == root for item in result["completed"])
         print(f"APPLIED {record['name']} {count}/{len(record['branches'])}", flush=True)
     write_json(recovery / "result.json", result)
-    if len(result["completed"]) != sum(len(item["branches"]) for item in prepared["repositories"].values()) or result["retained"]:
-        raise RuntimeError("Some targets were retained")
+    if result["retained"] or result["uncertain"]:
+        raise RuntimeError("Some targets were retained or require post-action verification")
 
 
 def verify_cleanup(args):
@@ -443,24 +509,44 @@ def verify_cleanup(args):
     prepared = json.loads((recovery / "prepared.json").read_text())
     result = json.loads((recovery / "result.json").read_text())
     operations = [json.loads(line) for line in (recovery / "operations.jsonl").read_text().splitlines()]
+    manifest = load_manifest(recovery / "manifest.json")
     verify_recovery(recovery, prepared)
-    if operations != result["completed"] or result["retained"]:
+    expected, ready, prepare_held = validate_prepared(manifest, prepared)
+    if operations != result["completed"]:
         raise RuntimeError("Result receipt is inconsistent")
-    seen = set()
+    done = unique_identities(operations)
+    retained = unique_identities(result["retained"])
+    uncertain = unique_identities(result.get("uncertain", []))
+    if done & retained or done & uncertain or retained & uncertain or done | retained | uncertain != set(expected):
+        raise RuntimeError("Result receipts do not partition approved manifest")
+    if not done <= ready or not uncertain <= ready or not prepare_held <= retained:
+        raise RuntimeError("Result receipts do not match preparation")
+    original_holds = {identity(row["root"], row): row for row in prepared["retained_during_prepare"]}
+    for row in result["retained"]:
+        key = identity(row["root"], row)
+        if key in prepare_held:
+            if row != original_holds[key]:
+                raise RuntimeError("Preparation retention receipt changed")
+        elif key not in ready or row["phase"] != "before_action" or not row["reason"]:
+            raise RuntimeError("Invalid pre-action retention receipt")
+    for row in result.get("uncertain", []):
+        if row["phase"] != "after_attempt" or not row["reason"]:
+            raise RuntimeError("Invalid post-action uncertainty receipt")
+    for row in operations + result["retained"] + result.get("uncertain", []):
+        repo, _ = expected[identity(row["root"], row)]
+        if row["repository"] != repo["name"]:
+            raise RuntimeError("Receipt repository identity changed")
     for operation in operations:
-        identity = (operation["root"], operation["branch"], operation["tip"])
-        if identity in seen:
-            raise RuntimeError(f"Duplicate operation: {operation['branch']}")
-        seen.add(identity)
         if git(operation["root"], "show-ref", "--verify", "--quiet", f"refs/heads/{operation['branch']}", allowed=(0, 1)).returncode == 0:
             raise RuntimeError(f"Deleted branch still exists: {operation['branch']}")
-    expected = {
-        (record["root"], branch["branch"], branch["tip"])
-        for record in prepared["repositories"].values() for branch in record["branches"]
-    }
-    if seen != expected:
-        raise RuntimeError("Operations do not cover the prepared set")
-    print(f"VERIFIED {len(operations)} local branch deletions")
+    if uncertain:
+        raise RuntimeError(f"{len(uncertain)} post-action outcomes require manual verification")
+    if retained:
+        # Well-formed partial receipts must not trigger a replay or imply full success.
+        print(f"VERIFIED_PARTIAL {len(done)} local branch deletions, {len(retained)} retained before action")
+        return 2
+    print(f"VERIFIED {len(done)} local branch deletions")
+    return 0
 
 
 def main():
@@ -470,12 +556,12 @@ def main():
     elif args.command == "apply":
         apply_cleanup(args)
     else:
-        verify_cleanup(args)
+        return verify_cleanup(args)
 
 
 if __name__ == "__main__":
     try:
-        main()
+        raise SystemExit(main())
     except (RuntimeError, OSError, ValueError, KeyError, json.JSONDecodeError, subprocess.TimeoutExpired) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         raise SystemExit(1)

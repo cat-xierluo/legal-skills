@@ -333,17 +333,20 @@ def verify_multi_repo_recovery(recovery: Path):
         index = folder / "unreachable-commits.idx"
         if index.exists():
             run(["git", "verify-pack", "-s", str(index)])
-    if result.get("retained"):
-        raise RuntimeError("Recovery still has retained cleanup objects")
+    if result.get("retained") or prepared.get("retained_during_prepare") or result.get("uncertain"):
+        raise RuntimeError("Recovery still has retained or uncertain cleanup objects")
     if operations != result.get("completed"):
         raise RuntimeError("Recovery operations and result differ")
     expected = {
         (record["root"], branch["branch"], branch["tip"])
         for record in prepared["repositories"].values() for branch in record["branches"]
     }
+    approved_rows = [(str(Path(repo["root"]).expanduser()), branch["branch"], branch["tip"])
+                     for repo in manifest["repositories"] for branch in repo["branches"]]
+    approved = set(approved_rows)
     actual = {(item["root"], item["branch"], item["tip"]) for item in operations}
-    if actual != expected:
-        raise RuntimeError("Recovery operations do not cover prepared branches")
+    if len(approved_rows) != len(approved) or len(operations) != len(actual) or actual != expected or actual != approved:
+        raise RuntimeError("Recovery operations do not cover the entire approved manifest")
     for operation in operations:
         root = Path(operation["root"])
         ref = f"refs/heads/{operation['branch']}"

@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-01 | 更新 | [git-workflow](skills/git-workflow/) | v1.29.1（源码） | 多仓清理逐项回执区分已删除、动作前保留和动作后待核验；合法部分完成不误报全量成功，GC仍须完整批准清单。源码待发布。 |
 | 2027-01-01 | 更新 | [opc-legal-counsel](skills/opc-legal-counsel/) | v1.0.4（源码） | 按收费主体、委托关系、目录及时间拆分涉企收费检索。对五个场景增加限定的明确否定检查，避免把纠正错误结论的表述直接判为错误。源码待发布。 |
 | 2027-01-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.2（源码） | 区分规范生效、事实时点和审判程序过渡条件。同步分析指引、研究回填、报告和工作簿，程序状态缺失时保留待核。源码待发布。 |
 | 2027-01-01 | 更新 | [legal-text-format](skills/legal-text-format/) | v1.2.6（源码） | 案例正文中的编号、缩进、引用及小数保持原层级。仅在标题形态和后续起始段落同时符合时提升层级，排除“涉及本案”和“案例分析如下”等正文。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2027-01-01 | 更新 | [patent-analysis](skills/patent-analysis/) | v2.2.2（源码） | FTO 检索增加 IPC 2027.01 版本对照，按技术特征核对新旧分类号与关键词。数据库重分类覆盖不明时，保留检索缺口并暂停整体低风险判断。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-download](skills/patent-download/) | v2.7.3（源码） | 仅在本次独立目录中核对公告号对应的 PDF 文件及文件头，成功后原子替换。下载失败保留已有文件，避免把其他专利或旧文件报作成功。源码待发布。 |
 | 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.5（源码） | 补充抵押顺位与质权实现、航空货运、经销返利、住房销售及资金监管、商业秘密与客户信息的法源。9 项风险仍需结合个案复核。源码待发布。 |
-| 2027-01-01 | 更新 | [invoice-organizer](skills/invoice-organizer/) | v0.1.3（源码） | 批量提取显式报告缺失或不可用输入，目录一级接受大小写 PDF 扩展名，同一规范路径只提取一次；不完整退出 1。源码待发布。 |
 
 </details>
 
@@ -827,9 +827,9 @@
 <td>工具·Git</td>
 <td style="word-break:break-word">Git 工作流安全助手，覆盖分支管理、长期集成分支、Monorepo 安全合并、PR、冲突处理、安全回退、分支清理、身份绑定 safe-push、提交身份自检/污染审计、worktree 前 3 查判读、主目录快照与常见事故恢复</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v1.29.0（源码）</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-workflow-1.27.3.zip">已发布 v1.27.3</a><br>源码 v1.29.0 待发布</td>
-<td>新增 Rust/Tauri 多工作树编译指南和可选模板；所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a>、<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td>
+<td style="text-align:center">v1.29.1（源码）</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/git-workflow-1.27.3.zip">已发布 v1.27.3</a><br>源码 v1.29.1 待发布</td>
+<td>补全多仓分支清理部分完成回执；所属套件：<a href="expert-suites/skill-development-quality/">Skill 开发与质量保障</a>、<a href="expert-suites/skill-release-distribution/">Skill 发布与分发</a></td>
 </tr>
 <tr>
 <td><a href="skills/cross-agent-coordination/"><strong>cross-agent-coordination</strong></a></td>
