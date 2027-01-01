@@ -1614,49 +1614,134 @@ def build_rules_15_labor(tree_dir=None, elements=None) -> list[RuleFunc]:
 
 
 def build_rules_21_traffic(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """交通事故：金额整段重写 + 证据有无勾选 + 医疗/误工日期段。"""
+    """交通事故：金额和日期仅填充原问题行的回答格；保留模板段落及票据选项。"""
     sp: list[RuleFunc] = []
+    w = "{%s}" % W_NS
+    normalize = lambda text: re.sub(r"\s+", "", text)
 
-    def amount_rewrite(key, ctx):
+    def answer_paragraphs(doc, label):
+        tree = doc.parts.get("word/document.xml")
+        cells = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                row_cells = row.findall(w + "tc")
+                if len(row_cells) == 2:
+                    title = "".join(t.text or "" for t in row_cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        cells.append(row_cells[1])
+        if len(cells) != 1:
+            raise ValueError(f"21 问题行应唯一：{label}")
+        return [Para(p) for p in cells[0].findall(Wp)]
+
+    def match_answer(paragraphs, pattern, label):
+        matches = [(p, m) for p in paragraphs if (m := re.fullmatch(pattern, p.text))]
+        if len(matches) != 1:
+            raise ValueError(f"21 回答占位结构不匹配：{label}")
+        return matches[0]
+
+    def write_span(p, start, end, value):
+        # 匹配位置精确写入占位范围，保留占位外的每个原始 run 和文字。
+        cursor = 0
+        inserted = False
+        for node in p._p.iter(Wt):
+            old = node.text or ""
+            next_cursor = cursor + len(old)
+            if start < next_cursor and cursor < end:
+                a, b = max(0, start - cursor), min(len(old), end - cursor)
+                node.text = old[:a] + (value if not inserted else "") + old[b:]
+                inserted = True
+            cursor = next_cursor
+        if not inserted:
+            raise ValueError("21 无法写入回答占位")
+
+    def write_fields(p, edits):
+        # 从右向左替换；前面原占位的字符偏移不因更长输入而改变。
+        for start, end, value in sorted(edits, reverse=True):
+            write_span(p, start, end, value)
+
+    def amount_text(value):
+        if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+            raise ValueError("21 金额字段应为金额文本或数值")
+        value = str(value).strip()
+        if value.endswith("元"):
+            value = value[:-1].rstrip()
+        if not value:
+            raise ValueError("21 金额字段为空，请回到要素核对")
+        return f" {value} "
+
+    def amount_rewrite(key, label):
+        path = f"诉讼请求.{key}"
         def rule(doc, elements):
-            v = _get_path(elements, key)
-            if not v:
+            value = _get_path(elements, path)
+            if _is_empty_value(value):
                 return False
-            for p in iter_paragraphs(doc):
-                if ctx in p.text and "□" not in p.text:
-                    p.text = f"{ctx} {v} 元"
-                    return True
-            return False
-        rule.__name__ = f"traffic[{key}]"
+            paragraphs = answer_paragraphs(doc, label)
+            pattern = re.escape(key) + r"(?P<amount>\s+)元"
+            if key == "残疾赔偿金":
+                pattern += r"；被扶养人生活费\s+元"
+            p, m = match_answer(paragraphs, pattern, label)
+            write_span(p, *m.span("amount"), amount_text(value))
+            return True
+        rule.__name__ = f"traffic[{path}]"
         return rule
 
-    for key, ctx in [("营养费", "营养费"), ("住院伙食补助费", "住院伙食补助费"),
-                     ("交通费", "交通费"), ("残疾赔偿金", "残疾赔偿金"),
-                     ("精神损害抚慰金", "精神损害抚慰金")]:
-        sp.append(amount_rewrite(f"诉讼请求.{key}", ctx))
+    for key, label in [
+        ("营养费", "3. 营养费"),
+        ("住院伙食补助费", "4. 住院伙食补助费"),
+        ("交通费", "6. 交通费"),
+        ("残疾赔偿金", "7. 残疾赔偿金（含被扶养人生活费）"),
+        ("精神损害抚慰金", "10. 精神损害抚慰金"),
+    ]:
+        sp.append(amount_rewrite(key, label))
+
+    date_range = r"(?P<start>年\s+月\s+日)至(?P<between>\s+)(?P<end>年\s+月\s+日)"
+
+    def date_edits(m, value):
+        edits = []
+        if not _is_empty_value(value.get("起")):
+            edits.append((*m.span("start"), fmt_date(value["起"])))
+        if not _is_empty_value(value.get("止")):
+            edits.append((m.start("between"), m.end("end"), fmt_date(value["止"])))
+        return edits
 
     def rule_yiliao(doc, elements):
         v = _get_path(elements, "诉讼请求.医疗费")
-        if not isinstance(v, dict):
+        if not isinstance(v, dict) or all(_is_empty_value(v.get(k)) for k in ("起", "止", "医院", "金额")):
             return False
-        d1, d2 = fmt_date(v.get("起", "")), fmt_date(v.get("止", ""))
-        for p in iter_paragraphs(doc):
-            if "医院住院" in p.text or ("医疗费" in p.text and "期间" in p.text):
-                p.text = f"{d1}至{d2}期间在{v.get('医院','')}医院住院（门诊）治疗，累计发生医疗费 {v.get('金额','')} 元"
-                return True
-        return False
+        label = "1. 医疗费"
+        paragraphs = answer_paragraphs(doc, label)
+        # 原模板将“医院住院（门诊）”分成两个段落；不能整段重写第一段而保留重复第二段。
+        p, m = match_answer(paragraphs, date_range + r"期间在(?P<hospital>\s+)医院住院（门", label)
+        q, n = match_answer(paragraphs, r"诊）治疗，累计发生医疗费(?P<amount>\s+)元", label)
+        if paragraphs.index(q) != paragraphs.index(p) + 1:
+            raise ValueError("21 医疗费回答段顺序不匹配")
+        edits = date_edits(m, v)
+        if not _is_empty_value(v.get("医院")):
+            if not isinstance(v["医院"], str):
+                raise ValueError("21 医院字段应为文本")
+            name = v["医院"].strip()
+            if not name:
+                raise ValueError("21 医院字段为空，请回到要素核对")
+            # 原模板带“医院”后缀；兼容原来只填名称主体的输入，完整医院名不重复追加。
+            edits.append((*m.span("hospital"), name[:-2] if name.endswith("医院") else name))
+        write_fields(p, edits)
+        if not _is_empty_value(v.get("金额")):
+            write_span(q, *n.span("amount"), amount_text(v["金额"]))
+        return True
     sp.append(rule_yiliao)
 
     def rule_wugong(doc, elements):
         v = _get_path(elements, "诉讼请求.误工费")
-        if not isinstance(v, dict):
+        if not isinstance(v, dict) or all(_is_empty_value(v.get(k)) for k in ("起", "止", "金额")):
             return False
-        d1, d2 = fmt_date(v.get("起", "")), fmt_date(v.get("止", ""))
-        for p in iter_paragraphs(doc):
-            if "误工费" in p.text and "□" not in p.text:
-                p.text = f"{d1}至{d2}误工费 {v.get('金额','')} 元"
-                return True
-        return False
+        label = "5. 误工费"
+        paragraphs = answer_paragraphs(doc, label)
+        p, m = match_answer(paragraphs, date_range + r"误工费(?P<amount>\s+)元", label)
+        edits = date_edits(m, v)
+        if not _is_empty_value(v.get("金额")):
+            edits.append((*m.span("amount"), amount_text(v["金额"])))
+        write_fields(p, edits)
+        return True
     sp.append(rule_wugong)
 
     # 证据有无（票据类）：bool true→勾"有"

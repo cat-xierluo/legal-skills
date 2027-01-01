@@ -150,7 +150,7 @@ CHECKS = {
         "名称：某科技有限公司",
     ],
     "tests/output/21-traffic.docx": [
-        "2026年3月1日至2026年5月20日期间在某市第一医院住院（门诊）治疗，累计发生医疗费 45000 元",
+        "2026年3月1日至2026年5月20日期间在某市第一医院住院（门 诊）治疗，累计发生医疗费 45000 元",
         "营养费 3000 元", "住院伙食补助费 4000 元", "交通费 1500 元", "误工费 20000 元",
         "精神损害抚慰金 5000 元", "医疗费发票、医疗费清单、病历资料：有☑ 无□", "交通费凭证：有☑ 无□",
     ],
@@ -264,6 +264,7 @@ PYEOF
   run_stage copyright-fee-checkboxes.log python3 -B tests/test_copyright_fee_checkboxes.py
   run_stage finance-claim-checkboxes.log python3 -B tests/test_finance_claim_checkboxes.py
   run_stage labor-claim-checkboxes.log python3 -B tests/test_labor_claim_checkboxes.py
+  run_stage traffic-claim-answer-cells.log python3 -B tests/test_traffic_claim_answer_cells.py
   run_stage checkbox-symbol-compatibility.log python3 -B tests/test_checkbox_symbol_compatibility.py
   run_stage layout-gate-cases.log python3 -B tests/test_layout_gate.py
   run_stage semantic-header-generation.log python3 -B tests/test_semantic_header_generation.py
