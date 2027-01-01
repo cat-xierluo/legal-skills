@@ -3,7 +3,7 @@ name: git-workflow
 description: Git 工作流安全助手。用于分支与 worktree 管理、Rust/Tauri 多工作树编译空间优化、主目录 main 防切换保护、Skill 稀疏检出、PR 创建/审查/合并，以及提交身份、隐私检查和隐私待核对项的例外登记与审计；也支持 CI 额度治理、敏感文件历史撤回与仓库瘦身。不要用于批量生成提交信息、项目任务分配或本地 Agent 会话编排。
 license: MIT
 metadata:
-  version: "1.29.0"
+  version: "1.29.1"
   homepage: https://github.com/cat-xierluo/legal-skills
   author: 杨卫薪律师（微信ywxlaw）
 ---

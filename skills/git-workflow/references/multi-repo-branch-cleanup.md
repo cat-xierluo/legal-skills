@@ -72,7 +72,7 @@ python3 scripts/multi_repo_branch_cleanup.py apply \
 python3 scripts/multi_repo_branch_cleanup.py verify /path/to/recovery
 ```
 
-`prepare` 逐仓复核基线、tip、reflog 活跃期、分支配置、Worktree 检出、开放 PR 和证据；保存 reflog、不可达 commit pack、manifest SHA-256 和恢复文件校验。若仓库是 partial clone 且 pack 因缺失对象失败，默认保留现场；只有在用户明确允许读远端补对象时加 `--fetch-missing`，不得借此顺手 fetch/prune 其他引用。
+`prepare` 逐仓复核基线、tip、reflog 活跃期、分支配置、Worktree 检出、开放 PR 和证据；保存 reflog、不可达 commit pack、manifest SHA-256 和恢复文件校验。若仓库是 partial clone 且 pack 因缺失对象失败，默认保留现场；只有在用户明确允许读远端补对象时加 `--fetch-missing`，不得借此顺手 fetch/prune 其他引用。同仓恢复准备是整组门禁：即使部分候选已检查，通过 pack/校验前都不算 prepared；任一步失败将该仓全部批准项逐笔记为 retained（包含 root、branch、预期 tip、phase、reason）。
 
 `apply` 需要单独的 approval JSON，其中 `manifest_sha256` 必须等于清单摘要，且有非空 `approved_by` 与授权说明。执行仍逐条重核后使用：
 
@@ -80,10 +80,10 @@ python3 scripts/multi_repo_branch_cleanup.py verify /path/to/recovery
 git update-ref --no-deref -d refs/heads/<branch> <expected-tip>
 ```
 
-禁止 `git branch -D`、无 expected-tip 批量删除、远端删除和 Worktree 删除。单对象漂移只保留该对象；脚本可继续处理其他独立仓库，但最终报告必须列出全部 retained 原因。
+禁止 `git branch -D`、无 expected-tip 批量删除、远端删除和 Worktree 删除。单对象在尝试删除前漂移时记为 retained；动作已尝试但回读或日志失败时记为 uncertain，停止该仓后续动作，交人工核验。脚本可继续处理其他独立仓库；最终报告分别列明两类原因。操作日志独占创建，已执行或中断的恢复目录不得重复 apply。
 
 ## 5. 后验与收口
 
-执行后运行 `verify`，核对回执、恢复 checksum、目标 ref 不存在、操作集合等于 prepared 集合。向用户报告删除数/仓库分布、跳过与原因、恢复目录、未触碰范围（远端分支、现存 Worktree、dirty/untracked 材料）以及 GitHub 查询失败等未验证边界。
+执行后运行 `verify`，核对回执、恢复 checksum、已删除 ref 不存在及操作日志精确一致。以冻结批准清单的每个 root/branch/tip 为单位，必须恰好属于 completed、retained（动作前未执行）、uncertain（动作尝试后待核验）之一；禁止遗漏、重复、漂移或擅自扩大范围。全部成功退出 0；有正确记录的动作前保留时输出 VERIFIED_PARTIAL 并退出 2（不是全量成功，不应重放）；有不一致或动作后不确定时退出 1，待人工核验。旧版缺失精确身份的部分回执须单独对账，不自动追认。向用户报告实际删除数、保留/不确定原因、仓库分布、恢复目录、未触碰范围及查询失败等未验证边界。retained 表示工具未执行删除，不保证其他会话没有变更原 ref。
 
 恢复目录应保留在仓外并设置 `0700`。清理成功不触发 GC；留底保留、对象 GC、后验、空间账本和恢复释放按[清理后的恢复留底与 GC 门禁](cleanup-recovery-and-gc.md)另行评估和授权。

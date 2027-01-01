@@ -112,6 +112,49 @@ class RepoGcGateTests(unittest.TestCase):
         self.assertEqual(0, verified.returncode, verified.stdout + verified.stderr)
         self.assertEqual(self.base, self.git_text("rev-parse", "HEAD"))
 
+    def test_gc_rejects_legacy_omitted_manifest_member_and_uncertain_outcome(self):
+        self.prepare_deleted_branch()
+        manifest_file = self.recovery / "manifest.json"
+        prepared_file = self.recovery / "prepared.json"
+        result_file = self.recovery / "result.json"
+        original_manifest = manifest_file.read_text()
+        original_prepared = prepared_file.read_text()
+        original_digest = (self.recovery / "manifest.sha256").read_text()
+        original_result = result_file.read_text()
+        self.git("branch", "docs/still-held")
+        baseline = self.root / "baseline.json"
+        self.assertEqual(0, self.tool("audit", str(self.repo), "--output", str(baseline)).returncode)
+        # Model a legacy all-green-looking receipt whose preparation omitted a cohort.
+        manifest = json.loads(original_manifest)
+        manifest["repositories"][0]["branches"].append({
+            "branch": "docs/still-held", "tip": self.base,
+            "evidence": {"kind": "ancestor", "baseline_oid": self.base},
+        })
+        manifest_file.write_text(json.dumps(manifest))
+        prepared = json.loads(original_prepared)
+        prepared["source_sha256"] = self.sha256(manifest_file)
+        prepared_file.write_text(json.dumps(prepared))
+        (self.recovery / "manifest.sha256").write_text(prepared["source_sha256"] + "\n")
+        approval = self.gc_approval(baseline)
+        receipt = self.root / "receipt.json"
+        rejected = self.tool("gc", str(self.repo), "--baseline", str(baseline),
+                             "--approval", str(approval), "--receipt", str(receipt))
+        self.assertEqual(1, rejected.returncode)
+        self.assertIn("entire approved manifest", rejected.stderr)
+        self.assertFalse(receipt.exists())
+        manifest_file.write_text(original_manifest)
+        prepared_file.write_text(original_prepared)
+        (self.recovery / "manifest.sha256").write_text(original_digest)
+        result = json.loads(original_result)
+        result["uncertain"] = [result["completed"][0]]
+        result_file.write_text(json.dumps(result))
+        rejected = self.tool("gc", str(self.repo), "--baseline", str(baseline),
+                             "--approval", str(approval), "--receipt", str(receipt))
+        self.assertEqual(1, rejected.returncode)
+        self.assertIn("uncertain cleanup objects", rejected.stderr)
+        self.assertFalse(receipt.exists())
+        self.assertEqual(self.base, self.git_text("rev-parse", "refs/heads/docs/still-held"))
+
     def test_gc_rejects_drift_after_baseline(self):
         self.prepare_deleted_branch()
         baseline = self.root / "baseline.json"
