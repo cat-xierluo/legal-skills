@@ -1476,6 +1476,44 @@ def build_rules_06_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
         return False
     sp.append(rule_lixijin)
 
+    # 第4/5题的原问题行与回答格结构独立；只改选项框所在字符，不重写日期或标签。
+    def sale_remedy_paragraphs(doc, label, expected):
+        w = "{%s}" % W_NS
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        tree = doc.parts.get("word/document.xml")
+        candidates = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        candidates.append(cells[1])
+        if len(candidates) != 1:
+            raise ValueError(f"06 问题行应唯一：{label}")
+        paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+        if [normalize(p.text) for p in paragraphs] != list(expected):
+            raise ValueError(f"06 回答选项结构不匹配：{label}")
+        return paragraphs
+
+    def rule_remedy(doc, elements):
+        v = _get_path(elements, "诉讼请求.履行或解除")
+        if _is_empty_value(v):
+            return False
+        options = ("继续履行", "判令解除合同", "确认买卖合同已于")
+        if v not in options:
+            raise ValueError("06 不支持该履行或解除选项，请回到要素核对")
+        paragraphs = sale_remedy_paragraphs(doc, "5. 要求继续履行或者解除合同", (
+            "继续履行□日内履行完毕付款□供货□义务",
+            "判令解除合同□",
+            "确认买卖合同已于年月日解除□",
+        ))
+        i = options.index(v)
+        # “确认买卖合同已于”后的原模板日期留空；方框在“日解除”后。
+        if not replace_option_check(paragraphs[i], "日解除" if i == 2 else v):
+            raise ValueError("06 未实际勾选履行或解除选项")
+        return True
+
     sp += [
         make_text_replace_rule("诉讼请求.计算方式", "计算方式："),
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
@@ -1484,7 +1522,7 @@ def build_rules_06_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
         make_text_replace_rule("诉讼请求.具体情形", "具体情形："),
         make_text_replace_rule("诉讼请求.损失计算依据", "损失计算依据："),
         # 5. 继续履行 / 解除
-        _pick_in_window("诉讼请求.履行或解除", "继续履行□", ("继续履行", "判令解除合同", "确认买卖合同已于")),
+        rule_remedy,
         # 8. 诉讼费用
         make_checkbox_rule("诉讼请求.是否主张诉讼费用", "是□ 否□", occurrence=0),
     ]
@@ -1492,16 +1530,21 @@ def build_rules_06_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
     # 4. 瑕疵责任（多选：修理/重作/更换/退货/减少价款或者报酬）
     def rule_xiaci(doc, elements):
         vs = _get_path(elements, "诉讼请求.瑕疵责任方式")
-        if not isinstance(vs, list) or not vs:
+        if _is_empty_value(vs):
             return False
-        ok = False
-        for p in iter_paragraphs(doc):
-            if "修理□" in p.text:
-                for opt in vs:
-                    if f"{opt}□" in p.text:
-                        ok = replace_option_check(p, opt) or ok
-                return ok
-        return ok
+        allowed = ("修理", "重作", "更换", "退货", "减少价款或者报酬")
+        if not isinstance(vs, list) or any(v not in allowed for v in vs):
+            raise ValueError("06 不支持该瑕疵责任方式，请回到要素核对")
+        paragraphs = sale_remedy_paragraphs(doc, "4. 是否对标的物的瑕疵承担责任", (
+            "是□修理□重作□更换□退货□减少价款或者报酬□", "其他□:", "否□",
+        ))
+        # 已明确列出的子选项必须对应本题的“是”；空列表不推断“否”。
+        if not replace_option_check(paragraphs[0], "是"):
+            raise ValueError("06 未实际勾选瑕疵责任总框")
+        for option in dict.fromkeys(vs):
+            if not replace_option_check(paragraphs[0], option):
+                raise ValueError("06 未实际勾选瑕疵责任子选项")
+        return True
     sp.append(rule_xiaci)
 
     # 6/7. 担保权利 / 实现债权费用（是□ 内容：/否□ 两段式）
