@@ -41,6 +41,8 @@ AI：我会先确认审查立场和口径，再按交易结构、合同形式、
 - 仅批注、直接修订、批注与修订结合等落痕策略
 - DOCX 原生批注、修订和 Word 审查意见书输出
 
+部分风险项可查阅[法源盘点索引](references/legal-source-audit-index.md)。例如，[商业秘密与客户信息](references/trade-secret-customer-information-return-legal-sources.md)列出资料返还和中介保密的依据。信息性质、保密措施、权利主体和法定留存仍须结合个案核查。
+
 ## 安装方式
 
 1. 打开本仓库的 GitHub Releases。
