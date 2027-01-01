@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-01 | 更新 | [legal-research](skills/legal-research/) | v2.1.2（源码） | 离线检索复核表拒绝已检索待校验但无来源定位的记录；时间未知仍可待核。源码待发布。 |
 | 2027-01-01 | 更新 | [opc-legal-counsel](skills/opc-legal-counsel/) | v1.0.4（源码） | 按收费主体、委托关系、目录及时间拆分涉企收费检索。对五个场景增加限定的明确否定检查，避免把纠正错误结论的表述直接判为错误。源码待发布。 |
 | 2027-01-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.2（源码） | 区分规范生效、事实时点和审判程序过渡条件。同步分析指引、研究回填、报告和工作簿，程序状态缺失时保留待核。源码待发布。 |
 | 2027-01-01 | 更新 | [legal-text-format](skills/legal-text-format/) | v1.2.6（源码） | 案例正文中的编号、缩进、引用及小数保持原层级。仅在标题形态和后续起始段落同时符合时提升层级，排除“涉及本案”和“案例分析如下”等正文。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2027-01-01 | 更新 | [patent-analysis](skills/patent-analysis/) | v2.2.2（源码） | FTO 检索增加 IPC 2027.01 版本对照，按技术特征核对新旧分类号与关键词。数据库重分类覆盖不明时，保留检索缺口并暂停整体低风险判断。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-download](skills/patent-download/) | v2.7.3（源码） | 仅在本次独立目录中核对公告号对应的 PDF 文件及文件头，成功后原子替换。下载失败保留已有文件，避免把其他专利或旧文件报作成功。源码待发布。 |
 | 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.5（源码） | 补充抵押顺位与质权实现、航空货运、经销返利、住房销售及资金监管、商业秘密与客户信息的法源。9 项风险仍需结合个案复核。源码待发布。 |
-| 2027-01-01 | 更新 | [invoice-organizer](skills/invoice-organizer/) | v0.1.3（源码） | 批量提取显式报告缺失或不可用输入，目录一级接受大小写 PDF 扩展名，同一规范路径只提取一次；不完整退出 1。源码待发布。 |
 
 </details>
 
@@ -166,8 +166,8 @@
 <td>通用·检索</td>
 <td style="word-break:break-word">从案情、文书和争点中发现检索要素，按用途核验规范、类案与主体信息，复核检索充分性及遗留问题。类案和法院附件按专项办理。</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v2.1.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip">已发布 v1.10.1</a><br>源码 v2.1.1 待发布</td>
+<td style="text-align:center">v2.1.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/yuandian-law-search-1.10.1.zip">已发布 v1.10.1</a><br>源码 v2.1.2 待发布</td>
 <td>旧名历史包 v1.10.1；所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a>、<a href="expert-suites/intellectual-property-practice/">知识产权实务</a>、<a href="expert-suites/legal-research-client-insight/">法律研究与客户洞察</a>；原名 yuandian-law-search</td>
 </tr>
 <tr>
