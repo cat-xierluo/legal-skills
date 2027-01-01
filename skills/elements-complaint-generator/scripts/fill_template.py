@@ -1314,6 +1314,47 @@ def make_yes_no_pair(path: str, yes_ctx: str, no_ctx: str, detail_label: str | N
     return rule
 
 
+def make_scoped_yes_no_pair(path: str, row_label: str, detail_label: str) -> RuleFunc:
+    """按指定问题行及其回答格匹配两段式是/否，不跨行查找否框。"""
+    w = "{%s}" % W_NS
+    normalize = lambda text: re.sub(r"\s+", "", text)
+
+    def rule(doc, elements):
+        value = _get_path(elements, path)
+        if not isinstance(value, dict) or not isinstance(value.get("勾选"), bool):
+            return False
+        tree = doc.parts.get("word/document.xml")
+        if tree is None:
+            return False
+        answer_cells = []
+        for row in tree.iter(w + "tr"):
+            cells = row.findall(w + "tc")
+            if len(cells) != 2:
+                continue
+            label = "".join(t.text or "" for t in cells[0].iter(Wt))
+            if normalize(label) == normalize(row_label):
+                answer_cells.append(cells[1])
+        if len(answer_cells) != 1:
+            return False
+        paragraphs = [Para(p) for p in answer_cells[0].findall(Wp)]
+        yes = [p for p in paragraphs
+               if p.text.strip().startswith("是□") and p.text.count(detail_label) == 1]
+        no = [p for p in paragraphs if p.text.strip() == "否□"]
+        if len(yes) != 1 or len(no) != 1:
+            return False
+        if value["勾选"] is False:
+            return replace_option_check(no[0], "否")
+        if not replace_option_check(yes[0], "是"):
+            return False
+        detail = value.get("内容") or value.get("明细") or value.get("费用明细")
+        if detail:
+            return replace_in_paragraph(yes[0], detail_label, f"{detail_label}{detail}")
+        return True
+
+    rule.__name__ = f"scoped_yn[{path}]"
+    return rule
+
+
 def make_fee_row(path: str, fee_name: str) -> RuleFunc:
     """知产合理费用行（结构保持·布局无关版）。
 
@@ -2320,8 +2361,8 @@ def build_rules_13_construction(tree_dir=None, elements=None) -> list[RuleFunc]:
         make_date_interest_sentence("诉讼请求.工程款利息违约金", "迟延支付工程款的利息"),
         # 先处理第二处：首处勾选会改变匹配文本，导致第二处索引漂移。
         make_checkbox_rule("诉讼请求.超付利息至清偿", "实际清偿之日止：是□", occurrence=1),
-        make_yes_no_pair("诉讼请求.担保权利", "是□ 内容：", "否□", "内容："),
-        make_yes_no_pair("诉讼请求.连带责任", "责任主体姓名或者名称：", "否□", "责任主体姓名或者名称："),
+        make_scoped_yes_no_pair("诉讼请求.担保权利", "3. 是否主张建设工程价款优先受偿权", "内容："),
+        make_scoped_yes_no_pair("诉讼请求.连带责任", "4. 是否请求与原告没有建设工程施工合同关系的发包人、其他转包方、分包方等主体承担责任", "责任主体姓名或者名称："),
         make_amount_sentence("诉讼请求.停工损失", "金额", prefix="停工损失金额"),
         make_amount_sentence("诉讼请求.赔偿金", "支付赔偿金", prefix="支付赔偿金"),
         make_text_replace_rule("诉讼请求.计算方式", "计算方式："),
@@ -2819,15 +2860,18 @@ def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict) -> dict:
     applied_count = 0
     skipped_count = 0
     path_outcomes: dict[str, list[str]] = {}
+    scoped_yn_paths: set[str] = set()
     path_pattern = re.compile(
         # 只对“直接写文本”规则做 path 级硬判定。勾选规则常与通用
         # gen[勾选*] 重叠，尚未建立 Schema 时仅凭单条 pick 跳过会误报。
-        r"^(?:replace|fill_after|swap|insparas|amt|dint|damt)\[(.+)\]$"
+        r"^(?:replace|fill_after|swap|insparas|amt|dint|damt|scoped_yn)\[(.+)\]$"
     )
     for rule in rules:
         name = getattr(rule, "__name__", "rule")
         match = path_pattern.match(name)
         path = match.group(1) if match else None
+        if path and name.startswith("scoped_yn["):
+            scoped_yn_paths.add(path)
         try:
             if rule(doc, elements):
                 applied_count += 1
@@ -2850,7 +2894,10 @@ def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict) -> dict:
         value = _get_path(elements, path)
         # False 在旧版字段中既可表示“不勾选”，也可表示“勾否”。
         # Schema 尚未区分两种语义，此门禁先对有实际承载内容的 truthy 值阻断。
-        has_value = bool(value)
+        if path in scoped_yn_paths:
+            has_value = isinstance(value, dict) and isinstance(value.get("勾选"), bool)
+        else:
+            has_value = bool(value)
         if has_value and "applied" not in outcomes:
             unresolved.append(path)
 

@@ -4,7 +4,7 @@ description: Use when converting 律师已写好的常规起诉状(md/docx)或�
 license: MIT
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "0.16.8"
+version: "0.16.9"
 ---
 
 # 要素式起诉状生成 Skill（elements-complaint-generator）
@@ -25,7 +25,7 @@ version: "0.16.8"
 - **Agent 负责"抽取"**：读常规起诉状 → 按案由 Schema 产出 elements.json（人可复核）。语义理解是 LLM 强项，regex 只做兜底（`extract_from_markdown.py`）。
 - **代码负责"填充与客观版式门禁"**：`fill_template.py` 在模板 XML 上做 `<w:t>` 跨 run 精确替换，再由独立检查器验证结构和真实 PDF 几何；LLM 不直接修改 OOXML。
 
-### 1.2 当前范围（v0.16.8）
+### 1.2 当前范围（v0.16.9）
 
 | 维度 | 范围 |
 |---|---|
@@ -101,6 +101,7 @@ python scripts/fill_template.py \
 
 - 复制 templates/<树>/ → lxml 编辑 `<w:t>`（跨 run 精确替换，多 part 覆盖）→ 打包
 - 勾选仅在原框字符的 run 写入 `☑`，保留其他选项、字体 hint 和间距。通用布尔勾选仅接受明确 true / false，未知不推断为真；09 主问题 false 明确勾选「否」，枚举字段按原选项规则处理。
+- 13 建工的优先受偿权、连带责任两段式字段仅接受明确布尔值；按唯一问题行回答格勾选是或否，未知保留双空框，明确值遇不匹配结构拒绝发布。
 - 通用规则（当事人/调解/具状）与案由规则分层复用（DEC-001/002 铁律）
 - `--verify-residual` 残留校验防旧案信息泄漏
 - 默认 `--layout-check rendered`：先在临时候选件上执行 DOCX 不变量检查，再用 LibreOffice 转 PDF 检查真实页面；任一步失败均非零退出，且不覆盖已有目标文件。
@@ -219,7 +220,7 @@ python scripts/pack_docx.py --tree templates/06-买卖合同纠纷-民事起诉�
 
 ## 十、版本
 
-- 当前版本：`0.16.8`（2026-12-30），变更见 [CHANGELOG](CHANGELOG.md)。
+- 当前版本：`0.16.9`（2027-01-01），变更见 [CHANGELOG](CHANGELOG.md)。
 - 0.16.1：修复09专用路径的当事人串栏、本金币种尾注、跨单元格利息、金额单位、布尔/枚举及调解错位；按回答行定位且拒绝未支持的主体/字段。逐栏真实OOXML与结构门禁回归独立于法律审阅；本次正式版PDF验收未运行，详见 [09修复验证边界](references/09-content-repair-validation.md)。
 - 0.16.0：新增 68 主文书长当事人/诉请/事实真实渲染矩阵与结构稳定指纹；修复长字段继承巨大右缩进导致裁切、终端空分节尾页、合法跨页网格细化、相邻单元格误报及 LibreOffice 字体替代漂移；300 字以上长行允许自然跨页；完整 204 次计量 0 失败、0 不稳定，状态为 `DOMAIN_VERIFIED`
 - 0.15.2：修复 E2E Harness 在仓库路径或伪产物文件名含空格时错误拆分路径的问题；伪产物清单改用 Bash 数组逐项恢复，并加入显式空格文件名回归，避免误删、错误移动和残留伪 DOCX
