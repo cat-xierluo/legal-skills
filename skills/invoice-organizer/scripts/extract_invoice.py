@@ -24,14 +24,41 @@ def extract_one(pdf_path: Path) -> str:
 
 
 def collect_pdfs(inputs):
-    pdfs = []
+    """清点明确输入；按规范路径去重，不以漏项后的局部成功代表完整。"""
+    pdfs = {}
+    issues = []
+
+    def add_pdf(path):
+        try:
+            if not path.is_file():
+                issues.append((path, "不是可用的 PDF 文件"))
+                return
+            identity = path.resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            issues.append((path, f"无法核对 PDF 路径：{type(exc).__name__}"))
+            return
+        # Keep one representative of the same path without deduplicating by
+        # filename or content (different source files may have equal bytes).
+        pdfs.setdefault(identity, path)
+
     for inp in inputs:
-        p = Path(inp).expanduser()
-        if p.is_dir():
-            pdfs.extend(p.glob("*.pdf"))
-        elif p.suffix.lower() == ".pdf" and p.exists():
-            pdfs.append(p)
-    return sorted(set(pdfs))
+        p = Path(inp)
+        try:
+            p = p.expanduser()
+            if p.is_dir():
+                children = sorted(child for child in p.iterdir()
+                                  if child.suffix.lower() == ".pdf" and not child.is_dir())
+                if not children:
+                    issues.append((p, "目录一级未找到 PDF 文件"))
+                for child in children:
+                    add_pdf(child)
+            elif p.suffix.lower() == ".pdf":
+                add_pdf(p)
+            else:
+                issues.append((p, "输入不是 PDF 文件或目录"))
+        except (OSError, RuntimeError) as exc:
+            issues.append((p, f"无法清点输入：{type(exc).__name__}"))
+    return sorted(pdfs.values()), issues
 
 
 def main():
@@ -52,7 +79,11 @@ def main():
         print("   或改用 legal-ocr / pdf skill 做 OCR")
         raise SystemExit(1)
 
-    pdfs = collect_pdfs(args.inputs)
+    pdfs, input_issues = collect_pdfs(args.inputs)
+    if input_issues:
+        print(f"输入清点未完成 {len(input_issues)} 项：", file=sys.stderr)
+        for path, reason in input_issues:
+            print(f"- {path}：{reason}", file=sys.stderr)
     if not pdfs:
         print("未找到 PDF 文件。")
         raise SystemExit(1)
@@ -76,8 +107,7 @@ def main():
         print(f"提取失败 {len(failed)}/{len(pdfs)}：", file=sys.stderr)
         for pdf in failed:
             print(f"- {pdf}", file=sys.stderr)
-        return 1
-    return 0
+    return 1 if failed or input_issues else 0
 
 
 if __name__ == "__main__":
