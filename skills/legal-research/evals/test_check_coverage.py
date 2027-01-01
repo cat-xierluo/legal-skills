@@ -65,6 +65,12 @@ class CoverageReviewTest(unittest.TestCase):
         }, expected=["R1"])
         self.assertTrue(any("未校验" in issue and "来源定位" in issue for issue in issues))
 
+    def test_pending_source_requires_locator_even_when_rating_is_sufficient(self):
+        issues = self.check_rows({}, {
+            "核验状态": "已检索待校验", "来源定位": "  ", "适用时点": "",
+        }, expected=["R1"])
+        self.assertTrue(any("尚未校验" in issue and "来源定位" in issue for issue in issues))
+
     def test_pending_only_requires_locator_but_not_known_effective_date(self):
         pending = {"核验状态": "已检索待校验", "适用时点": "",
                    "充分性": "不足", "可用结论及理由": "",
