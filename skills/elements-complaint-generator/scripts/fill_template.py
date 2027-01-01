@@ -1392,7 +1392,12 @@ def make_fee_row(path: str, fee_name: str) -> RuleFunc:
                 if v.get("凭证") is True:
                     hit = replace_in_paragraph(p, f"{ctx}：有□", f"{ctx}：有☑") or hit
                 elif v.get("凭证") is False:
-                    hit = replace_in_paragraph(p, f"{ctx}：有□ 无□", f"{ctx}：有□ 无☑") or hit
+                    # 官方模板的两个框之间可能有多格空白，且凭证前还可能有费用总框。
+                    # 用凭证标签限定实际选项串，只改末尾的否定框字符。
+                    pair = re.search(re.escape(f"{ctx}：有□") + r"\s*无□", p.text)
+                    if pair:
+                        old = pair.group()
+                        hit = replace_in_paragraph(p, old, old[:-1] + "☑", replace_count=1) or hit
                 break
         return hit
     rule.__name__ = f"fee[{fee_name}]"
@@ -2263,8 +2268,9 @@ def build_rules_22_copyright(tree_dir=None, elements=None) -> list[RuleFunc]:
         if not any(sq.get(k) for k in ("律师费", "取证费", "差旅费", "合理费用")):
             return False
         for p in iter_paragraphs(doc):
-            if "律师费凭证" in p.text and "有□" in p.text:
-                return replace_in_paragraph(p, "有□", "有☑")
+            if "律师费凭证" in p.text and re.match(r"^\s*有□\s+律师费", p.text):
+                # 段首费用总框与同段律师费凭证框相互独立。
+                return replace_in_paragraph(p, "有□", "有☑", replace_count=1)
         return False
     rule_fees_you.__name__ = "22[合理费用.有]"
 
