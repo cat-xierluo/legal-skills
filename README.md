@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.2（源码） | 区分规范生效、事实时点和审判程序过渡条件。同步分析指引、研究回填、报告和工作簿，程序状态缺失时保留待核。源码待发布。 |
 | 2027-01-01 | 更新 | [legal-text-format](skills/legal-text-format/) | v1.2.6（源码） | 案例正文中的编号、缩进、引用及小数保持原层级。仅在标题形态和后续起始段落同时符合时提升层级，排除“涉及本案”和“案例分析如下”等正文。源码待发布。 |
 | 2027-01-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.11（源码） | 补充动态商标的申请时间、视频、静态帧、描述和声明要求。动态与声音分别审查，任一部分不符合注册规定时不能认定组合符合。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-analysis](skills/patent-analysis/) | v2.2.2（源码） | FTO 检索增加 IPC 2027.01 版本对照，按技术特征核对新旧分类号与关键词。数据库重分类覆盖不明时，保留检索缺口并暂停整体低风险判断。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.5（源码） | 补充抵押顺位与质权实现、航空货运、经销返利、住房销售及资金监管、商业秘密与客户信息的法源。9 项风险仍需结合个案复核。源码待发布。 |
 | 2027-01-01 | 更新 | [invoice-organizer](skills/invoice-organizer/) | v0.1.3（源码） | 批量提取显式报告缺失或不可用输入，目录一级接受大小写 PDF 扩展名，同一规范路径只提取一次；不完整退出 1。源码待发布。 |
 | 2026-12-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.19（源码） | 拍照件主体裁切增加框外文字和表格检查，疑似误裁时保留整图并提示复核页码。源码待发布。 |
-| 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.8（源码） | 修复13建设工程两项同锚布尔请求同时为真时第二处漏勾；逐项保留未知值与原 run 样式。源码待发布。 |
 
 </details>
 
@@ -216,8 +216,8 @@
 <td>通用·分析</td>
 <td style="word-break:break-word">综合研判事实证据、请求与抗辩，按原争点接回法源及适用限制，为庭审准备和文书论证提供依据</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.4.1</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.1 待发布</td>
+<td style="text-align:center">v1.4.2</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/legal-case-analysis-1.3.1.zip">已发布 v1.3.1</a><br>源码 v1.4.2 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a>、<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/express-tracking/"><strong>express-tracking</strong></a></td>
