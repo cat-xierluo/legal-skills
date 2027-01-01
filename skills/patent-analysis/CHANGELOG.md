@@ -2,6 +2,12 @@
 
 All notable changes to this skill will be documented in this file.
 
+## [2.2.2] - 2027-01-01
+
+### 改进
+
+- FTO 检索增加 IPC 2027.01 版本对照，按技术特征核对新旧分类号与关键词。数据库重分类覆盖不明时，保留检索缺口并暂停整体低风险判断。
+
 ## [2.2.1] - 2026-12-26
 
 ### 修复
