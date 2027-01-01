@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.11（源码） | 补充动态商标的申请时间、视频、静态帧、描述和声明要求。动态与声音分别审查，任一部分不符合注册规定时不能认定组合符合。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-analysis](skills/patent-analysis/) | v2.2.2（源码） | FTO 检索增加 IPC 2027.01 版本对照，按技术特征核对新旧分类号与关键词。数据库重分类覆盖不明时，保留检索缺口并暂停整体低风险判断。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-download](skills/patent-download/) | v2.7.3（源码） | 仅在本次独立目录中核对公告号对应的 PDF 文件及文件头，成功后原子替换。下载失败保留已有文件，避免把其他专利或旧文件报作成功。源码待发布。 |
 | 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.5（源码） | 补充抵押顺位与质权实现、航空货运、经销返利、住房销售及资金监管、商业秘密与客户信息的法源。9 项风险仍需结合个案复核。源码待发布。 |
@@ -47,7 +48,6 @@
 | 2026-12-30 | 更新 | [pdf-processor](skills/pdf-processor/) | v2.18.19（源码） | 拍照件主体裁切增加框外文字和表格检查，疑似误裁时保留整图并提示复核页码。源码待发布。 |
 | 2026-12-30 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.8（源码） | 修复13建设工程两项同锚布尔请求同时为真时第二处漏勾；逐项保留未知值与原 run 样式。源码待发布。 |
 | 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.1（源码） | 补充竞业、商事、公司、担保和合同通则的限定法源与风险行，明确待核范围及时间适用边界。源码待发布。 |
-| 2026-12-30 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.2（源码） | 吸收第六至二十七波法源校对：建设工程、动产买卖与消费、住房租赁与物业、劳动与超龄用工、数据与个人信息、技术与知识产权、借贷融资、经销特许行纪中介、运输仓储、商标司法时间效力、公司重组、房屋土地、EPC与勘察设计监理、婚姻家事赠与、委托承揽广告直播电商、股东协议股权激励对赌、实习非全日制个人劳务、土地置换勾地征收补偿、设备租赁代建联建内部承包、签约权限财产处分担保资格、索赔存续催收通知技术解除、内容成果与平台规则补正式法源与适用边界；新增22份来源页与对应风险行，离线盘点扩展未来施行法源时间效力校验，未核部分明确待核。源码待发布。 |
 
 </details>
 
@@ -276,8 +276,8 @@
 <td>专业·知产</td>
 <td style="word-break:break-word">商标服务助手，提供类别规划、可注册性初筛及申请材料准备。支持商品清单生成、商标说明撰写，整合尼斯分类与审查指南</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.7.10</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a><br>源码 v1.7.10 待发布</td>
+<td style="text-align:center">v1.7.11</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a><br>源码 v1.7.11 待发布</td>
 <td><a href="https://github.com/cat-xierluo/trademark-assistant.skill">独立仓库</a>；所属套件：<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td></tr>
 <tr>
 <td><a href="skills/patent-analysis/"><strong>patent-analysis</strong></a></td>

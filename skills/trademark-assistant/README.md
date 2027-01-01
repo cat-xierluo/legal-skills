@@ -68,7 +68,7 @@ uv run --with openpyxl python scripts/script.py --input goods.json --output 星�
 
 - 中国商标申请前的类别规划
 - 可注册性初步筛查和风险分级
-- 申请材料中的商品清单和商标说明准备
+- 申请材料中的商品清单和商标说明准备；国内动态标志及声音组合另按 2027 年适用规则核对
 
 这个 skill 不适合：
 

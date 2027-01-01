@@ -2,7 +2,7 @@
 name: trademark-assistant
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.10"
+version: "1.7.11"
 license: CC-BY-NC
 description: 面向中国商标申请的类别规划、可注册性初筛及申请材料准备技能。基于尼斯分类（国际商标分类），引用中国法律法规。本技能应在接到商标咨询、需要结构化输出建议与风险分级、或需要准备申请材料时使用。不要用于：替代正式法律意见、承诺注册成功率、处理复杂商标争议案件。
 ---
@@ -52,7 +52,7 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 最少输入：
 
 1. 申请主体与主营业务
-2. 拟申请商标（文字/图形/组合）
+2. 拟申请商标（文字/图形/组合/其他特殊类型）
 3. 当前已知的目标类别或使用场景
 
 ## 执行流程
@@ -65,12 +65,14 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 4. 按 `references/04-output-contract.md` 输出标准化结果
 5. 强制附加免责声明与升级建议
 
+涉及动态标志（含拟与声音组合的标志）时，先按申请时点、类型和完整声画材料读取 [动态标志申请与初筛指南](references/06-dynamic-mark-application-guide.md)：适用、材料完整性、非功能性与官方检索分别检查；未核材料仅作待核规划。
+
 ### 阶段二：申请材料准备
 
 当客户确认设计方案后，进入申请材料准备阶段：
 
 1. **商品清单生成**：确认实际或计划申请日并按类别规划指南逐项核实当期分类依据后，再生成 Excel；尚未核实的行保留在待核清单中
-2. **商标说明撰写**：分析商标设计图片，撰写符合官方要求的商标说明文本
+2. **商标说明撰写**：按实际商标类型分析设计材料；动态标志依动态指南核对视频、帧图、描述、使用方式、专利申请声明及声音组合要求，不以静态图样代替
 3. **材料保存**：仅写入用户明确指定或确认的输出目录；不得默认把客户材料写入 Skill 安装目录
 4. **CNIPA 交接**：逐件列明申请人、申请件标识、确认的图样版本、颜色口径及逐类精确商品/服务清单。证书需求、件数和类别须与报价一致。规则见 `references/01-service-intake-checklist.md` 与 `references/02-classification-planning-guide.md`。
 
@@ -93,6 +95,7 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 - 03 初筛判定规则：`references/03-registrability-prescreen-guide.md`
 - 04 交付模板：`references/04-output-contract.md`
 - 05 商标说明撰写指南：`references/05-trademark-description-guide.md`
+- 06 2027 年起国内动态标志及声音组合申请：`references/06-dynamic-mark-application-guide.md`
 - 审查指南索引：`references/trademark-examination-and-adjudication-guidelines/trademark-examination-and-adjudication-guidelines-index.md`
 - 2026 历史分类索引（仅供候选检索，须核官方适用依据）：`references/nice-classification-v13-2026/nice-classification-v13-2026-index.md`
 - 侵权判断标准：`references/laws-regulations/trademark-infringement-criteria.md`、`references/laws-regulations/trademark-infringement-criteria-interpretation-and-application.md`
@@ -158,6 +161,7 @@ echo '[{"类别":9,"类似群":"0901","商品名称":"计算机软件（已录�
 - 普通中文文字商标：通常可不填，或仅简述构成与含义；
 - 外文商标：需说明文字含义（如有）及是否为自创词；
 - 三维标志、颜色组合、声音标志等特殊类型：须按官方要求如实填写其构成与特征；
+- 自 2027-01-01 起国内动态标志：按[动态指南](references/06-dynamic-mark-application-guide.md)区分动态描述、使用方式及其他申请声明，声音组合另核；
 - 含行业通用词等非显著要素的商标：只客观描述构成；不得自动生成“具有显著性”或“放弃专用权”声明，确需权利声明时先由申请人或专业人员确认依据和范围。
 
 > 显著性（是否独创、是否经使用取得）属需举证的法律判断，不在商标说明中认定；如需主张经使用取得显著性，应另行提交使用证据。
@@ -177,7 +181,7 @@ echo '[{"类别":9,"类似群":"0901","商品名称":"计算机软件（已录�
 
 ### 图形/组合商标分析流程
 
-对于**图形商标**或**组合商标**，必须先使用图像理解工具分析商标图片，再撰写说明。
+以下为静态图形或图文组合流程，不适用于动态标志或声画组合。对于**静态图形商标**或**图文组合商标**，先使用图像理解工具核对商标图片，再撰写说明。
 
 不指定颜色时采用经确认的黑白稿。普通商标提交着色图样时，按着色图样的要求准备；颜色本身作为组合标志申请时，按颜色组合商标准备声明、说明和使用方式。保护范围结合注册与实际使用判断。图文组合初筛参照 `references/03-registrability-prescreen-guide.md`。[《商标法实施条例》第十三条](https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/zfjcs/art/2023/art_e2beefeebe194614ac6a1765d8e98fc8.html)
 
