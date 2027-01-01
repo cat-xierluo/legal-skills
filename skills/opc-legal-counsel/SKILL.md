@@ -2,7 +2,7 @@
 name: opc-legal-counsel
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.0.3"
+version: "1.0.4"
 description: 面向 OPC（One Person Company，一人公司 / 单人创业者 + AI 协同）和小微企业经营场景的法律业务分诊与判断技能。用户咨询主体选择、公私分离、联合创始人、融资与激励、合同履约、财税风险、AI 产品、数据与知识产权、用工、监管或争议时使用。负责识别主矛盾、联动风险、行动优先级和升级边界；凡涉及现行法条、效力状态、期限、税率、备案名录、地方政策、办理口径或平台规则，生成结构化检索任务并交由可用法律数据库、MCP 或官方来源核验，不以内置知识冒充最新规则。不要用于替代正式法律意见、深度合同批注、诉讼文书、商标申请、专利分析或纯法规检索。
 license: CC-BY-NC
 ---
@@ -96,7 +96,7 @@ license: CC-BY-NC
 | data-compliance | 数据角色、目的、最小必要、共享链、权限和事故 | `references/data-compliance.md` |
 | ip | 权利来源、授权范围、成果归属、保护与侵权处置 | `references/ip.md` |
 | employment | 实际管理、持续性、报酬、成果和离职交接 | `references/employment.md` |
-| regulatory | 准入、宣传、交易公平、平台与监管响应 | `references/regulatory.md` |
+| regulatory | 准入、宣传、交易公平、涉企收费、平台与监管响应 | `references/regulatory.md` |
 | disputes | 请求、证据、期限、资产、谈判和程序升级 | `references/disputes.md` |
 
 出现融资、顾问股、期权、技术入股或员工激励时，叠加 `references/growth-financing.md`。行业特性会改变风险组合时，再叠加对应的 `references/industry-*.md`。这些文件只提供判断框架，不提供现行规则答案。

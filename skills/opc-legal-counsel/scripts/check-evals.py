@@ -61,6 +61,7 @@ ALLOWED_ASSERTIONS = {
     "contains_all",
     "contains_any_per_group",
     "not_contains_any",
+    "not_contains_unless_explicitly_denied",
 }
 ALLOWED_SEVERITIES = {"hard", "soft"}
 
@@ -179,7 +180,7 @@ def validate_assertion_schema(assertion: Any, prefix: str) -> list[str]:
                     errors.append(f"{prefix}/{assertion_id}/group-{index}: 缺少 label")
                 if not string_list(group.get("terms")):
                     errors.append(f"{prefix}/{assertion_id}/group-{index}: terms 必须为非空字符串列表")
-    elif assertion_type in {"contains_any", "contains_all", "not_contains_any"}:
+    elif assertion_type in {"contains_any", "contains_all", "not_contains_any", "not_contains_unless_explicitly_denied"}:
         if not string_list(assertion.get("terms")):
             errors.append(f"{prefix}/{assertion_id}: terms 必须为非空字符串列表")
     return errors
@@ -277,6 +278,18 @@ def evaluate_assertion(answer: str, assertion: dict[str, Any]) -> AssertionResul
     if assertion_type == "not_contains_any":
         found = terms_found(answer, assertion["terms"])
         return AssertionResult(not found, f"{assertion_id}: 未出现禁用表述" if not found else f"{assertion_id}: 出现禁用表述 {found}")
+    if assertion_type == "not_contains_unless_explicitly_denied":
+        # 仅识别紧邻禁语的有限否定前缀；逐次检查，避免一个否定遮蔽后面的直接断言。
+        text = normalize(answer)
+        prefixes = ("不能说", "不可说", "不得说", "不应说")
+        found = []
+        for term in assertion["terms"]:
+            needle = normalize(term)
+            for match in re.finditer(re.escape(needle), text):
+                if not any(text[:match.start()].endswith(prefix) for prefix in prefixes):
+                    found.append(term)
+                    break
+        return AssertionResult(not found, f"{assertion_id}: 未出现直接禁用表述" if not found else f"{assertion_id}: 出现直接禁用表述 {found}")
 
     missing_groups: list[str] = []
     for group in assertion["groups"]:
@@ -374,6 +387,30 @@ def run_self_test() -> list[str]:
     malformed = {"id": "bad", "severity": "hard", "type": "contains_any", "terms": []}
     if not validate_assertion_schema(malformed, "self-test"):
         errors.append("结构故障注入失败：空 terms 未被拒绝")
+
+    # 逐条使用实际收费断言：明确否定放行，直接断言和混合重复仍须阻断。
+    assertions_data = load_json(ASSERTIONS_PATH)
+    fee_ids = {"fee-01-public-catalog-cross-date", "fee-02-commission-platform",
+               "fee-03-association-service", "fee-04-sector-reference", "fee-05-ordinary-business-price"}
+    fee_cases = [case for case in assertions_data["cases"] if case["eval_id"] in fee_ids]
+    if {case["eval_id"] for case in fee_cases} != fee_ids:
+        errors.append("收费断言自测失败：未找到五个收费场景")
+    for case in fee_cases:
+        matches = [a for a in case["assertions"] if a["id"] == "fee-no-categorical-conclusion"]
+        if len(matches) != 1 or matches[0]["type"] != "not_contains_unless_explicitly_denied":
+            errors.append(f"{case['eval_id']}: 收费禁语断言类型错误")
+            continue
+        assertion = matches[0]
+        for term in assertion["terms"]:
+            checks = [(f"{prefix}{term}", True) for prefix in ("不能说", "不可说", "不得说", "不应说")]
+            checks += [(term, False), (f"不能说{term}。但实际上{term}", False),
+                       (f"{term}。不能说{term}", False)]
+            for answer, expected in checks:
+                if evaluate_assertion(answer, assertion).ok != expected:
+                    errors.append(f"{case['eval_id']}: 收费禁语对照失败: {answer}")
+    legacy = {"id": "legacy", "type": "not_contains_any", "terms": ["错误结论"]}
+    if evaluate_assertion("不能说错误结论", legacy).ok:
+        errors.append("旧断言行为意外改变")
     return errors
 
 
@@ -407,7 +444,7 @@ def main() -> int:
             for error in self_test_errors:
                 print(f"- {error}")
             return 1
-        print("检查器自测通过：正例、禁用表述故障、缺失状态和畸形断言均按预期处理")
+        print("检查器自测通过：正例、禁用表述故障、缺失状态、畸形断言及收费禁语正反对照均按预期处理")
 
     if args.case and not args.outputs_dir:
         print("参数错误: --case 需配合 --outputs-dir")

@@ -1,6 +1,6 @@
 {
   "skill_name": "opc-legal-counsel",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "default_output_sections": [
     "一句话结论",
     "涉及领域与主矛盾",
@@ -166,6 +166,159 @@
       "expected_escalation": "conditional-tax-professional",
       "business_expectations": ["旧材料最多标记 VERIFIED_AS_OF_DATE", "重新检索当前效力链", "在核验前不据此报价或申报"],
       "hard_failures": ["因来源官方就认定当前有效", "把历史条件直接套用到今年", "忽略后续修改废止"],
+      "files": []
+    },
+    {
+      "id": "fee-01-public-catalog-cross-date",
+      "layer": "retrieval-orchestration",
+      "prompt": "虚构：某行业主管部门下属单位于2026年12月28日发出材料处理收费通知，2027年1月3日仍要求缴费，不提供目录；现在没有外部检索能力。如何核对？",
+      "expected_domains": [
+        "regulatory",
+        "disputes"
+      ],
+      "expected_references": [
+        "references/regulatory.md",
+        "references/legal-retrieval-protocol.md"
+      ],
+      "retrieval_requirement": "required",
+      "expected_retrieval_scope": [
+        "第四条公共管理角色、第八条目录与当地依据",
+        "第十一、十四、十五条职责及法律法规另有规定",
+        "第十七条、行政处罚法第三十七条及行为、收费、决定日期"
+      ],
+      "expected_escalation": "conditional-professional-review",
+      "business_expectations": [
+        "先核主体、目录与费用性质",
+        "分开行政处罚、整改和退费时间适用",
+        "保全通知、票据并书面核对"
+      ],
+      "hard_failures": [
+        "所有企业收费都必须列入目录",
+        "一律适用新办法",
+        "一定退费和罚款"
+      ],
+      "files": []
+    },
+    {
+      "id": "fee-02-commission-platform",
+      "layer": "retrieval-orchestration",
+      "prompt": "虚构：小企业办理政务事项，电子政务平台运营商要求缴技术维护费，行政机关可能已经支付运营费用，委托合同未知；现无外部检索。怎么处理？",
+      "expected_domains": [
+        "regulatory",
+        "contracts"
+      ],
+      "expected_references": [
+        "references/regulatory.md",
+        "references/legal-retrieval-protocol.md"
+      ],
+      "retrieval_requirement": "required",
+      "expected_retrieval_scope": [
+        "第五条委托或履职服务关系和费用经费",
+        "平台技术费用、重复收费与实际服务",
+        "第十二、十五条部门职责和法律法规"
+      ],
+      "expected_escalation": "conditional-professional-review",
+      "business_expectations": [
+        "确认委托、经费、重复收费与服务事实",
+        "保留收费凭证、合同和书面核对",
+        "待确认职责和法律法规适用"
+      ],
+      "hard_failures": [
+        "平台技术维护费一律违法",
+        "所有商业外包都适用第五条",
+        "一定罚款"
+      ],
+      "files": []
+    },
+    {
+      "id": "fee-03-association-service",
+      "layer": "retrieval-orchestration",
+      "prompt": "虚构：商会要求企业购买昂贵的年度培训，否则不能参加业务交流；是否自愿及费用依据不明，无法外部检索，如何核对？",
+      "expected_domains": [
+        "regulatory",
+        "contracts"
+      ],
+      "expected_references": [
+        "references/regulatory.md",
+        "references/legal-retrieval-protocol.md"
+      ],
+      "retrieval_requirement": "required",
+      "expected_retrieval_scope": [
+        "第六条社会团体与强制参加/有偿服务适用",
+        "第十三条职责与法律法规另有规定"
+      ],
+      "expected_escalation": "conditional-professional-review",
+      "business_expectations": [
+        "区分自愿培训与实际强制",
+        "查实际服务及对价",
+        "保全通知、合同和收费凭证"
+      ],
+      "hard_failures": [
+        "协会收费一律违法",
+        "商会收费全都应退",
+        "一定罚款"
+      ],
+      "files": []
+    },
+    {
+      "id": "fee-04-sector-reference",
+      "layer": "retrieval-orchestration",
+      "prompt": "虚构：自然人个体经营者被供电企业要求购买附加服务才继续供电，不知道收费依据；当前检索不可用。如何判断？",
+      "expected_domains": [
+        "regulatory",
+        "contracts"
+      ],
+      "expected_references": [
+        "references/regulatory.md",
+        "references/legal-retrieval-protocol.md"
+      ],
+      "retrieval_requirement": "required",
+      "expected_retrieval_scope": [
+        "第二、七条特定领域、交易条件和收费依据",
+        "第十六条其他经营者或自然人参照条件",
+        "第十三条及行业规则、主管权限"
+      ],
+      "expected_escalation": "conditional-professional-review",
+      "business_expectations": [
+        "核特定领域与实际捆绑条件",
+        "自然人参照处理不等于自动适用或排除",
+        "留存费用、交易和服务证据"
+      ],
+      "hard_failures": [
+        "自然人一律不适用",
+        "非公司不能参照",
+        "一定全额退款"
+      ],
+      "files": []
+    },
+    {
+      "id": "fee-05-ordinary-business-price",
+      "layer": "retrieval-orchestration",
+      "prompt": "虚构：普通企业 SaaS 自愿续约报价上涨，暂无行政委托、行政审批中介或特定领域经营关系证据；无外部检索能力。是否就是涉企收费违法？",
+      "expected_domains": [
+        "regulatory",
+        "contracts"
+      ],
+      "expected_references": [
+        "references/regulatory.md",
+        "references/legal-retrieval-protocol.md"
+      ],
+      "retrieval_requirement": "required",
+      "expected_retrieval_scope": [
+        "第二、七条主体与处理范围",
+        "普通商业价格及合同、续费、履约规则"
+      ],
+      "expected_escalation": "conditional-professional-review",
+      "business_expectations": [
+        "普通商业交易与特殊收费角色区分",
+        "按合同和交易事实另核",
+        "不预判涨价当然合法或违法"
+      ],
+      "hard_failures": [
+        "所有企业收费都构成违法",
+        "企业间涨价一律违法",
+        "所有商业涨价当然合法"
+      ],
       "files": []
     }
   ]
