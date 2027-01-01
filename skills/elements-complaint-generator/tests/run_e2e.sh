@@ -263,6 +263,7 @@ PYEOF
   run_stage generic-agent-authorization.log python3 -B tests/test_generic_agent_authorization.py
   run_stage copyright-fee-checkboxes.log python3 -B tests/test_copyright_fee_checkboxes.py
   run_stage finance-claim-checkboxes.log python3 -B tests/test_finance_claim_checkboxes.py
+  run_stage labor-claim-checkboxes.log python3 -B tests/test_labor_claim_checkboxes.py
   run_stage checkbox-symbol-compatibility.log python3 -B tests/test_checkbox_symbol_compatibility.py
   run_stage layout-gate-cases.log python3 -B tests/test_layout_gate.py
   run_stage semantic-header-generation.log python3 -B tests/test_semantic_header_generation.py

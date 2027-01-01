@@ -1556,47 +1556,60 @@ def build_rules_06_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
 
 
 def build_rules_15_labor(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """劳动争议：7×「是□ 否□ 明细：」+ 诉讼费（occurrence=7 纯是/否）。"""
-    sp: list[RuleFunc] = []
-    # item → (标题锚关键词, elements 键)；用标题锚定位对应"是□ 否□ 明细："段，
-    # 避免 occurrence 与段落非 1:1 时错位
+    """劳动争议：七项诉请与诉讼费用各自按原问题行定位，独立于调解意愿。"""
+    w = "{%s}" % W_NS
+    normalize = lambda text: re.sub(r"\s+", "", text)
     labor_items = [
-        ("工资支付", "工资支付"), ("双倍工资", "书面 劳动合同双倍工资"),
-        ("加班费", "加班费"), ("未休年休假工资", "年休假 工资"),
-        ("社保经济损失", "社会保险费"), ("解除经济补偿", "经济补偿"),
-        ("违法解除赔偿金", "赔偿金"),
+        ("工资支付", "1. 是否主张工资支付"),
+        ("双倍工资", "2. 是否主张未签订书面劳动合同双倍工资"),
+        ("加班费", "3. 是否主张加班费"),
+        ("未休年休假工资", "4. 是否主张未休年休假工资"),
+        ("社保经济损失", "5. 是否主张未依法缴纳社会保险费造成的经济损失"),
+        ("解除经济补偿", "6. 是否主张解除劳动合同经济补偿"),
+        ("违法解除赔偿金", "7. 是否主张违法解除劳动合同赔偿金"),
     ]
-    for key, title_kw in labor_items:
-        def make_labor_item(key=key, title_kw=title_kw):
-            def rule(doc, elements):
-                v = _get_path(elements, f"诉讼请求.{key}")
-                if not isinstance(v, dict):
-                    return False
-                plist = list(iter_paragraphs(doc))
-                for i, p in enumerate(plist):
-                    if "是否主张" in p.text and title_kw in p.text.replace(" ", ""):
-                        for q in plist[i + 1: i + 3]:
-                            if "是□" in q.text and "否□" in q.text and "明细：" in q.text:
-                                hit = replace_option_check(q, "是" if v.get("勾选") else "否")
-                                if v.get("明细"):
-                                    hit = replace_in_paragraph(q, "明细：", f"明细：{v['明细']}") or hit
-                                return hit
-                        return False
+
+    def make_labor_row(key, label, with_detail=True):
+        path = f"诉讼请求.{key}"
+
+        def rule(doc, elements):
+            value = _get_path(elements, path)
+            if with_detail:
+                state = value.get("勾选") if isinstance(value, dict) else None
+            else:
+                state = value
+            if not isinstance(state, bool):
                 return False
-            rule.__name__ = f"labor[{key}]"
-            return rule
-        sp.append(make_labor_item())
-    # 8 诉讼费用：纯"是□ 否□"（不含明细）第一处
-    def rule_feiyong(doc, elements):
-        v = _get_path(elements, "诉讼请求.是否主张诉讼费用")
-        if not isinstance(v, bool):
-            return False
-        for p in iter_paragraphs(doc):
-            t = p.text.strip()
-            if t.startswith("是□ 否□"):
-                return replace_option_check(p, "是" if v else "否")
-        return False
-    sp.append(rule_feiyong)
+            tree = doc.parts.get("word/document.xml")
+            cells = []
+            if tree is not None:
+                for row in tree.iter(w + "tr"):
+                    row_cells = row.findall(w + "tc")
+                    if len(row_cells) == 2:
+                        title = "".join(t.text or "" for t in row_cells[0].iter(Wt))
+                        if normalize(title) == normalize(label):
+                            cells.append(row_cells[1])
+            # 明确选项不能在原问题行缺失、重复或选项结构漂移时静默出件。
+            if len(cells) != 1:
+                raise ValueError(f"15 问题行应唯一：{label}")
+            paras = [Para(p) for p in cells[0].findall(Wp)]
+            expected = "是□否□明细：" if with_detail else "是□否□"
+            targets = [p for p in paras if normalize(p.text) == expected]
+            if len(targets) != 1:
+                raise ValueError(f"15 回答选项结构不匹配：{label}")
+            p = targets[0]
+            if not replace_option_check(p, "是" if state else "否"):
+                raise ValueError(f"15 未实际勾选：{label}")
+            if with_detail and state is True and value.get("明细"):
+                if not replace_in_paragraph(p, "明细：", f"明细：{value['明细']}"):
+                    raise ValueError(f"15 未实际填写明细：{label}")
+            return True
+
+        rule.__name__ = f"labor[{path}]"
+        return rule
+
+    sp = [make_labor_row(key, label) for key, label in labor_items]
+    sp.append(make_labor_row("是否主张诉讼费用", "8. 是否主张诉讼费用", with_detail=False))
     return _generic_plus(tree_dir, sp, elements)
 
 
@@ -2689,6 +2702,12 @@ def _build_known_path_patterns() -> frozenset:
 
 
 KNOWN_PATH_PATTERNS = _build_known_path_patterns()
+# 15 精调文书的既有公开字段契约；其他案由不扩大叶路径放行范围。
+_LABOR_COMPLEX_PATHS = frozenset(
+    f"诉讼请求.{key}.{leaf}"
+    for key in ("双倍工资", "未休年休假工资", "社保经济损失", "违法解除赔偿金")
+    for leaf in ("勾选", "明细")
+)
 
 
 def _iter_leaf_paths(value, prefix=()):
@@ -2708,12 +2727,13 @@ def _is_empty_value(value) -> bool:
     return value is None or value == "" or value == [] or value == {}
 
 
-def find_unknown_fields(elements: dict) -> list[str]:
+def find_unknown_fields(elements: dict, case_type: str | None = None) -> list[str]:
     """找出未知或错位且具有业务语义的叶路径（打印用原始下标路径）。
 
     判定：叶子值非空（_is_empty_value 为假），且不在自由命名容器子树内，
-    且其规范化路径（下标→#）未登记在 KNOWN_PATH_PATTERNS。
+    且其规范化路径（下标→#）未登记在 KNOWN_PATH_PATTERNS 或该精调案由的明确补充路径。
     """
+    known_paths = KNOWN_PATH_PATTERNS | _LABOR_COMPLEX_PATHS if case_type == "15-labor" else KNOWN_PATH_PATTERNS
     unknown = []
     for segments, value in _iter_leaf_paths(elements):
         if _is_empty_value(value):
@@ -2721,7 +2741,7 @@ def find_unknown_fields(elements: dict) -> list[str]:
         if segments and segments[0] in _FREE_FORM_CONTAINERS:
             continue
         normalized = ".".join("#" if seg.isdigit() else seg for seg in segments)
-        if normalized in KNOWN_PATH_PATTERNS:
+        if normalized in known_paths:
             continue
         unknown.append(".".join(segments))
     return sorted(unknown)
@@ -4066,7 +4086,7 @@ def main() -> int:
     # 未知/错位业务字段 fail-closed：路径不在 Schema（或合法名字放错层级）时，
     # 有输入却无对应规则的字段会被静默丢弃，宁可拒绝渲染也不产出缺内容的文书。
     if not args.allow_unknown_fields:
-        unknown_fields = find_unknown_fields(elements)
+        unknown_fields = find_unknown_fields(elements, args.case_type)
         if unknown_fields:
             print(
                 f"[fill_template] 阻断：{len(unknown_fields)} 个未知或错位的业务字段路径，未发布输出"
