@@ -1322,6 +1322,10 @@ def make_scoped_yes_no_pair(path: str, row_label: str, detail_label: str) -> Rul
     def rule(doc, elements):
         value = _get_path(elements, path)
         if not isinstance(value, dict) or not isinstance(value.get("勾选"), bool):
+            if isinstance(value, dict):
+                print(f"[fill_template] 警告：{path}.勾选 不是明确布尔值"
+                      f"（{value.get('勾选')!r}），是/否双框留空，待核",
+                      file=sys.stderr)
             return False
         tree = doc.parts.get("word/document.xml")
         if tree is None:
