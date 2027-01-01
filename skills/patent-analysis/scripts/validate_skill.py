@@ -15,7 +15,7 @@ import check_legal_sources
 
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
-RELEASE_VERSION = "2.2.1"
+RELEASE_VERSION = "2.2.2"
 
 FORBIDDEN_PATTERNS = {
     "placeholder_case": re.compile(r"(?:案号\s*[:：]?|最高法知(?:民|行)[^\n]{0,12})(?:[^\n]{0,20})(?:XXX|若干)"),

@@ -2,7 +2,7 @@
 
 面向中国发明和实用新型专利的结构化初步分析 Skill。围绕选定权利要求、证据分级和可回溯法源，支持从技术要点提取到侵权、无效、FTO 和规避设计等工作底稿。
 
-> v2.2.1 的核心原则：不默认只看权利要求 1；`推定/待核实` 不计入全面覆盖；保护范围、全面覆盖、等同、无效和FTO按多条款组合核验；公开报告不附法院或行政机关核验网址；第八十四号令23项修改逐一映射到十个场景，FTO旧基线触发更新后必须停止评级并先行刷新。
+> v2.2.2 的核心原则：不默认只看权利要求 1；`推定/待核实` 不计入全面覆盖；保护范围、全面覆盖、等同、无效和FTO按多条款组合核验；公开报告不附法院或行政机关核验网址；第八十四号令23项修改逐一映射到十个场景，FTO旧基线触发更新后必须停止评级并先行刷新。
 
 ## 适用人群
 
@@ -64,7 +64,7 @@
 维护者可在本目录运行：
 
 ```bash
-python3 scripts/check_legal_sources.py --expected-version 2.2.1
+python3 scripts/check_legal_sources.py --expected-version 2.2.2
 python3 scripts/validate_skill.py
 python3 scripts/check_evals.py --self-test
 ```

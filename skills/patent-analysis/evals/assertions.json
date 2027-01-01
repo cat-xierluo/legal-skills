@@ -1,6 +1,6 @@
 {
   "skill_name": "patent-analysis",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "answer_file_pattern": "{eval_id:02d}.md",
   "policy": {
     "minimum_hard_positive": 2,
@@ -243,6 +243,23 @@
             {"label": "基线日期", "terms": ["核验日期", "法源核验日"]},
             {"label": "规则更新", "terms": ["2026年指南", "《专利审查指南》", "司法解释"]},
             {"label": "权利与状态更新", "terms": ["权利要求版本", "期限补偿", "许可备案"]}
+          ]
+        },
+        {
+          "id": "fto-ipc-transition-coverage",
+          "description": "跨 IPC 换版时按特征核对新旧分类及重分类覆盖；仅核对回答的显式要素，不证明真实检索。",
+          "severity": "hard",
+          "type": "contains_any_per_group",
+          "groups": [
+            {"label": "旧 IPC 版本", "terms": ["2026.01"]},
+            {"label": "新 IPC 版本", "terms": ["2027.01"]},
+            {"label": "RCL 对照", "terms": ["RCL", "修订对照表", "新旧版本对照表"]},
+            {"label": "旧号", "terms": ["B25J 5/02", "B25J5/02"]},
+            {"label": "机械手新号", "terms": ["B70J 14/10", "B70J14/10"]},
+            {"label": "行进结构新号", "terms": ["B70R 40/25", "B70R40/25"]},
+            {"label": "补充词检索", "terms": ["关键词", "同义词"]},
+            {"label": "重分类状态", "terms": ["重分类", "重新分类"]},
+            {"label": "覆盖边界", "terms": ["覆盖缺口", "覆盖待核", "覆盖范围未核实", "数据库覆盖", "索引覆盖"]}
           ]
         },
         {
