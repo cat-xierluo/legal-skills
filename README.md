@@ -46,7 +46,18 @@
 | 2027-01-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.11（源码） | 补充动态商标的申请时间、视频、静态帧、描述和声明要求。动态与声音分别审查，任一部分不符合注册规定时不能认定组合符合。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-analysis](skills/patent-analysis/) | v2.2.2（源码） | FTO 检索增加 IPC 2027.01 版本对照，按技术特征核对新旧分类号与关键词。数据库重分类覆盖不明时，保留检索缺口并暂停整体低风险判断。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-download](skills/patent-download/) | v2.7.3（源码） | 仅在本次独立目录中核对公告号对应的 PDF 文件及文件头，成功后原子替换。下载失败保留已有文件，避免把其他专利或旧文件报作成功。源码待发布。 |
-| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.5（源码） | 补充抵押顺位与质权实现、航空货运、经销返利、住房销售及资金监管、商业秘密与客户信息的法源。9 项风险仍需结合个案复核。源码待发布。 |
+| 2027-01-02 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.19（源码） | 复核房产租赁租金调整与免租约定、情势变更和法定减免一条既有P1，仍部分待核。源码待发布。 |
+| 2027-01-02 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.18（源码） | 复核劳动合同与内部规章制度的程序、合同冲突、合法变更及历史衔接一条既有P1，仍部分待核。源码待发布。 |
+| 2027-01-02 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.17（源码） | 复核普通劳动合同薪酬、工时和带薪年休假两条相邻既有P1，区别2025年计薪与制度工时，仍部分待核。源码待发布。 |
+| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.16（源码） | 复核培训服务期期限、正常工资调整、劳动合同法定续延及解除一条既有P1，仍部分待核。源码待发布。 |
+| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.15（源码） | 复核经销终止售后义务、客户个人信息处理及交接一条既有P1，仍部分待核。源码待发布。 |
+| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.14（源码） | 复核承揽成果及技术资料、质量标准、委托加工公开义务一条既有P0，仍部分待核。源码待发布。 |
+| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.13（源码） | 复核技术开发目标、验收、订约欺诈与撤销清算一条既有P0，仍部分待核。源码待发布。 |
+| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.12（源码） | 复核离婚协议财产债务披露、遗漏财产与再次分割期间一条既有P0，仍部分待核。源码待发布。 |
+| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.11（源码） | 复核劳动合同经济补偿与交接的跨地工资、基数及年限边界，一条既有P1仍部分待核。源码待发布。 |
+| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.10（源码） | 复核自动续费提示新旧规章、每次扣款告知及取消边界，一条既有P0绑定仍部分待核。源码待发布。 |
+| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.9（源码） | 复核房产租赁欠租解除、通知、返还、损失及时间适用，一条既有绑定仍部分待核。源码待发布。 |
+| 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.8（源码） | 人工复核国务院令853号2027-01-01施行；施工安全责任及费用一条绑定仍保留待核，区分隐患治理资金与原费用义务。源码待发布。 |
 | 2027-01-01 | 更新 | [invoice-organizer](skills/invoice-organizer/) | v0.1.3（源码） | 批量提取显式报告缺失或不可用输入，目录一级接受大小写 PDF 扩展名，同一规范路径只提取一次；不完整退出 1。源码待发布。 |
 
 </details>
@@ -208,8 +219,8 @@
 <td>通用·合同</td>
 <td style="word-break:break-word">合同起草与审查助手，基于分层分析与四步流程，输出可执行的风险清单、起草骨架、修改建议、推荐措辞和审查意见书，支持批注与修订两种文档处理方式；提供限定范围法源及离线来源盘点</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.7.5</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/contract-copilot-1.6.3.zip">已发布 v1.6.3</a><br>源码 v1.7.5 待发布</td>
+<td style="text-align:center">v1.7.19</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/contract-copilot-1.6.3.zip">已发布 v1.6.3</a><br>源码 v1.7.19 待发布</td>
 <td><a href="https://github.com/cat-xierluo/contract-copilot.skill">独立仓库</a>；所属套件：<a href="expert-suites/contract-business-counsel/">合同审查与小微企业顾问</a></td></tr>
 <tr>
 <td><a href="skills/legal-case-analysis/"><strong>legal-case-analysis</strong></a></td>

@@ -29,7 +29,7 @@ class IpEnforcementStanding(unittest.TestCase):
     def test_trademark_procedure_time(self):
         ref = ROOT / "references"
         doc = (ref / "ip-enforcement-standing-legal-sources.md").read_text()
-        for marker in ("2019-11-01施行、查核日现行", "注册人不起诉时可自行起诉", "普通被许可人须注册人明确授权", "均自2027-01-01施行，查核日已公布但尚未施行", "不表示2020司法解释全篇自动失效或当然适用"):
+        for marker in ("2019-11-01施行，历史版本按时间效力适用", "注册人不起诉时可自行起诉", "普通被许可人须注册人明确授权", "均自2027-01-01施行，本次核2026商标法第74、79、80条", "不表示2020司法解释全篇自动失效或当然适用"):
             self.assertIn(marker, doc)
         row = next(line for line in (ref / "contract-types/04-ip/trademark-license.md").read_text().splitlines() if line.startswith("| 侵权维权和协作机制不足 |"))
         self.assertIn("诉前行为保全另核，不套专利行政裁决规则", row)
