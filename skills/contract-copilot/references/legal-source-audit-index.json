@@ -58,7 +58,8 @@
     "divorce-asset-disclosure-legal-sources.md": "06c1af9e8986ddb7714d9b91a693abecf4f9763d1ba1beef6845644acee73477",
     "technology-development-object-legal-sources.md": "c58e441efecf9cdf332dee963bd456e2b6c69804bd769f115ec5d266ae091cca",
     "work-contract-output-standard-legal-sources.md": "66a91a56601afa12841d2c81cf28a0c0bc5d4598548a883e461e1866bf54998e",
-    "distribution-handoff-legal-sources.md": "d22b723f3d68754262697dbde65625e42a1b926f7903557ee3da0508efd72e35"
+    "distribution-handoff-legal-sources.md": "d22b723f3d68754262697dbde65625e42a1b926f7903557ee3da0508efd72e35",
+    "training-service-term-legal-sources.md": "49b66cecfe6ac20e6f3c7003a618be3fd9b6dd2b7e04cb8a7621bf2f3b1bd5f7"
   },
   "bindings": [
     {
@@ -5300,6 +5301,17 @@
       "checked_on": "2027-01-01",
       "verified_scope": "民法典第551、555、558条；消保法第2、24、26、29、40条；778号第12、18、21、23条；个保法第4、6、13、17—19、20—23、47、55—56条；790号第12条；旧合同法第84、88、92条及时间效力第1条",
       "limitations": "仅核正式原文及不同主体、权利义务与时间条件；消费者用途、售后义务、实际处理角色、合法基础、同意及告知事实、字段必要性、行业及历史规则、具体责任仍待核；不能仅凭内部签署或交接认合规或外部责任移转。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/training-service.md",
+      "risk": "服务期期限失衡",
+      "row_sha256": "4b40fb87a332d2e4b8930b5ed06c319f289312ed21f7f379ee2d50ebcc67b3ff",
+      "source_doc": "training-service-term-legal-sources.md",
+      "checked_on": "2027-01-01",
+      "verified_scope": "劳动合同法第22、24—26、27、第37—38、45、97—98条；实施条例第16—17、26条；法释〔2025〕12号第8、12、21条",
+      "limitations": "仅核正式原文及所列适用条件；真实培训、费用、期限、工资制度、具体约定、法定解除、司法程序、历史与地方规范以及法律责任均待核；不得凭服务期长短自动判定效力、二倍工资、违约金或赔偿。",
       "historical": true,
       "partial_pending": true
     }
