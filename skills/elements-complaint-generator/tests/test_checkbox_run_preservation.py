@@ -157,7 +157,7 @@ class CheckboxFormatting(unittest.TestCase):
             # 非布尔值：双框留空，且 stderr 必须给出待核警告，不得静默。
             src = directory / "warn.json"
             dst = directory / "warn.docx"
-            src.write_text(json.dumps({"诉讼请求": {"担保权利": {"勾选": "是"}}},
+            src.write_text(json.dumps({"诉讼请求": {"担保权利": {"勾选": "SYNTHETIC_PRIVATE_LIKE_VALUE"}}},
                                       ensure_ascii=False), encoding="utf-8")
             result = subprocess.run([sys.executable, str(SKILL / 'scripts/fill_template.py'),
                                      '--case-type', '13-construction', '--elements', str(src),
@@ -167,6 +167,7 @@ class CheckboxFormatting(unittest.TestCase):
             self.assertIn("警告", result.stderr)
             self.assertIn("诉讼请求.担保权利.勾选", result.stderr)
             self.assertIn("待核", result.stderr)
+            self.assertNotIn("SYNTHETIC_PRIVATE_LIKE_VALUE", result.stderr)
             with zipfile.ZipFile(dst) as archive:
                 root = etree.fromstring(archive.read('word/document.xml'))
             self.assertIn("是□", answer(root))
