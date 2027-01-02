@@ -12,7 +12,7 @@ sys.path.pop(0)
 
 class EmploymentCompensationBasisReference(unittest.TestCase):
     def test_exact_pending_binding_and_unchanged_neighbors(self):
-        result = inventory(as_of=date(2027, 1, 1))
+        result = inventory(as_of=date(2027, 1, 2))
         target, = [r for r in result["rows"] if r["risk"] == "经济补偿和交接安排不足"]
         self.assertEqual(target["status"], "待核验")
         self.assertEqual(target["checked_on"], "2027-01-01")

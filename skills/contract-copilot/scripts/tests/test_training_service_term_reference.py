@@ -13,7 +13,7 @@ class TrainingServiceTermReference(unittest.TestCase):
     def test_exact_pending_binding(self):
         report = json.loads(subprocess.run(
             [sys.executable, "-B", str(ROOT / "scripts/reference_legal_source_inventory.py"),
-             "--strict", "--json", "--as-of", "2027-01-01"],
+             "--strict", "--json", "--as-of", "2027-01-02"],
             check=True, capture_output=True, text=True,
         ).stdout)
         rows = {r["risk"]: r for r in report["rows"]

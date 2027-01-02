@@ -12,7 +12,7 @@ sys.path.pop(0)
 
 class SubscriptionRenewalSourceReference(unittest.TestCase):
     def test_pending_binding_contains_specific_current_source(self):
-        result = inventory(as_of=date(2027, 1, 1))
+        result = inventory(as_of=date(2027, 1, 2))
         target, = [r for r in result["rows"] if r["risk"] == "重条款显著提示不足"]
         self.assertEqual(target["status"], "待核验")
         self.assertEqual(target["checked_on"], "2027-01-01")

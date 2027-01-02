@@ -13,7 +13,7 @@ class WorkContractOutputStandardReference(unittest.TestCase):
     def test_actual_inventory_binds_one_p0_and_preserves_prior_bindings(self):
         run = subprocess.run(
             [sys.executable, "-B", str(ROOT / "scripts/reference_legal_source_inventory.py"),
-             "--strict", "--json", "--as-of", "2027-01-01"],
+             "--strict", "--json", "--as-of", "2027-01-02"],
             check=True, capture_output=True, text=True,
         )
         report = json.loads(run.stdout)

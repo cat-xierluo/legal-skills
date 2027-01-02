@@ -13,7 +13,7 @@ class DivorceAssetDisclosureSourceReference(unittest.TestCase):
     def test_actual_inventory_preserves_pending_and_distinct_prior_bindings(self):
         result = subprocess.run(
             [sys.executable, "-B", str(ROOT / "scripts/reference_legal_source_inventory.py"),
-             "--json", "--strict", "--as-of", "2027-01-01"],
+             "--json", "--strict", "--as-of", "2027-01-02"],
             check=True, capture_output=True, text=True,
         )
         report = json.loads(result.stdout)

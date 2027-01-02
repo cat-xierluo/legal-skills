@@ -12,7 +12,7 @@ sys.path.pop(0)
 
 class EpcEnvironmentalApprovalAcceptance(unittest.TestCase):
     def test_pending(self):
-        result = inventory(as_of=date(2027, 1, 1))
+        result = inventory(as_of=date(2027, 1, 2))
         rows = [r for r in result["rows"] if r.get("source_doc") == "epc-environmental-approval-acceptance-legal-sources.md"]
         self.assertEqual(len(rows), 2)
         self.assertTrue(all(r["status"] == "待核验" and r["level"] == "P1" for r in rows))

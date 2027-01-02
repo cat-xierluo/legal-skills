@@ -12,7 +12,7 @@ sys.path.pop(0)
 
 class PropertyLeaseExitSourceReference(unittest.TestCase):
     def test_exit_row_is_partially_pending_with_specific_lease_basis(self):
-        result = inventory(as_of=date(2027, 1, 1))
+        result = inventory(as_of=date(2027, 1, 2))
         target, = [r for r in result["rows"]
                    if r["risk"] == "解约和腾退机制缺失"]
         self.assertEqual(target["status"], "待核验")
