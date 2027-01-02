@@ -61,7 +61,8 @@
     "distribution-handoff-legal-sources.md": "d22b723f3d68754262697dbde65625e42a1b926f7903557ee3da0508efd72e35",
     "training-service-term-legal-sources.md": "49b66cecfe6ac20e6f3c7003a618be3fd9b6dd2b7e04cb8a7621bf2f3b1bd5f7",
     "employment-worktime-wage-legal-sources.md": "8184f8804e0819d5cc110e7649576c5c7ad643f9f2117a5a6409389beba69043",
-    "employment-rule-contract-legal-sources.md": "cb50371b5268c49fa7f40a9786a3d7bace053c7d9004032a9172f542da26378b"
+    "employment-rule-contract-legal-sources.md": "cb50371b5268c49fa7f40a9786a3d7bace053c7d9004032a9172f542da26378b",
+    "property-lease-rent-adjustment-legal-sources.md": "208b561f08aec57673db059142d65a91cf213861b3e6cb3bc31b39d8f86f3922"
   },
   "bindings": [
     {
@@ -5347,6 +5348,17 @@
       "checked_on": "2027-01-02",
       "verified_scope": "劳动合同法第4、17、26—27、29条、第35条、第54—55、80、97—98条；法释〔2020〕26号第43、50、54条；法释〔2025〕12号第21条；旧法释〔2001〕14号第19条、法释〔2006〕6号第16、18条、法释〔2013〕4号第11、15条及法释〔2020〕16号废止目录",
       "limitations": "仅核普通劳动关系所列正式原文和程序、合同冲突、合法变更、集体合同及时间边界；具体制度、适用劳动关系、合同及集体合同、事实证据、当地及历史规范与争议后果待核；不自动认定制度或合同效力、工资差额或行政责任。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/02-lease/property-lease.md",
+      "risk": "租金调整和免租安排不清",
+      "row_sha256": "6c164ec620d9f6eb579233ee671d8147dbdb069deaa58d1acfeaefa5a1baeaf6",
+      "source_doc": "property-lease-rent-adjustment-legal-sources.md",
+      "checked_on": "2027-01-02",
+      "verified_scope": "民法典第142、158—159、466、469条、第510—511条、第533条、第543—544、566—567、575、585、703—704、707、713、721、723、729、1260条；法释〔2023〕13号第1—3条、第32条、第64—65、第69条；812号第2、16、24、29、49—50条；旧合同法第61—62、77—78、213、215、221、226、228、231条；法释〔2009〕5号第26、30条及法释〔2020〕16号废止目录；法释〔2020〕15号第1—5、20、28条",
+      "limitations": "仅核普通房屋租赁所列法源原文、租金约定与变更、法定减免、情势变更及主体和时间条件；实际租赁类型、地方价格或政策性住房、合同有效性、交付使用、合意证据、归责、历史规范、免租追补及具体责任待核；不自动认免租、调价、补缴、停付或赔偿。",
       "historical": true,
       "partial_pending": true
     }
