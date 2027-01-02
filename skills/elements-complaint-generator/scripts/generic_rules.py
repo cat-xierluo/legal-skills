@@ -299,7 +299,15 @@ def build_generic_rules(tree_dir: Path, elements: dict | None = None) -> list[Ru
         ag = _get_path(elements, "当事人.委托诉讼代理人.0")
         if not isinstance(ag, dict):
             return False
+        if "特别授权" in ag and not isinstance(ag["特别授权"], bool):
+            print("[fill_template] 警告：当事人.委托诉讼代理人[0].特别授权 "
+                  f"不是明确布尔值（{ag['特别授权']!r}），特别授权框留空，待核",
+                  file=sys.stderr)
         if not any(ag.get(k) for k in ("姓名", "单位", "职务", "联系电话")):
+            if ag.get("特别授权") is True:
+                print("[fill_template] 警告：当事人.委托诉讼代理人[0].特别授权=true "
+                      "但姓名/单位/职务/联系电话均为空，代理人块跳过、"
+                      "特别授权框留空，待核", file=sys.stderr)
             return False
         plist = _paras(doc)
         for i, p in enumerate(plist):
@@ -314,7 +322,7 @@ def build_generic_rules(tree_dir: Path, elements: dict | None = None) -> list[Ru
                         v = ag.get(f)
                         if v and label in q.text:
                             hit = replace_in_paragraph(q, label, f"{label}{v}") or hit
-                    if "代理权限" in t and ag.get("特别授权"):
+                    if "代理权限" in t and ag.get("特别授权") is True:
                         hit = replace_in_paragraph(q, "特别授权□", "特别授权☑") or hit
                     if "无□" in t and q is not p:
                         break

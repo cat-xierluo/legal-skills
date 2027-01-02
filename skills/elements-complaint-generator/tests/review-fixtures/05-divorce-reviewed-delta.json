@@ -1,0 +1,99 @@
+{
+  "fixture_only": true,
+  "source_fixture": "05-divorce-complaint.md",
+  "source_sha256": "42b7e36e82bdba487e8af5a4196aaf4bdd8cc80537e3055ee1be95cb975b64df",
+  "note": "仅用于这份已固定的合成测试稿：人工复核示例，不是生产自动补全、法律判断或真实用户确认。正则兜底覆盖仍不完整；新稿仍须由律师复核。",
+  "reviewed_fields": [
+    {
+      "path": [
+        "诉讼请求",
+        "夫妻共同财产",
+        "房屋"
+      ],
+      "source_quote": "依法分割夫妻共同财产：房屋归原告所有",
+      "raw_review": "warning",
+      "value": {
+        "归属": "原告"
+      }
+    },
+    {
+      "path": [
+        "诉讼请求",
+        "子女直接抚养"
+      ],
+      "source_quote": "婚生子王小一由原告直接抚养",
+      "raw_review": "warning",
+      "value": {
+        "勾选": "有此问题",
+        "子女1": {
+          "姓名": "王小一",
+          "归属": "原告"
+        }
+      }
+    },
+    {
+      "path": [
+        "诉讼请求",
+        "子女抚养费"
+      ],
+      "source_quote": "被告每月支付抚养费 2000 元至王小一年满十八周岁止",
+      "raw_review": "warning",
+      "value": {
+        "勾选": "有此问题",
+        "承担主体": "被告",
+        "金额及明细": "每月 2000 元至王小一年满十八周岁止"
+      }
+    },
+    {
+      "path": [
+        "诉讼请求",
+        "探望权"
+      ],
+      "source_quote": "被告每月探望王小一两次",
+      "raw_review": "warning",
+      "value": {
+        "勾选": "有此问题",
+        "行使主体": "被告",
+        "行使方式": "每月探望王小一两次"
+      }
+    },
+    {
+      "path": [
+        "诉讼请求",
+        "夫妻共同债务"
+      ],
+      "source_quote": "双方确认无夫妻共同债务",
+      "raw_review": "silent-gap",
+      "value": {
+        "勾选": "无债务"
+      }
+    },
+    {
+      "path": [
+        "诉讼请求",
+        "是否主张诉讼费用"
+      ],
+      "source_quote": "本案诉讼费由被告承担",
+      "raw_review": "silent-gap",
+      "value": true
+    },
+    {
+      "path": [
+        "对纠纷解决方式的意愿",
+        "是否了解调解"
+      ],
+      "source_quote": "原告了解调解作为非诉讼纠纷解决方式",
+      "raw_review": "silent-gap",
+      "value": "了解"
+    },
+    {
+      "path": [
+        "对纠纷解决方式的意愿",
+        "是否考虑先行调解"
+      ],
+      "source_quote": "同意先行调解",
+      "raw_review": "silent-gap",
+      "value": "是"
+    }
+  ]
+}

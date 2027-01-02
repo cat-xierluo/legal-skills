@@ -34,6 +34,7 @@ import argparse
 import copy
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -1146,26 +1147,142 @@ def build_rules_05_divorce(tree_dir=None, elements=None) -> list[RuleFunc]:
 
     # --- 诉讼请求（05 特定）---
     sq = "诉讼请求"
+
+    def rule_divorce_relief(doc, elements):
+        names = ("离婚损害赔偿", "离婚经济补偿", "离婚经济帮助")
+        values = [_get_path(elements, f"{sq}.{name}") for name in names]
+        states = [v.get("勾选") if isinstance(v, dict) else None for v in values]
+        # Schema 为 bool；兼容原文档明确允许的精确选项名，不把其他字符串、数值或缺省推为布尔。
+        selected = [state is True or (isinstance(state, str) and state == name)
+                    for name, state in zip(names, states)]
+        none = all(state is False for state in states)
+        if not any(selected) and not none:
+            return False
+
+        w = "{%s}" % W_NS
+        label = "7. 离婚损害赔偿／离婚经济补偿／离婚经济帮助"
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        candidates = []
+        tree = doc.parts.get("word/document.xml")
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        candidates.append(cells[1])
+        if len(candidates) != 1:
+            raise ValueError(f"05 救济问题行应唯一：{label}")
+        paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+        expected = ["无此问题□", *(name + "□金额：" for name in names)]
+        if [normalize(p.text) for p in paragraphs] != expected:
+            raise ValueError(f"05 救济回答结构不匹配：{label}")
+        if none:
+            if not replace_option_check(paragraphs[0], "无此问题"):
+                raise ValueError("05 救济总框未实际勾选")
+            return True
+
+        for name, value, chosen, paragraph in zip(names, values, selected, paragraphs[1:]):
+            if not chosen:
+                continue
+            if not replace_option_check(paragraph, name):
+                raise ValueError(f"05 救济分项未实际勾选：{name}")
+            amount = value.get("金额")
+            if _is_empty_value(amount):
+                continue
+            if not isinstance(amount, (str, int, float)) or isinstance(amount, bool):
+                raise ValueError("05 救济金额应为金额文本或数值")
+            if isinstance(amount, float) and not math.isfinite(amount):
+                raise ValueError("05 救济金额须为有限数值")
+            amount = str(amount)
+            if amount.strip() and not replace_in_paragraph(paragraph, "金额：", f"金额：{amount}", replace_count=1):
+                raise ValueError(f"05 救济金额未实际填入：{name}")
+        return True
+
+    def make_other_detail_rule(path, label, prefix, is_debt=False):
+        """第2/3题的单一原子项：先按原选项定位，再填写本项的空白。"""
+        w = "{%s}" % W_NS
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        pattern = prefix + r"原告□\s*/\s*被告□\s*/\s*其他□\((?P<note>\s+)\);"
+
+        def write_blank(p, start, end, value):
+            # 从精确字符范围写入，保留括号、标签、方框及其本来的 run。
+            cursor = 0
+            inserted = False
+            for node in p._p.iter(Wt):
+                old = node.text or ""
+                next_cursor = cursor + len(old)
+                if start < next_cursor and cursor < end:
+                    a, b = max(0, start - cursor), min(len(old), end - cursor)
+                    node.text = old[:a] + (value if not inserted else "") + old[b:]
+                    inserted = True
+                cursor = next_cursor
+            if not inserted:
+                raise ValueError("05 财产债务说明未实际写入")
+
+        def detail_text(raw):
+            if _is_empty_value(raw):
+                return None
+            if not isinstance(raw, str):
+                raise ValueError("05 财产债务说明和内容应为文本")
+            return raw if raw.strip() else None
+
+        def rule(doc, elements):
+            v = _get_path(elements, path)
+            if not isinstance(v, dict):
+                return False
+            selection = v.get("承担主体" if is_debt else "归属")
+            known_selected = isinstance(selection, str) and selection in ("原告", "被告", "其他")
+            # 未明确选择“其他”时不得将其他说明放入任何原空框；债务内容不推断承担主体。
+            note = detail_text(v.get("其他说明")) if selection == "其他" else None
+            content = detail_text(v.get("内容")) if is_debt else None
+            if not known_selected and content is None:
+                return False
+            candidates = []
+            tree = doc.parts.get("word/document.xml")
+            if tree is not None:
+                for row in tree.iter(w + "tr"):
+                    cells = row.findall(w + "tc")
+                    if len(cells) == 2:
+                        title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                        if normalize(title) == normalize(label):
+                            candidates.append(cells[1])
+            if len(candidates) != 1:
+                raise ValueError(f"05 财产债务问题行应唯一：{label}")
+            paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+            matches = [(p, m) for p in paragraphs if (m := re.fullmatch(pattern, p.text))]
+            if len(matches) != 1:
+                raise ValueError(f"05 财产债务回答结构不匹配：{path}")
+            p, match = matches[0]
+            # 先勾原选项，不能受随后写入的债务内容中的字面方框影响。
+            if known_selected and not replace_option_check(p, selection):
+                raise ValueError(f"05 财产债务选项未实际勾选：{path}")
+            edits = []
+            if note is not None:
+                edits.append((*match.span("note"), note))
+            if content is not None:
+                edits.append((*match.span("content"), content))
+            # 从右向左编辑，使原占位偏移不会因为更长的说明而漂移。
+            for start, end, value in sorted(edits, reverse=True):
+                write_blank(p, start, end, value)
+            return True
+
+        rule.__name__ = f"divorce_detail[{path}]"
+        return rule
+
     rules += [
         # 1. 解除婚姻关系（具体主张占位替换）
         make_text_replace_rule(f"{sq}.解除婚姻关系.具体主张", "（具体主张）", append=False),
         # 2. 夫妻共同财产
         make_pick_option_rule(f"{sq}.夫妻共同财产.勾选", "有财产", ("无财产", "有财产")),
-        make_pick_option_rule(f"{sq}.夫妻共同财产.房屋.归属", "房屋明细", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同财产.房屋.其他说明", "其他□(", ")"),
-        make_pick_option_rule(f"{sq}.夫妻共同财产.汽车.归属", "汽车明细", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同财产.汽车.其他说明", "其他□(", ")", occurrence=1),
-        make_pick_option_rule(f"{sq}.夫妻共同财产.存款.归属", "存款明细", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同财产.存款.其他说明", "其他□(", ")", occurrence=2),
+        make_other_detail_rule(f"{sq}.夫妻共同财产.房屋", "2. 夫妻共同财产", r"（1）房屋明细：归属："),
+        make_other_detail_rule(f"{sq}.夫妻共同财产.汽车", "2. 夫妻共同财产", r"（2）汽车明细：归属："),
+        make_other_detail_rule(f"{sq}.夫妻共同财产.存款", "2. 夫妻共同财产", r"（3）存款明细：归属："),
         make_text_replace_rule(f"{sq}.夫妻共同财产.其他", "（4）其他（按照上述样式列明）："),
         # 3. 夫妻共同债务
         make_pick_option_rule(f"{sq}.夫妻共同债务.勾选", "有债务", ("无债务", "有债务")),
-        make_text_fill_rule(f"{sq}.夫妻共同债务.债务1.内容", "债务 1：", "承担主体"),
-        make_pick_option_rule(f"{sq}.夫妻共同债务.债务1.承担主体", "债务 1：", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同债务.债务1.其他说明", "其他□(", ")", occurrence=3),
-        make_text_fill_rule(f"{sq}.夫妻共同债务.债务2.内容", "债务 2：", "承担主体"),
-        make_pick_option_rule(f"{sq}.夫妻共同债务.债务2.承担主体", "债务 2：", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同债务.债务2.其他说明", "其他□(", ")", occurrence=4),
+        make_other_detail_rule(f"{sq}.夫妻共同债务.债务1", "3. 夫妻共同债务", r"（1）债务\s+1：(?P<content>\s+)承担主体：", is_debt=True),
+        make_other_detail_rule(f"{sq}.夫妻共同债务.债务2", "3. 夫妻共同债务", r"（2）债务\s+2：(?P<content>\s+)承担主体：", is_debt=True),
         # 4. 子女直接抚养
         make_pick_option_rule(f"{sq}.子女直接抚养.勾选", "有此问题", ("无此问题", "有此问题"), occurrence=0),
         make_text_fill_rule(f"{sq}.子女直接抚养.子女1.姓名", "子女 1：", "归属"),
@@ -1182,12 +1299,7 @@ def build_rules_05_divorce(tree_dir=None, elements=None) -> list[RuleFunc]:
         make_pick_option_rule(f"{sq}.探望权.行使主体", "探望权行使主体", ("原告", "被告")),
         make_text_replace_rule(f"{sq}.探望权.行使方式", "行使方式："),
         # 7. 离婚损害赔偿／经济补偿／经济帮助
-        make_pick_option_rule(f"{sq}.离婚损害赔偿.勾选", "离婚损害赔偿□", ("离婚损害赔偿",)),
-        make_text_replace_rule(f"{sq}.离婚损害赔偿.金额", "金额：", occurrence=0),
-        make_pick_option_rule(f"{sq}.离婚经济补偿.勾选", "离婚经济补偿□", ("离婚经济补偿",)),
-        make_text_replace_rule(f"{sq}.离婚经济补偿.金额", "金额：", occurrence=1),
-        make_pick_option_rule(f"{sq}.离婚经济帮助.勾选", "离婚经济帮助□", ("离婚经济帮助",)),
-        make_text_replace_rule(f"{sq}.离婚经济帮助.金额", "金额：", occurrence=2),
+        rule_divorce_relief,
         # 8. 诉讼费用（第一处"是□ 否□"）
         make_checkbox_rule(f"{sq}.是否主张诉讼费用", "是□ 否□", occurrence=0),
         # 9. 其他请求（标题后空段）
@@ -1314,6 +1426,51 @@ def make_yes_no_pair(path: str, yes_ctx: str, no_ctx: str, detail_label: str | N
     return rule
 
 
+def make_scoped_yes_no_pair(path: str, row_label: str, detail_label: str) -> RuleFunc:
+    """按指定问题行及其回答格匹配两段式是/否，不跨行查找否框。"""
+    w = "{%s}" % W_NS
+    normalize = lambda text: re.sub(r"\s+", "", text)
+
+    def rule(doc, elements):
+        value = _get_path(elements, path)
+        if not isinstance(value, dict) or not isinstance(value.get("勾选"), bool):
+            if isinstance(value, dict):
+                print(f"[fill_template] 警告：{path}.勾选 不是明确布尔值"
+                      "，是/否双框留空，待核",
+                      file=sys.stderr)
+            return False
+        tree = doc.parts.get("word/document.xml")
+        if tree is None:
+            return False
+        answer_cells = []
+        for row in tree.iter(w + "tr"):
+            cells = row.findall(w + "tc")
+            if len(cells) != 2:
+                continue
+            label = "".join(t.text or "" for t in cells[0].iter(Wt))
+            if normalize(label) == normalize(row_label):
+                answer_cells.append(cells[1])
+        if len(answer_cells) != 1:
+            return False
+        paragraphs = [Para(p) for p in answer_cells[0].findall(Wp)]
+        yes = [p for p in paragraphs
+               if p.text.strip().startswith("是□") and p.text.count(detail_label) == 1]
+        no = [p for p in paragraphs if p.text.strip() == "否□"]
+        if len(yes) != 1 or len(no) != 1:
+            return False
+        if value["勾选"] is False:
+            return replace_option_check(no[0], "否")
+        if not replace_option_check(yes[0], "是"):
+            return False
+        detail = value.get("内容") or value.get("明细") or value.get("费用明细")
+        if detail:
+            return replace_in_paragraph(yes[0], detail_label, f"{detail_label}{detail}")
+        return True
+
+    rule.__name__ = f"scoped_yn[{path}]"
+    return rule
+
+
 def make_fee_row(path: str, fee_name: str) -> RuleFunc:
     """知产合理费用行（结构保持·布局无关版）。
 
@@ -1351,7 +1508,12 @@ def make_fee_row(path: str, fee_name: str) -> RuleFunc:
                 if v.get("凭证") is True:
                     hit = replace_in_paragraph(p, f"{ctx}：有□", f"{ctx}：有☑") or hit
                 elif v.get("凭证") is False:
-                    hit = replace_in_paragraph(p, f"{ctx}：有□ 无□", f"{ctx}：有□ 无☑") or hit
+                    # 官方模板的两个框之间可能有多格空白，且凭证前还可能有费用总框。
+                    # 用凭证标签限定实际选项串，只改末尾的否定框字符。
+                    pair = re.search(re.escape(f"{ctx}：有□") + r"\s*无□", p.text)
+                    if pair:
+                        old = pair.group()
+                        hit = replace_in_paragraph(p, old, old[:-1] + "☑", replace_count=1) or hit
                 break
         return hit
     rule.__name__ = f"fee[{fee_name}]"
@@ -1367,7 +1529,7 @@ def make_fee_row(path: str, fee_name: str) -> RuleFunc:
 def _generic_plus(tree_dir, specifics, elements=None):
     """叠加模式：**案由特定规则在前**，通用层在后。
 
-    顺序原因：特定规则含"找未勾选□整段重写"（如 24 惩罚性赔偿），
+    顺序原因：特定规则含依赖原未勾选□锚点的替换（如 24 惩罚性赔偿），
     若通用勾选先跑会把 □ 变 ☑ 导致特定规则锚失效（24 实测踩坑）。
     """
     import generic_rules
@@ -1430,6 +1592,44 @@ def build_rules_06_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
         return False
     sp.append(rule_lixijin)
 
+    # 第4/5题的原问题行与回答格结构独立；只改选项框所在字符，不重写日期或标签。
+    def sale_remedy_paragraphs(doc, label, expected):
+        w = "{%s}" % W_NS
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        tree = doc.parts.get("word/document.xml")
+        candidates = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        candidates.append(cells[1])
+        if len(candidates) != 1:
+            raise ValueError(f"06 问题行应唯一：{label}")
+        paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+        if [normalize(p.text) for p in paragraphs] != list(expected):
+            raise ValueError(f"06 回答选项结构不匹配：{label}")
+        return paragraphs
+
+    def rule_remedy(doc, elements):
+        v = _get_path(elements, "诉讼请求.履行或解除")
+        if _is_empty_value(v):
+            return False
+        options = ("继续履行", "判令解除合同", "确认买卖合同已于")
+        if v not in options:
+            raise ValueError("06 不支持该履行或解除选项，请回到要素核对")
+        paragraphs = sale_remedy_paragraphs(doc, "5. 要求继续履行或者解除合同", (
+            "继续履行□日内履行完毕付款□供货□义务",
+            "判令解除合同□",
+            "确认买卖合同已于年月日解除□",
+        ))
+        i = options.index(v)
+        # “确认买卖合同已于”后的原模板日期留空；方框在“日解除”后。
+        if not replace_option_check(paragraphs[i], "日解除" if i == 2 else v):
+            raise ValueError("06 未实际勾选履行或解除选项")
+        return True
+
     sp += [
         make_text_replace_rule("诉讼请求.计算方式", "计算方式："),
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
@@ -1438,7 +1638,7 @@ def build_rules_06_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
         make_text_replace_rule("诉讼请求.具体情形", "具体情形："),
         make_text_replace_rule("诉讼请求.损失计算依据", "损失计算依据："),
         # 5. 继续履行 / 解除
-        _pick_in_window("诉讼请求.履行或解除", "继续履行□", ("继续履行", "判令解除合同", "确认买卖合同已于")),
+        rule_remedy,
         # 8. 诉讼费用
         make_checkbox_rule("诉讼请求.是否主张诉讼费用", "是□ 否□", occurrence=0),
     ]
@@ -1446,16 +1646,21 @@ def build_rules_06_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
     # 4. 瑕疵责任（多选：修理/重作/更换/退货/减少价款或者报酬）
     def rule_xiaci(doc, elements):
         vs = _get_path(elements, "诉讼请求.瑕疵责任方式")
-        if not isinstance(vs, list) or not vs:
+        if _is_empty_value(vs):
             return False
-        ok = False
-        for p in iter_paragraphs(doc):
-            if "修理□" in p.text:
-                for opt in vs:
-                    if f"{opt}□" in p.text:
-                        ok = replace_option_check(p, opt) or ok
-                return ok
-        return ok
+        allowed = ("修理", "重作", "更换", "退货", "减少价款或者报酬")
+        if not isinstance(vs, list) or any(v not in allowed for v in vs):
+            raise ValueError("06 不支持该瑕疵责任方式，请回到要素核对")
+        paragraphs = sale_remedy_paragraphs(doc, "4. 是否对标的物的瑕疵承担责任", (
+            "是□修理□重作□更换□退货□减少价款或者报酬□", "其他□:", "否□",
+        ))
+        # 已明确列出的子选项必须对应本题的“是”；空列表不推断“否”。
+        if not replace_option_check(paragraphs[0], "是"):
+            raise ValueError("06 未实际勾选瑕疵责任总框")
+        for option in dict.fromkeys(vs):
+            if not replace_option_check(paragraphs[0], option):
+                raise ValueError("06 未实际勾选瑕疵责任子选项")
+        return True
     sp.append(rule_xiaci)
 
     # 6/7. 担保权利 / 实现债权费用（是□ 内容：/否□ 两段式）
@@ -1510,94 +1715,192 @@ def build_rules_06_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
 
 
 def build_rules_15_labor(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """劳动争议：7×「是□ 否□ 明细：」+ 诉讼费（occurrence=7 纯是/否）。"""
-    sp: list[RuleFunc] = []
-    # item → (标题锚关键词, elements 键)；用标题锚定位对应"是□ 否□ 明细："段，
-    # 避免 occurrence 与段落非 1:1 时错位
+    """劳动争议：七项诉请与诉讼费用各自按原问题行定位，独立于调解意愿。"""
+    w = "{%s}" % W_NS
+    normalize = lambda text: re.sub(r"\s+", "", text)
     labor_items = [
-        ("工资支付", "工资支付"), ("双倍工资", "书面 劳动合同双倍工资"),
-        ("加班费", "加班费"), ("未休年休假工资", "年休假 工资"),
-        ("社保经济损失", "社会保险费"), ("解除经济补偿", "经济补偿"),
-        ("违法解除赔偿金", "赔偿金"),
+        ("工资支付", "1. 是否主张工资支付"),
+        ("双倍工资", "2. 是否主张未签订书面劳动合同双倍工资"),
+        ("加班费", "3. 是否主张加班费"),
+        ("未休年休假工资", "4. 是否主张未休年休假工资"),
+        ("社保经济损失", "5. 是否主张未依法缴纳社会保险费造成的经济损失"),
+        ("解除经济补偿", "6. 是否主张解除劳动合同经济补偿"),
+        ("违法解除赔偿金", "7. 是否主张违法解除劳动合同赔偿金"),
     ]
-    for key, title_kw in labor_items:
-        def make_labor_item(key=key, title_kw=title_kw):
-            def rule(doc, elements):
-                v = _get_path(elements, f"诉讼请求.{key}")
-                if not isinstance(v, dict):
-                    return False
-                plist = list(iter_paragraphs(doc))
-                for i, p in enumerate(plist):
-                    if "是否主张" in p.text and title_kw in p.text.replace(" ", ""):
-                        for q in plist[i + 1: i + 3]:
-                            if "是□" in q.text and "否□" in q.text and "明细：" in q.text:
-                                hit = replace_option_check(q, "是" if v.get("勾选") else "否")
-                                if v.get("明细"):
-                                    hit = replace_in_paragraph(q, "明细：", f"明细：{v['明细']}") or hit
-                                return hit
-                        return False
+
+    def make_labor_row(key, label, with_detail=True):
+        path = f"诉讼请求.{key}"
+
+        def rule(doc, elements):
+            value = _get_path(elements, path)
+            if with_detail:
+                state = value.get("勾选") if isinstance(value, dict) else None
+            else:
+                state = value
+            if not isinstance(state, bool):
                 return False
-            rule.__name__ = f"labor[{key}]"
-            return rule
-        sp.append(make_labor_item())
-    # 8 诉讼费用：纯"是□ 否□"（不含明细）第一处
-    def rule_feiyong(doc, elements):
-        v = _get_path(elements, "诉讼请求.是否主张诉讼费用")
-        if not isinstance(v, bool):
-            return False
-        for p in iter_paragraphs(doc):
-            t = p.text.strip()
-            if t.startswith("是□ 否□"):
-                return replace_option_check(p, "是" if v else "否")
-        return False
-    sp.append(rule_feiyong)
+            tree = doc.parts.get("word/document.xml")
+            cells = []
+            if tree is not None:
+                for row in tree.iter(w + "tr"):
+                    row_cells = row.findall(w + "tc")
+                    if len(row_cells) == 2:
+                        title = "".join(t.text or "" for t in row_cells[0].iter(Wt))
+                        if normalize(title) == normalize(label):
+                            cells.append(row_cells[1])
+            # 明确选项不能在原问题行缺失、重复或选项结构漂移时静默出件。
+            if len(cells) != 1:
+                raise ValueError(f"15 问题行应唯一：{label}")
+            paras = [Para(p) for p in cells[0].findall(Wp)]
+            expected = "是□否□明细：" if with_detail else "是□否□"
+            targets = [p for p in paras if normalize(p.text) == expected]
+            if len(targets) != 1:
+                raise ValueError(f"15 回答选项结构不匹配：{label}")
+            p = targets[0]
+            if not replace_option_check(p, "是" if state else "否"):
+                raise ValueError(f"15 未实际勾选：{label}")
+            if with_detail and state is True and value.get("明细"):
+                if not replace_in_paragraph(p, "明细：", f"明细：{value['明细']}"):
+                    raise ValueError(f"15 未实际填写明细：{label}")
+            return True
+
+        rule.__name__ = f"labor[{path}]"
+        return rule
+
+    sp = [make_labor_row(key, label) for key, label in labor_items]
+    sp.append(make_labor_row("是否主张诉讼费用", "8. 是否主张诉讼费用", with_detail=False))
     return _generic_plus(tree_dir, sp, elements)
 
 
 def build_rules_21_traffic(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """交通事故：金额整段重写 + 证据有无勾选 + 医疗/误工日期段。"""
+    """交通事故：金额和日期仅填充原问题行的回答格；保留模板段落及票据选项。"""
     sp: list[RuleFunc] = []
+    w = "{%s}" % W_NS
+    normalize = lambda text: re.sub(r"\s+", "", text)
 
-    def amount_rewrite(key, ctx):
+    def answer_paragraphs(doc, label):
+        tree = doc.parts.get("word/document.xml")
+        cells = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                row_cells = row.findall(w + "tc")
+                if len(row_cells) == 2:
+                    title = "".join(t.text or "" for t in row_cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        cells.append(row_cells[1])
+        if len(cells) != 1:
+            raise ValueError(f"21 问题行应唯一：{label}")
+        return [Para(p) for p in cells[0].findall(Wp)]
+
+    def match_answer(paragraphs, pattern, label):
+        matches = [(p, m) for p in paragraphs if (m := re.fullmatch(pattern, p.text))]
+        if len(matches) != 1:
+            raise ValueError(f"21 回答占位结构不匹配：{label}")
+        return matches[0]
+
+    def write_span(p, start, end, value):
+        # 匹配位置精确写入占位范围，保留占位外的每个原始 run 和文字。
+        cursor = 0
+        inserted = False
+        for node in p._p.iter(Wt):
+            old = node.text or ""
+            next_cursor = cursor + len(old)
+            if start < next_cursor and cursor < end:
+                a, b = max(0, start - cursor), min(len(old), end - cursor)
+                node.text = old[:a] + (value if not inserted else "") + old[b:]
+                inserted = True
+            cursor = next_cursor
+        if not inserted:
+            raise ValueError("21 无法写入回答占位")
+
+    def write_fields(p, edits):
+        # 从右向左替换；前面原占位的字符偏移不因更长输入而改变。
+        for start, end, value in sorted(edits, reverse=True):
+            write_span(p, start, end, value)
+
+    def amount_text(value):
+        if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+            raise ValueError("21 金额字段应为金额文本或数值")
+        value = str(value).strip()
+        if value.endswith("元"):
+            value = value[:-1].rstrip()
+        if not value:
+            raise ValueError("21 金额字段为空，请回到要素核对")
+        return f" {value} "
+
+    def amount_rewrite(key, label):
+        path = f"诉讼请求.{key}"
         def rule(doc, elements):
-            v = _get_path(elements, key)
-            if not v:
+            value = _get_path(elements, path)
+            if _is_empty_value(value):
                 return False
-            for p in iter_paragraphs(doc):
-                if ctx in p.text and "□" not in p.text:
-                    p.text = f"{ctx} {v} 元"
-                    return True
-            return False
-        rule.__name__ = f"traffic[{key}]"
+            paragraphs = answer_paragraphs(doc, label)
+            pattern = re.escape(key) + r"(?P<amount>\s+)元"
+            if key == "残疾赔偿金":
+                pattern += r"；被扶养人生活费\s+元"
+            p, m = match_answer(paragraphs, pattern, label)
+            write_span(p, *m.span("amount"), amount_text(value))
+            return True
+        rule.__name__ = f"traffic[{path}]"
         return rule
 
-    for key, ctx in [("营养费", "营养费"), ("住院伙食补助费", "住院伙食补助费"),
-                     ("交通费", "交通费"), ("残疾赔偿金", "残疾赔偿金"),
-                     ("精神损害抚慰金", "精神损害抚慰金")]:
-        sp.append(amount_rewrite(f"诉讼请求.{key}", ctx))
+    for key, label in [
+        ("营养费", "3. 营养费"),
+        ("住院伙食补助费", "4. 住院伙食补助费"),
+        ("交通费", "6. 交通费"),
+        ("残疾赔偿金", "7. 残疾赔偿金（含被扶养人生活费）"),
+        ("精神损害抚慰金", "10. 精神损害抚慰金"),
+    ]:
+        sp.append(amount_rewrite(key, label))
+
+    date_range = r"(?P<start>年\s+月\s+日)至(?P<between>\s+)(?P<end>年\s+月\s+日)"
+
+    def date_edits(m, value):
+        edits = []
+        if not _is_empty_value(value.get("起")):
+            edits.append((*m.span("start"), fmt_date(value["起"])))
+        if not _is_empty_value(value.get("止")):
+            edits.append((m.start("between"), m.end("end"), fmt_date(value["止"])))
+        return edits
 
     def rule_yiliao(doc, elements):
         v = _get_path(elements, "诉讼请求.医疗费")
-        if not isinstance(v, dict):
+        if not isinstance(v, dict) or all(_is_empty_value(v.get(k)) for k in ("起", "止", "医院", "金额")):
             return False
-        d1, d2 = fmt_date(v.get("起", "")), fmt_date(v.get("止", ""))
-        for p in iter_paragraphs(doc):
-            if "医院住院" in p.text or ("医疗费" in p.text and "期间" in p.text):
-                p.text = f"{d1}至{d2}期间在{v.get('医院','')}医院住院（门诊）治疗，累计发生医疗费 {v.get('金额','')} 元"
-                return True
-        return False
+        label = "1. 医疗费"
+        paragraphs = answer_paragraphs(doc, label)
+        # 原模板将“医院住院（门诊）”分成两个段落；不能整段重写第一段而保留重复第二段。
+        p, m = match_answer(paragraphs, date_range + r"期间在(?P<hospital>\s+)医院住院（门", label)
+        q, n = match_answer(paragraphs, r"诊）治疗，累计发生医疗费(?P<amount>\s+)元", label)
+        if paragraphs.index(q) != paragraphs.index(p) + 1:
+            raise ValueError("21 医疗费回答段顺序不匹配")
+        edits = date_edits(m, v)
+        if not _is_empty_value(v.get("医院")):
+            if not isinstance(v["医院"], str):
+                raise ValueError("21 医院字段应为文本")
+            name = v["医院"].strip()
+            if not name:
+                raise ValueError("21 医院字段为空，请回到要素核对")
+            # 原模板带“医院”后缀；兼容原来只填名称主体的输入，完整医院名不重复追加。
+            edits.append((*m.span("hospital"), name[:-2] if name.endswith("医院") else name))
+        write_fields(p, edits)
+        if not _is_empty_value(v.get("金额")):
+            write_span(q, *n.span("amount"), amount_text(v["金额"]))
+        return True
     sp.append(rule_yiliao)
 
     def rule_wugong(doc, elements):
         v = _get_path(elements, "诉讼请求.误工费")
-        if not isinstance(v, dict):
+        if not isinstance(v, dict) or all(_is_empty_value(v.get(k)) for k in ("起", "止", "金额")):
             return False
-        d1, d2 = fmt_date(v.get("起", "")), fmt_date(v.get("止", ""))
-        for p in iter_paragraphs(doc):
-            if "误工费" in p.text and "□" not in p.text:
-                p.text = f"{d1}至{d2}误工费 {v.get('金额','')} 元"
-                return True
-        return False
+        label = "5. 误工费"
+        paragraphs = answer_paragraphs(doc, label)
+        p, m = match_answer(paragraphs, date_range + r"误工费(?P<amount>\s+)元", label)
+        edits = date_edits(m, v)
+        if not _is_empty_value(v.get("金额")):
+            edits.append((*m.span("amount"), amount_text(v["金额"])))
+        write_fields(p, edits)
+        return True
     sp.append(rule_wugong)
 
     # 证据有无（票据类）：bool true→勾"有"
@@ -1687,11 +1990,63 @@ def build_rules_07_house_sale(tree_dir=None, elements=None) -> list[RuleFunc]:
 
 
 def build_rules_11_lease(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """11 房屋租赁：迟延租金利息句 + 解除合同 + 管辖/保全。"""
+    """11 房屋租赁：迟延租金利息句 + 原第4题解除合同及确认日期 + 管辖/保全。"""
+    def rule_termination(doc, elements):
+        v = _get_path(elements, "诉讼请求.解除合同")
+        if not isinstance(v, dict) or not isinstance(v.get("勾选"), bool):
+            return False
+        state = v["勾选"]
+
+        # 日期只有明确请求解除时才写；缺省保持原占位，不从日期推断请求。
+        confirmed_date = None
+        raw_date = v.get("确认合同于")
+        if state and not _is_empty_value(raw_date):
+            if not isinstance(raw_date, str):
+                raise ValueError("11 解除合同确认日期应为有效日历日期")
+            if raw_date.strip():
+                formatted = fmt_date(raw_date.strip())
+                match = re.fullmatch(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", formatted)
+                if not match:
+                    raise ValueError("11 解除合同确认日期应为有效日历日期")
+                confirmed_date = f"{match.group(1)}年{int(match.group(2))}月{int(match.group(3))}日"
+
+        w = "{%s}" % W_NS
+        label = "4. 请求解除合同"
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        tree = doc.parts.get("word/document.xml")
+        cells = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                row_cells = row.findall(w + "tc")
+                if len(row_cells) == 2:
+                    title = "".join(t.text or "" for t in row_cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        cells.append(row_cells[1])
+        if len(cells) != 1:
+            raise ValueError(f"11 解除合同问题行应唯一：{label}")
+        paragraphs = [Para(p) for p in cells[0].findall(Wp)]
+        positives = [(p, m) for p in paragraphs
+                     if (m := re.fullmatch(r"是□\s+确认合同于(?P<date>\s+年\s+月\s+日)解除", p.text))]
+        negatives = [p for p in paragraphs if p.text.strip() == "否□"]
+        if len(paragraphs) != 2 or len(positives) != 1 or len(negatives) != 1:
+            raise ValueError(f"11 解除合同回答结构不匹配：{label}")
+        if positives[0][0] is not paragraphs[0] or negatives[0] is not paragraphs[1]:
+            raise ValueError(f"11 解除合同回答结构不匹配：{label}")
+        if state:
+            p, match = positives[0]
+            if not replace_option_check(p, "是"):
+                raise ValueError("11 未实际勾选请求解除合同")
+            if confirmed_date is not None:
+                if not replace_in_paragraph(p, match.group("date"), f" {confirmed_date}", replace_count=1):
+                    raise ValueError("11 未实际填写解除合同确认日期")
+        elif not replace_option_check(negatives[0], "否"):
+            raise ValueError("11 未实际勾选不请求解除合同")
+        return True
+
     return _generic_plus(tree_dir, [
         make_date_interest_sentence("诉讼请求.迟延租金利息", "迟延支付租金的利息"),
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
-        make_yes_no_pair("诉讼请求.解除合同", "是□ 确认合同于", "否□", "确认合同于"),
+        rule_termination,
         make_yes_no_pair("诉讼请求.担保权利", "是□ 内容：", "否□", "内容："),
         make_yes_no_pair("诉讼请求.实现债权费用", "是□ 内容：", "否□", "内容："),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
@@ -1703,30 +2058,105 @@ def build_rules_11_lease(tree_dir=None, elements=None) -> list[RuleFunc]:
     ], elements)
 
 
-def _date_amount_inplace(path: str, ctx: str) -> RuleFunc:
-    """保留模板段前缀的带日期金额句：'截至 年 月 日止，尚欠物业费 元' → 原地填日期+金额。"""
-    def rule(doc, elements):
-        v = _get_path(elements, path)
-        if not isinstance(v, dict):
-            return False
-        d = fmt_date(v.get("截至日期", ""))
-        for p in iter_paragraphs(doc):
-            if ctx in p.text and "□" not in p.text and f"{ctx}" in p.text and re.search(rf"{re.escape(ctx)}\s*元", p.text):
-                if d:
-                    p.text = re.sub(r"截至\s*年\s*月\s*日", f"截至{d}", p.text, count=1)
-                p.text = re.sub(rf"{re.escape(ctx)}\s*元", f"{ctx} {v.get('金额','')} 元", p.text, count=1)
-                return True
-        return False
-    rule.__name__ = f"damt[{path}]"
-    return rule
-
-
 def build_rules_14_property(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """14 物业：带日期金额句（原地保留"截至…止"前缀）。"""
+    """14 物业：原第1/2题日期、金额占位与第2/3题独立选项。"""
+    w = "{%s}" % W_NS
+    normalize = lambda text: re.sub(r"\s+", "", text)
+
+    def answer_paragraphs(doc, label, expected_count):
+        candidates = []
+        tree = doc.parts.get("word/document.xml")
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        candidates.append(cells[1])
+        if len(candidates) != 1:
+            raise ValueError(f"14 问题行应唯一：{label}")
+        paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+        if len(paragraphs) != expected_count:
+            raise ValueError(f"14 回答占位结构不匹配：{label}")
+        return paragraphs
+
+    def write_blank(p, start, end, value):
+        # 只编辑实际占位空白的字符范围；年/月/日、币种和其余文字保持原 run。
+        cursor = 0
+        inserted = False
+        for node in p._p.iter(Wt):
+            old = node.text or ""
+            next_cursor = cursor + len(old)
+            if start < next_cursor and cursor < end:
+                a, b = max(0, start - cursor), min(len(old), end - cursor)
+                node.text = old[:a] + (value if not inserted else "") + old[b:]
+                inserted = True
+            cursor = next_cursor
+        if not inserted:
+            raise ValueError("14 未实际填入回答占位")
+
+    def make_amount_row(path, label, name, count):
+        def rule(doc, elements):
+            v = _get_path(elements, path)
+            if not isinstance(v, dict):
+                return False
+            raw_date, raw_amount = v.get("截至日期"), v.get("金额")
+            if _is_empty_value(raw_date) and _is_empty_value(raw_amount):
+                return False
+            p = answer_paragraphs(doc, label, count)[0]
+            pattern = r"截至(?P<year>\s+)年(?P<month>\s+)月(?P<day>\s+)日止，" + re.escape(name) + r"(?P<amount>\s+)元"
+            match = re.fullmatch(pattern, p.text)
+            if not match:
+                raise ValueError(f"14 回答占位结构不匹配：{label}")
+            edits = []
+            if not _is_empty_value(raw_date):
+                if not isinstance(raw_date, str):
+                    raise ValueError("14 截至日期应为有效日历日期")
+                if raw_date.strip():
+                    formatted = fmt_date(raw_date.strip())
+                    d = re.fullmatch(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", formatted)
+                    if not d:
+                        raise ValueError("14 截至日期应为有效日历日期")
+                    for slot, value in (("year", d.group(1)), ("month", str(int(d.group(2)))), ("day", str(int(d.group(3))))):
+                        edits.append((*match.span(slot), value))
+            if not _is_empty_value(raw_amount):
+                if not isinstance(raw_amount, (str, int, float)) or isinstance(raw_amount, bool):
+                    raise ValueError("14 金额字段应为金额文本或数值")
+                if isinstance(raw_amount, float) and not math.isfinite(raw_amount):
+                    raise ValueError("14 数值型金额须为有限数值")
+                amount = str(raw_amount).strip()
+                if amount.endswith("元"):
+                    amount = amount[:-1].rstrip()
+                if not amount:
+                    raise ValueError("14 金额字段为空，请回到要素核对")
+                edits.append((*match.span("amount"), f" {amount} "))
+            # 从右向左写；更长的金额或日期不会改变先前占位的偏移。
+            for start, end, value in sorted(edits, reverse=True):
+                write_blank(p, start, end, value)
+            return bool(edits)
+
+        rule.__name__ = f"damt[{path}]"
+        return rule
+
+    def make_choice_row(path, label, count, index, expected):
+        def rule(doc, elements):
+            value = _get_path(elements, path)
+            if not isinstance(value, bool):
+                return False
+            paragraph = answer_paragraphs(doc, label, count)[index]
+            if normalize(paragraph.text) != expected:
+                raise ValueError(f"14 回答占位结构不匹配：{label}")
+            if not replace_option_check(paragraph, "是" if value else "否"):
+                raise ValueError(f"14 未实际勾选：{label}")
+            return True
+        rule.__name__ = f"property_choice[{path}]"
+        return rule
+
     return _generic_plus(tree_dir, [
-        _date_amount_inplace("诉讼请求.尚欠物业费", "尚欠物业费"),
-        _date_amount_inplace("诉讼请求.违约金", "欠逾期物业费的违约金"),
-        make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
+        make_amount_row("诉讼请求.尚欠物业费", "1. 物业费", "尚欠物业费", 1),
+        make_amount_row("诉讼请求.违约金", "2. 违约金", "欠逾期物业费的违约金", 2),
+        make_choice_row("诉讼请求.请求至实际清偿之日", "2. 违约金", 2, 1, "是否请求支付至实际清偿之日止：是□否□"),
+        make_choice_row("诉讼请求.是否主张诉讼费用", "3. 是否主张诉讼费用", 1, 0, "是□否□"),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
         make_text_replace_rule("约定管辖.合同条款及内容", "合同条款及内容："),
         make_checkbox_rule("诉前保全.是否已经诉前保全", "保全法院："),
@@ -1737,15 +2167,109 @@ def build_rules_14_property(tree_dir=None, elements=None) -> list[RuleFunc]:
 
 
 def build_rules_12_lease_finance(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """12 融资租赁：违约金滞纳金句 + 履行或解除窗口勾选。"""
+    """12 融资租赁：第2题共用日期及独立金额原答格 + 履行或解除窗口勾选。"""
+    w = "{%s}" % W_NS
+    label = "2. 违约金、滞纳金、损害赔偿金"
+    path = "诉讼请求.违约金滞纳金"
+
+    def confirmed_date(raw):
+        if _is_empty_value(raw):
+            return None
+        if not isinstance(raw, str):
+            raise ValueError("12 截至日期应为有效日历日期")
+        if not raw.strip():
+            return None
+        formatted = fmt_date(raw.strip())
+        match = re.fullmatch(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", formatted)
+        if not match:
+            raise ValueError("12 截至日期应为有效日历日期")
+        return tuple(int(value) for value in match.groups())
+
+    def confirmed_amount(raw):
+        if _is_empty_value(raw):
+            return None
+        if not isinstance(raw, (str, int, float)) or isinstance(raw, bool):
+            raise ValueError("12 金额字段应为金额文本或数值")
+        if isinstance(raw, float) and not math.isfinite(raw):
+            raise ValueError("12 数值型金额须为有限数值")
+        amount = str(raw).strip()
+        if amount.endswith("元"):
+            amount = amount[:-1].rstrip()
+        if not amount:
+            raise ValueError("12 金额字段为空，请回到要素核对")
+        return amount
+
+    def write_blank(p, start, end, value):
+        # 仅编辑原占位字符；原标签、日期单位、第三项及后续期间 run 保持。
+        cursor = 0
+        inserted = False
+        for node in p._p.iter(Wt):
+            old = node.text or ""
+            next_cursor = cursor + len(old)
+            if start < next_cursor and cursor < end:
+                a, b = max(0, start - cursor), min(len(old), end - cursor)
+                node.text = old[:a] + (value if not inserted else "") + old[b:]
+                inserted = True
+            cursor = next_cursor
+        if not inserted:
+            raise ValueError("12 未实际填入第2题回答占位")
+
+    def rule_penalty_slots(doc, elements):
+        active = {}
+        for name, slot in (("违约金", "penalty"), ("滞纳金", "late")):
+            raw = _get_path(elements, f"{path}.{name}")
+            if not isinstance(raw, dict):
+                continue
+            cutoff = confirmed_date(raw.get("截至日期"))
+            amount = confirmed_amount(raw.get("金额"))
+            if cutoff is not None or amount is not None:
+                active[slot] = (cutoff, amount)
+        if not active:
+            return False
+        dates = {cutoff for cutoff, _ in active.values()}
+        if len(dates) != 1:
+            raise ValueError("12 第2题仅有一个截至日期；已给两项日期不一致或一项待核，请先核对")
+        cutoff = next(iter(dates))
+
+        tree = doc.parts.get("word/document.xml")
+        matches = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if re.sub(r"\s+", "", title) == re.sub(r"\s+", "", label):
+                        matches.append(cells[1])
+        if len(matches) != 1:
+            raise ValueError("12 第2题问题行应唯一")
+        paragraphs = matches[0].findall(Wp)
+        if len(paragraphs) != 2 or Para(paragraphs[1]).text != "明细：":
+            raise ValueError("12 第2题回答占位结构不匹配")
+        p = Para(paragraphs[0])
+        pattern = (r"截至(?P<year>\s+)年(?P<month>\s+)月(?P<day>\s+)日止，"
+                   r"违约金(?P<penalty>\s+)元，滞纳金(?P<late>\s+)元，损害赔\s*偿金\s+元；"
+                   r"自\s+之后的违约金、滞纳金、损害赔偿金，以\s+元为\s*基数按照\s+标准计算至全部款项实际付清之日")
+        match = re.fullmatch(pattern, p.text)
+        if not match:
+            raise ValueError("12 第2题回答占位结构不匹配")
+        edits = []
+        if cutoff is not None:
+            for slot, value in zip(("year", "month", "day"), (f"{cutoff[0]:04d}", str(cutoff[1]), str(cutoff[2]))):
+                edits.append((*match.span(slot), value))
+        for slot, (_, amount) in active.items():
+            if amount is not None:
+                edits.append((*match.span(slot), f" {amount} "))
+        for first, last, value in sorted(edits, reverse=True):
+            write_blank(p, first, last, value)
+        return bool(edits)
+
     return _generic_plus(tree_dir, [
-        _date_amount_inplace("诉讼请求.违约金滞纳金.违约金", "违约金"),
-        _date_amount_inplace("诉讼请求.违约金滞纳金.滞纳金", "滞纳金"),
+        rule_penalty_slots,
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
         _pick_in_window_rules("诉讼请求.履行或解除", "继续履行□",
                               ("继续履行", "判令解除融资租赁合同", "确认融资租赁合同已于")),
-        make_yes_no_pair("诉讼请求.担保权利", "是□ 内容：", "否□", "内容："),
-        make_yes_no_pair("诉讼请求.实现债权费用", "是□ 费用明细：", "否□", "费用明细："),
+        make_scoped_yes_no_pair("诉讼请求.担保权利", "6. 是否主张担保权利", "内容："),
+        make_scoped_yes_no_pair("诉讼请求.实现债权费用", "7. 是否主张实现债权的费用", "费用明细："),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
         make_text_replace_rule("约定管辖.合同条款及内容", "合同条款及内容："),
         make_checkbox_rule("诉前保全.是否已经诉前保全", "保全法院："),
@@ -1771,10 +2295,50 @@ def build_rules_16_securities_fraud(tree_dir=None, elements=None) -> list[RuleFu
     ], elements)
 
 
-def _insurance_common() -> list[RuleFunc]:
-    """保险类案由（17/18/20）共用：保险金句 + 费用两段式 + 管辖/保全。"""
+def _insurance_common(claim_name: str) -> list[RuleFunc]:
+    """保险类案由（17/18/20）共用：原第1诉请金额 + 费用两段式 + 管辖/保全。"""
+    def rule_claim_amount(doc, elements):
+        value = _get_path(elements, "诉讼请求.保险金")
+        if _is_empty_value(value):
+            return False
+        if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+            raise ValueError("保险诉请金额应为金额文本或数值")
+        amount = str(value).strip()
+        if amount.endswith("元"):
+            amount = amount[:-1].rstrip()
+        if not amount:
+            raise ValueError("保险诉请金额为空，请回到要素核对")
+
+        # 结构化键仍是保险金；17/18原问题为“理赔款”，20为“保险金”。
+        # 不全局搜索“保险金”子串，以免误覆盖“保险金额”等事实字段。
+        w = "{%s}" % W_NS
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        label = f"1. {claim_name}"
+        tree = doc.parts.get("word/document.xml")
+        candidates = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if normalize(title) == normalize(label):
+                        candidates.append(cells[1])
+        if len(candidates) != 1:
+            raise ValueError(f"保险诉请问题行应唯一：{label}")
+        # 只匹配本回答格的直接金额段；人身保险的细明含嵌套表，不触及。
+        pattern = re.escape(f"支付{claim_name}") + r"(?P<amount>\s+)元（人民币，下同；如外币需特别注明）"
+        paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+        matches = [(p, m) for p in paragraphs if (m := re.fullmatch(pattern, p.text))]
+        if len(matches) != 1:
+            raise ValueError(f"保险诉请金额占位结构不匹配：{label}")
+        p, match = matches[0]
+        if not replace_in_paragraph(p, match.group("amount"), f" {amount} ", replace_count=1):
+            raise ValueError(f"保险诉请金额未实际填入：{label}")
+        return True
+
+    rule_claim_amount.__name__ = "amt[诉讼请求.保险金]"
     return [
-        make_amount_sentence("诉讼请求.保险金", "保险金"),
+        rule_claim_amount,
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
         make_yes_no_pair("诉讼请求.实现债权费用", "是□ 费用明细：", "否□", "费用明细："),
         make_checkbox_rule("诉讼请求.是否主张诉讼费用", "是□ 否□", occurrence=0),
@@ -1789,17 +2353,17 @@ def _insurance_common() -> list[RuleFunc]:
 
 def build_rules_17_property_loss(tree_dir=None, elements=None) -> list[RuleFunc]:
     """17 财产损失保险。"""
-    return _generic_plus(tree_dir, _insurance_common(), elements)
+    return _generic_plus(tree_dir, _insurance_common("理赔款"), elements)
 
 
 def build_rules_18_liability(tree_dir=None, elements=None) -> list[RuleFunc]:
     """18 责任保险。"""
-    return _generic_plus(tree_dir, _insurance_common(), elements)
+    return _generic_plus(tree_dir, _insurance_common("理赔款"), elements)
 
 
 def build_rules_20_personal(tree_dir=None, elements=None) -> list[RuleFunc]:
     """20 人身保险。"""
-    return _generic_plus(tree_dir, _insurance_common(), elements)
+    return _generic_plus(tree_dir, _insurance_common("保险金"), elements)
 
 
 def build_rules_19_guarantee(tree_dir=None, elements=None) -> list[RuleFunc]:
@@ -2222,8 +2786,9 @@ def build_rules_22_copyright(tree_dir=None, elements=None) -> list[RuleFunc]:
         if not any(sq.get(k) for k in ("律师费", "取证费", "差旅费", "合理费用")):
             return False
         for p in iter_paragraphs(doc):
-            if "律师费凭证" in p.text and "有□" in p.text:
-                return replace_in_paragraph(p, "有□", "有☑")
+            if "律师费凭证" in p.text and re.match(r"^\s*有□\s+律师费", p.text):
+                # 段首费用总框与同段律师费凭证框相互独立。
+                return replace_in_paragraph(p, "有□", "有☑", replace_count=1)
         return False
     rule_fees_you.__name__ = "22[合理费用.有]"
 
@@ -2265,26 +2830,218 @@ def build_rules_27_tradesecret(tree_dir=None, elements=None) -> list[RuleFunc]:
 
 def build_rules_24_patent(tree_dir=None, elements=None) -> list[RuleFunc]:
     # 专利模板费用行为"费名独立段 + 凭证：有□"形态，fee_row 不适用，凭证走通用勾选
-    sp = _ip_specifics("经济损失", fees=())
+    # 共享金额句的无框分支会先命中本案由的问题标签“2. 赔偿经济损失”。
+    # 仅 24 替换该规则，其余知产案由与通用字段保持。
+    sp = [rule for rule in _ip_specifics("经济损失", fees=())
+          if rule.__name__ != "amt[诉讼请求.经济损失]"]
     # 24 模板原文为“计算依据或者参考因素”，与其他知产模板的“或”不同。
     sp.append(make_text_replace_rule(
         "诉讼请求.计算依据或参考因素", "计算依据或者参考因素："
     ))
     sp.append(make_yes_no_pair("诉讼请求.停止侵权", "有□ 内容：", "无□", "内容："))
 
-    # 惩罚性赔偿整段："包含□ 计算方法：基数 元 ×（1+ 倍数）" → 重写
-    def rule_24_punitive(doc, elements):
+    # 原第2题答格中的两项选择跨段，惩罚性赔偿倍数是公式内跨段变量。
+    # 禁止将“不包含”移入首段或整段重写；原占位、框及 run 独立编辑。
+    w = "{%s}" % W_NS
+    first = "是否包含惩罚性赔偿：包含□    计算方法：基数    元  ×（1+ 惩罚性赔"
+    second = "偿倍数） 不包含□"
+
+    loss = "有□    经济损失        元"
+    no_loss = "无□"
+
+    def scoped_legacy(elements, matches, options, label):
+        choices = set()
+        consumed = set()
+        checks = _get_path(elements, "勾选")
+        if isinstance(checks, dict):
+            for anchor, opts in checks.items():
+                if not anchor or not matches(anchor):
+                    continue
+                opts = opts if isinstance(opts, list) else [opts]
+                if not any(opt in options for opt in opts):
+                    continue
+                if any(opt not in options for opt in opts):
+                    raise ValueError(f"24 {label}通用勾选选项待核")
+                choices.update(opt == options[0] for opt in opts)
+                consumed.add(anchor)
+        if len(choices) > 1:
+            raise ValueError(f"24 {label}选项冲突，请先核对")
+        return next(iter(choices), None), consumed
+
+    def punitive_legacy(elements):
+        return scoped_legacy(elements, lambda a: a in first or a in second,
+                             ("包含", "不包含"), "惩罚性赔偿")
+
+    def economic_legacy(elements):
+        # 仅明确经济损失题的锚；“有□”“无□”等全篇共用锚不重绑定。
+        return scoped_legacy(elements,
+                             lambda a: "经济损失" in a and (a in loss or a in "2. 赔偿经济损失"),
+                             ("有", "无"), "经济损失")
+
+    def numeric(raw, label, unit):
+        if _is_empty_value(raw):
+            return None
+        if not isinstance(raw, (str, int, float)) or isinstance(raw, bool):
+            raise ValueError(f"24 {label}须为明确数值")
+        if isinstance(raw, float) and not math.isfinite(raw):
+            raise ValueError(f"24 {label}须为有限数值")
+        value = str(raw).strip()
+        if value.endswith(unit):
+            value = value[:-len(unit)].rstrip()
+        if not re.fullmatch(r"[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?", value):
+            raise ValueError(f"24 {label}须为明确数值")
+        return value
+
+    def economic_inputs(elements):
+        amount = numeric(_get_path(elements, "诉讼请求.经济损失"), "经济损失金额", "元")
+        choice, _ = economic_legacy(elements)
+        # 保持既有明确正金额对应“有”的设计；零金额只写原空白，
+        # 不反推有/无。非零金额与另一路明确选“无”矛盾，须核对。
+        nonzero = amount is not None and any(c in "123456789" for c in amount)
+        if choice is False and nonzero:
+            raise ValueError("24 经济损失非零金额与无选项冲突，请先核对")
+        if choice is None and nonzero and not amount.startswith("-"):
+            choice = True
+        return choice, amount
+
+    def punitive_inputs(elements):
         v = _get_path(elements, "诉讼请求.惩罚性赔偿")
-        if not isinstance(v, dict):
+        v = v if isinstance(v, dict) else {}
+        raw_choice = v.get("勾选")
+        choice = raw_choice if isinstance(raw_choice, bool) else None
+        # 兼容已公布的本题顶层通用勾选写法，例如 {"包含":"包含"}。
+        legacy, _ = punitive_legacy(elements)
+        if legacy is not None and choice is not None and choice is not legacy:
+            raise ValueError("24 惩罚性赔偿选项冲突，请先核对")
+        if legacy is not None and choice is None:
+            if not _is_empty_value(raw_choice):
+                raise ValueError("24 惩罚性赔偿结构化选项待核，不能由另一路选项覆盖")
+            choice = legacy
+        base = numeric(v.get("基数"), "惩罚性赔偿基数", "元")
+        multiple = numeric(v.get("倍数"), "惩罚性赔偿倍数", "倍")
+        if choice is False and (base is not None or multiple is not None):
+            raise ValueError("24 不包含惩罚性赔偿与已给计算字段冲突，请先核对")
+        return choice, base, multiple
+
+    def loss_paragraphs(doc):
+        tree = doc.parts.get("word/document.xml")
+        matches = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if re.sub(r"\s+", "", title) == "2.赔偿经济损失":
+                        matches.append(cells[1])
+        if len(matches) != 1:
+            raise ValueError("24 原经济损失题行未唯一定位")
+        paras = matches[0].findall(w + "p")
+        if len(paras) != 4:
+            raise ValueError("24 原惩罚性赔偿答格结构不匹配")
+        return tuple(Para(para) for para in paras)
+
+    def punitive_paragraphs(doc):
+        _, p, q, _ = loss_paragraphs(doc)
+        return p, q
+
+    def rule_24_economic_loss(doc, elements):
+        choice, amount = economic_inputs(elements)
+        if choice is None and amount is None:
             return False
-        for p in iter_paragraphs(doc):
-            if "包含□" in p.text and "基数" in p.text:
-                p.text = (f"是否包含惩罚性赔偿：{'包含☑' if v.get('勾选') else '不包含☑'} "
-                          f"计算方法：基数 {v.get('基数','')} 元 ×（1+ {v.get('倍数','')} 倍数）")
-                return True
-        return False
-    sp.append(rule_24_punitive)
-    return _generic_plus(tree_dir, sp, elements)
+        p, _, _, q = loss_paragraphs(doc)
+        actual_runs = tuple(
+            [tuple(t.text or "" for t in r.iter(Wt)) for r in para._p.iter(Wr)]
+            for para in (p, q)
+        )
+        if (p.text, q.text) != (loss, no_loss) or actual_runs != ([(loss,)], [(no_loss,)]):
+            raise ValueError("24 原经济损失金额或有无选项结构不匹配")
+        if choice is True and not replace_option_check(p, "有"):
+            raise ValueError("24 未实际勾选经济损失有框")
+        if choice is False and not replace_option_check(q, "无"):
+            raise ValueError("24 未实际勾选经济损失无框")
+        if amount is not None and not replace_in_paragraph(p, "经济损失        元", f"经济损失 {amount} 元"):
+            raise ValueError("24 未实际填入原经济损失金额空白")
+        return True
+    rule_24_economic_loss.__name__ = "amt[诉讼请求.经济损失]"
+
+    def validate_24_economic_loss(doc, elements):
+        choice, amount = economic_inputs(elements)
+        if choice is None and amount is None:
+            return False
+        p, _, _, q = loss_paragraphs(doc)
+        expected_p = loss.replace("有□", "有☑") if choice is True else loss
+        expected_q = no_loss.replace("无□", "无☑") if choice is False else no_loss
+        if amount is not None:
+            expected_p = expected_p.replace("经济损失        元", f"经济损失 {amount} 元")
+        if (p.text, q.text) != (expected_p, expected_q):
+            raise ValueError("24 经济损失答格与明确输入不一致，请先核对")
+        return True
+
+    def rule_24_punitive(doc, elements):
+        choice, base, multiple = punitive_inputs(elements)
+        if choice is None and base is None and multiple is None:
+            return False
+        p, q = punitive_paragraphs(doc)
+        original_runs = (
+            [("是否包含惩罚性赔偿：包含□    计算方法：基数    元 ",), (" ×（1+ 惩罚性赔",)],
+            [("偿倍数）",), (" ",), ("不包含□",)],
+        )
+        actual_runs = tuple(
+            [tuple(t.text or "" for t in r.iter(Wt)) for r in paragraph._p.iter(Wr)]
+            for paragraph in (p, q)
+        )
+        if (p.text, q.text) != (first, second) or actual_runs != original_runs:
+            raise ValueError("24 原惩罚性赔偿选项、公式变量或 run 结构不匹配")
+        if choice is True and not replace_option_check(p, "包含"):
+            raise ValueError("24 未实际勾选包含框")
+        if choice is False and not replace_option_check(q, "不包含"):
+            raise ValueError("24 未实际勾选不包含框")
+        if base is not None and not replace_in_paragraph(p, "基数    元", f"基数 {base} 元"):
+            raise ValueError("24 未实际填入原基数空白")
+        if multiple is not None:
+            # 只替换公式中的变量，不触及同段问题标签“惩罚性赔偿”；
+            # 次段余下的原右括号、间隔和“不包含□”保留在各自 run。
+            if not (replace_in_paragraph(p, "×（1+ 惩罚性赔", f"×（1+ {multiple}")
+                    and replace_in_paragraph(q, "偿倍数）", "）")):
+                raise ValueError("24 未实际填入原跨段倍数变量")
+        return True
+
+    def validate_24_punitive(doc, elements):
+        choice, base, multiple = punitive_inputs(elements)
+        if choice is None and base is None and multiple is None:
+            return False
+        p, q = punitive_paragraphs(doc)
+        expected_p = first.replace("包含□", "包含☑", 1) if choice is True else first
+        expected_q = second.replace("不包含□", "不包含☑") if choice is False else second
+        if base is not None:
+            expected_p = expected_p.replace("基数    元", f"基数 {base} 元", 1)
+        if multiple is not None:
+            expected_p = expected_p.replace("×（1+ 惩罚性赔", f"×（1+ {multiple}", 1)
+            expected_q = expected_q.replace("偿倍数）", "）", 1)
+        # 通用层在案由特定之后运行：禁止其又勾相反框、串改本题公式。
+        if (p.text, q.text) != (expected_p, expected_q):
+            raise ValueError("24 惩罚性赔偿答格与明确输入不一致，请先核对")
+        return True
+
+    sp += [rule_24_economic_loss, rule_24_punitive]
+    rules = _generic_plus(tree_dir, sp, elements)
+    for i, rule in enumerate(rules):
+        if rule.__name__ == "gen[勾选*]":
+            def remaining_generic_checks(doc, elements, original=rule):
+                _, a = economic_legacy(elements)
+                _, b = punitive_legacy(elements)
+                consumed = a | b
+                if not consumed:
+                    return original(doc, elements)
+                # 仅隔离本题已明确处理的旧勾选项。否则原框勾选后，通用
+                # 层可能跳到后来出现同样简称的其他问题，再勾错误的框。
+                checks = elements.get("勾选") or {}
+                return original(doc, {**elements, "勾选": {
+                    k: v for k, v in checks.items() if k not in consumed
+                }})
+            remaining_generic_checks.__name__ = rule.__name__
+            rules[i] = remaining_generic_checks
+    return rules + [validate_24_economic_loss, validate_24_punitive]
 
 
 def build_rules_28_tech(tree_dir=None, elements=None) -> list[RuleFunc]:
@@ -2320,8 +3077,8 @@ def build_rules_13_construction(tree_dir=None, elements=None) -> list[RuleFunc]:
         make_date_interest_sentence("诉讼请求.工程款利息违约金", "迟延支付工程款的利息"),
         # 先处理第二处：首处勾选会改变匹配文本，导致第二处索引漂移。
         make_checkbox_rule("诉讼请求.超付利息至清偿", "实际清偿之日止：是□", occurrence=1),
-        make_yes_no_pair("诉讼请求.担保权利", "是□ 内容：", "否□", "内容："),
-        make_yes_no_pair("诉讼请求.连带责任", "责任主体姓名或者名称：", "否□", "责任主体姓名或者名称："),
+        make_scoped_yes_no_pair("诉讼请求.担保权利", "3. 是否主张建设工程价款优先受偿权", "内容："),
+        make_scoped_yes_no_pair("诉讼请求.连带责任", "4. 是否请求与原告没有建设工程施工合同关系的发包人、其他转包方、分包方等主体承担责任", "责任主体姓名或者名称："),
         make_amount_sentence("诉讼请求.停工损失", "金额", prefix="停工损失金额"),
         make_amount_sentence("诉讼请求.赔偿金", "支付赔偿金", prefix="支付赔偿金"),
         make_text_replace_rule("诉讼请求.计算方式", "计算方式："),
@@ -2385,8 +3142,8 @@ def build_rules_08_loan(tree_dir=None, elements=None) -> list[RuleFunc]:
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
         make_pick_option_rule("诉讼请求.提前还款或解除", "提前还款（加速到期）□",
                               ("提前还款（加速到期）", "解除合同")),
-        make_yes_no_pair("诉讼请求.担保权利", "是□ 内容：", "否□", "内容："),
-        make_yes_no_pair("诉讼请求.实现债权费用", "是□ 明细：", "否□", "明细："),
+        make_scoped_yes_no_pair("诉讼请求.担保权利", "4. 是否主张担保权利", "内容："),
+        make_scoped_yes_no_pair("诉讼请求.实现债权费用", "5. 是否主张实现债权的费用", "明细："),
         make_checkbox_rule("诉讼请求.是否主张诉讼费用", "是□ 否□", occurrence=0),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
         make_text_replace_rule("约定管辖.合同条款及内容", "合同条款及内容："),
@@ -2451,8 +3208,8 @@ def build_rules_10_creditcard(tree_dir=None, elements=None) -> list[RuleFunc]:
 
     sp += [
         make_text_replace_rule("诉讼请求.明细", "明细："),
-        make_yes_no_pair("诉讼请求.担保权利", "是□ 内容：", "否□", "内容："),
-        make_yes_no_pair("诉讼请求.实现债权费用", "是□ 费用明细：", "否□", "费用明细："),
+        make_scoped_yes_no_pair("诉讼请求.担保权利", "3. 是否主张担保权利", "内容："),
+        make_scoped_yes_no_pair("诉讼请求.实现债权费用", "4. 是否主张实现债权的费用", "费用明细："),
         make_checkbox_rule("诉讼请求.是否主张诉讼费用", "是□ 否□", occurrence=0),
         make_pick_option_rule("约定管辖.有无", "合同条款及内容：", ("有", "无")),
         make_text_replace_rule("约定管辖.合同条款及内容", "合同条款及内容："),
@@ -2642,6 +3399,12 @@ def _build_known_path_patterns() -> frozenset:
 
 
 KNOWN_PATH_PATTERNS = _build_known_path_patterns()
+# 15 精调文书的既有公开字段契约；其他案由不扩大叶路径放行范围。
+_LABOR_COMPLEX_PATHS = frozenset(
+    f"诉讼请求.{key}.{leaf}"
+    for key in ("双倍工资", "未休年休假工资", "社保经济损失", "违法解除赔偿金")
+    for leaf in ("勾选", "明细")
+)
 
 
 def _iter_leaf_paths(value, prefix=()):
@@ -2661,12 +3424,13 @@ def _is_empty_value(value) -> bool:
     return value is None or value == "" or value == [] or value == {}
 
 
-def find_unknown_fields(elements: dict) -> list[str]:
+def find_unknown_fields(elements: dict, case_type: str | None = None) -> list[str]:
     """找出未知或错位且具有业务语义的叶路径（打印用原始下标路径）。
 
     判定：叶子值非空（_is_empty_value 为假），且不在自由命名容器子树内，
-    且其规范化路径（下标→#）未登记在 KNOWN_PATH_PATTERNS。
+    且其规范化路径（下标→#）未登记在 KNOWN_PATH_PATTERNS 或该精调案由的明确补充路径。
     """
+    known_paths = KNOWN_PATH_PATTERNS | _LABOR_COMPLEX_PATHS if case_type == "15-labor" else KNOWN_PATH_PATTERNS
     unknown = []
     for segments, value in _iter_leaf_paths(elements):
         if _is_empty_value(value):
@@ -2674,7 +3438,7 @@ def find_unknown_fields(elements: dict) -> list[str]:
         if segments and segments[0] in _FREE_FORM_CONTAINERS:
             continue
         normalized = ".".join("#" if seg.isdigit() else seg for seg in segments)
-        if normalized in KNOWN_PATH_PATTERNS:
+        if normalized in known_paths:
             continue
         unknown.append(".".join(segments))
     return sorted(unknown)
@@ -2819,15 +3583,18 @@ def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict) -> dict:
     applied_count = 0
     skipped_count = 0
     path_outcomes: dict[str, list[str]] = {}
+    scoped_yn_paths: set[str] = set()
     path_pattern = re.compile(
         # 只对“直接写文本”规则做 path 级硬判定。勾选规则常与通用
         # gen[勾选*] 重叠，尚未建立 Schema 时仅凭单条 pick 跳过会误报。
-        r"^(?:replace|fill_after|swap|insparas|amt|dint|damt)\[(.+)\]$"
+        r"^(?:replace|fill_after|swap|insparas|amt|dint|damt|scoped_yn)\[(.+)\]$"
     )
     for rule in rules:
         name = getattr(rule, "__name__", "rule")
         match = path_pattern.match(name)
         path = match.group(1) if match else None
+        if path and name.startswith("scoped_yn["):
+            scoped_yn_paths.add(path)
         try:
             if rule(doc, elements):
                 applied_count += 1
@@ -2850,7 +3617,10 @@ def apply_rules(doc: DocParts, rules: list[RuleFunc], elements: dict) -> dict:
         value = _get_path(elements, path)
         # False 在旧版字段中既可表示“不勾选”，也可表示“勾否”。
         # Schema 尚未区分两种语义，此门禁先对有实际承载内容的 truthy 值阻断。
-        has_value = bool(value)
+        if path in scoped_yn_paths:
+            has_value = isinstance(value, dict) and isinstance(value.get("勾选"), bool)
+        else:
+            has_value = bool(value)
         if has_value and "applied" not in outcomes:
             unresolved.append(path)
 
@@ -4013,7 +4783,7 @@ def main() -> int:
     # 未知/错位业务字段 fail-closed：路径不在 Schema（或合法名字放错层级）时，
     # 有输入却无对应规则的字段会被静默丢弃，宁可拒绝渲染也不产出缺内容的文书。
     if not args.allow_unknown_fields:
-        unknown_fields = find_unknown_fields(elements)
+        unknown_fields = find_unknown_fields(elements, args.case_type)
         if unknown_fields:
             print(
                 f"[fill_template] 阻断：{len(unknown_fields)} 个未知或错位的业务字段路径，未发布输出"

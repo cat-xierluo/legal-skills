@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # elements-complaint-generator 多案由端到端回归
-# 每案由：md → extract → fill → 带标签断言；外加 sample 全要素填充
+# 每案由：md → extract → fill → 带标签断言；05 先核验兜底缺口，再以固定合成人工复核示例填充；外加 sample 全要素填充
 #
 # Task-ECG-003 修复：
 # 1. set -euo pipefail：管道前段命令失败不再被 tee/grep/tail 等过滤器吞掉
@@ -87,12 +87,14 @@ main() {
     python3 -B scripts/extract_from_markdown.py \
     --case-type 05-divorce \
     --input tests/fixtures/05-divorce-complaint.md \
-    --output "$EVIDENCE_DIR/05-e2e-elements.json"
-  run_stage_filtered 05-fill.log 'rules|完整性|版式门禁' \
+    --output "$EVIDENCE_DIR/05-e2e-raw-elements.json"
+  # 固定合成源稿的人工复核示例；不将未复核抽取当成完整文书，不用于真实稿。
+  run_stage 05-fixture-review.log python3 -B tests/e2e_review_contract.py --evidence-dir "$EVIDENCE_DIR"
+  run_stage_filtered 05-reviewed-fill.log 'rules|完整性|版式门禁' \
     python3 -B scripts/fill_template.py \
     --case-type 05-divorce \
-    --elements "$EVIDENCE_DIR/05-e2e-elements.json" \
-    --output "$EVIDENCE_DIR/05-e2e.docx" --layout-check docx
+    --elements "$EVIDENCE_DIR/05-e2e-reviewed-elements.json" \
+    --output "$EVIDENCE_DIR/05-e2e-reviewed.docx" --layout-check docx
 
   echo "[e2e] ========== sample 全要素填充（两案由）=========="
   run_stage_filtered 09-sample-fill.log 'rules|完整性|版式门禁' \
@@ -114,13 +116,19 @@ main() {
   run_stage assertions.log python3 - <<'PYEOF'
 import os, sys, zipfile
 from lxml import etree
+sys.path.insert(0, os.path.join(os.getcwd(), "tests"))
+from e2e_review_contract import (SALE_PRICE_CHECK, sale_price_answer_ok,
+                                 PATENT_PUNITIVE_CHECK, patent_punitive_answer_ok,
+                                 PATENT_ECONOMIC_CHECK, patent_economic_answer_ok)
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"
 Wp = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"
 OUT = os.environ.get("EVIDENCE_DIR", "tests/output")
 
-def full_of(path):
+def docx_root(path):
     with zipfile.ZipFile(path) as z:
-        xml = etree.fromstring(z.read("word/document.xml"))
+        return etree.fromstring(z.read("word/document.xml"))
+
+def full_of(xml):
     return "\n".join("".join(x.text or "" for x in p.iter(W)).strip() for p in xml.iter(Wp))
 
 CHECKS = {
@@ -134,14 +142,14 @@ CHECKS = {
         "实际清偿之日止：是☑", "到期一次性还本付息☑", "合同条款：第三条",
         "了解☑    不了解□", "具状人（签字、盖章）：张三（签名）", "日期：2026年8月17日",
     ],
-    "tests/output/05-e2e.docx": [
+    "tests/output/05-e2e-reviewed.docx": [
         "姓名：王五", "姓名：赵六", "性别：男☑", "男□    女☑", "结婚时间：2012年5月20日",
-        "王小一", "归属：原告☑ / 被告□", "抚养费承担主体：原告□ / 被告☑", "每月 2000 元",
-        "探望权行使主体：原告□ / 被告☑", "房屋明细：归属：原告☑",
+        "王小一", "归属：原告☑ / 被告□", "抚养费承担主体：原告□ / 被告☑", "每月 2000 元至王小一年满十八周岁止",
+        "探望权行使主体：原告□ / 被告☑", "行使方式：每月探望王小一两次", "无债务☑", "房屋明细：归属：原告☑",
         "汽车明细：归属：原告□ / 被告☑", "存款明细：归属：原告☑", "是☑ 否□", "了解☑    不了解□",
     ],
     "tests/output/06-sale.docx": [
-        "给付价款（元）500000 元", "迟延给付价款的利息 12000 元、违约金 5000 元", "迟延履行☑",
+        SALE_PRICE_CHECK, "迟延给付价款的利息 12000 元、违约金 5000 元", "迟延履行☑",
         "退货☑", "判令解除合同☑", "费用明细：律师费 20000 元", "出卖人（卖方）：某科技有限公司",
         "买受人（买方）：王五", "名称：某置业有限公司",
     ],
@@ -150,7 +158,7 @@ CHECKS = {
         "名称：某科技有限公司",
     ],
     "tests/output/21-traffic.docx": [
-        "2026年3月1日至2026年5月20日期间在某市第一医院住院（门诊）治疗，累计发生医疗费 45000 元",
+        "2026年3月1日至2026年5月20日期间在某市第一医院住院（门 诊）治疗，累计发生医疗费 45000 元",
         "营养费 3000 元", "住院伙食补助费 4000 元", "交通费 1500 元", "误工费 20000 元",
         "精神损害抚慰金 5000 元", "医疗费发票、医疗费清单、病历资料：有☑ 无□", "交通费凭证：有☑ 无□",
     ],
@@ -164,7 +172,7 @@ CHECKS = {
     "tests/output/27-tradesecret.docx": ["经济损失 300000 元", "被告获利☑", "律师费 20000 元 律师费凭证：有☑", "公证费 3000 元 公证费凭证：有☑"],
     "tests/output/24-patent.docx": [
         "有☑ 内容：立即停止制造、销售侵权产品",
-        "是否包含惩罚性赔偿：包含☑ 计算方法：基数 100000 元 ×（1+ 1 倍数）", "经济损失 300000 元",
+        PATENT_PUNITIVE_CHECK, PATENT_ECONOMIC_CHECK,
     ],
     "tests/output/28-tech.docx": [
         "判令解除合同☑", "确认合同已于 2026年6月30日 解除☑", "有☑ 支付赔偿金 80000 元",
@@ -179,10 +187,10 @@ CHECKS = {
     "tests/output/14-property.docx": ["截至2026年8月31日止，尚欠物业费 24000 元", "截至2026年8月31日止，欠逾期物业费的违约金 3600 元"],
     "tests/output/12-lease-finance.docx": ["违约金 32000 元", "滞纳金 15000 元", "判令解除融资租赁合同☑"],
     "tests/output/16-securities-fraud.docx": ["投资差额损失 500000 元", "费用明细：律师费 30000 元"],
-    "tests/output/17-property-loss.docx": ["保险金 120000 元"],
-    "tests/output/18-liability.docx": ["保险金 80000 元"],
+    "tests/output/17-property-loss.docx": ["支付理赔款 120000 元（人民币，下同；如外币需特别注明）"],
+    "tests/output/18-liability.docx": ["支付理赔款 80000 元（人民币，下同；如外币需特别注明）"],
     "tests/output/19-guarantee.docx": ["截至2026年8月17日止，保险费、违约金等共计 12000 元"],
-    "tests/output/20-personal.docx": ["保险金 200000 元"],
+    "tests/output/20-personal.docx": ["支付保险金 200000 元（人民币，下同；如外币需特别注明）"],
     "tests/output/25-design-patent.docx": ["经济损失 150000 元", "律师费 15000 元 律师费凭证：有☑"],
     "tests/output/29-unfair-competition.docx": ["经济损失 200000 元", "律师费 20000 元 律师费凭证：有☑"],
     "tests/output/30-civil-monopoly.docx": ["经济损失 300000 元", "律师费☑"],
@@ -207,6 +215,7 @@ CHECKS = {
         "透支金额：本金 80000 元", "违约责任：按最低还款额未还部分 5% 收取违约金",
     ],
     "tests/output/05-sample.docx": [
+        "无此问题☑ 离婚损害赔偿□ 金额： 离婚经济补偿□ 金额： 离婚经济帮助□ 金额：",
         "姓名：王五", "姓名：赵六", "孙律师", "出生日期：1988年2月15日", "出生日期：1990年4月28日",
         "民族：汉", "证件号码：110105880215002", "证件号码：110105900428003",
         "判决准予原告与被告离婚。", "有财产☑", "无债务☑", "有此问题☑",
@@ -222,16 +231,21 @@ CHECKS = {
 failed = False
 for path, checks in CHECKS.items():
     import re as _re
-    # CHECKS 键保留旧版相对路径字面量（references/case-types/*.md 引用），
+    # CHECKS 键保留相对路径字面量（references/case-types/*.md 引用；05 明确区分已复核产物），
     # 实际断言只读本次运行的证据目录，旧产物一律不复用。
     docx = os.path.join(OUT, os.path.basename(path))
     if not os.path.exists(docx):
         print(f"[e2e] ✗ {os.path.basename(path)}: 产物不存在（本次运行未生成，拒绝复用旧证据）")
         failed = True
         continue
-    full = _re.sub(r"\s+", " ", full_of(docx))
+    root = docx_root(docx)
+    full = _re.sub(r"\s+", " ", full_of(root))
     _norm = _re.sub(r"\s+", " ", full)
-    miss = [k for k in checks if _re.sub(r"\s+", " ", k) not in _norm]
+    miss = [k for k in checks if (
+        not sale_price_answer_ok(root) if k == SALE_PRICE_CHECK
+        else not patent_punitive_answer_ok(root) if k == PATENT_PUNITIVE_CHECK
+        else not patent_economic_answer_ok(root) if k == PATENT_ECONOMIC_CHECK
+        else _re.sub(r"\s+", " ", k) not in _norm)]
     # 全局回归哨兵：双日 / 调解双勾 / 标签吃字
     sentinels = [("双日", "日日" in full), ("调解双勾", "了解☑    不了解☑" in full)]
     bad = [n for n, hit in sentinels if hit]
@@ -259,7 +273,21 @@ PYEOF
 
   echo "[e2e] ========== 版式门禁最小正反例 =========="
   run_stage private-lending-content.log python3 -B tests/test_private_lending_content.py
+  run_stage e2e-review-contract.log python3 -B tests/test_e2e_review_contract.py
   run_stage checkbox-run-preservation.log python3 -B tests/test_checkbox_run_preservation.py
+  run_stage generic-agent-authorization.log python3 -B tests/test_generic_agent_authorization.py
+  run_stage patent-punitive-slots.log python3 -B tests/test_patent_punitive_slots.py
+  run_stage copyright-fee-checkboxes.log python3 -B tests/test_copyright_fee_checkboxes.py
+  run_stage finance-claim-checkboxes.log python3 -B tests/test_finance_claim_checkboxes.py
+  run_stage finance-lease-penalty-slots.log python3 -B tests/test_finance_lease_penalty_slots.py
+  run_stage labor-claim-checkboxes.log python3 -B tests/test_labor_claim_checkboxes.py
+  run_stage traffic-claim-answer-cells.log python3 -B tests/test_traffic_claim_answer_cells.py
+  run_stage sale-remedy-checkboxes.log python3 -B tests/test_sale_remedy_checkboxes.py
+  run_stage insurance-claim-answer-cells.log python3 -B tests/test_insurance_claim_answer_cells.py
+  run_stage lease-termination-checkbox.log python3 -B tests/test_lease_termination_checkbox.py
+  run_stage property-claim-slots.log python3 -B tests/test_property_claim_slots.py
+  run_stage divorce-relief-checkboxes.log python3 -B tests/test_divorce_relief_checkboxes.py
+  run_stage divorce-other-detail-slots.log python3 -B tests/test_divorce_other_detail_slots.py
   run_stage checkbox-symbol-compatibility.log python3 -B tests/test_checkbox_symbol_compatibility.py
   run_stage layout-gate-cases.log python3 -B tests/test_layout_gate.py
   run_stage semantic-header-generation.log python3 -B tests/test_semantic_header_generation.py

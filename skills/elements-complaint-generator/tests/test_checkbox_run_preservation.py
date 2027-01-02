@@ -1,5 +1,7 @@
 """真实 CLI 输出保持官方 OOXML 选项框的 run 样式、未选项及表格结构。"""
+import copy
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -109,6 +111,118 @@ class CheckboxFormatting(unittest.TestCase):
                     expected = [(t.replace("□", "☑", 1) if value is True and "是□" in t else t, attrs) for t, attrs in runs(before)]
                     self.assertEqual(runs(p), expected)
                 self.assertEqual(table_shape(root), table_shape(baseline))
+
+    def test_construction_two_paragraph_choices_stay_in_own_rows(self):
+        def rows(root):
+            return [tuple(text(c) for c in row.findall(W+'tc'))
+                    for row in root.iter(W+'tr')]
+        with tempfile.TemporaryDirectory(prefix="ecg-13-pairs-") as tmp:
+            directory = Path(tmp)
+            baseline = run_layout("13-construction", {}, directory, "base")
+            before = rows(baseline)
+            idx_a = next(i for i, r in enumerate(before) if r and "3. 是否主张建设工程价" in r[0])
+            idx_b = next(i for i, r in enumerate(before) if r and "4. 是否请求与原告没有" in r[0])
+            for i, (a, b) in enumerate((
+                (True, True), (False, False), (True, False), (False, True),
+                (None, "未知"), ("否", None), (1, 0), ({}, {"内容":"合成待核"}),
+            )):
+                with self.subTest(a=a, b=b):
+                    fields = {k: (v if isinstance(v, dict) else {"勾选": v})
+                              for k, v in (("担保权利", a), ("连带责任", b))}
+                    root = run_layout("13-construction", {"诉讼请求": fields}, directory, str(i))
+                    expected = list(before)
+                    for idx, value in ((idx_a, a), (idx_b, b)):
+                        if isinstance(value, bool):
+                            label, answer = expected[idx]
+                            token = "是□" if value else "否□"
+                            expected[idx] = (label, answer.replace(token, token[0] + "☑", 1))
+                    self.assertEqual(rows(root), expected)
+                    self.assertEqual(table_shape(root), table_shape(baseline))
+
+    def test_construction_pair_detail_and_non_boolean_warning(self):
+        def answer(root):
+            row = next(r for r in root.iter(W+'tr') if r.findall(W+'tc')
+                       and "3. 是否主张建设工程价" in text(r.findall(W+'tc')[0]))
+            return text(row.findall(W+'tc')[1])
+        with tempfile.TemporaryDirectory(prefix="ecg-13-detail-") as tmp:
+            directory = Path(tmp)
+            root = run_layout("13-construction", {"诉讼请求": {
+                "担保权利": {"勾选": True, "内容": "合成优先受偿明细"}}}, directory, "true")
+            self.assertIn("是☑", answer(root))
+            self.assertIn("内容：合成优先受偿明细", answer(root))
+            root = run_layout("13-construction", {"诉讼请求": {
+                "担保权利": {"勾选": False, "内容": "合成优先受偿明细"}}}, directory, "false")
+            self.assertIn("否☑", answer(root))
+            self.assertNotIn("合成优先受偿明细", answer(root))
+            # 非布尔值：双框留空，且 stderr 必须给出待核警告，不得静默。
+            src = directory / "warn.json"
+            dst = directory / "warn.docx"
+            src.write_text(json.dumps({"诉讼请求": {"担保权利": {"勾选": "SYNTHETIC_PRIVATE_LIKE_VALUE"}}},
+                                      ensure_ascii=False), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(SKILL / 'scripts/fill_template.py'),
+                                     '--case-type', '13-construction', '--elements', str(src),
+                                     '--output', str(dst), '--layout-check', 'docx'],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("警告", result.stderr)
+            self.assertIn("诉讼请求.担保权利.勾选", result.stderr)
+            self.assertIn("待核", result.stderr)
+            self.assertNotIn("SYNTHETIC_PRIVATE_LIKE_VALUE", result.stderr)
+            with zipfile.ZipFile(dst) as archive:
+                root = etree.fromstring(archive.read('word/document.xml'))
+            self.assertIn("是□", answer(root))
+            self.assertIn("否□", answer(root))
+
+    def test_construction_pair_duplicate_question_row_rejected(self):
+        source = next((SKILL/'templates').glob('13*-民事起诉状'))
+        with tempfile.TemporaryDirectory(prefix="ecg-13-duplicate-") as tmp:
+            directory = Path(tmp)
+            templates = directory / "templates"
+            copied = templates / source.name
+            shutil.copytree(source, copied)
+            xml = copied / "word/document.xml"
+            tree = etree.parse(str(xml))
+            row = next(r for r in tree.iter(W+'tr') if r.findall(W+'tc')
+                       and "4. 是否请求与原告没有" in text(r.findall(W+'tc')[0]))
+            row.addnext(copy.deepcopy(row))
+            tree.write(str(xml), encoding="UTF-8", xml_declaration=True)
+            elements = directory / "input.json"
+            elements.write_text(json.dumps({"诉讼请求":{"连带责任":{"勾选":False}}}, ensure_ascii=False), encoding="utf-8")
+            output = directory / "existing.docx"
+            output.write_bytes(b"existing synthetic sentinel")
+            result = subprocess.run([sys.executable, str(SKILL/'scripts/fill_template.py'),
+                                     '--case-type','13-construction','--elements',str(elements),
+                                     '--output',str(output),'--templates-dir',str(templates),
+                                     '--layout-check','docx'], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("诉讼请求.连带责任", result.stderr)
+            self.assertEqual(output.read_bytes(), b"existing synthetic sentinel")
+
+    def test_construction_pair_bad_anchor_preserves_existing_output(self):
+        source = next((SKILL/'templates').glob('13*-民事起诉状'))
+        with tempfile.TemporaryDirectory(prefix="ecg-13-anchor-") as tmp:
+            directory = Path(tmp)
+            templates = directory / "templates"
+            copied = templates / source.name
+            shutil.copytree(source, copied)
+            xml = copied / "word/document.xml"
+            tree = etree.parse(str(xml))
+            row = next(r for r in tree.iter(W+'tr') if r.findall(W+'tc')
+                       and "4. 是否请求与原告没有" in text(r.findall(W+'tc')[0]))
+            node = next(t for t in row.findall(W+'tc')[0].iter(W+'t') if t.text)
+            node.text = "合成异常锚点" + node.text
+            tree.write(str(xml), encoding="UTF-8", xml_declaration=True)
+            elements = directory / "input.json"
+            elements.write_text(json.dumps({"诉讼请求":{"连带责任":{"勾选":False}}}, ensure_ascii=False), encoding="utf-8")
+            output = directory / "existing.docx"
+            output.write_bytes(b"existing synthetic sentinel")
+            result = subprocess.run([sys.executable, str(SKILL/'scripts/fill_template.py'),
+                                     '--case-type','13-construction','--elements',str(elements),
+                                     '--output',str(output),'--templates-dir',str(templates),
+                                     '--layout-check','docx'], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("诉讼请求.连带责任", result.stderr)
+            self.assertEqual(output.read_bytes(), b"existing synthetic sentinel")
 
     def test_cross_run_option_only_changes_square_not_other_options(self):
         p = etree.fromstring(f'<w:p xmlns:w="{W[1:-1]}"><w:r><w:rPr><w:b/></w:rPr><w:t>不了解□ 了</w:t></w:r><w:r><w:t>解</w:t></w:r><w:r><w:rPr><w:rFonts w:hint="eastAsia"/></w:rPr><w:t>□ 其他□</w:t></w:r></w:p>')
