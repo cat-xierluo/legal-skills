@@ -264,6 +264,7 @@ PYEOF
   run_stage generic-agent-authorization.log python3 -B tests/test_generic_agent_authorization.py
   run_stage copyright-fee-checkboxes.log python3 -B tests/test_copyright_fee_checkboxes.py
   run_stage finance-claim-checkboxes.log python3 -B tests/test_finance_claim_checkboxes.py
+  run_stage finance-lease-penalty-slots.log python3 -B tests/test_finance_lease_penalty_slots.py
   run_stage labor-claim-checkboxes.log python3 -B tests/test_labor_claim_checkboxes.py
   run_stage traffic-claim-answer-cells.log python3 -B tests/test_traffic_claim_answer_cells.py
   run_stage sale-remedy-checkboxes.log python3 -B tests/test_sale_remedy_checkboxes.py

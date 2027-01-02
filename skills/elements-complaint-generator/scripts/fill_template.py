@@ -2058,24 +2058,6 @@ def build_rules_11_lease(tree_dir=None, elements=None) -> list[RuleFunc]:
     ], elements)
 
 
-def _date_amount_inplace(path: str, ctx: str) -> RuleFunc:
-    """保留模板段前缀的带日期金额句：'截至 年 月 日止，尚欠物业费 元' → 原地填日期+金额。"""
-    def rule(doc, elements):
-        v = _get_path(elements, path)
-        if not isinstance(v, dict):
-            return False
-        d = fmt_date(v.get("截至日期", ""))
-        for p in iter_paragraphs(doc):
-            if ctx in p.text and "□" not in p.text and f"{ctx}" in p.text and re.search(rf"{re.escape(ctx)}\s*元", p.text):
-                if d:
-                    p.text = re.sub(r"截至\s*年\s*月\s*日", f"截至{d}", p.text, count=1)
-                p.text = re.sub(rf"{re.escape(ctx)}\s*元", f"{ctx} {v.get('金额','')} 元", p.text, count=1)
-                return True
-        return False
-    rule.__name__ = f"damt[{path}]"
-    return rule
-
-
 def build_rules_14_property(tree_dir=None, elements=None) -> list[RuleFunc]:
     """14 物业：原第1/2题日期、金额占位与第2/3题独立选项。"""
     w = "{%s}" % W_NS
@@ -2185,10 +2167,104 @@ def build_rules_14_property(tree_dir=None, elements=None) -> list[RuleFunc]:
 
 
 def build_rules_12_lease_finance(tree_dir=None, elements=None) -> list[RuleFunc]:
-    """12 融资租赁：违约金滞纳金句 + 履行或解除窗口勾选。"""
+    """12 融资租赁：第2题共用日期及独立金额原答格 + 履行或解除窗口勾选。"""
+    w = "{%s}" % W_NS
+    label = "2. 违约金、滞纳金、损害赔偿金"
+    path = "诉讼请求.违约金滞纳金"
+
+    def confirmed_date(raw):
+        if _is_empty_value(raw):
+            return None
+        if not isinstance(raw, str):
+            raise ValueError("12 截至日期应为有效日历日期")
+        if not raw.strip():
+            return None
+        formatted = fmt_date(raw.strip())
+        match = re.fullmatch(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", formatted)
+        if not match:
+            raise ValueError("12 截至日期应为有效日历日期")
+        return tuple(int(value) for value in match.groups())
+
+    def confirmed_amount(raw):
+        if _is_empty_value(raw):
+            return None
+        if not isinstance(raw, (str, int, float)) or isinstance(raw, bool):
+            raise ValueError("12 金额字段应为金额文本或数值")
+        if isinstance(raw, float) and not math.isfinite(raw):
+            raise ValueError("12 数值型金额须为有限数值")
+        amount = str(raw).strip()
+        if amount.endswith("元"):
+            amount = amount[:-1].rstrip()
+        if not amount:
+            raise ValueError("12 金额字段为空，请回到要素核对")
+        return amount
+
+    def write_blank(p, start, end, value):
+        # 仅编辑原占位字符；原标签、日期单位、第三项及后续期间 run 保持。
+        cursor = 0
+        inserted = False
+        for node in p._p.iter(Wt):
+            old = node.text or ""
+            next_cursor = cursor + len(old)
+            if start < next_cursor and cursor < end:
+                a, b = max(0, start - cursor), min(len(old), end - cursor)
+                node.text = old[:a] + (value if not inserted else "") + old[b:]
+                inserted = True
+            cursor = next_cursor
+        if not inserted:
+            raise ValueError("12 未实际填入第2题回答占位")
+
+    def rule_penalty_slots(doc, elements):
+        active = {}
+        for name, slot in (("违约金", "penalty"), ("滞纳金", "late")):
+            raw = _get_path(elements, f"{path}.{name}")
+            if not isinstance(raw, dict):
+                continue
+            cutoff = confirmed_date(raw.get("截至日期"))
+            amount = confirmed_amount(raw.get("金额"))
+            if cutoff is not None or amount is not None:
+                active[slot] = (cutoff, amount)
+        if not active:
+            return False
+        dates = {cutoff for cutoff, _ in active.values()}
+        if len(dates) != 1:
+            raise ValueError("12 第2题仅有一个截至日期；已给两项日期不一致或一项待核，请先核对")
+        cutoff = next(iter(dates))
+
+        tree = doc.parts.get("word/document.xml")
+        matches = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if re.sub(r"\s+", "", title) == re.sub(r"\s+", "", label):
+                        matches.append(cells[1])
+        if len(matches) != 1:
+            raise ValueError("12 第2题问题行应唯一")
+        paragraphs = matches[0].findall(Wp)
+        if len(paragraphs) != 2 or Para(paragraphs[1]).text != "明细：":
+            raise ValueError("12 第2题回答占位结构不匹配")
+        p = Para(paragraphs[0])
+        pattern = (r"截至(?P<year>\s+)年(?P<month>\s+)月(?P<day>\s+)日止，"
+                   r"违约金(?P<penalty>\s+)元，滞纳金(?P<late>\s+)元，损害赔\s*偿金\s+元；"
+                   r"自\s+之后的违约金、滞纳金、损害赔偿金，以\s+元为\s*基数按照\s+标准计算至全部款项实际付清之日")
+        match = re.fullmatch(pattern, p.text)
+        if not match:
+            raise ValueError("12 第2题回答占位结构不匹配")
+        edits = []
+        if cutoff is not None:
+            for slot, value in zip(("year", "month", "day"), (f"{cutoff[0]:04d}", str(cutoff[1]), str(cutoff[2]))):
+                edits.append((*match.span(slot), value))
+        for slot, (_, amount) in active.items():
+            if amount is not None:
+                edits.append((*match.span(slot), f" {amount} "))
+        for first, last, value in sorted(edits, reverse=True):
+            write_blank(p, first, last, value)
+        return bool(edits)
+
     return _generic_plus(tree_dir, [
-        _date_amount_inplace("诉讼请求.违约金滞纳金.违约金", "违约金"),
-        _date_amount_inplace("诉讼请求.违约金滞纳金.滞纳金", "滞纳金"),
+        rule_penalty_slots,
         make_checkbox_rule("诉讼请求.请求至实际清偿之日", "实际清偿之日止：是□"),
         _pick_in_window_rules("诉讼请求.履行或解除", "继续履行□",
                               ("继续履行", "判令解除融资租赁合同", "确认融资租赁合同已于")),
