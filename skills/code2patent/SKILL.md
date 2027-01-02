@@ -2,7 +2,7 @@
 name: code2patent
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.6.1"
+version: "1.6.2"
 license: CC-BY-NC
 description: 从已开发代码项目中提取技术实现证据，围绕候选专利方案生成算法/软件类说明书式技术交底书，并以“权利要求布局卡 → 发明专利初稿”两步法继续生成接近可申报版的中国发明专利起草材料。触发场景包括：读取代码仓库后撰写技术交底书、将人工总结的专利方案映射到具体实现、从代码中挖掘可专利技术方案、为专利代理师准备权利要求布局和发明专利初稿。
 ---
@@ -80,7 +80,7 @@ description: 从已开发代码项目中提取技术实现证据，围绕候选�
 | 项目技术方案画像、依赖边界、自研与第三方能力区分 | `references/project-analysis-spec.md` |
 | S/F/E 抽取、A/B/C 分级、从代码到专利表达的转译 | `references/code-extraction-spec.md` |
 | 快速进入布局卡、初稿和自检写作 | `references/patent-drafting-quick-reference.md` |
-| 需要完整起草依据、权利要求层级和摘要规则 | `references/patent-drafting-spec.md` |
+| 需要完整起草依据、权利要求层级、发明人贡献核对及摘要规则 | `references/patent-drafting-spec.md` |
 
 本文件只保留入口、分流、路由和强规则；细节规则以后优先维护在 `references/`。
 
@@ -113,7 +113,7 @@ description: 从已开发代码项目中提取技术实现证据，围绕候选�
 12. 目标是初稿时，默认先生成布局卡和证据矩阵，再生成完整初稿。
 13. A 级证据可进入独立权利要求骨架；B 级证据优先进入从属权利要求或优选实施例；C 级证据只能进入待确认事项或替代实施例。
 14. 摘要默认控制在 300 字内，不使用商业性宣传语言。
-15. 正式申请文件仍需专利代理师审核。
+15. 正式申请文件仍需专利代理师审核。发明人候选不由代码实现、提交者或模型所有者直接推定；涉及 AI 参与实质性技术特征形成时，在 `05B` 的备注中分开记录实现证据和自然人创造性贡献线索，署名不能确认则 `06A` 与请求书待填字段保留待核，不阻止真实技术底稿整理。依据和正反例见 `references/patent-drafting-spec.md` 第六节。
 16. 涉及评分、排序、阈值、向量或图结构的方案，正文公式须先设符号表、维度用下标、符号唯一且跨节同形，体例见 `references/algorithm-software-disclosure-format.md`"公式与符号体例"。
 17. 同一 archive 主题下的产物修订不覆盖原件，按时间戳另存并在 `08-修订记录.md` 留痕；方案级修订不得回到 T0/T1 重新挖掘。
 
