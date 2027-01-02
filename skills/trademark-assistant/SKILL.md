@@ -2,7 +2,7 @@
 name: trademark-assistant
 homepage: https://github.com/cat-xierluo/legal-skills
 author: 杨卫薪律师（微信ywxlaw）
-version: "1.7.11"
+version: "1.7.12"
 license: CC-BY-NC
 description: 面向中国商标申请的类别规划、可注册性初筛及申请材料准备技能。基于尼斯分类（国际商标分类），引用中国法律法规。本技能应在接到商标咨询、需要结构化输出建议与风险分级、或需要准备申请材料时使用。不要用于：替代正式法律意见、承诺注册成功率、处理复杂商标争议案件。
 ---
@@ -25,6 +25,7 @@ description: 面向中国商标申请的类别规划、可注册性初筛及申�
 - 尼斯分类（Nice Classification）为国际通用的商标分类标准，因此类别规划部分可适用于国际商标申请
 - 但可注册性初筛、审查标准分析等涉及具体法律判断的内容，仅适用于中国商标申请
 - 如需国际商标申请（马德里体系、单一国家注册等），需另行咨询专业律师
+- 如检索马德里指定中国的国际异议历史参考，先读[指南索引中的国际异议跨年适用](references/trademark-examination-and-adjudication-guidelines/trademark-examination-and-adjudication-guidelines-index.md#国际注册指定中国异议期限的跨年适用2027-01-01)，不得用国内异议起算或旧章的三个月自动确定新法案件期限；仍转专业复核。
 
 **服务主体：** 本技能由执业律师维护。输出适用于中国大陆商标申请场景，为初步研判，不替代律师或备案商标代理机构正式法律意见，也不当然形成律师委托关系；如需正式法律服务需另行委托。
 
