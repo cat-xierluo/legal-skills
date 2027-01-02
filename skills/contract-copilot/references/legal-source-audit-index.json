@@ -60,7 +60,8 @@
     "work-contract-output-standard-legal-sources.md": "66a91a56601afa12841d2c81cf28a0c0bc5d4598548a883e461e1866bf54998e",
     "distribution-handoff-legal-sources.md": "d22b723f3d68754262697dbde65625e42a1b926f7903557ee3da0508efd72e35",
     "training-service-term-legal-sources.md": "49b66cecfe6ac20e6f3c7003a618be3fd9b6dd2b7e04cb8a7621bf2f3b1bd5f7",
-    "employment-worktime-wage-legal-sources.md": "8184f8804e0819d5cc110e7649576c5c7ad643f9f2117a5a6409389beba69043"
+    "employment-worktime-wage-legal-sources.md": "8184f8804e0819d5cc110e7649576c5c7ad643f9f2117a5a6409389beba69043",
+    "employment-rule-contract-legal-sources.md": "cb50371b5268c49fa7f40a9786a3d7bace053c7d9004032a9172f542da26378b"
   },
   "bindings": [
     {
@@ -5335,6 +5336,17 @@
       "checked_on": "2027-01-02",
       "verified_scope": "劳动法第36—45条；国务院工作时间规定第3、5—7、9条；503号第3—7条；795号第2、6—7条；514号第2—5、7条；1号令第3—13、15条；人社部发〔2025〕2号；489号第13条；法释〔2020〕26号第42条",
       "limitations": "仅核普通劳动关系所列正式法源和时间条件；实际劳动关系、工资基数、标准工时或审批、地区条件、考勤及假期、历史与特别规则、证据及具体争议结果仍待核；不自动确认工资、天数、加班或行政责任。",
+      "historical": true,
+      "partial_pending": true
+    },
+    {
+      "file": "contract-types/09-employment/employment-contract.md",
+      "risk": "合同条款与规章制度脱节",
+      "row_sha256": "987d12855676f574f18b9eca3a98050653d754c3bc9af5cd0c795ed32f65a4e5",
+      "source_doc": "employment-rule-contract-legal-sources.md",
+      "checked_on": "2027-01-02",
+      "verified_scope": "劳动合同法第4、17、26—27、29条、第35条、第54—55、80、97—98条；法释〔2020〕26号第43、50、54条；法释〔2025〕12号第21条；旧法释〔2001〕14号第19条、法释〔2006〕6号第16、18条、法释〔2013〕4号第11、15条及法释〔2020〕16号废止目录",
+      "limitations": "仅核普通劳动关系所列正式原文和程序、合同冲突、合法变更、集体合同及时间边界；具体制度、适用劳动关系、合同及集体合同、事实证据、当地及历史规范与争议后果待核；不自动认定制度或合同效力、工资差额或行政责任。",
       "historical": true,
       "partial_pending": true
     }
