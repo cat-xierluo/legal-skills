@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # elements-complaint-generator 多案由端到端回归
-# 每案由：md → extract → fill → 带标签断言；外加 sample 全要素填充
+# 每案由：md → extract → fill → 带标签断言；05 先核验兜底缺口，再以固定合成人工复核示例填充；外加 sample 全要素填充
 #
 # Task-ECG-003 修复：
 # 1. set -euo pipefail：管道前段命令失败不再被 tee/grep/tail 等过滤器吞掉
@@ -87,12 +87,14 @@ main() {
     python3 -B scripts/extract_from_markdown.py \
     --case-type 05-divorce \
     --input tests/fixtures/05-divorce-complaint.md \
-    --output "$EVIDENCE_DIR/05-e2e-elements.json"
-  run_stage_filtered 05-fill.log 'rules|完整性|版式门禁' \
+    --output "$EVIDENCE_DIR/05-e2e-raw-elements.json"
+  # 固定合成源稿的人工复核示例；不将未复核抽取当成完整文书，不用于真实稿。
+  run_stage 05-fixture-review.log python3 -B tests/e2e_review_contract.py --evidence-dir "$EVIDENCE_DIR"
+  run_stage_filtered 05-reviewed-fill.log 'rules|完整性|版式门禁' \
     python3 -B scripts/fill_template.py \
     --case-type 05-divorce \
-    --elements "$EVIDENCE_DIR/05-e2e-elements.json" \
-    --output "$EVIDENCE_DIR/05-e2e.docx" --layout-check docx
+    --elements "$EVIDENCE_DIR/05-e2e-reviewed-elements.json" \
+    --output "$EVIDENCE_DIR/05-e2e-reviewed.docx" --layout-check docx
 
   echo "[e2e] ========== sample 全要素填充（两案由）=========="
   run_stage_filtered 09-sample-fill.log 'rules|完整性|版式门禁' \
@@ -114,13 +116,17 @@ main() {
   run_stage assertions.log python3 - <<'PYEOF'
 import os, sys, zipfile
 from lxml import etree
+sys.path.insert(0, os.path.join(os.getcwd(), "tests"))
+from e2e_review_contract import SALE_PRICE_CHECK, sale_price_answer_ok
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"
 Wp = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"
 OUT = os.environ.get("EVIDENCE_DIR", "tests/output")
 
-def full_of(path):
+def docx_root(path):
     with zipfile.ZipFile(path) as z:
-        xml = etree.fromstring(z.read("word/document.xml"))
+        return etree.fromstring(z.read("word/document.xml"))
+
+def full_of(xml):
     return "\n".join("".join(x.text or "" for x in p.iter(W)).strip() for p in xml.iter(Wp))
 
 CHECKS = {
@@ -134,14 +140,14 @@ CHECKS = {
         "实际清偿之日止：是☑", "到期一次性还本付息☑", "合同条款：第三条",
         "了解☑    不了解□", "具状人（签字、盖章）：张三（签名）", "日期：2026年8月17日",
     ],
-    "tests/output/05-e2e.docx": [
+    "tests/output/05-e2e-reviewed.docx": [
         "姓名：王五", "姓名：赵六", "性别：男☑", "男□    女☑", "结婚时间：2012年5月20日",
-        "王小一", "归属：原告☑ / 被告□", "抚养费承担主体：原告□ / 被告☑", "每月 2000 元",
-        "探望权行使主体：原告□ / 被告☑", "房屋明细：归属：原告☑",
+        "王小一", "归属：原告☑ / 被告□", "抚养费承担主体：原告□ / 被告☑", "每月 2000 元至王小一年满十八周岁止",
+        "探望权行使主体：原告□ / 被告☑", "行使方式：每月探望王小一两次", "无债务☑", "房屋明细：归属：原告☑",
         "汽车明细：归属：原告□ / 被告☑", "存款明细：归属：原告☑", "是☑ 否□", "了解☑    不了解□",
     ],
     "tests/output/06-sale.docx": [
-        "给付价款（元）500000 元", "迟延给付价款的利息 12000 元、违约金 5000 元", "迟延履行☑",
+        SALE_PRICE_CHECK, "迟延给付价款的利息 12000 元、违约金 5000 元", "迟延履行☑",
         "退货☑", "判令解除合同☑", "费用明细：律师费 20000 元", "出卖人（卖方）：某科技有限公司",
         "买受人（买方）：王五", "名称：某置业有限公司",
     ],
@@ -223,16 +229,19 @@ CHECKS = {
 failed = False
 for path, checks in CHECKS.items():
     import re as _re
-    # CHECKS 键保留旧版相对路径字面量（references/case-types/*.md 引用），
+    # CHECKS 键保留相对路径字面量（references/case-types/*.md 引用；05 明确区分已复核产物），
     # 实际断言只读本次运行的证据目录，旧产物一律不复用。
     docx = os.path.join(OUT, os.path.basename(path))
     if not os.path.exists(docx):
         print(f"[e2e] ✗ {os.path.basename(path)}: 产物不存在（本次运行未生成，拒绝复用旧证据）")
         failed = True
         continue
-    full = _re.sub(r"\s+", " ", full_of(docx))
+    root = docx_root(docx)
+    full = _re.sub(r"\s+", " ", full_of(root))
     _norm = _re.sub(r"\s+", " ", full)
-    miss = [k for k in checks if _re.sub(r"\s+", " ", k) not in _norm]
+    miss = [k for k in checks if (
+        not sale_price_answer_ok(root) if k == SALE_PRICE_CHECK
+        else _re.sub(r"\s+", " ", k) not in _norm)]
     # 全局回归哨兵：双日 / 调解双勾 / 标签吃字
     sentinels = [("双日", "日日" in full), ("调解双勾", "了解☑    不了解☑" in full)]
     bad = [n for n, hit in sentinels if hit]
@@ -260,6 +269,7 @@ PYEOF
 
   echo "[e2e] ========== 版式门禁最小正反例 =========="
   run_stage private-lending-content.log python3 -B tests/test_private_lending_content.py
+  run_stage e2e-review-contract.log python3 -B tests/test_e2e_review_contract.py
   run_stage checkbox-run-preservation.log python3 -B tests/test_checkbox_run_preservation.py
   run_stage generic-agent-authorization.log python3 -B tests/test_generic_agent_authorization.py
   run_stage copyright-fee-checkboxes.log python3 -B tests/test_copyright_fee_checkboxes.py

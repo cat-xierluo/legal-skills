@@ -41,7 +41,7 @@ restore_planted() {
 
 # 在旧布局固定路径植入伪产物：若 harness 复用旧路径，断言阶段会因非法 zip 崩溃
 plant_stale() {
-  for f in 09-e2e.docx 05-e2e.docx; do
+  for f in 09-e2e.docx 05-e2e.docx 05-e2e-reviewed.docx; do
     p="$OUTROOT/$f"
     if [ -f "$p" ]; then mv "$p" "$t5_backup/$f"; fi
     printf 'STALE-GARBAGE-NOT-A-ZIP-ECG003' > "$p"
@@ -170,7 +170,7 @@ if [ -n "$t5_dir" ] && grep -q "全部案由回归通过" "$t5_dir/assertions.lo
 else
   ng "断言未通过或读取了旧证据：assertions.log=$(ls "$t5_dir" 2>/dev/null | tr '\n' ' ')，运行日志尾部：$(tail -3 "$tmp/t5run.log")"
 fi
-if [ -n "$t5_dir" ] && [ -f "$t5_dir/09-e2e.docx" ] && [ -f "$t5_dir/05-e2e.docx" ] && [ -f "$t5_dir/60-enforcement.docx" ]; then
+if [ -n "$t5_dir" ] && [ -f "$t5_dir/09-e2e.docx" ] && [ -f "$t5_dir/05-e2e-reviewed.docx" ] && [ -f "$t5_dir/05-e2e-raw-elements.json" ] && [ -f "$t5_dir/05-e2e-reviewed-elements.json" ] && [ ! -f "$t5_dir/05-e2e.docx" ] && [ -f "$t5_dir/60-enforcement.docx" ]; then
   ok "成功路径当次 docx 证据已落盘（09/05/60）"
 else
   ng "当次 docx 证据缺失"
