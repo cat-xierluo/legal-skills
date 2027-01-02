@@ -40,10 +40,10 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-02 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.12（源码） | 马德里指定中国异议按 WIPO 公告日分流新旧法；准确首末日待专业核对，保留历史章及国内规则。源码待发布。 |
 | 2027-01-01 | 更新 | [opc-legal-counsel](skills/opc-legal-counsel/) | v1.0.4（源码） | 按收费主体、委托关系、目录及时间拆分涉企收费检索。对五个场景增加限定的明确否定检查，避免把纠正错误结论的表述直接判为错误。源码待发布。 |
 | 2027-01-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.2（源码） | 区分规范生效、事实时点和审判程序过渡条件。同步分析指引、研究回填、报告和工作簿，程序状态缺失时保留待核。源码待发布。 |
 | 2027-01-01 | 更新 | [legal-text-format](skills/legal-text-format/) | v1.2.6（源码） | 案例正文中的编号、缩进、引用及小数保持原层级。仅在标题形态和后续起始段落同时符合时提升层级，排除“涉及本案”和“案例分析如下”等正文。源码待发布。 |
-| 2027-01-01 | 更新 | [trademark-assistant](skills/trademark-assistant/) | v1.7.11（源码） | 补充动态商标的申请时间、视频、静态帧、描述和声明要求。动态与声音分别审查，任一部分不符合注册规定时不能认定组合符合。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-analysis](skills/patent-analysis/) | v2.2.2（源码） | FTO 检索增加 IPC 2027.01 版本对照，按技术特征核对新旧分类号与关键词。数据库重分类覆盖不明时，保留检索缺口并暂停整体低风险判断。源码待发布。 |
 | 2027-01-01 | 更新 | [patent-download](skills/patent-download/) | v2.7.3（源码） | 仅在本次独立目录中核对公告号对应的 PDF 文件及文件头，成功后原子替换。下载失败保留已有文件，避免把其他专利或旧文件报作成功。源码待发布。 |
 | 2027-01-01 | 更新 | [contract-copilot](skills/contract-copilot/) | v1.7.5（源码） | 补充抵押顺位与质权实现、航空货运、经销返利、住房销售及资金监管、商业秘密与客户信息的法源。9 项风险仍需结合个案复核。源码待发布。 |
@@ -276,8 +276,8 @@
 <td>专业·知产</td>
 <td style="word-break:break-word">商标服务助手，提供类别规划、可注册性初筛及申请材料准备。支持商品清单生成、商标说明撰写，整合尼斯分类与审查指南</td>
 <td style="text-align:center">CC-BY-NC</td>
-<td style="text-align:center">v1.7.11</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a><br>源码 v1.7.11 待发布</td>
+<td style="text-align:center">v1.7.12</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/trademark-assistant.skill/releases/download/v1.7.0/trademark-assistant-1.7.0.zip">下载 v1.7.0</a><br>源码 v1.7.12 待发布</td>
 <td><a href="https://github.com/cat-xierluo/trademark-assistant.skill">独立仓库</a>；所属套件：<a href="expert-suites/intellectual-property-practice/">知识产权实务</a></td></tr>
 <tr>
 <td><a href="skills/patent-analysis/"><strong>patent-analysis</strong></a></td>
