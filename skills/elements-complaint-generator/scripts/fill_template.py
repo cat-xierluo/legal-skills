@@ -1199,26 +1199,90 @@ def build_rules_05_divorce(tree_dir=None, elements=None) -> list[RuleFunc]:
                 raise ValueError(f"05 救济金额未实际填入：{name}")
         return True
 
+    def make_other_detail_rule(path, label, prefix, is_debt=False):
+        """第2/3题的单一原子项：先按原选项定位，再填写本项的空白。"""
+        w = "{%s}" % W_NS
+        normalize = lambda text: re.sub(r"\s+", "", text)
+        pattern = prefix + r"原告□\s*/\s*被告□\s*/\s*其他□\((?P<note>\s+)\);"
+
+        def write_blank(p, start, end, value):
+            # 从精确字符范围写入，保留括号、标签、方框及其本来的 run。
+            cursor = 0
+            inserted = False
+            for node in p._p.iter(Wt):
+                old = node.text or ""
+                next_cursor = cursor + len(old)
+                if start < next_cursor and cursor < end:
+                    a, b = max(0, start - cursor), min(len(old), end - cursor)
+                    node.text = old[:a] + (value if not inserted else "") + old[b:]
+                    inserted = True
+                cursor = next_cursor
+            if not inserted:
+                raise ValueError("05 财产债务说明未实际写入")
+
+        def detail_text(raw):
+            if _is_empty_value(raw):
+                return None
+            if not isinstance(raw, str):
+                raise ValueError("05 财产债务说明和内容应为文本")
+            return raw if raw.strip() else None
+
+        def rule(doc, elements):
+            v = _get_path(elements, path)
+            if not isinstance(v, dict):
+                return False
+            selection = v.get("承担主体" if is_debt else "归属")
+            known_selected = isinstance(selection, str) and selection in ("原告", "被告", "其他")
+            # 未明确选择“其他”时不得将其他说明放入任何原空框；债务内容不推断承担主体。
+            note = detail_text(v.get("其他说明")) if selection == "其他" else None
+            content = detail_text(v.get("内容")) if is_debt else None
+            if not known_selected and content is None:
+                return False
+            candidates = []
+            tree = doc.parts.get("word/document.xml")
+            if tree is not None:
+                for row in tree.iter(w + "tr"):
+                    cells = row.findall(w + "tc")
+                    if len(cells) == 2:
+                        title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                        if normalize(title) == normalize(label):
+                            candidates.append(cells[1])
+            if len(candidates) != 1:
+                raise ValueError(f"05 财产债务问题行应唯一：{label}")
+            paragraphs = [Para(p) for p in candidates[0].findall(Wp)]
+            matches = [(p, m) for p in paragraphs if (m := re.fullmatch(pattern, p.text))]
+            if len(matches) != 1:
+                raise ValueError(f"05 财产债务回答结构不匹配：{path}")
+            p, match = matches[0]
+            # 先勾原选项，不能受随后写入的债务内容中的字面方框影响。
+            if known_selected and not replace_option_check(p, selection):
+                raise ValueError(f"05 财产债务选项未实际勾选：{path}")
+            edits = []
+            if note is not None:
+                edits.append((*match.span("note"), note))
+            if content is not None:
+                edits.append((*match.span("content"), content))
+            # 从右向左编辑，使原占位偏移不会因为更长的说明而漂移。
+            for start, end, value in sorted(edits, reverse=True):
+                write_blank(p, start, end, value)
+            return True
+
+        rule.__name__ = f"divorce_detail[{path}]"
+        return rule
+
     rules += [
         # 1. 解除婚姻关系（具体主张占位替换）
         make_text_replace_rule(f"{sq}.解除婚姻关系.具体主张", "（具体主张）", append=False),
         # 2. 夫妻共同财产
         make_pick_option_rule(f"{sq}.夫妻共同财产.勾选", "有财产", ("无财产", "有财产")),
-        make_pick_option_rule(f"{sq}.夫妻共同财产.房屋.归属", "房屋明细", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同财产.房屋.其他说明", "其他□(", ")"),
-        make_pick_option_rule(f"{sq}.夫妻共同财产.汽车.归属", "汽车明细", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同财产.汽车.其他说明", "其他□(", ")", occurrence=1),
-        make_pick_option_rule(f"{sq}.夫妻共同财产.存款.归属", "存款明细", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同财产.存款.其他说明", "其他□(", ")", occurrence=2),
+        make_other_detail_rule(f"{sq}.夫妻共同财产.房屋", "2. 夫妻共同财产", r"（1）房屋明细：归属："),
+        make_other_detail_rule(f"{sq}.夫妻共同财产.汽车", "2. 夫妻共同财产", r"（2）汽车明细：归属："),
+        make_other_detail_rule(f"{sq}.夫妻共同财产.存款", "2. 夫妻共同财产", r"（3）存款明细：归属："),
         make_text_replace_rule(f"{sq}.夫妻共同财产.其他", "（4）其他（按照上述样式列明）："),
         # 3. 夫妻共同债务
         make_pick_option_rule(f"{sq}.夫妻共同债务.勾选", "有债务", ("无债务", "有债务")),
-        make_text_fill_rule(f"{sq}.夫妻共同债务.债务1.内容", "债务 1：", "承担主体"),
-        make_pick_option_rule(f"{sq}.夫妻共同债务.债务1.承担主体", "债务 1：", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同债务.债务1.其他说明", "其他□(", ")", occurrence=3),
-        make_text_fill_rule(f"{sq}.夫妻共同债务.债务2.内容", "债务 2：", "承担主体"),
-        make_pick_option_rule(f"{sq}.夫妻共同债务.债务2.承担主体", "债务 2：", ("原告", "被告", "其他")),
-        make_text_fill_rule(f"{sq}.夫妻共同债务.债务2.其他说明", "其他□(", ")", occurrence=4),
+        make_other_detail_rule(f"{sq}.夫妻共同债务.债务1", "3. 夫妻共同债务", r"（1）债务\s+1：(?P<content>\s+)承担主体：", is_debt=True),
+        make_other_detail_rule(f"{sq}.夫妻共同债务.债务2", "3. 夫妻共同债务", r"（2）债务\s+2：(?P<content>\s+)承担主体：", is_debt=True),
         # 4. 子女直接抚养
         make_pick_option_rule(f"{sq}.子女直接抚养.勾选", "有此问题", ("无此问题", "有此问题"), occurrence=0),
         make_text_fill_rule(f"{sq}.子女直接抚养.子女1.姓名", "子女 1：", "归属"),

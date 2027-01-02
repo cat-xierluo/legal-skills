@@ -271,6 +271,7 @@ PYEOF
   run_stage lease-termination-checkbox.log python3 -B tests/test_lease_termination_checkbox.py
   run_stage property-claim-slots.log python3 -B tests/test_property_claim_slots.py
   run_stage divorce-relief-checkboxes.log python3 -B tests/test_divorce_relief_checkboxes.py
+  run_stage divorce-other-detail-slots.log python3 -B tests/test_divorce_other_detail_slots.py
   run_stage checkbox-symbol-compatibility.log python3 -B tests/test_checkbox_symbol_compatibility.py
   run_stage layout-gate-cases.log python3 -B tests/test_layout_gate.py
   run_stage semantic-header-generation.log python3 -B tests/test_semantic_header_generation.py
