@@ -40,6 +40,7 @@
 
 | 日期       | 类型   | Skill                                                                 | 版本    | 更新要点                                                                                                                                                                                                                                       |
 | :--------- | :----- | :-------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-02 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.22（源码） | 发明专利第2题经济损失金额及惩罚性赔偿两框、跨段公式变量归原答格；未知不推定，选择和计算字段冲突拒绝出件。源码待发布。 |
 | 2027-01-02 | 更新 | [elements-complaint-generator](skills/elements-complaint-generator/) | v0.16.21（源码） | 融资租赁两项金额独立归原空白，共同截至日期不一致或一项待核时拒绝出件，不推定日期。源码待发布。 |
 | 2027-01-01 | 更新 | [opc-legal-counsel](skills/opc-legal-counsel/) | v1.0.4（源码） | 按收费主体、委托关系、目录及时间拆分涉企收费检索。对五个场景增加限定的明确否定检查，避免把纠正错误结论的表述直接判为错误。源码待发布。 |
 | 2027-01-01 | 更新 | [legal-case-analysis](skills/legal-case-analysis/) | v1.4.2（源码） | 区分规范生效、事实时点和审判程序过渡条件。同步分析指引、研究回填、报告和工作簿，程序状态缺失时保留待核。源码待发布。 |
@@ -361,8 +362,8 @@
 <td>专业·文书生成</td>
 <td style="word-break:break-word">把律师已写好的常规起诉状（md/docx）或对话描述转换为最高法 67 类官方要素式示范文本形态的 Word 文书</td>
 <td style="text-align:center">MIT</td>
-<td style="text-align:center">v0.16.21</td>
-<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a><br>源码 v0.16.21 待发布</td>
+<td style="text-align:center">v0.16.22</td>
+<td style="text-align:center"><a href="https://github.com/cat-xierluo/legal-skills/releases/download/v2026.12.01/elements-complaint-generator-0.16.1.zip">已发布 v0.16.1</a><br>源码 v0.16.22 待发布</td>
 <td>所属套件：<a href="expert-suites/litigation-analysis-drafting/">诉讼分析及文书撰写</a></td>
 </tr>
 </tbody>

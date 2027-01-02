@@ -1529,7 +1529,7 @@ def make_fee_row(path: str, fee_name: str) -> RuleFunc:
 def _generic_plus(tree_dir, specifics, elements=None):
     """叠加模式：**案由特定规则在前**，通用层在后。
 
-    顺序原因：特定规则含"找未勾选□整段重写"（如 24 惩罚性赔偿），
+    顺序原因：特定规则含依赖原未勾选□锚点的替换（如 24 惩罚性赔偿），
     若通用勾选先跑会把 □ 变 ☑ 导致特定规则锚失效（24 实测踩坑）。
     """
     import generic_rules
@@ -2830,26 +2830,218 @@ def build_rules_27_tradesecret(tree_dir=None, elements=None) -> list[RuleFunc]:
 
 def build_rules_24_patent(tree_dir=None, elements=None) -> list[RuleFunc]:
     # 专利模板费用行为"费名独立段 + 凭证：有□"形态，fee_row 不适用，凭证走通用勾选
-    sp = _ip_specifics("经济损失", fees=())
+    # 共享金额句的无框分支会先命中本案由的问题标签“2. 赔偿经济损失”。
+    # 仅 24 替换该规则，其余知产案由与通用字段保持。
+    sp = [rule for rule in _ip_specifics("经济损失", fees=())
+          if rule.__name__ != "amt[诉讼请求.经济损失]"]
     # 24 模板原文为“计算依据或者参考因素”，与其他知产模板的“或”不同。
     sp.append(make_text_replace_rule(
         "诉讼请求.计算依据或参考因素", "计算依据或者参考因素："
     ))
     sp.append(make_yes_no_pair("诉讼请求.停止侵权", "有□ 内容：", "无□", "内容："))
 
-    # 惩罚性赔偿整段："包含□ 计算方法：基数 元 ×（1+ 倍数）" → 重写
-    def rule_24_punitive(doc, elements):
+    # 原第2题答格中的两项选择跨段，惩罚性赔偿倍数是公式内跨段变量。
+    # 禁止将“不包含”移入首段或整段重写；原占位、框及 run 独立编辑。
+    w = "{%s}" % W_NS
+    first = "是否包含惩罚性赔偿：包含□    计算方法：基数    元  ×（1+ 惩罚性赔"
+    second = "偿倍数） 不包含□"
+
+    loss = "有□    经济损失        元"
+    no_loss = "无□"
+
+    def scoped_legacy(elements, matches, options, label):
+        choices = set()
+        consumed = set()
+        checks = _get_path(elements, "勾选")
+        if isinstance(checks, dict):
+            for anchor, opts in checks.items():
+                if not anchor or not matches(anchor):
+                    continue
+                opts = opts if isinstance(opts, list) else [opts]
+                if not any(opt in options for opt in opts):
+                    continue
+                if any(opt not in options for opt in opts):
+                    raise ValueError(f"24 {label}通用勾选选项待核")
+                choices.update(opt == options[0] for opt in opts)
+                consumed.add(anchor)
+        if len(choices) > 1:
+            raise ValueError(f"24 {label}选项冲突，请先核对")
+        return next(iter(choices), None), consumed
+
+    def punitive_legacy(elements):
+        return scoped_legacy(elements, lambda a: a in first or a in second,
+                             ("包含", "不包含"), "惩罚性赔偿")
+
+    def economic_legacy(elements):
+        # 仅明确经济损失题的锚；“有□”“无□”等全篇共用锚不重绑定。
+        return scoped_legacy(elements,
+                             lambda a: "经济损失" in a and (a in loss or a in "2. 赔偿经济损失"),
+                             ("有", "无"), "经济损失")
+
+    def numeric(raw, label, unit):
+        if _is_empty_value(raw):
+            return None
+        if not isinstance(raw, (str, int, float)) or isinstance(raw, bool):
+            raise ValueError(f"24 {label}须为明确数值")
+        if isinstance(raw, float) and not math.isfinite(raw):
+            raise ValueError(f"24 {label}须为有限数值")
+        value = str(raw).strip()
+        if value.endswith(unit):
+            value = value[:-len(unit)].rstrip()
+        if not re.fullmatch(r"[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?", value):
+            raise ValueError(f"24 {label}须为明确数值")
+        return value
+
+    def economic_inputs(elements):
+        amount = numeric(_get_path(elements, "诉讼请求.经济损失"), "经济损失金额", "元")
+        choice, _ = economic_legacy(elements)
+        # 保持既有明确正金额对应“有”的设计；零金额只写原空白，
+        # 不反推有/无。非零金额与另一路明确选“无”矛盾，须核对。
+        nonzero = amount is not None and any(c in "123456789" for c in amount)
+        if choice is False and nonzero:
+            raise ValueError("24 经济损失非零金额与无选项冲突，请先核对")
+        if choice is None and nonzero and not amount.startswith("-"):
+            choice = True
+        return choice, amount
+
+    def punitive_inputs(elements):
         v = _get_path(elements, "诉讼请求.惩罚性赔偿")
-        if not isinstance(v, dict):
+        v = v if isinstance(v, dict) else {}
+        raw_choice = v.get("勾选")
+        choice = raw_choice if isinstance(raw_choice, bool) else None
+        # 兼容已公布的本题顶层通用勾选写法，例如 {"包含":"包含"}。
+        legacy, _ = punitive_legacy(elements)
+        if legacy is not None and choice is not None and choice is not legacy:
+            raise ValueError("24 惩罚性赔偿选项冲突，请先核对")
+        if legacy is not None and choice is None:
+            if not _is_empty_value(raw_choice):
+                raise ValueError("24 惩罚性赔偿结构化选项待核，不能由另一路选项覆盖")
+            choice = legacy
+        base = numeric(v.get("基数"), "惩罚性赔偿基数", "元")
+        multiple = numeric(v.get("倍数"), "惩罚性赔偿倍数", "倍")
+        if choice is False and (base is not None or multiple is not None):
+            raise ValueError("24 不包含惩罚性赔偿与已给计算字段冲突，请先核对")
+        return choice, base, multiple
+
+    def loss_paragraphs(doc):
+        tree = doc.parts.get("word/document.xml")
+        matches = []
+        if tree is not None:
+            for row in tree.iter(w + "tr"):
+                cells = row.findall(w + "tc")
+                if len(cells) == 2:
+                    title = "".join(t.text or "" for t in cells[0].iter(Wt))
+                    if re.sub(r"\s+", "", title) == "2.赔偿经济损失":
+                        matches.append(cells[1])
+        if len(matches) != 1:
+            raise ValueError("24 原经济损失题行未唯一定位")
+        paras = matches[0].findall(w + "p")
+        if len(paras) != 4:
+            raise ValueError("24 原惩罚性赔偿答格结构不匹配")
+        return tuple(Para(para) for para in paras)
+
+    def punitive_paragraphs(doc):
+        _, p, q, _ = loss_paragraphs(doc)
+        return p, q
+
+    def rule_24_economic_loss(doc, elements):
+        choice, amount = economic_inputs(elements)
+        if choice is None and amount is None:
             return False
-        for p in iter_paragraphs(doc):
-            if "包含□" in p.text and "基数" in p.text:
-                p.text = (f"是否包含惩罚性赔偿：{'包含☑' if v.get('勾选') else '不包含☑'} "
-                          f"计算方法：基数 {v.get('基数','')} 元 ×（1+ {v.get('倍数','')} 倍数）")
-                return True
-        return False
-    sp.append(rule_24_punitive)
-    return _generic_plus(tree_dir, sp, elements)
+        p, _, _, q = loss_paragraphs(doc)
+        actual_runs = tuple(
+            [tuple(t.text or "" for t in r.iter(Wt)) for r in para._p.iter(Wr)]
+            for para in (p, q)
+        )
+        if (p.text, q.text) != (loss, no_loss) or actual_runs != ([(loss,)], [(no_loss,)]):
+            raise ValueError("24 原经济损失金额或有无选项结构不匹配")
+        if choice is True and not replace_option_check(p, "有"):
+            raise ValueError("24 未实际勾选经济损失有框")
+        if choice is False and not replace_option_check(q, "无"):
+            raise ValueError("24 未实际勾选经济损失无框")
+        if amount is not None and not replace_in_paragraph(p, "经济损失        元", f"经济损失 {amount} 元"):
+            raise ValueError("24 未实际填入原经济损失金额空白")
+        return True
+    rule_24_economic_loss.__name__ = "amt[诉讼请求.经济损失]"
+
+    def validate_24_economic_loss(doc, elements):
+        choice, amount = economic_inputs(elements)
+        if choice is None and amount is None:
+            return False
+        p, _, _, q = loss_paragraphs(doc)
+        expected_p = loss.replace("有□", "有☑") if choice is True else loss
+        expected_q = no_loss.replace("无□", "无☑") if choice is False else no_loss
+        if amount is not None:
+            expected_p = expected_p.replace("经济损失        元", f"经济损失 {amount} 元")
+        if (p.text, q.text) != (expected_p, expected_q):
+            raise ValueError("24 经济损失答格与明确输入不一致，请先核对")
+        return True
+
+    def rule_24_punitive(doc, elements):
+        choice, base, multiple = punitive_inputs(elements)
+        if choice is None and base is None and multiple is None:
+            return False
+        p, q = punitive_paragraphs(doc)
+        original_runs = (
+            [("是否包含惩罚性赔偿：包含□    计算方法：基数    元 ",), (" ×（1+ 惩罚性赔",)],
+            [("偿倍数）",), (" ",), ("不包含□",)],
+        )
+        actual_runs = tuple(
+            [tuple(t.text or "" for t in r.iter(Wt)) for r in paragraph._p.iter(Wr)]
+            for paragraph in (p, q)
+        )
+        if (p.text, q.text) != (first, second) or actual_runs != original_runs:
+            raise ValueError("24 原惩罚性赔偿选项、公式变量或 run 结构不匹配")
+        if choice is True and not replace_option_check(p, "包含"):
+            raise ValueError("24 未实际勾选包含框")
+        if choice is False and not replace_option_check(q, "不包含"):
+            raise ValueError("24 未实际勾选不包含框")
+        if base is not None and not replace_in_paragraph(p, "基数    元", f"基数 {base} 元"):
+            raise ValueError("24 未实际填入原基数空白")
+        if multiple is not None:
+            # 只替换公式中的变量，不触及同段问题标签“惩罚性赔偿”；
+            # 次段余下的原右括号、间隔和“不包含□”保留在各自 run。
+            if not (replace_in_paragraph(p, "×（1+ 惩罚性赔", f"×（1+ {multiple}")
+                    and replace_in_paragraph(q, "偿倍数）", "）")):
+                raise ValueError("24 未实际填入原跨段倍数变量")
+        return True
+
+    def validate_24_punitive(doc, elements):
+        choice, base, multiple = punitive_inputs(elements)
+        if choice is None and base is None and multiple is None:
+            return False
+        p, q = punitive_paragraphs(doc)
+        expected_p = first.replace("包含□", "包含☑", 1) if choice is True else first
+        expected_q = second.replace("不包含□", "不包含☑") if choice is False else second
+        if base is not None:
+            expected_p = expected_p.replace("基数    元", f"基数 {base} 元", 1)
+        if multiple is not None:
+            expected_p = expected_p.replace("×（1+ 惩罚性赔", f"×（1+ {multiple}", 1)
+            expected_q = expected_q.replace("偿倍数）", "）", 1)
+        # 通用层在案由特定之后运行：禁止其又勾相反框、串改本题公式。
+        if (p.text, q.text) != (expected_p, expected_q):
+            raise ValueError("24 惩罚性赔偿答格与明确输入不一致，请先核对")
+        return True
+
+    sp += [rule_24_economic_loss, rule_24_punitive]
+    rules = _generic_plus(tree_dir, sp, elements)
+    for i, rule in enumerate(rules):
+        if rule.__name__ == "gen[勾选*]":
+            def remaining_generic_checks(doc, elements, original=rule):
+                _, a = economic_legacy(elements)
+                _, b = punitive_legacy(elements)
+                consumed = a | b
+                if not consumed:
+                    return original(doc, elements)
+                # 仅隔离本题已明确处理的旧勾选项。否则原框勾选后，通用
+                # 层可能跳到后来出现同样简称的其他问题，再勾错误的框。
+                checks = elements.get("勾选") or {}
+                return original(doc, {**elements, "勾选": {
+                    k: v for k, v in checks.items() if k not in consumed
+                }})
+            remaining_generic_checks.__name__ = rule.__name__
+            rules[i] = remaining_generic_checks
+    return rules + [validate_24_economic_loss, validate_24_punitive]
 
 
 def build_rules_28_tech(tree_dir=None, elements=None) -> list[RuleFunc]:

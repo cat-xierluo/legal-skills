@@ -117,7 +117,9 @@ main() {
 import os, sys, zipfile
 from lxml import etree
 sys.path.insert(0, os.path.join(os.getcwd(), "tests"))
-from e2e_review_contract import SALE_PRICE_CHECK, sale_price_answer_ok
+from e2e_review_contract import (SALE_PRICE_CHECK, sale_price_answer_ok,
+                                 PATENT_PUNITIVE_CHECK, patent_punitive_answer_ok,
+                                 PATENT_ECONOMIC_CHECK, patent_economic_answer_ok)
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"
 Wp = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"
 OUT = os.environ.get("EVIDENCE_DIR", "tests/output")
@@ -170,7 +172,7 @@ CHECKS = {
     "tests/output/27-tradesecret.docx": ["经济损失 300000 元", "被告获利☑", "律师费 20000 元 律师费凭证：有☑", "公证费 3000 元 公证费凭证：有☑"],
     "tests/output/24-patent.docx": [
         "有☑ 内容：立即停止制造、销售侵权产品",
-        "是否包含惩罚性赔偿：包含☑ 计算方法：基数 100000 元 ×（1+ 1 倍数）", "经济损失 300000 元",
+        PATENT_PUNITIVE_CHECK, PATENT_ECONOMIC_CHECK,
     ],
     "tests/output/28-tech.docx": [
         "判令解除合同☑", "确认合同已于 2026年6月30日 解除☑", "有☑ 支付赔偿金 80000 元",
@@ -241,6 +243,8 @@ for path, checks in CHECKS.items():
     _norm = _re.sub(r"\s+", " ", full)
     miss = [k for k in checks if (
         not sale_price_answer_ok(root) if k == SALE_PRICE_CHECK
+        else not patent_punitive_answer_ok(root) if k == PATENT_PUNITIVE_CHECK
+        else not patent_economic_answer_ok(root) if k == PATENT_ECONOMIC_CHECK
         else _re.sub(r"\s+", " ", k) not in _norm)]
     # 全局回归哨兵：双日 / 调解双勾 / 标签吃字
     sentinels = [("双日", "日日" in full), ("调解双勾", "了解☑    不了解☑" in full)]
@@ -272,6 +276,7 @@ PYEOF
   run_stage e2e-review-contract.log python3 -B tests/test_e2e_review_contract.py
   run_stage checkbox-run-preservation.log python3 -B tests/test_checkbox_run_preservation.py
   run_stage generic-agent-authorization.log python3 -B tests/test_generic_agent_authorization.py
+  run_stage patent-punitive-slots.log python3 -B tests/test_patent_punitive_slots.py
   run_stage copyright-fee-checkboxes.log python3 -B tests/test_copyright_fee_checkboxes.py
   run_stage finance-claim-checkboxes.log python3 -B tests/test_finance_claim_checkboxes.py
   run_stage finance-lease-penalty-slots.log python3 -B tests/test_finance_lease_penalty_slots.py

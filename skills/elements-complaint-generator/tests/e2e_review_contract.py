@@ -1,4 +1,4 @@
-"""Test-only checks for the fixed synthetic 05 review and 06 original row.
+"""Test-only checks for the fixed synthetic 05 review and 06/24 original rows.
 
 The fallback extractor is deliberately incomplete. A reviewed fixture is not
 an automatic review mechanism for a new complaint or a real matter.
@@ -17,6 +17,8 @@ from lxml import etree
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 REVIEW_FIXTURES = Path(__file__).resolve().parent / "review-fixtures"
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+PATENT_PUNITIVE_CHECK = "第2题惩罚性赔偿原两段包含框、基数100000、倍数1与未选不包含框"
+PATENT_ECONOMIC_CHECK = "第2题原答格经济损失300000元及有/无原选项"
 SALE_PRICE_CHECK = "第1题给付价款（元）：原答格500000 元（人民币，下同；如外币需特别注明）"
 RAW_PROPERTY = {"勾选": "有财产", "汽车": {"归属": "被告"}, "存款": {"归属": "原告"}}
 REVIEW_PATHS = {
@@ -93,6 +95,32 @@ def sale_price_answer_ok(root: etree._Element) -> bool:
     return (len(answer) == 1
             and re.sub(r"\s+", " ", text(answer[0])).strip()
             == "500000 元（人民币，下同；如外币需特别注明）")
+
+
+def patent_loss_answer(root: etree._Element):
+    """Sample-specific unique original patent question and direct answer paragraphs."""
+    text = lambda node: "".join(t.text or "" for t in node.iter(W + "t"))
+    rows = []
+    for row in root.iter(W + "tr"):
+        cells = row.findall(W + "tc")
+        if len(cells) == 2 and re.sub(r"\s+", "", text(cells[0])) == "2.赔偿经济损失":
+            rows.append(cells[1])
+    if len(rows) != 1:
+        return None
+    answer = rows[0].findall(W + "p")
+    return [text(p) for p in answer] if len(answer) == 4 else None
+
+
+def patent_punitive_answer_ok(root: etree._Element) -> bool:
+    answer = patent_loss_answer(root)
+    return bool(answer and
+                answer[1] == "是否包含惩罚性赔偿：包含☑    计算方法：基数 100000 元  ×（1+ 1"
+                and answer[2] == "） 不包含□")
+
+
+def patent_economic_answer_ok(root: etree._Element) -> bool:
+    answer = patent_loss_answer(root)
+    return bool(answer and answer[0] == "有☑    经济损失 300000 元" and answer[3] == "无□")
 
 
 def main() -> None:
